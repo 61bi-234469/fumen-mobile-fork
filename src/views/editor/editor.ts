@@ -385,6 +385,7 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
 
     const fieldColumn = div({
         key: 'field-column',
+        oncontextmenu: (event: Event) => event.preventDefault(),
         style: style({
             display: 'flex',
             flexDirection: 'column',

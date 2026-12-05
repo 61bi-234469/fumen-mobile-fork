@@ -86,6 +86,7 @@ describe('editorPanelActions', () => {
                 editorSidePanelTab: 'list',
                 editorSidePanelWidth: null,
                 pieceLayout: 'select',
+                queueInputMode: 'slots',
                 coldClearTopBranchCount: 5,
                 coldClearHoldAllowed: true,
                 coldClearSpeculate: true,

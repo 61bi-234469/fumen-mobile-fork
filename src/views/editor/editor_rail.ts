@@ -17,8 +17,8 @@ import {
     RAIL_LABEL_GAP, RAIL_LABEL_ICON_MAX_SIZE, shouldUseCompactEditorRail,
 } from './responsive_layout';
 import {
-    EDITOR_RAIL_DIVIDER_COLOR, EDITOR_RAIL_FRAME_COLOR, EDITOR_RAIL_FRAME_RADIUS, editorControlStateStyle,
-    EditorControlState,
+    EDITOR_ACTIVE_TEXT_COLOR, EDITOR_RAIL_DIVIDER_COLOR, EDITOR_RAIL_FRAME_COLOR, EDITOR_RAIL_FRAME_RADIUS,
+    editorControlStateStyle, EditorControlState,
 } from './editor_control_style';
 import { measureTextWidth } from '../../lib/text_measure';
 
@@ -833,25 +833,75 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
                 compactPaletteCell ? undefined : getPaletteShortcut(state, selection)),
         });
     });
+    const hasSavedInputState = state.editorUi.inputSavedState !== null
+        && state.editorUi.inputSavedState !== undefined;
+    const savePinWidth = Math.max(20, Math.min(28, Math.round(layout.buttons.size.width * 0.3)));
+    const playResetWidth = Math.max(0, layout.buttons.size.width - RAIL_GROUP_CHROME_WIDTH - savePinWidth);
     if (playLayout) {
-        // 削除・リスポーンを畳んだ分の幅を使い、リスポーンの矢印とRESETを1つのセルに合わせる。
+        // 削除・リスポーンを畳んだ分の幅を使い、控えめなステート保存ピンとRESETを1行に並べる。
+        const pinIconSize = Math.max(11, Math.min(14, iconSize - 2));
+        const resetIconSize = Math.max(12, Math.min(16, iconSize - 1));
+        const resetStacked = playResetWidth < 50;
+        const resetColorStyle = hasSavedInputState ? { color: EDITOR_ACTIVE_TEXT_COLOR, fontWeight: '600' } : {};
+        paletteCells.push(toolCell({
+            key: 'btn-piece-save-state',
+            datatest: 'btn-piece-save-state',
+            label: hasSavedInputState
+                ? i18n.EditorUi.SavedInputStateAria()
+                : i18n.EditorUi.SaveInputStateAria(),
+            height: cellHeight,
+            selected: hasSavedInputState,
+            preserveFieldFocus: true,
+            onpress: () => actions.saveInputState(),
+            onlongpress: () => actions.clearInputSavedState(),
+            children: [span({
+                key: 'save-state-pin-wrap',
+                style: style({
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: hasSavedInputState ? 1 : 0.65,
+                }),
+            }, [icon('push_pin', pinIconSize)])],
+        }));
         paletteCells.push(toolCell({
             key: 'btn-piece-reset',
             datatest: 'btn-piece-reset',
-            label: i18n.EditorUi.ResetField(),
+            label: hasSavedInputState ? i18n.EditorUi.ResetToSavedState() : i18n.EditorUi.ResetField(),
             height: cellHeight,
             onpress: () => actions.resetFieldAndPiece(),
-            children: [icon('refresh', iconSize), span({
-                key: 'reset-field-label',
-                style: style({ marginLeft: '3px' }),
-            }, i18n.EditorUi.ResetField())],
+            children: resetStacked
+                ? [div({
+                    key: 'reset-field-stack-wrap',
+                    style: style({ ...resetColorStyle, display: 'inline-flex' }),
+                }, [stackedCellContent('reset-field', 'refresh', i18n.EditorUi.ResetField(), cellHeight)])]
+                : [span({
+                    key: 'reset-field-inline-wrap',
+                    style: style({
+                        ...resetColorStyle,
+                        alignItems: 'center',
+                        display: 'inline-flex',
+                        justifyContent: 'center',
+                    }),
+                }, [icon('refresh', resetIconSize), span({
+                    key: 'reset-field-label',
+                    style: style({ marginLeft: '2px' }),
+                }, i18n.EditorUi.ResetField())])],
         }));
     } else if (pieceModeVisible) {
         paletteCells.push(paletteSpacer(cellHeight));
     }
     const paletteRowCount = Math.ceil(paletteCells.length / 2);
+    const playResetRow = div({
+        key: 'rail-palette-row-play',
+        style: style({
+            display: 'grid',
+            gap: '1px',
+            gridTemplateColumns: `${px(savePinWidth)} minmax(0, 1fr)`,
+        }),
+    }, paletteCells);
     const paletteGroup = toolGroup('rail-palette', playLayout
-        ? [row('rail-palette-row-play', paletteCells)]
+        ? [playResetRow]
         : twoColumns
             ? Array.from({ length: paletteRowCount }).map((_, index) => row(`rail-palette-row-${index + 1}`,
                 paletteCells.slice(index * 2, index * 2 + 2)))

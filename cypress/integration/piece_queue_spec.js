@@ -884,4 +884,179 @@ describe('PIECE queues', () => {
             cy.get(selector).should('have.attr', 'color', Color.T.Highlight2);
         });
     });
+
+    it('toggles exclusively between slot and #Q= quiz inputs and persists the mode', () => {
+        visit({ mode: 'edit' });
+        operations.mode.piece.openWithQueues();
+
+        // Default is the 3-slot input mode.
+        cy.get(datatest('piece-queue-next')).click();
+        cy.get(datatest('mdl-input-window')).should('be.visible').and('have.attr', 'data-tab', 'queue');
+        cy.get(datatest('btn-piece-queue-mode-toggle'))
+            .should('have.attr', 'data-mode', 'slots')
+            .and('have.attr', 'aria-pressed', 'false');
+        cy.get(datatest('pane-piece-queue-hold')).should('be.visible');
+        cy.get(datatest('pane-piece-queue-current')).should('be.visible');
+        cy.get(datatest('pane-piece-queue-next')).should('be.visible');
+        cy.get(datatest('pane-piece-queue-quiz')).should('not.exist');
+
+        // Toggle to #Q= mode: hides the 3 slots and shows only the single #Q= input.
+        cy.get(datatest('btn-piece-queue-mode-toggle')).click();
+        cy.get(datatest('btn-piece-queue-mode-toggle'))
+            .should('have.attr', 'data-mode', 'quiz')
+            .and('have.attr', 'aria-pressed', 'true');
+        cy.get(datatest('pane-piece-queue-quiz')).should('be.visible');
+        cy.get(datatest('pane-piece-queue-hold')).should('not.exist');
+        cy.get(datatest('pane-piece-queue-current')).should('not.exist');
+        cy.get(datatest('pane-piece-queue-next')).should('not.exist');
+
+        cy.get(datatest('input-piece-queue-quiz')).clear().type('#Q=[T](J)IOLSTZ{enter}');
+        operations.inputWindow.close();
+
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'T');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'I');
+        cy.get(datatest('piece-queue-next-4')).should('have.attr', 'data-piece', 'T');
+        mino(Piece.J, Rotation.Spawn)(4, 20).forEach(selector => {
+            cy.get(selector).should('have.attr', 'color', Color.J.Highlight2);
+        });
+
+        // Reloading preserves the #Q= input mode.
+        visit({ mode: 'edit', reload: true });
+        operations.mode.piece.openWithQueues();
+        cy.get(datatest('piece-queue-next')).click();
+        cy.get(datatest('btn-piece-queue-mode-toggle'))
+            .should('have.attr', 'data-mode', 'quiz')
+            .and('have.attr', 'aria-pressed', 'true');
+        cy.get(datatest('input-piece-queue-quiz')).should('have.value', '#Q=[T](J)IOLSTZ');
+
+        // Toggle back to slots mode and verify smart paste into HOLD unpacks all 3 slots.
+        cy.get(datatest('btn-piece-queue-mode-toggle')).click();
+        cy.get(datatest('pane-piece-queue-hold')).should('be.visible');
+        cy.get(datatest('pane-piece-queue-quiz')).should('not.exist');
+        cy.get(datatest('input-piece-queue-hold')).then(($input) => {
+            const event = new Event('paste', { bubbles: true, cancelable: true });
+            event.clipboardData = { getData: () => '#Q=[S](O)LJIT' };
+            $input[0].dispatchEvent(event);
+        });
+        cy.get(datatest('input-piece-queue-hold')).should('have.value', 'S');
+        cy.get(datatest('input-piece-queue-current')).should('have.value', 'O');
+        cy.get(datatest('input-piece-queue-next')).should('have.value', 'LJIT');
+        operations.inputWindow.close();
+
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'S');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'L');
+    });
+
+    it('applies pasted #Q= directly on the editor screen without opening the modal', () => {
+        visit({ mode: 'edit' });
+        operations.mode.piece.openWithQueues();
+
+        cy.document().then((doc) => {
+            const event = new Event('paste', { bubbles: true, cancelable: true });
+            event.clipboardData = { getData: () => '#Q=[](J)IOLSTZ' };
+            doc.dispatchEvent(event);
+        });
+
+        cy.get(datatest('mdl-input-window')).should('not.exist');
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', '');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'I');
+        cy.get(datatest('piece-queue-next-1')).should('have.attr', 'data-piece', 'O');
+        mino(Piece.J, Rotation.Spawn)(4, 20).forEach(selector => {
+            cy.get(selector).should('have.attr', 'color', Color.J.Highlight2);
+        });
+    });
+
+    it('clears the piece queue on RESET in INPUT mode when infinite 7bag is off', () => {
+        visit({ mode: 'edit' });
+        cy.get(datatest('btn-paint-mode')).click();
+        cy.get(datatest('text-comment')).clear().type('#Q=[T](J)IOLSTZ').blur();
+        operations.mode.piece.openWithQueues();
+
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'T');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'I');
+
+        operations.mode.piece.resetBoard();
+
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', '');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', '');
+        operations.mode.comment.open();
+        cy.get(datatest('text-comment')).should('have.value', '');
+    });
+
+    it('saves state with the pin button, restores it on RESET, and clears it on long-press', () => {
+        visit({ mode: 'edit' });
+        cy.get(datatest('btn-paint-mode')).click();
+        operations.mode.block.T();
+        operations.mode.block.click(0, 0);
+        cy.get(datatest('text-comment')).clear().type('#Q=[S](J)IOLTZ').blur();
+        operations.mode.piece.open();
+        operations.mode.piece.spawn.J();
+        operations.mode.piece.layout('play');
+
+        cy.get(datatest('btn-piece-save-state'))
+            .should('be.visible')
+            .and('have.attr', 'aria-pressed', 'false')
+            .click();
+        cy.get(datatest('btn-piece-save-state')).should('have.attr', 'aria-pressed', 'true');
+
+        // Hard drop advances to page 2 and modifies board & queue.
+        operations.mode.piece.harddrop();
+        cy.get(datatest('text-pages')).should('contain', '2 / 2');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'O');
+
+        // Plan B: RESET overwrites the current page with the saved state without deleting pages.
+        operations.mode.piece.resetBoard();
+        cy.get(datatest('text-pages')).should('contain', '2 / 2');
+        cy.get(block(0, 0)).should('have.attr', 'color', Color.T.Normal);
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'S');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'I');
+        mino(Piece.J, Rotation.Spawn)(4, 20).forEach(selector => {
+            cy.get(selector).should('have.attr', 'color', Color.J.Highlight2);
+        });
+
+        // Plan X: with infinite 7bag ON, RESET keeps the saved board and deals a fresh 7bag.
+        operations.mode.piece.toggleInfiniteQueue();
+        operations.mode.piece.resetBoard();
+        cy.get(block(0, 0)).should('have.attr', 'color', Color.T.Normal);
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', '');
+        cy.get(datatest('piece-queue-next-0')).invoke('attr', 'data-piece').should('match', /^[IOTLJSZ]$/);
+
+        // Long-press on the pin button clears the saved state so RESET clears to blank again.
+        operations.mode.piece.toggleInfiniteQueue();
+        cy.get(datatest('btn-piece-save-state')).trigger('pointerdown', { button: 0 });
+        cy.wait(550);
+        cy.get(datatest('btn-piece-save-state')).trigger('pointerup', { button: 0 });
+        cy.get(datatest('btn-piece-save-state')).should('have.attr', 'aria-pressed', 'false');
+
+        operations.mode.piece.resetBoard();
+        cy.get(block(0, 0)).should('not.have.attr', 'color', Color.T.Normal);
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', '');
+    });
+
+    it('spawns the current mino when entering INPUT with a quiz queue or pasting a hold-only-header queue', () => {
+        visit({ mode: 'edit' });
+        cy.get(datatest('btn-paint-mode')).click();
+        cy.get(datatest('text-comment')).clear().type('#Q=[T](J)IOLSTZ').blur();
+
+        // Entering INPUT spawns J from #Q=[T](J)IOLSTZ immediately so Hard Drop works right away.
+        cy.get(datatest('btn-piece-layout')).click();
+        cy.get(datatest('tray-piece-harddrop')).should('not.be.disabled');
+        mino(Piece.J, Rotation.Spawn)(4, 20).forEach(selector => {
+            cy.get(selector).should('have.attr', 'color', Color.J.Highlight2);
+        });
+
+        // Pasting T:OSZ into the queue modal promotes O to current and spawns it immediately.
+        cy.get(datatest('piece-queue-next')).click();
+        cy.get(datatest('input-piece-queue-next')).then(($input) => {
+            const event = new Event('paste', { bubbles: true, cancelable: true });
+            event.clipboardData = { getData: () => 'T:OSZ' };
+            $input[0].dispatchEvent(event);
+        });
+        operations.inputWindow.close();
+        mino(Piece.O, Rotation.Spawn)(4, 20).forEach(selector => {
+            cy.get(selector).should('have.attr', 'color', Color.O.Highlight2);
+        });
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'T');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'S');
+    });
 });

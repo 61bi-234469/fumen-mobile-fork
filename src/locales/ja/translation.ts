@@ -187,6 +187,11 @@ export const resources = {
         // 例外は、トースト文、アイコンだけのボタンの読み上げ名、UTILS メニューの説明的な操作名と見出し
         Rotate180: 'Rotate 180°', Hold: 'Hold', SoftDrop: 'Soft drop', HardDrop: 'Hard drop',
         ResetPiece: 'RESPAWN', ResetField: 'RESET', InfiniteBag: '∞ 7bag', SevenBagGray: '7bag gray',
+        ResetToSavedState: '保存したステートへリセット',
+        SaveInputStateAria: '現在のステートを保存（RESETで復元）',
+        SavedInputStateAria: 'ステート保存中（タップで上書き／長押しで解除）',
+        InputStateSavedToast: 'ステートを保存しました（RESETで復元／ピン長押しで解除）',
+        InputStateClearedToast: '保存ステートを解除しました',
         PieceLayoutPlay: 'INPUT',
         // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
         RailLabel: {
@@ -464,6 +469,20 @@ export const resources = {
         NextLabel: 'NEXT',
         CurrentEmpty: 'なし',
         OpenSettings: 'ピースキュー設定を開く',
+        QuizModeLabel: '#Q=',
+        SwitchToQuizModeAria: '#Q=形式の入力に切り替え',
+        SwitchToSlotsModeAria: 'HOLD/CURRENT/NEXT形式の入力に切り替え',
+        QuizPlaceholder: '#Q=[](J)IOLSTZ',
+        PasteLabel: 'Paste',
+        CopyLabel: 'Copy',
+        PasteOverwriteLabel: 'クリップボードの #Q= でコメントを置き換える',
+        AppliedToast: 'キューを反映しました: {{queue}}',
+        ClearedToast: 'キューをクリアしました',
+        CopiedToast: '#Q=キューをコピーしました',
+        CopyFailedToast: '#Q=キューをコピーできませんでした',
+        InvalidQueueInput: 'キュー形式として読み取れませんでした（例: #Q=[](J)IOLSTZ）',
+        ClipboardReadFailed: 'クリップボードを読み取れませんでした。入力欄へ直接貼り付けてください',
+        NonQueueCommentProtected: '既存のコメントを保護しました。置き換える場合はQueueタブから貼り付けてください',
     },
     InputStats: {
         Attack: 'ATTACK', Cancelled: 'CANCEL', Sent: 'SENT',

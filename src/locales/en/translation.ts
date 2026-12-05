@@ -185,6 +185,11 @@
     EditorUi: {
         Rotate180: 'Rotate 180°', Hold: 'Hold', SoftDrop: 'Soft drop', HardDrop: 'Hard drop',
         ResetPiece: 'RESPAWN', ResetField: 'RESET', InfiniteBag: '∞ 7bag', SevenBagGray: '7bag gray',
+        ResetToSavedState: 'Reset to saved state',
+        SaveInputStateAria: 'Save current state for RESET',
+        SavedInputStateAria: 'State saved (tap to overwrite, long-press to clear)',
+        InputStateSavedToast: 'Saved state (RESET to restore, long-press pin to clear)',
+        InputStateClearedToast: 'Cleared saved state',
         PieceLayoutPlay: 'INPUT',
         // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
         RailLabel: {
@@ -481,6 +486,20 @@
         NextLabel: 'NEXT',
         CurrentEmpty: 'None',
         OpenSettings: 'Open piece queue settings',
+        QuizModeLabel: '#Q=',
+        SwitchToQuizModeAria: 'Switch to #Q= quiz queue input',
+        SwitchToSlotsModeAria: 'Switch to HOLD/CURRENT/NEXT input',
+        QuizPlaceholder: '#Q=[](J)IOLSTZ',
+        PasteLabel: 'Paste',
+        CopyLabel: 'Copy',
+        PasteOverwriteLabel: 'Paste #Q= to replace comment',
+        AppliedToast: 'Applied queue: {{queue}}',
+        ClearedToast: 'Cleared queue',
+        CopiedToast: 'Copied #Q= queue',
+        CopyFailedToast: 'Failed to copy #Q= queue',
+        InvalidQueueInput: 'Could not read as a queue (e.g. #Q=[](J)IOLSTZ)',
+        ClipboardReadFailed: 'Could not read clipboard. Paste into the input field.',
+        NonQueueCommentProtected: 'Existing comment was kept. Replace it from the Queue tab.',
     },
     InputStats: {
         Attack: 'ATTACK', Cancelled: 'CANCEL', Sent: 'SENT',

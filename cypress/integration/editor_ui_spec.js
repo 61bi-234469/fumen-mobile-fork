@@ -217,7 +217,7 @@ const assertPieceNormalModeRows = () => {
 
 const assertPlayRailArrangement = () => {
     const selectors = ['editor-rail', 'btn-cold-clear', 'btn-piece-mode', 'btn-piece-layout',
-        'btn-paint-mode', 'btn-select-mode', 'btn-piece-reset'];
+        'btn-paint-mode', 'btn-select-mode', 'btn-piece-save-state', 'btn-piece-reset'];
     cy.get(selectors.map(datatest).join(',')).then(elements => {
         const rect = selector => elements.filter(datatest(selector))[0].getBoundingClientRect();
         const rail = rect('editor-rail');
@@ -226,6 +226,7 @@ const assertPlayRailArrangement = () => {
         const play = rect('btn-piece-layout');
         const paint = rect('btn-paint-mode');
         const select = rect('btn-select-mode');
+        const save = rect('btn-piece-save-state');
         const reset = rect('btn-piece-reset');
         // [PLAY|AI] が最上段、その下にPIECEの全幅行が続く
         expect(play.top).to.be.closeTo(ai.top, 1);
@@ -238,9 +239,12 @@ const assertPlayRailArrangement = () => {
         expect(paint.top).to.be.greaterThan(piece.top);
         expect(paint.top).to.be.closeTo(select.top, 1);
         expect(paint.left).to.be.lessThan(select.left);
-        // スポーンミノ削除・リスポーンを畳んだ結果、最下段はRESETの全幅セルだけになる
-        expect(reset.top).to.be.greaterThan(paint.top);
-        expect(reset.left).to.be.closeTo(rail.left, 1);
+        // 最下段は控えめなピン保存ボタンとRESETを横並びにする
+        expect(save.top).to.be.greaterThan(paint.top);
+        expect(save.top).to.be.closeTo(reset.top, 1);
+        expect(save.left).to.be.closeTo(rail.left, 1);
+        expect(save.left).to.be.lessThan(reset.left);
+        expect(save.width).to.be.lessThan(reset.width);
         expect(reset.right).to.be.closeTo(rail.right, 1);
     });
     cy.get(datatest('btn-piece-reset')).should('contain.text', 'RESET');

@@ -42,6 +42,7 @@ describe('view settings tree operation scope migration', () => {
             editorSidePanelTab: 'list',
             editorSidePanelWidth: null,
             pieceLayout: 'play',
+            queueInputMode: 'quiz',
             coldClearTopBranchCount: 3,
             coldClearHoldAllowed: true,
             coldClearSpeculate: true,
@@ -66,12 +67,14 @@ describe('view settings tree operation scope migration', () => {
         expect(saved.exportShowPageNumbers).toBe(true);
         expect(saved.exportShowComments).toBe(false);
         expect(saved.pieceLayout).toBe('play');
+        expect(saved.queueInputMode).toBe('quiz');
         expect(saved.coldClearInputGuideEnabled).toBe(true);
         expect(saved.aiEngine).toBe('soldSlear');
         expect(saved.soldSlearBudget).toBe('t500');
         expect(saved.replaySoldSlearBudget).toBe('standard');
         expect(saved.buttonDropMovesSubtree).toBeUndefined();
         expect(localStorageWrapper.loadViewSettings().pieceLayout).toBe('play');
+        expect(localStorageWrapper.loadViewSettings().queueInputMode).toBe('quiz');
     });
 
     test('loads engine and budget settings as strings and drops non-string values', () => {
@@ -162,5 +165,16 @@ describe('view settings tree operation scope migration', () => {
         }));
         expect(localStorageWrapper.loadViewSettings().exportShowPageNumbers).toBeUndefined();
         expect(localStorageWrapper.loadViewSettings().exportShowComments).toBeUndefined();
+    });
+
+    test('loads a valid queue input mode and rejects anything else', () => {
+        localStorage.setItem('view-settings@1', JSON.stringify({ queueInputMode: 'quiz' }));
+        expect(localStorageWrapper.loadViewSettings().queueInputMode).toBe('quiz');
+
+        localStorage.setItem('view-settings@1', JSON.stringify({ queueInputMode: 'slots' }));
+        expect(localStorageWrapper.loadViewSettings().queueInputMode).toBe('slots');
+
+        localStorage.setItem('view-settings@1', JSON.stringify({ queueInputMode: 'invalid' }));
+        expect(localStorageWrapper.loadViewSettings().queueInputMode).toBeUndefined();
     });
 });

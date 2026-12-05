@@ -20,6 +20,42 @@ import { AiEngineId } from '../../lib/ai_engine';
 import { aiEngineDisplayName, aiEngineShortName } from '../../lib/ai_engine_label';
 
 const NEXT_COUNT = 5;
+const QUEUE_LONG_PRESS_MS = 500;
+const QUEUE_LONG_PRESS_MOVE_TOLERANCE = 10;
+
+interface QueueButtonPressState {
+    pointerStarted: boolean;
+    longPressReady: boolean;
+    longPressFired: boolean;
+    startX: number;
+    startY: number;
+    timer: ReturnType<typeof setTimeout> | null;
+}
+
+const queueButtonPressStates = new Map<string, QueueButtonPressState>();
+
+const getQueueButtonPressState = (key: string): QueueButtonPressState => {
+    let state = queueButtonPressStates.get(key);
+    if (!state) {
+        state = {
+            pointerStarted: false,
+            longPressReady: false,
+            longPressFired: false,
+            startX: 0,
+            startY: 0,
+            timer: null,
+        };
+        queueButtonPressStates.set(key, state);
+    }
+    return state;
+};
+
+const clearQueueButtonTimer = (state: QueueButtonPressState) => {
+    if (state.timer !== null) {
+        clearTimeout(state.timer);
+        state.timer = null;
+    }
+};
 
 interface InputAiGuideView {
     enabled: boolean;
@@ -140,6 +176,7 @@ const queueButton = ({
     width,
     children,
     onclick,
+    onLongPress,
     piece,
 }: {
     key: string;
@@ -148,9 +185,10 @@ const queueButton = ({
     width: number;
     children: VNode<{}>[];
     onclick: () => void;
+    onLongPress?: () => void;
     piece?: Piece;
 }) => {
-    let pointerStartedHere = false;
+    const press = getQueueButtonPressState(key);
     return button({
         key,
         datatest,
@@ -159,22 +197,93 @@ const queueButton = ({
         'aria-label': label,
         'data-piece': piece === undefined ? '' : pieceQueuePieceToChar(piece),
         onclick: (event: MouseEvent) => {
+            clearQueueButtonTimer(press);
+            if (press.longPressFired) {
+                press.longPressFired = false;
+                press.pointerStarted = false;
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+            }
             // PIECE操作はpointerdownで即時実行されるため、ページ遷移後の同じ指から
             // 合成clickだけが再配置後のキュー枠へ届くことがある。枠内で始まった
             // ポインター操作、またはキーボードによるclickだけを受け付ける。
-            if (event.detail === 0 || pointerStartedHere) {
+            if (event.detail === 0 || press.pointerStarted) {
                 onclick();
             }
-            pointerStartedHere = false;
+            press.pointerStarted = false;
             event.preventDefault();
             event.stopPropagation();
         },
         onpointerdown: (event: PointerEvent) => {
-            pointerStartedHere = true;
+            press.pointerStarted = true;
+            press.longPressReady = false;
+            press.longPressFired = false;
+            press.startX = event.clientX;
+            press.startY = event.clientY;
+            clearQueueButtonTimer(press);
+            if (onLongPress && event.button === 0) {
+                const target = event.currentTarget as HTMLElement | null;
+                press.timer = setTimeout(() => {
+                    press.timer = null;
+                    press.longPressReady = true;
+                    if (target) {
+                        target.style.outline = '2px solid #1976d2';
+                    }
+                }, QUEUE_LONG_PRESS_MS);
+            }
             event.stopPropagation();
         },
-        onpointercancel: () => {
-            pointerStartedHere = false;
+        onpointermove: (event: PointerEvent) => {
+            if (press.timer === null && !press.longPressReady) return;
+            const dx = event.clientX - press.startX;
+            const dy = event.clientY - press.startY;
+            if (dx * dx + dy * dy > QUEUE_LONG_PRESS_MOVE_TOLERANCE * QUEUE_LONG_PRESS_MOVE_TOLERANCE) {
+                clearQueueButtonTimer(press);
+                press.longPressReady = false;
+                const target = event.currentTarget as HTMLElement | null;
+                if (target) {
+                    target.style.outline = '';
+                }
+            }
+        },
+        onpointerup: (event: PointerEvent) => {
+            clearQueueButtonTimer(press);
+            const target = event.currentTarget as HTMLElement | null;
+            if (target) {
+                target.style.outline = '';
+            }
+            // Run clipboard read inside pointerup so iOS Safari / Firefox treat it as a user gesture.
+            if (press.longPressReady && onLongPress) {
+                press.longPressReady = false;
+                press.longPressFired = true;
+                onLongPress();
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        },
+        onpointerleave: (event: PointerEvent) => {
+            clearQueueButtonTimer(press);
+            press.longPressReady = false;
+            const target = event.currentTarget as HTMLElement | null;
+            if (target) {
+                target.style.outline = '';
+            }
+        },
+        onpointercancel: (event: PointerEvent) => {
+            clearQueueButtonTimer(press);
+            press.pointerStarted = false;
+            press.longPressReady = false;
+            press.longPressFired = false;
+            const target = event.currentTarget as HTMLElement | null;
+            if (target) {
+                target.style.outline = '';
+            }
+        },
+        oncontextmenu: (event: Event) => {
+            if (onLongPress) {
+                event.preventDefault();
+            }
         },
         style: style({
             background: '#fafafa',
@@ -222,6 +331,7 @@ export const pieceQueueOverlays = ({
     infinitePieceQueue,
     sevenBagGrayEnabled,
     openSettings,
+    pasteQueueFromClipboard,
     toggleInfinitePieceQueue,
     toggleSevenBagGray,
     openReplay,
@@ -241,6 +351,7 @@ export const pieceQueueOverlays = ({
     infinitePieceQueue: boolean;
     sevenBagGrayEnabled: boolean;
     openSettings: (data: { focus: PieceQueueFocus }) => void;
+    pasteQueueFromClipboard?: () => void;
     toggleInfinitePieceQueue: () => void;
     toggleSevenBagGray: () => void;
     openReplay: () => void;
@@ -463,6 +574,7 @@ export const pieceQueueOverlays = ({
         datatest: 'piece-queue-hold',
         label: openLabel,
         onclick: () => openSettings({ focus: 'hold' }),
+        onLongPress: pasteQueueFromClipboard,
         piece: hold,
         children: [
             heading('piece-queue-hold-heading', i18n.PieceQueue.HoldLabel()),
@@ -608,6 +720,7 @@ export const pieceQueueOverlays = ({
         datatest: 'piece-queue-next',
         label: openLabel,
         onclick: () => openSettings({ focus: 'next' }),
+        onLongPress: pasteQueueFromClipboard,
         children: [
             heading('piece-queue-next-heading', i18n.PieceQueue.NextLabel()),
             ...nextRows,

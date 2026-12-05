@@ -4,9 +4,15 @@ import { NextState, sequence } from './commons';
 import { putPieceActions } from './put_piece';
 import { drawBlockActions } from './draw_block';
 import { fillActions } from './fill';
-import { toPrimitivePage, toSinglePageTask } from '../history_task';
+import {
+    OperationTask,
+    toKeyPageTask,
+    toPageTaskStack,
+    toPrimitivePage,
+    toSinglePageTask,
+} from '../history_task';
 import { movePieceActions } from './move_piece';
-import { PageFieldOperation, Pages, resolvePageCommentText } from '../lib/pages';
+import { PageFieldOperation, Pages, parseToCommands, resolvePageCommentText } from '../lib/pages';
 import { testLeftRotation, testRightRotation } from '../lib/srs';
 import { classicTestLeftRotation, classicTestRightRotation } from '../lib/classic_rotation';
 import { test180Rotation, testLeftRotationSrsPlus, testRightRotationSrsPlus } from '../lib/srs_plus';
@@ -21,7 +27,7 @@ import { ViewError } from '../lib/errors';
 import { Field } from '../lib/fumen/field';
 import { Move, Page } from '../lib/fumen/types';
 import { inferGuideRotationEvidence } from '../lib/input_guide_placement';
-import { State } from '../states';
+import { InputSavedState, State } from '../states';
 import { createSpawnMove, getBlockPositions } from '../lib/piece';
 import { shouldReturnCurrentPieceOnRightClick } from './field_editor_right_click';
 import { intermediateCellIndices } from '../lib/grid_line';
@@ -42,8 +48,12 @@ import {
     InputReplayTransition,
     advanceInputReplayContext,
     applyInputGarbageRows,
+    createDefaultInputReplayContext,
     inputGarbageView,
 } from '../lib/input_replay';
+import { clonePageInternal } from '../lib/page_internal';
+import { showToast } from '../lib/toast';
+import { i18n } from '../locales/keys';
 
 export interface FieldEditorActions {
     fixInferencePiece(): action;
@@ -97,6 +107,10 @@ export interface FieldEditorActions {
     clearFieldAndPiece(): action;
 
     resetFieldAndPiece(): action;
+
+    saveInputState(): action;
+
+    clearInputSavedState(): action;
 
     resetPieceOrField(): action;
 
@@ -244,6 +258,138 @@ export const isInputAiGuideCell = (state: State, index: number): boolean => {
 const clearLastPieceManipulation = (state: State) => ({
     events: { ...state.events, lastPieceManipulation: undefined },
 });
+
+const resolveSafePageCommentText = (pages: Page[], pageIndex: number): string => {
+    try {
+        return resolvePageCommentText(pages, pageIndex);
+    } catch {
+        const raw = pages[pageIndex]?.comment.text;
+        return raw !== undefined ? raw : '';
+    }
+};
+
+const clearQueueCommentIfPresent = (pageIndex: number) => (state: State): NextState => {
+    const commentText = resolveSafePageCommentText(state.fumen.pages, pageIndex);
+    if (commentText === '' || parseQueueStateComment(commentText) === null) {
+        return undefined;
+    }
+    return actions.setCommentText({ pageIndex, text: '' })(state);
+};
+
+const statsTreeOption = (state: Readonly<State>) => (
+    state.tree && state.tree.enabled
+        ? { nodes: state.tree.nodes, rootId: state.tree.rootId, version: 2 as const }
+        : undefined
+);
+
+const restoreSavedInputState = (saved: InputSavedState) => (state: State): NextState => {
+    const pageIndex = state.fumen.currentIndex;
+    const pages = state.fumen.pages;
+    const page = pages[pageIndex];
+    if (page === undefined) {
+        return undefined;
+    }
+
+    const pagesObj = new Pages(pages);
+    const tasks: OperationTask[] = [];
+    if (page.field.obj === undefined) {
+        pagesObj.toKeyPage(pageIndex);
+        tasks.push(toKeyPageTask(pageIndex));
+    }
+
+    const primitivePage = toPrimitivePage(page);
+    const prevField = pagesObj.getField(pageIndex, PageFieldOperation.None);
+    page.commands = parseToCommands(prevField, saved.field);
+    page.flags = {
+        ...page.flags,
+        lock: saved.flags.lock,
+        mirror: saved.flags.mirror,
+        rise: saved.flags.rise,
+    };
+
+    const infinite = state.editorUi.infinitePieceQueue;
+    let targetComment: string;
+    let nextLastMino = state.editorUi.lastMino;
+
+    if (infinite) {
+        const randomQueue = createRandomSevenBagQueue();
+        const current = randomQueue.current as State['editorUi']['lastMino'];
+        const parsedSavedComment = parseQueueStateComment(saved.commentText);
+        const b2bLevel = parsedSavedComment !== null ? parsedSavedComment.b2bLevel : saved.stats.b2bChain;
+        const combo = parsedSavedComment !== null ? parsedSavedComment.combo : toCommentCombo(saved.stats.renChain);
+        targetComment = buildQueueStateComment(null, current, randomQueue.queue, b2bLevel, combo);
+        page.piece = createSpawnMove(current, state.mode.rotationSystem !== 'classic');
+        nextLastMino = current;
+
+        const cloned = clonePageInternal(saved.internal);
+        if (cloned !== undefined) {
+            const {
+                sevenBagGrayProgress: _p,
+                sevenBagGrayDisplay: _d,
+                sevenBagGrayWorkspace: _w,
+                ...rest
+            } = cloned;
+            page.internal = Object.values(rest).some(v => v !== undefined) ? rest : undefined;
+        } else {
+            page.internal = undefined;
+        }
+    } else {
+        targetComment = saved.commentText;
+        page.piece = saved.piece
+            ? { ...saved.piece, coordinate: { ...saved.piece.coordinate } }
+            : undefined;
+        if (page.piece !== undefined && isMinoPiece(page.piece.type)) {
+            nextLastMino = page.piece.type as State['editorUi']['lastMino'];
+        }
+        page.internal = clonePageInternal(saved.internal);
+    }
+
+    if (saved.internal?.inputReplayContext === undefined) {
+        const computed = computeInputStats(pages, pageIndex, {
+            rotationSystem: state.mode.rotationSystem,
+            tree: statsTreeOption(state),
+        });
+        if (computed.b2bChain !== saved.stats.b2bChain || computed.renChain !== saved.stats.renChain) {
+            page.internal = {
+                ...(page.internal ?? {}),
+                inputReplayContext: createDefaultInputReplayContext(
+                    saved.stats,
+                    Math.floor(Math.random() * 0x7fffffff),
+                ),
+            };
+        }
+    }
+
+    tasks.push(toSinglePageTask(pageIndex, primitivePage, page));
+    const task = toPageTaskStack(tasks, pageIndex);
+
+    return sequence(state, [
+        () => ({
+            fumen: {
+                ...state.fumen,
+                pages: [...pages],
+            },
+            editorUi: {
+                ...state.editorUi,
+                lastMino: nextLastMino,
+                ...(page.piece !== undefined ? { pieceAction: 'drag' as const } : {}),
+            },
+            events: {
+                ...state.events,
+                lastInputPlacement: undefined,
+                lastPieceManipulation: undefined,
+            },
+        }),
+        actions.registerHistoryTask({ task, pieceSpawn: true }),
+        actions.setCommentText({
+            pageIndex,
+            text: targetComment,
+            mergeKey: task.key,
+            pieceSpawn: true,
+        }),
+        actions.reopenCurrentPage(),
+    ]);
+};
 
 const clearSevenBagGrayState = (state: State): NextState => {
     const pageIndex = state.fumen.currentIndex;
@@ -833,10 +979,21 @@ export const fieldEditorActions: Readonly<FieldEditorActions> = {
             return undefined;
         }
 
+        const saved = state.editorUi.inputSavedState;
+        if (saved !== null && saved !== undefined) {
+            return sequence(state, [
+                actions.commitCommentText(),
+                fieldEditorActions.resetInferencePiece(),
+                restoreSavedInputState(saved),
+            ]);
+        }
+
         if (!state.editorUi.infinitePieceQueue) {
             return sequence(state, [
                 actions.commitCommentText(),
                 actions.clearFieldAndPiece(),
+                clearQueueCommentIfPresent(pageIndex),
+                clearSevenBagGrayState,
             ]);
         }
 
@@ -861,6 +1018,60 @@ export const fieldEditorActions: Readonly<FieldEditorActions> = {
                 },
             }),
         ]);
+    },
+    saveInputState: () => (state): NextState => {
+        return sequence(state, [
+            actions.commitCommentText(),
+            (nextState): NextState => {
+                const pageIndex = nextState.fumen.currentIndex;
+                const pages = nextState.fumen.pages;
+                const page = pages[pageIndex];
+                if (page === undefined) {
+                    return undefined;
+                }
+
+                const field = new Pages(pages).getField(pageIndex, PageFieldOperation.Command).copy();
+                const commentText = resolveSafePageCommentText(pages, pageIndex);
+                const stats = computeInputStats(pages, pageIndex, {
+                    rotationSystem: nextState.mode.rotationSystem,
+                    tree: statsTreeOption(nextState),
+                });
+                const saved: InputSavedState = {
+                    field,
+                    commentText,
+                    stats: { ...stats },
+                    piece: page.piece
+                        ? { ...page.piece, coordinate: { ...page.piece.coordinate } }
+                        : undefined,
+                    flags: {
+                        lock: page.flags.lock,
+                        mirror: page.flags.mirror,
+                        rise: page.flags.rise,
+                    },
+                    ...(page.internal !== undefined ? { internal: clonePageInternal(page.internal) } : {}),
+                };
+
+                showToast(i18n.EditorUi.InputStateSavedToast(), 2000);
+                return {
+                    editorUi: {
+                        ...nextState.editorUi,
+                        inputSavedState: saved,
+                    },
+                };
+            },
+        ]);
+    },
+    clearInputSavedState: () => (state): NextState => {
+        if (!state.editorUi.inputSavedState) {
+            return undefined;
+        }
+        showToast(i18n.EditorUi.InputStateClearedToast(), 1500);
+        return {
+            editorUi: {
+                ...state.editorUi,
+                inputSavedState: null,
+            },
+        };
     },
     resetPieceOrField: () => (state): NextState => (
         state.editorUi.pieceLayout === 'play'

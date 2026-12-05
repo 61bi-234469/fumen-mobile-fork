@@ -364,6 +364,10 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
         infinitePieceQueue: state.editorUi.infinitePieceQueue,
         sevenBagGrayEnabled: state.mode.sevenBagGrayEnabled,
         openSettings: ({ focus }) => actions.openInputWindow({ focus, tab: 'queue' }),
+        pasteQueueFromClipboard: () => {
+            actions.commitCommentText();
+            actions.pasteQuizQueueFromClipboard();
+        },
         toggleInfinitePieceQueue: () => {
             actions.commitCommentText();
             actions.toggleInfinitePieceQueue();

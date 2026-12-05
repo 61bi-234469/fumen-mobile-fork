@@ -374,8 +374,9 @@ export const utilsActions: Readonly<UtilsActions> = {
                 ),
             })(newState),
             openInput ? newState => ({ mode: { ...newState.mode, screen: Screens.Editor } }) : screenUpdate,
-            // 前の作業の直前ラベルと回転の記録は、読み込んだページと関係がない（採点に使われてしまう）
+            // 前の作業の直前ラベルと回転の記録、保存ステートは読み込んだページと関係がない
             newState => ({
+                editorUi: { ...newState.editorUi, inputSavedState: null },
                 events: { ...newState.events, lastInputPlacement: undefined, lastPieceManipulation: undefined },
             }),
         ]);

@@ -13,6 +13,7 @@ interface ViewSettingsRestorationActions {
     setEditorSidePanelTab: (data: { tab: ViewSettings['editorSidePanelTab']; persist: false }) => void;
     setEditorSidePanelWidth: (data: { width: number | null; persist: false }) => void;
     changePieceLayout: (data: { layout: ViewSettings['pieceLayout']; persist: false }) => void;
+    setQueueInputMode: (data: { mode: ViewSettings['queueInputMode']; persist: false }) => void;
     setColdClearTopBranchCount: (data: { count: number; persist: false }) => void;
     setColdClearHoldAllowed: (data: { holdAllowed: boolean; persist: false }) => void;
     setColdClearSpeculate: (data: { speculate: boolean; persist: false }) => void;
@@ -64,6 +65,9 @@ export const restoreViewSettings = (
     }
     if (settings.pieceLayout !== undefined) {
         actions.changePieceLayout({ layout: settings.pieceLayout, persist: false });
+    }
+    if (settings.queueInputMode !== undefined) {
+        actions.setQueueInputMode({ mode: settings.queueInputMode, persist: false });
     }
     if (settings.coldClearTopBranchCount !== undefined) {
         actions.setColdClearTopBranchCount({ count: settings.coldClearTopBranchCount, persist: false });

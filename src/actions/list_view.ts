@@ -51,6 +51,7 @@ import {
 import { i18n } from '../locales/keys';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
 import { extractInputSnapshotsFromPages } from '../lib/input_snapshot';
+import { hasAnyQueuePiece, parseExplicitQuizQueueInput } from '../lib/piece_queue';
 
 type ClipboardImportMode = 'import' | 'add';
 
@@ -1147,6 +1148,14 @@ export const listViewActions: Readonly<ListViewActions> = {
                         // Decode (decode function supports v/d/D/V/m/M formats)
                         decodedPages = await decode(fumenData);
                     } else {
+                        const explicitQuiz = state.mode.screen === Screens.Editor
+                            ? parseExplicitQuizQueueInput(text)
+                            : null;
+                        if (explicitQuiz !== null && hasAnyQueuePiece(explicitQuiz)) {
+                            main.applyQuizQueueToCurrentPage(explicitQuiz);
+                            return;
+                        }
+
                         const textContent = resolveTextClipboardContent(text);
                         const content = textContent ?? await parseClipboard();
                         if ((content.type !== 'fieldText' && content.type !== 'fieldImage') || !content.field) {

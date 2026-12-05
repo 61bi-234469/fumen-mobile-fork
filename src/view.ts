@@ -186,6 +186,7 @@ export const view: View<State, Actions> = (state, actions) => {
                 rotationSystem: state.mode.rotationSystem,
                 garbageSegments: state.temporary.inputGarbageSegments,
                 pieceQueueFocus: state.temporary.pieceQueueFocus,
+                queueInputMode: state.editorUi.queueInputMode,
             });
         })() : undefined as any,
 
@@ -197,6 +198,7 @@ export const view: View<State, Actions> = (state, actions) => {
             canClearComment,
             actions,
             currentQueueState,
+            queueInputMode: state.editorUi.queueInputMode,
             engine: resolveAiEngine(state.coldClear.engine),
             engineSwitchable: availableAiEngines().length > 1,
             soldSlearBudget: state.coldClear.soldSlearBudget,

@@ -8,7 +8,9 @@ import {
     PrimaryTool,
     State,
 } from '../states';
-import { ModeTypes, Piece, TouchTypes } from '../lib/enums';
+import { isMinoPiece, ModeTypes, Piece, TouchTypes } from '../lib/enums';
+import { parseQueueStateComment } from '../lib/cold_clear/queueParser';
+import { resolvePageCommentText } from '../lib/pages';
 import { NextState, sequence } from './commons';
 import { inspectorAfterToolChange, isMinoPaletteSelection, legacyModeForPaintTool } from '../lib/editor_interaction';
 import { floatingPartSpawn, initialRectSelectState } from '../lib/rect_selection';
@@ -135,26 +137,47 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
         if (state.editorUi.pieceLayout !== layout) {
             persistViewSettings(state, { pieceLayout: layout });
         }
-        const page = state.fumen.pages[state.fumen.currentIndex];
-        const pieceAction: PieceAction = page?.piece !== undefined ? 'drag' : 'spawn';
-        return {
-            editorUi: {
-                ...state.editorUi,
-                pieceAction,
-                bottomSlot: 'tray',
-                previousPrimaryTool: previousPrimaryTool(state),
-                primaryTool: 'piece',
-                inspector: inspectorAfterToolChange(state),
-                pieceLayout: layout,
-            },
-            mode: {
-                ...state.mode,
-                type: ModeTypes.Piece,
-                touch: pieceAction === 'drag' ? TouchTypes.MovePiece : TouchTypes.Piece,
-            },
-            parts: { ...state.parts, selectedId: null },
-            rectSelect: initialRectSelectState,
-        };
+        const pageIndex = state.fumen.currentIndex;
+        const page = state.fumen.pages[pageIndex];
+        let queueCurrentToSpawn: State['editorUi']['lastMino'] | undefined;
+        if (layout === 'play' && page !== undefined && page.piece === undefined && page.comment !== undefined) {
+            try {
+                const commentText = resolvePageCommentText(state.fumen.pages, pageIndex);
+                const parsed = parseQueueStateComment(commentText);
+                if (parsed !== null && parsed.current !== null && isMinoPiece(parsed.current)) {
+                    queueCurrentToSpawn = parsed.current as State['editorUi']['lastMino'];
+                }
+            } catch {
+                // Invalid quiz ref chains should not block switching layouts.
+            }
+        }
+        const willHavePiece = page?.piece !== undefined || queueCurrentToSpawn !== undefined;
+        const pieceAction: PieceAction = willHavePiece ? 'drag' : 'spawn';
+        return sequence(state, [
+            ...(queueCurrentToSpawn !== undefined ? [actions.spawnPiece({
+                piece: queueCurrentToSpawn,
+                srs: state.mode.rotationSystem !== 'classic',
+            })] : []),
+            nextState => ({
+                editorUi: {
+                    ...nextState.editorUi,
+                    pieceAction,
+                    bottomSlot: 'tray',
+                    previousPrimaryTool: previousPrimaryTool(nextState),
+                    primaryTool: 'piece',
+                    inspector: inspectorAfterToolChange(nextState),
+                    pieceLayout: layout,
+                    ...(queueCurrentToSpawn !== undefined ? { lastMino: queueCurrentToSpawn } : {}),
+                },
+                mode: {
+                    ...nextState.mode,
+                    type: ModeTypes.Piece,
+                    touch: pieceAction === 'drag' ? TouchTypes.MovePiece : TouchTypes.Piece,
+                },
+                parts: { ...nextState.parts, selectedId: null },
+                rectSelect: initialRectSelectState,
+            }),
+        ]);
     }),
     // 既存のショートカット／呼び出し元との互換性を保つ。
     // 直接入口ではないため、復元済みのレイアウト設定をそのまま使う。

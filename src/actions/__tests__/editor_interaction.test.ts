@@ -12,7 +12,7 @@ jest.mock('../../actions', () => ({
         clearPiece: () => () => undefined,
         resetPiece: () => () => undefined,
         convertToGray: () => () => undefined,
-        spawnPiece: () => () => undefined,
+        spawnPiece: jest.fn(() => () => undefined),
         toggleInfinitePieceQueue: () => () => undefined,
         toggleBlackTransparentPaste: () => (state: State) => ({
             parts: { ...state.parts, blackTransparent: false },
@@ -427,5 +427,23 @@ describe('editorInteractionActions', () => {
 
         expect(next.rectSelect.status).toBe('none');
         expect(next.rectSelect.rect).toBeNull();
+    });
+
+    test('selectPieceLayout spawns queue current piece when entering play layout without a piece', () => {
+        const { actions } = require('../../actions');
+        (actions.spawnPiece as jest.Mock).mockClear();
+        const state = createState();
+        state.fumen.pages = [{
+            index: 0,
+            comment: { text: '#Q=[T](J)IOLSTZ' },
+            flags: { lock: true, mirror: false, colorize: true, rise: false, quiz: true },
+        } as any];
+
+        const next = apply(state, editorInteractionActions.selectPieceLayout({ layout: 'play' }));
+
+        expect(actions.spawnPiece).toHaveBeenCalledWith({ piece: Piece.J, srs: true });
+        expect(next.editorUi.pieceAction).toBe('drag');
+        expect(next.editorUi.lastMino).toBe(Piece.J);
+        expect(next.mode.touch).toBe(TouchTypes.MovePiece);
     });
 });

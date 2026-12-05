@@ -90,6 +90,20 @@ export interface ImagePreviewState {
 // PIECE状態の右列レイアウト。'select'＝カレントミノ選択重視（パレット表示）、
 // 'play'＝テトリス操作重視（HOLD/NEXTキュー表示）
 export type PieceLayoutMode = 'play' | 'select';
+export type QueueInputMode = 'slots' | 'quiz';
+
+export interface InputSavedState {
+    field: Field;
+    piece?: Move;
+    flags: {
+        lock: boolean;
+        mirror: boolean;
+        rise: boolean;
+    };
+    commentText: string;
+    internal?: Page['internal'];
+    stats: InputStats;
+}
 
 // SPAWNミノ⇄ペイントの相互変換トグルの一時状態。永続化しない。
 // pickArmed は「候補をハイライトして、次のフィールドタップで対象を決める」待機状態。
@@ -180,7 +194,7 @@ import { loadBlackTransparentPaste, loadParts } from './lib/parts';
 import { initialRectSelectState } from './lib/rect_selection';
 import { InitialScreenSetting, initialScreenSettingFrom } from './lib/initial_screen';
 import { InputRotationEvidence } from './lib/comment_metadata';
-import { PlacementResult } from './lib/input_stats';
+import { InputStats, PlacementResult } from './lib/input_stats';
 import { InputGarbageSegment } from './lib/input_replay';
 import { ReplayIR } from './lib/ttrm/types';
 
@@ -517,6 +531,8 @@ export interface State {
         lastMino: Piece.I | Piece.L | Piece.O | Piece.Z | Piece.T | Piece.J | Piece.S;
         infinitePieceQueue: boolean;
         pieceLayout: PieceLayoutMode;
+        queueInputMode: QueueInputMode;
+        inputSavedState: InputSavedState | null;
         bottomSlot: 'sentLine' | 'tray';
         spawnMinoToggle: SpawnMinoToggleState;
     };
@@ -738,6 +754,8 @@ export const initState: Readonly<State> = {
         lastMino: Piece.T,
         infinitePieceQueue: false,
         pieceLayout: 'select',
+        queueInputMode: 'slots',
+        inputSavedState: null,
         bottomSlot: 'tray',
         spawnMinoToggle: initialSpawnMinoToggleState,
     },

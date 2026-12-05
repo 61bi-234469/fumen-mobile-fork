@@ -9,6 +9,11 @@ import { Quiz } from '../lib/fumen/quiz';
 import { isQuizCommentResult, PageFieldOperation, Pages } from '../lib/pages';
 import { createSpawnMove } from '../lib/piece';
 import {
+    formatQuizQueueText,
+    hasAnyQueuePiece,
+    parseExplicitQuizQueueInput,
+} from '../lib/piece_queue';
+import {
     parseQueueStateComment,
     buildQueueComment,
     buildQueueStateComment,
@@ -58,6 +63,7 @@ import type { FieldEditorActions } from './field_editor';
 import type { EditorInteractionActions } from './editor_interaction';
 import type { MementoActions } from './memento';
 import type { PageActions } from './pages';
+import type { InputWindowActions } from './input_window';
 import { persistViewSettings } from './view_settings';
 import { toPrimitivePage, toSinglePageTask } from '../history_task';
 import { inputGarbageView } from '../lib/input_replay';
@@ -161,7 +167,8 @@ type ColdClearRuntimeActions = ColdClearActions
     & Pick<FieldEditorActions, 'spawnPiece' | 'clearPiece'>
     & Pick<EditorInteractionActions, 'changePieceAction'>
     & Pick<MementoActions, 'registerHistoryTask'>
-    & Pick<PageActions, 'reopenCurrentPage'>;
+    & Pick<PageActions, 'reopenCurrentPage'>
+    & Pick<InputWindowActions, 'openInputWindow'>;
 
 let currentSession: RunSession | null = null;
 let inputGuideSession: InputGuideSession | null = null;
@@ -215,8 +222,18 @@ export interface ColdClearActions {
         queue: Piece[];
         b2b: boolean | number;
         combo: number;
+        suffix?: string;
         syncCurrentPiece?: boolean;
     }) => action;
+    applyQuizQueueToCurrentPage: (data: {
+        hold: Piece | null;
+        current: Piece | null;
+        queue: Piece[];
+        b2bLevel?: number;
+        combo?: number;
+        suffix?: string;
+    }) => action;
+    pasteQuizQueueFromClipboard: () => action;
     seedQueuePreviewFromSpawnedPiece: () => action;
     promoteQueueNextToCurrent: () => action;
     commitColdClearQueueComment: () => action;
@@ -694,8 +711,12 @@ const syncSpawnedPieceFromQueueCurrent = (
 
     appActions.registerHistoryTask({
         task,
+        ...(current !== null ? { pieceSpawn: true } : {}),
         ...(mergeKey ? { mergeKey } : {}),
     });
+    if (current !== null && state.editorUi?.primaryTool === 'piece' && appActions.changePieceAction) {
+        appActions.changePieceAction({ pieceAction: 'drag' });
+    }
     appActions.reopenCurrentPage();
     return mergeKey ?? task.key;
 };
@@ -710,6 +731,7 @@ export interface ColdClearMenuQueueState {
     b2bLevel: number;
     combo: number;
     score: number | null;
+    suffix?: string;
 }
 
 export const canClearCommentForColdClearQueue = (
@@ -767,6 +789,7 @@ export const resolveCurrentColdClearMenuQueueState = (
         b2bLevel: parsed.b2bLevel,
         combo: parsed.combo,
         score: parseScoreFromComment(commentText),
+        ...(parsed.suffix !== undefined ? { suffix: parsed.suffix } : {}),
     };
 };
 
@@ -2845,7 +2868,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
     },
 
     previewColdClearQueueComment: (
-        { hold, current, queue, b2b, combo, syncCurrentPiece = false },
+        { hold, current, queue, b2b, combo, suffix, syncCurrentPiece = false },
     ) => (state): NextState => {
         if (state.coldClear.isRunning) {
             return undefined;
@@ -2863,6 +2886,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
 
         const score = parseScoreFromComment(currentComment);
         const parsedCurrentComment = parseQueueStateComment(currentComment);
+        const resolvedSuffix = suffix !== undefined ? suffix : parsedCurrentComment?.suffix;
         const nextText = buildScoredQueueComment(
             score === null ? undefined : score,
             hold,
@@ -2870,7 +2894,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             queue,
             b2b,
             combo,
-            parsedCurrentComment?.suffix,
+            resolvedSuffix,
         );
         const currentPreview = state.coldClear.queuePreview;
         const previewHistoryKey = currentPreview?.pageIndex === pageIndex
@@ -2904,6 +2928,84 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         };
     },
 
+    applyQuizQueueToCurrentPage: (
+        { hold, current, queue, b2bLevel, combo, suffix = '' },
+    ) => (state): NextState => {
+        if (state.coldClear.isRunning) {
+            return undefined;
+        }
+
+        const existing = resolveCurrentColdClearMenuQueueState(state);
+        if (existing === null) {
+            if (canClearCommentForColdClearQueue(state)) {
+                appActions?.openInputWindow?.({ tab: 'queue', focus: 'next' });
+                showToast(i18n.PieceQueue.NonQueueCommentProtected(), 2500);
+            }
+            return undefined;
+        }
+
+        const nextCurrent = current === null && queue.length > 0 ? queue[0] : current;
+        const nextQueue = current === null && queue.length > 0 ? queue.slice(1) : queue.slice();
+        const nextB2b = b2bLevel !== undefined ? b2bLevel : existing.b2bLevel;
+        const nextCombo = combo !== undefined ? combo : existing.combo;
+        const summary = formatQuizQueueText(hold, nextCurrent, nextQueue, suffix);
+
+        const nextState = sequence(state, [
+            coldClearActions.previewColdClearQueueComment({
+                hold,
+                suffix,
+                current: nextCurrent,
+                queue: nextQueue,
+                b2b: nextB2b,
+                combo: nextCombo,
+                syncCurrentPiece: true,
+            }),
+            coldClearActions.commitColdClearQueueComment(),
+            ...(nextCurrent !== null && isMinoPiece(nextCurrent) ? [(updated: State): NextState => ({
+                editorUi: {
+                    ...updated.editorUi,
+                    ...(updated.editorUi?.primaryTool === 'piece' ? { pieceAction: 'drag' as const } : {}),
+                    lastMino: nextCurrent as State['editorUi']['lastMino'],
+                },
+            })] : []),
+        ]);
+        if (summary !== '') {
+            showToast(i18n.PieceQueue.AppliedToast(summary), 2000);
+        }
+        return nextState;
+    },
+
+    pasteQuizQueueFromClipboard: () => (state): NextState => {
+        if (state.coldClear.isRunning) {
+            return undefined;
+        }
+
+        const runtimeActions = appActions;
+        if (!runtimeActions) {
+            return undefined;
+        }
+
+        if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.readText) {
+            runtimeActions.openInputWindow({ tab: 'queue', focus: 'next' });
+            showToast(i18n.PieceQueue.ClipboardReadFailed(), 2500);
+            return undefined;
+        }
+
+        navigator.clipboard.readText().then((text) => {
+            const parsed = parseExplicitQuizQueueInput(text);
+            if (parsed === null || !hasAnyQueuePiece(parsed)) {
+                showToast(i18n.PieceQueue.InvalidQueueInput(), 2500);
+                return;
+            }
+            runtimeActions.applyQuizQueueToCurrentPage(parsed);
+        }).catch(() => {
+            runtimeActions.openInputWindow({ tab: 'queue', focus: 'next' });
+            showToast(i18n.PieceQueue.ClipboardReadFailed(), 2500);
+        });
+
+        return undefined;
+    },
+
     // フィールドにスポーンミノがあるとき、キューのカレント枠に反映する (モーダル表示時に使用)
     seedQueuePreviewFromSpawnedPiece: () => (state): NextState => {
         if (state.coldClear.isRunning) {
@@ -2930,14 +3032,34 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         })(state);
     },
 
-    // カレントが空のままでもNEXTが残っていれば、その先頭をカレントへ繰り上げる (モーダルを閉じるときに使用)
+    // カレントが空のままでもNEXTが残っていれば、その先頭をカレントへ繰り上げてスポーンする。
+    // またカレントが指定済みなのに盤面にスポーンされていない場合もスポーンを同期する (モーダルを閉じるときに使用)
     promoteQueueNextToCurrent: () => (state): NextState => {
         if (state.coldClear.isRunning) {
             return undefined;
         }
 
         const queueState = resolveCurrentColdClearMenuQueueState(state);
-        if (queueState === null || queueState.current !== null || queueState.queue.length === 0) {
+        if (queueState === null) {
+            return undefined;
+        }
+
+        if (queueState.current !== null) {
+            const page = state.fumen.pages[state.fumen.currentIndex];
+            if (page?.piece !== undefined) {
+                return undefined;
+            }
+            return coldClearActions.previewColdClearQueueComment({
+                syncCurrentPiece: true,
+                hold: queueState.hold,
+                current: queueState.current,
+                queue: queueState.queue,
+                b2b: queueState.b2bLevel,
+                combo: queueState.combo,
+            })(state);
+        }
+
+        if (queueState.queue.length === 0) {
             return undefined;
         }
 

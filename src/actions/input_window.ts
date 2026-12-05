@@ -8,7 +8,8 @@ import { parseSevenBagGrayProgress } from '../lib/comment_metadata';
 import { cloneInputReplayContext, createDefaultInputReplayContext } from '../lib/input_replay';
 import { capB2bChain, computeInputStats, resolveInputRulesPreset, toCommentCombo } from '../lib/input_stats';
 import { resolvePageCommentText } from '../lib/pages';
-import { InputWindowTab, PieceQueueFocus, State } from '../states';
+import { InputWindowTab, PieceQueueFocus, QueueInputMode, State } from '../states';
+import { persistViewSettings } from './view_settings';
 
 export interface InputWindowActions {
     openInputWindow: (data: { tab: InputWindowTab; focus?: PieceQueueFocus }) => action;
@@ -16,6 +17,7 @@ export interface InputWindowActions {
     closeInputWindow: () => action;
     // Counts are chains: B2B = consecutive B2B clears, COMBO = consecutive clears (shown as chain - 1).
     setInputChainCounters: (data: { b2bChain?: number; renChain?: number }) => action;
+    setQueueInputMode: (data: { mode: QueueInputMode; persist?: boolean }) => action;
 }
 
 // Five digits: some players do keep B2B in the thousands. The queue comment parser takes up to six digits.
@@ -124,5 +126,20 @@ export const inputWindowActions: Readonly<InputWindowActions> = {
             ]),
             actions.reopenCurrentPage(),
         ]);
+    },
+    setQueueInputMode: ({ mode, persist = true }) => (state): NextState => {
+        const normalized: QueueInputMode = mode === 'quiz' ? 'quiz' : 'slots';
+        if (state.editorUi.queueInputMode === normalized) {
+            return undefined;
+        }
+        if (persist) {
+            persistViewSettings(state, { queueInputMode: normalized });
+        }
+        return {
+            editorUi: {
+                ...state.editorUi,
+                queueInputMode: normalized,
+            },
+        };
     },
 };

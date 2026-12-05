@@ -50,6 +50,12 @@ const mockWindow = { location: { href: '' }, close: jest.fn() };
 // Mock i18n
 jest.mock('../../../locales/keys', () => ({
     i18n: {
+        PieceQueue: {
+            AppliedToast: (q: string) => `Applied: ${q}`,
+            NonQueueCommentProtected: () => 'Protected',
+            InvalidQueueInput: () => 'Invalid',
+            ClipboardReadFailed: () => 'Clipboard failed',
+        },
         ColdClear: {
             ButtonLabel: () => 'CC',
             StopLabel: () => 'STOP',
@@ -3119,6 +3125,71 @@ describe('coldClearActions run isolation', () => {
             combo: 0,
             score: null,
         });
+    });
+
+    test('applyQuizQueueToCurrentPage spawns current piece and keeps pieceAction as drag', () => {
+        const registerHistoryTask = jest.fn().mockReturnValue(() => ({}));
+        const reopenCurrentPage = jest.fn().mockReturnValue(() => ({}));
+        const setCommentText = jest.fn().mockReturnValue(() => ({}));
+        const changePieceAction = jest.fn().mockReturnValue(() => ({}));
+        initColdClearActions({
+            registerHistoryTask,
+            reopenCurrentPage,
+            setCommentText,
+            changePieceAction,
+        } as any);
+        const state = makeColdClearState({ commentText: '' });
+        state.editorUi = { primaryTool: 'piece', pieceLayout: 'play', pieceAction: 'spawn', lastMino: Piece.T };
+
+        const result = coldClearActions.applyQuizQueueToCurrentPage({
+            hold: Piece.S,
+            current: Piece.J,
+            queue: [Piece.I, Piece.O],
+        })(state) as any;
+
+        expect(state.fumen.pages[0].piece).toEqual({
+            type: Piece.J,
+            rotation: Rotation.Spawn,
+            coordinate: { x: 4, y: 20 },
+        });
+        expect(setCommentText).toHaveBeenCalledWith(expect.objectContaining({
+            pageIndex: 0,
+            text: '#Q=[S](J)IO',
+        }));
+        expect(result.editorUi.pieceAction).toBe('drag');
+        expect(result.editorUi.lastMino).toBe(Piece.J);
+    });
+
+    test('applyQuizQueueToCurrentPage protects a non-queue memo comment and opens Queue tab instead', () => {
+        const setCommentText = jest.fn();
+        const openInputWindow = jest.fn();
+        initColdClearActions({ setCommentText, openInputWindow } as any);
+        const state = makeColdClearState({ commentText: 'TD Attack memo' });
+
+        const result = coldClearActions.applyQuizQueueToCurrentPage({
+            hold: null,
+            current: Piece.J,
+            queue: [Piece.I, Piece.O],
+        })(state);
+
+        expect(result).toBeUndefined();
+        expect(setCommentText).not.toHaveBeenCalled();
+        expect(openInputWindow).toHaveBeenCalledWith({ tab: 'queue', focus: 'next' });
+    });
+
+    test('applyQuizQueueToCurrentPage does nothing while Cold Clear is running', () => {
+        const setCommentText = jest.fn();
+        initColdClearActions({ setCommentText } as any);
+        const state = makeColdClearState({ isRunning: true, commentText: '' });
+
+        const result = coldClearActions.applyQuizQueueToCurrentPage({
+            hold: null,
+            current: Piece.J,
+            queue: [Piece.I, Piece.O],
+        })(state);
+
+        expect(result).toBeUndefined();
+        expect(setCommentText).not.toHaveBeenCalled();
     });
 });
 

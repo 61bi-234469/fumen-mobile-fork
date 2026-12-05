@@ -8,6 +8,7 @@ export const resources = {
     },
     Toast: {
         CopiedToClipboard: 'クリップボードにコピーしました',
+        CopiedImageToClipboard: '画像をクリップボードにコピーしました',
         RefPageNeedsPreviousParent: '分岐の始まりのページはReference pageにできません',
         CopiedShareUrl: '共有URLをコピーしました',
         CopiedTetgramRaw: 'tetgramの生データをコピーしました',
@@ -16,6 +17,7 @@ export const resources = {
         CutToClipboard: 'クリップボードへ切り取りました',
         CutAllPages: '全{{count}}ページを切り取りました',
         FailedToCopy: 'コピーできませんでした',
+        FailedToCopyImage: '画像をコピーできませんでした',
         FailedToCopyUrl: 'URLをコピーできませんでした',
         FailedToCut: '切り取れませんでした',
         FailedToExportUrl: 'URLを書き出せませんでした',
@@ -423,6 +425,27 @@ export const resources = {
             FumenForMobile: 'Fumen for mobile',
             ExternalSite: '連続テト譜エディタ (LIST)',
             Cancel: 'キャンセル',
+        },
+    },
+    ImagePreview: {
+        Title: '画像プレビュー',
+        FormatLabel: '画像形式',
+        LayoutLabel: 'レイアウト',
+        Layouts: {
+            Tree: 'Tree',
+            List: 'List',
+        },
+        Zoom: {
+            Actual: '等倍表示',
+            Fit: '画面に収める',
+        },
+        GifCopyUnsupported: 'GIFはクリップボードコピー非対応のためダウンロードをご利用ください',
+        FailedToGenerate: 'プレビュー画像を生成できませんでした',
+        Buttons: {
+            Copy: 'コピー',
+            Download: 'ダウンロード',
+            BackToExport: '書き出しに戻る',
+            Close: '閉じる',
         },
     },
     Navigator: {

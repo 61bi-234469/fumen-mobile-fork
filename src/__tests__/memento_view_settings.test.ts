@@ -35,6 +35,7 @@ describe('view settings tree operation scope migration', () => {
             exportShowComments: false,
             exportImageOptionsOpen: true,
             exportOtherSitesOpen: false,
+            imagePreviewOptionsOpen: true,
             treeOperationScope: 'descendants',
             grayAfterLineClear: false,
             editorSidePanel: false,
@@ -60,6 +61,7 @@ describe('view settings tree operation scope migration', () => {
         expect(saved.treeOperationScope).toBe('descendants');
         expect(saved.exportImageOptionsOpen).toBe(true);
         expect(saved.exportOtherSitesOpen).toBe(false);
+        expect(saved.imagePreviewOptionsOpen).toBe(true);
         expect(saved.listViewMenuTab).toBeUndefined();
         expect(saved.exportShowPageNumbers).toBe(true);
         expect(saved.exportShowComments).toBe(false);
@@ -126,11 +128,15 @@ describe('view settings tree operation scope migration', () => {
 
     test('loads the export collapsible states as booleans and ignores the old tab key', () => {
         localStorage.setItem('view-settings@1', JSON.stringify({
-            exportImageOptionsOpen: true, exportOtherSitesOpen: 'yes', listViewMenuTab: 'import',
+            exportImageOptionsOpen: true,
+            exportOtherSitesOpen: 'yes',
+            imagePreviewOptionsOpen: true,
+            listViewMenuTab: 'import',
         }));
         const loaded = localStorageWrapper.loadViewSettings() as any;
         expect(loaded.exportImageOptionsOpen).toBe(true);
         expect(loaded.exportOtherSitesOpen).toBeUndefined();
+        expect(loaded.imagePreviewOptionsOpen).toBe(true);
         expect(loaded.listViewMenuTab).toBeUndefined();
     });
 

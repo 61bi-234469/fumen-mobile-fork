@@ -70,6 +70,23 @@ export type EditorInspector = 'none' | 'utils' | 'flags';
 export type PaletteSelection = Piece | 'comp';
 export type PieceQueueFocus = 'hold' | 'current' | 'next';
 export type InputWindowTab = 'state' | 'garbage' | 'queue';
+export type ImagePreviewSource = 'export' | 'playfield';
+export type ImagePreviewFormat = 'png' | 'gif';
+export type ImagePreviewLayout = 'list' | 'tree';
+export type ImagePreviewZoomMode = 'fit' | 'actual';
+
+export interface ImagePreviewState {
+    source: ImagePreviewSource;
+    format: ImagePreviewFormat;
+    layout: ImagePreviewLayout;
+    zoomMode: ImagePreviewZoomMode;
+    previewUrl: string | null;
+    filenamePrefix: string;
+    fixedFilename: string | null;
+    mimeType: 'image/png' | 'image/gif';
+    error: string | null;
+    revision: number;
+}
 // PIECE状態の右列レイアウト。'select'＝カレントミノ選択重視（パレット表示）、
 // 'play'＝テトリス操作重視（HOLD/NEXTキュー表示）
 export type PieceLayoutMode = 'play' | 'select';
@@ -363,6 +380,7 @@ export interface State {
         treeDisableConfirm: boolean;
         coldClearMenu: boolean;
         inputWindow: boolean;
+        imagePreview: boolean;
     };
     temporary: {
         userSettings: {
@@ -398,6 +416,7 @@ export interface State {
         pieceQueueFocus: PieceQueueFocus;
         // INPUTウィンドウのせり上がりタブで編集中の区間（タブを離れるか閉じるまでページには反映しない）
         inputGarbageSegments: InputGarbageSegment[];
+        imagePreview: ImagePreviewState | null;
     };
     handlers: {
         animation?: ReturnType<typeof setInterval>;
@@ -475,6 +494,7 @@ export interface State {
         menuTab: 'export' | 'import';
         exportImageOptionsOpen: boolean;
         exportOtherSitesOpen: boolean;
+        imagePreviewOptionsOpen: boolean;
         settingsOpened: boolean;
     };
     editorPanel: {
@@ -596,6 +616,7 @@ export const initState: Readonly<State> = {
         treeDisableConfirm: false,
         coldClearMenu: false,
         inputWindow: false,
+        imagePreview: false,
     },
     temporary: {
         userSettings: {
@@ -629,6 +650,7 @@ export const initState: Readonly<State> = {
         inputWindowQueueVisited: false,
         pieceQueueFocus: 'next',
         inputGarbageSegments: [],
+        imagePreview: null,
     },
     handlers: {
         animation: undefined,
@@ -694,6 +716,7 @@ export const initState: Readonly<State> = {
         menuTab: 'export',
         exportImageOptionsOpen: false,
         exportOtherSitesOpen: false,
+        imagePreviewOptionsOpen: false,
         settingsOpened: false,
     },
     editorPanel: {
@@ -767,6 +790,7 @@ export const resources = {
         treeDisableConfirm: undefined as any,
         coldClearMenu: undefined as any,
         inputWindow: undefined as any,
+        imagePreview: undefined as any,
     },
     konva: createKonvaObjects(),
     comment: undefined as ({ text: string, pageIndex: number } | undefined),

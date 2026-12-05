@@ -79,6 +79,7 @@ describe('editorPanelActions', () => {
                 exportShowComments: true,
                 exportImageOptionsOpen: false,
                 exportOtherSitesOpen: false,
+                imagePreviewOptionsOpen: false,
                 treeOperationScope: 'node',
                 grayAfterLineClear: false,
                 editorSidePanel: true,

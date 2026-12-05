@@ -342,6 +342,7 @@ export interface ViewSettings {
     exportShowComments: boolean;
     exportImageOptionsOpen: boolean;
     exportOtherSitesOpen: boolean;
+    imagePreviewOptionsOpen: boolean;
     treeOperationScope: TreeOperationScope;
     grayAfterLineClear: boolean;
     editorSidePanel: boolean;
@@ -531,6 +532,7 @@ export const localStorageWrapper = {
             exportShowComments: safer.boolean(obj.exportShowComments),
             exportImageOptionsOpen: safer.boolean(obj.exportImageOptionsOpen),
             exportOtherSitesOpen: safer.boolean(obj.exportOtherSitesOpen),
+            imagePreviewOptionsOpen: safer.boolean(obj.imagePreviewOptionsOpen),
             treeOperationScope: safer.treeOperationScope(obj.treeOperationScope)
                 ?? (legacyScope === undefined ? undefined : legacyScope ? 'subtree' : 'node'),
             grayAfterLineClear: safer.boolean(obj.grayAfterLineClear),

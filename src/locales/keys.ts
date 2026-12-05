@@ -13,6 +13,7 @@ export const i18n = {
     },
     Toast: {
         CopiedToClipboard: () => t('Toast.CopiedToClipboard'),
+        CopiedImageToClipboard: () => t('Toast.CopiedImageToClipboard'),
         RefPageNeedsPreviousParent: () => t('Toast.RefPageNeedsPreviousParent'),
         CopiedShareUrl: () => t('Toast.CopiedShareUrl'),
         CopiedTetgramRaw: () => t('Toast.CopiedTetgramRaw'),
@@ -21,6 +22,7 @@ export const i18n = {
         CutToClipboard: () => t('Toast.CutToClipboard'),
         CutAllPages: (count: number) => t('Toast.CutAllPages', { count }),
         FailedToCopy: () => t('Toast.FailedToCopy'),
+        FailedToCopyImage: () => t('Toast.FailedToCopyImage'),
         FailedToCopyUrl: () => t('Toast.FailedToCopyUrl'),
         FailedToCut: () => t('Toast.FailedToCut'),
         FailedToExportUrl: () => t('Toast.FailedToExportUrl'),
@@ -465,6 +467,27 @@ export const i18n = {
             FumenForMobile: () => t('ListViewMenu.Buttons.FumenForMobile'),
             ExternalSite: () => t('ListViewMenu.Buttons.ExternalSite'),
             Cancel: () => t('ListViewMenu.Buttons.Cancel'),
+        },
+    },
+    ImagePreview: {
+        Title: () => t('ImagePreview.Title'),
+        FormatLabel: () => t('ImagePreview.FormatLabel'),
+        LayoutLabel: () => t('ImagePreview.LayoutLabel'),
+        Layouts: {
+            Tree: () => t('ImagePreview.Layouts.Tree'),
+            List: () => t('ImagePreview.Layouts.List'),
+        },
+        Zoom: {
+            Actual: () => t('ImagePreview.Zoom.Actual'),
+            Fit: () => t('ImagePreview.Zoom.Fit'),
+        },
+        GifCopyUnsupported: () => t('ImagePreview.GifCopyUnsupported'),
+        FailedToGenerate: () => t('ImagePreview.FailedToGenerate'),
+        Buttons: {
+            Copy: () => t('ImagePreview.Buttons.Copy'),
+            Download: () => t('ImagePreview.Buttons.Download'),
+            BackToExport: () => t('ImagePreview.Buttons.BackToExport'),
+            Close: () => t('ImagePreview.Buttons.Close'),
         },
     },
     Navigator: {

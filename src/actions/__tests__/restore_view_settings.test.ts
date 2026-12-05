@@ -7,6 +7,7 @@ const createActions = () => ({
     setExportShowComments: jest.fn(),
     setExportImageOptionsOpen: jest.fn(),
     setExportOtherSitesOpen: jest.fn(),
+    setImagePreviewOptionsOpen: jest.fn(),
     setEditorSidePanelEnabled: jest.fn(),
     setEditorSidePanelTab: jest.fn(),
     setEditorSidePanelWidth: jest.fn(),
@@ -37,6 +38,7 @@ describe('restoreViewSettings', () => {
             exportShowComments: false,
             exportImageOptionsOpen: true,
             exportOtherSitesOpen: true,
+            imagePreviewOptionsOpen: true,
             treeOperationScope: 'descendants',
             grayAfterLineClear: true,
             editorSidePanel: true,
@@ -63,6 +65,7 @@ describe('restoreViewSettings', () => {
         expect(actions.setExportShowComments).toHaveBeenCalledWith({ enabled: false, persist: false });
         expect(actions.setExportImageOptionsOpen).toHaveBeenCalledWith({ open: true, persist: false });
         expect(actions.setExportOtherSitesOpen).toHaveBeenCalledWith({ open: true, persist: false });
+        expect(actions.setImagePreviewOptionsOpen).toHaveBeenCalledWith({ open: true, persist: false });
         expect(actions.setEditorSidePanelEnabled).toHaveBeenCalledWith({ enabled: true, persist: false });
         expect(actions.setEditorSidePanelTab).toHaveBeenCalledWith({ tab: 'tree', persist: false });
         expect(actions.setEditorSidePanelWidth).toHaveBeenCalledWith({ width: 320, persist: false });

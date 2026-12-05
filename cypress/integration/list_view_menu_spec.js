@@ -401,6 +401,194 @@ describe('Unified import/export menu', () => {
         cy.get(datatest('btn-list-view')).click();
         cy.get(datatest('btn-list-view-export')).should('be.visible');
     });
+
+    it('previews PNG/GIF exports, adjusts options live, copies PNG, and downloads without closing', () => {
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
+
+        let copiedItems = [];
+        const downloaded = [];
+        cy.window().then((win) => {
+            Object.defineProperty(win.navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    write: cy.stub().callsFake((items) => {
+                        copiedItems = items;
+                        return Promise.resolve();
+                    }).as('clipboardWrite'),
+                },
+            });
+            if (typeof win.ClipboardItem !== 'function') {
+                win.ClipboardItem = class {
+                    constructor(items) {
+                        this.items = items;
+                        this.types = Object.keys(items);
+                    }
+                };
+            }
+            const origClick = win.HTMLAnchorElement.prototype.click;
+            cy.stub(win.HTMLAnchorElement.prototype, 'click').callsFake(function stubbedClick() {
+                if (this.download) {
+                    downloaded.push({ download: this.download, href: this.href });
+                    return;
+                }
+                origClick.call(this);
+            });
+        });
+
+        operations.menu.export();
+        cy.get(datatest('btn-export-image')).click();
+
+        cy.get(datatest('mdl-image-preview')).should('be.visible')
+            .and('have.attr', 'data-source', 'export');
+        cy.get(datatest('mdl-list-view-menu')).should('not.exist');
+        cy.get(datatest('img-export-preview'))
+            .should('be.visible')
+            .and('have.attr', 'data-format', 'png')
+            .and('have.attr', 'src')
+            .and('match', /^data:image\/png;base64,/);
+
+        // プレビューのオプションはデフォルト折りたたみ
+        cy.get(datatest('image-preview-controls')).should('not.have.attr', 'open');
+        cy.get(datatest('toggle-preview-page-numbers')).should('not.be.visible');
+
+        // ズーム切替（ボタンと画像タップ）
+        cy.get(datatest('image-preview-stage')).should('have.attr', 'data-zoom', 'fit');
+        cy.get(datatest('btn-image-preview-zoom')).should('contain.text', '等倍表示').click();
+        cy.get(datatest('image-preview-stage')).should('have.attr', 'data-zoom', 'actual');
+        cy.get(datatest('btn-image-preview-zoom')).should('contain.text', '画面に収める');
+        cy.get(datatest('img-export-preview')).click();
+        cy.get(datatest('image-preview-stage')).should('have.attr', 'data-zoom', 'fit');
+
+        // PNG コピーとダウンロードはモーダルを開いたまま維持する
+        cy.get(datatest('btn-image-preview-copy')).should('not.be.disabled').click();
+        cy.get('@clipboardWrite').should('have.been.calledOnce').then(() => {
+            expect(copiedItems).to.have.length(1);
+            expect(copiedItems[0].types).to.include('image/png');
+        });
+        cy.get(datatest('mdl-image-preview')).should('be.visible');
+
+        cy.get(datatest('btn-image-preview-download')).click().then(() => {
+            expect(downloaded).to.have.length(1);
+            expect(downloaded[0].download).to.match(/^fumen_list_.*\.png$/);
+        });
+        cy.get(datatest('mdl-image-preview')).should('be.visible');
+
+        // 折りたたみを展開してライブ設定変更（ページ番号・コメント）と GIF 切替
+        cy.get(datatest('image-preview-controls-summary')).click();
+        cy.get(datatest('image-preview-controls')).should('have.attr', 'open');
+        cy.get(datatest('img-export-preview')).invoke('attr', 'data-revision').then((revBefore) => {
+            cy.get(datatest('toggle-preview-page-numbers')).uncheck({ force: true });
+            cy.get(datatest('img-export-preview')).should('not.have.attr', 'data-revision', revBefore);
+        });
+
+        cy.get(datatest('btn-preview-format-gif')).click();
+        cy.get(datatest('img-export-preview'))
+            .should('have.attr', 'data-format', 'gif')
+            .and('have.attr', 'src')
+            .and('match', /^blob:/);
+        cy.get(datatest('btn-image-preview-copy')).should('be.disabled');
+        cy.get(datatest('image-preview-gif-copy-hint')).should('be.visible');
+        cy.get(datatest('input-preview-gif-delay')).should('be.visible').and('have.value', '500');
+
+        cy.get(datatest('btn-image-preview-download')).click().then(() => {
+            expect(downloaded).to.have.length(2);
+            expect(downloaded[1].download).to.match(/^fumen_gif_.*\.gif$/);
+        });
+
+        // 書き出しに戻る: プレビューで変えた設定が書き出しモーダル側にも反映されている
+        cy.get(datatest('btn-image-preview-back')).click();
+        cy.get(datatest('mdl-image-preview')).should('not.exist');
+        cy.get(datatest('mdl-list-view-menu')).should('be.visible').and('have.attr', 'data-menu', 'export');
+        operations.listView.expandImageOptions();
+        cy.get(datatest('toggle-export-page-numbers')).should('not.be.checked');
+
+        // 展開状態は開き直し・リロード後も維持される
+        cy.get(datatest('btn-cancel')).click();
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja', reload: true });
+        operations.menu.export();
+        cy.get(datatest('btn-export-image')).click();
+        cy.get(datatest('image-preview-controls')).should('have.attr', 'open');
+        cy.get(datatest('btn-image-preview-close')).click();
+        cy.get('.modal-overlay').should('not.exist');
+    });
+
+    it('switches Tree/List layout and scope live inside the image preview when tree mode is enabled', () => {
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
+        cy.get(datatest('btn-list-view')).click();
+        cy.get('[title="Enable tree mode"], [title="ツリーモードを有効にする"]').click();
+        cy.get('[title="Show pages in tree view"], [title="ページをTree表示に切り替え"]').click();
+
+        cy.get('svg circle[fill="#10B981"]').last().click({ force: true });
+        cy.get('[datatest^="tree-node-"]').should('have.length', 2);
+
+        operations.listView.openExport();
+        cy.get(datatest('btn-export-image')).click();
+
+        cy.get(datatest('mdl-image-preview')).should('be.visible');
+        cy.get(datatest('image-preview-controls')).should('not.have.attr', 'open');
+        cy.get(datatest('image-preview-controls-summary')).click();
+        cy.get(datatest('image-preview-controls')).should('have.attr', 'open');
+        cy.get(datatest('image-preview-layout')).should('be.visible');
+        cy.get(datatest('btn-preview-layout-tree')).should('have.attr', 'aria-checked', 'true');
+        cy.get(datatest('img-export-preview')).should('have.attr', 'data-layout', 'tree');
+
+        cy.get(datatest('btn-preview-layout-list')).click();
+        cy.get(datatest('btn-preview-layout-list')).should('have.attr', 'aria-checked', 'true');
+        cy.get(datatest('img-export-preview')).should('have.attr', 'data-layout', 'list');
+
+        cy.get(datatest('btn-preview-layout-tree')).click();
+        cy.get(datatest('img-export-preview')).should('have.attr', 'data-layout', 'tree');
+
+        // 選択まで に切り替えると Tree/List 切替は隠れ、すべて に戻すと Tree 選択が維持される
+        cy.get(datatest('btn-preview-scope-left')).click();
+        cy.get(datatest('image-preview-layout')).should('not.exist');
+        cy.get(datatest('img-export-preview')).should('have.attr', 'data-layout', 'list');
+
+        cy.get(datatest('btn-preview-scope-all')).click();
+        cy.get(datatest('image-preview-layout')).should('be.visible');
+        cy.get(datatest('img-export-preview')).should('have.attr', 'data-layout', 'tree');
+
+        cy.get(datatest('btn-image-preview-close')).click();
+        cy.get(datatest('mdl-image-preview')).should('not.exist');
+        cy.get('.modal-overlay').should('not.exist');
+    });
+
+    it('opens the shared image preview modal from Save Playfield to Image in Menu', () => {
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
+
+        const downloaded = [];
+        cy.window().then((win) => {
+            const origClick = win.HTMLAnchorElement.prototype.click;
+            cy.stub(win.HTMLAnchorElement.prototype, 'click').callsFake(function stubbedClick() {
+                if (this.download) {
+                    downloaded.push({ download: this.download, href: this.href });
+                    return;
+                }
+                origClick.call(this);
+            });
+        });
+
+        operations.menu.open();
+        cy.get(datatest('btn-save-playfield-to-image')).scrollIntoView().click();
+
+        cy.get(datatest('mdl-image-preview')).should('be.visible')
+            .and('have.attr', 'data-source', 'playfield');
+        cy.get(datatest('image-preview-controls')).should('not.exist');
+        cy.get(datatest('btn-image-preview-back')).should('not.exist');
+        cy.get(datatest('img-export-preview'))
+            .should('be.visible')
+            .and('have.attr', 'src')
+            .and('match', /^data:image\/png;base64,/);
+
+        cy.get(datatest('btn-image-preview-download')).click().then(() => {
+            expect(downloaded).to.have.length(1);
+            expect(downloaded[0].download).to.equal('playfield_fumen.png');
+        });
+
+        cy.get(datatest('btn-image-preview-close')).click();
+        cy.get(datatest('mdl-image-preview')).should('not.exist');
+        cy.get('.modal-overlay').should('not.exist');
+    });
 });
 
 describe('Menu sheet', () => {

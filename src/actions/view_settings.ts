@@ -11,6 +11,7 @@ type ViewSettingsOverrides = Partial<{
     exportShowComments: boolean;
     exportImageOptionsOpen: boolean;
     exportOtherSitesOpen: boolean;
+    imagePreviewOptionsOpen: boolean;
     treeOperationScope: TreeOperationScope;
     grayAfterLineClear: boolean;
     editorSidePanel: boolean;
@@ -115,6 +116,7 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         exportShowComments: overrides.exportShowComments ?? state.listView.exportShowComments ?? true,
         exportImageOptionsOpen: overrides.exportImageOptionsOpen ?? state.listView.exportImageOptionsOpen ?? false,
         exportOtherSitesOpen: overrides.exportOtherSitesOpen ?? state.listView.exportOtherSitesOpen ?? false,
+        imagePreviewOptionsOpen: overrides.imagePreviewOptionsOpen ?? state.listView.imagePreviewOptionsOpen ?? false,
         treeOperationScope: overrides.treeOperationScope ?? state.tree.operationScope ?? 'node',
         grayAfterLineClear: overrides.grayAfterLineClear ?? state.tree.grayAfterLineClear,
         editorSidePanel: overrides.editorSidePanel ?? state.editorPanel.enabled,

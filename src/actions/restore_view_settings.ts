@@ -8,6 +8,7 @@ interface ViewSettingsRestorationActions {
     setExportShowComments: (data: { enabled: boolean; persist: false }) => void;
     setExportImageOptionsOpen: (data: { open: boolean; persist: false }) => void;
     setExportOtherSitesOpen: (data: { open: boolean; persist: false }) => void;
+    setImagePreviewOptionsOpen: (data: { open: boolean; persist: false }) => void;
     setEditorSidePanelEnabled: (data: { enabled: boolean; persist: false }) => void;
     setEditorSidePanelTab: (data: { tab: ViewSettings['editorSidePanelTab']; persist: false }) => void;
     setEditorSidePanelWidth: (data: { width: number | null; persist: false }) => void;
@@ -48,6 +49,9 @@ export const restoreViewSettings = (
     }
     if (settings.exportOtherSitesOpen !== undefined) {
         actions.setExportOtherSitesOpen({ open: settings.exportOtherSitesOpen, persist: false });
+    }
+    if (settings.imagePreviewOptionsOpen !== undefined) {
+        actions.setImagePreviewOptionsOpen({ open: settings.imagePreviewOptionsOpen, persist: false });
     }
     if (settings.editorSidePanel !== undefined) {
         actions.setEditorSidePanelEnabled({ enabled: settings.editorSidePanel, persist: false });

@@ -8,6 +8,7 @@
     },
     Toast: {
         CopiedToClipboard: 'Copied to clipboard',
+        CopiedImageToClipboard: 'Copied image to clipboard',
         RefPageNeedsPreviousParent: 'A page that starts a branch cannot be a Reference page',
         CopiedShareUrl: 'Copied share URL',
         CopiedTetgramRaw: 'Copied tetgram raw data',
@@ -16,6 +17,7 @@
         CutToClipboard: 'Cut to clipboard',
         CutAllPages: 'Cut all {{count}} pages',
         FailedToCopy: 'Failed to copy',
+        FailedToCopyImage: 'Failed to copy image',
         FailedToCopyUrl: 'Failed to copy URL',
         FailedToCut: 'Failed to cut',
         FailedToExportUrl: 'Failed to export URL',
@@ -440,6 +442,27 @@
             FumenForMobile: 'Fumen for mobile',
             ExternalSite: 'Fumen Editor (LIST)',
             Cancel: 'Cancel',
+        },
+    },
+    ImagePreview: {
+        Title: 'Image preview',
+        FormatLabel: 'Image format',
+        LayoutLabel: 'Image layout',
+        Layouts: {
+            Tree: 'Tree',
+            List: 'List',
+        },
+        Zoom: {
+            Actual: '100%',
+            Fit: 'Fit',
+        },
+        GifCopyUnsupported: 'GIF cannot be copied to the clipboard. Download it instead.',
+        FailedToGenerate: 'Failed to generate image preview',
+        Buttons: {
+            Copy: 'Copy',
+            Download: 'Download',
+            BackToExport: 'Back to export',
+            Close: 'Close',
         },
     },
     Navigator: {

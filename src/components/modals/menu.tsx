@@ -4,7 +4,6 @@ import { resources } from '../../states';
 import { CommentType, Platforms, Screens } from '../../lib/enums';
 import { TreeViewMode } from '../../lib/fumen/tree_types';
 import { i18n } from '../../locales/keys';
-import { showToast } from '../../lib/toast';
 import { Icon } from '../atomics/icons';
 import { getFieldLayout as getReaderFieldLayout } from '../../views/reader';
 import { getFieldLayout as getEditorFieldLayout } from '../../views/editor/editor';
@@ -44,6 +43,7 @@ interface MenuProps {
         openUserSettingsModal: () => void;
         forceReload: () => void;
         openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) => void;
+        openPlayfieldImagePreview: (data: { dataURL: string | null }) => void;
     };
 }
 
@@ -193,28 +193,11 @@ export const MenuModal: Component<MenuProps> = (
                            datatest="btn-save-playfield-to-image"
                            icons={[{ name: 'file_download', size: 30 }]}
                            onclick={() => {
-                               function downloadURI(uri: string, name: string) {
-                                   const link = document.createElement('a');
-                                   if (link == null) {
-                                       throw new Error('Unexpected: Failed to create an a-element');
-                                   }
-
-                                   link.download = name;
-                                   link.href = uri;
-                                   document.body.appendChild(link);
-                                   link.click();
-                                   document.body.removeChild(link);
-                               }
-
-                               function savePlayfieldToImage(
+                               function openPlayfieldPreview(
                                    config: { x: number, y: number, width: number, height: number },
                                ) {
                                    const dataURL = resources.konva.stage.toDataURL(config);
-                                   if (dataURL != null) {
-                                       downloadURI(dataURL, 'playfield_fumen.png');
-                                   } else {
-                                       showToast(i18n.Toast.FailedToDownloadImage(), 5000);
-                                   }
+                                   actions.openPlayfieldImagePreview({ dataURL });
                                }
 
                                switch (screen) {
@@ -223,7 +206,7 @@ export const MenuModal: Component<MenuProps> = (
                                        ...display,
                                        topLeftY: getNavigatorHeight(platform),
                                    });
-                                   savePlayfieldToImage({
+                                   openPlayfieldPreview({
                                        ...layout.topLeft,
                                        ...layout.size,
                                    });
@@ -237,7 +220,7 @@ export const MenuModal: Component<MenuProps> = (
                                        topLeftY: getNavigatorHeight(platform),
                                        sidePanelWidth: editorSidePanelWidth,
                                    });
-                                   savePlayfieldToImage({
+                                   openPlayfieldPreview({
                                        ...layout.topLeft,
                                        ...layout.size,
                                    });

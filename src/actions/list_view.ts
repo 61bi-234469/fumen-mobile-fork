@@ -20,13 +20,6 @@ import {
     parseClipboard,
     resolveTextClipboardContent,
 } from '../lib/clipboard_parser';
-import {
-    downloadBlob,
-    downloadImage,
-    generateListViewExportImage,
-} from '../lib/thumbnail';
-import { generateTreeViewExportImage } from '../lib/tree_export';
-import { generateGifBlob } from '../lib/gif_export';
 import { decode, encode } from '../lib/fumen/fumen';
 import { LIST_VIEW_SCALE_RANGE, SerializedTree, TreeViewMode } from '../lib/fumen/tree_types';
 import { persistViewSettings } from './view_settings';
@@ -274,18 +267,15 @@ export interface ListViewActions {
     setExportShowComments: (data: { enabled: boolean; persist?: boolean }) => action;
     setExportImageOptionsOpen: (data: { open: boolean; persist?: boolean }) => action;
     setExportOtherSitesOpen: (data: { open: boolean; persist?: boolean }) => action;
+    setImagePreviewOptionsOpen: (data: { open: boolean; persist?: boolean }) => action;
     reorderPage: (data: { fromIndex: number; toSlotIndex: number }) => action;
     updatePageComment: (data: { pageIndex: number; comment: string }) => action;
     activatePageInListView: (data: { pageIndex: number }) => action;
     navigateToPageFromListView: (data: { pageIndex: number }) => action;
-    exportListViewAsImage: () => action;
-    exportListViewAsGif: () => action;
     exportListViewAsUrl: () => action;
     exportLeftSegmentAsUrl: () => action;
     copyListViewUrlToClipboard: () => action;
     copyTetgramRawToClipboard: () => action;
-    exportLeftSegmentAsImage: () => action;
-    exportLeftSegmentAsGif: () => action;
     setExportScope: (data: { scope: 'all' | 'left' }) => action;
     openListViewInFumenZui: () => action;
     openListViewInFumenForMobile: () => action;
@@ -300,17 +290,6 @@ export interface ListViewActions {
         treeViewModeParam?: TreeViewMode;
     }) => action;
 }
-
-const createTimestampedImageFileName = (prefix: string, extension: 'png' | 'gif' = 'png'): string => {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const dd = String(now.getDate()).padStart(2, '0');
-    const hh = String(now.getHours()).padStart(2, '0');
-    const min = String(now.getMinutes()).padStart(2, '0');
-    const ss = String(now.getSeconds()).padStart(2, '0');
-    return `${prefix}_${yyyy}_${mm}_${dd}_${hh}${min}${ss}.${extension}`;
-};
 
 const openGeneratedUrl = (url: string, shortenUrls: boolean): void => {
     if (shortenUrls) {
@@ -801,71 +780,6 @@ export const listViewActions: Readonly<ListViewActions> = {
             actions.setListViewSettingsOpened({ opened: false }),
         ]);
     },
-    exportListViewAsImage: () => (state): NextState => {
-        // Check if tree mode is enabled and showing tree view
-        const isTreeView = state.tree.enabled && state.tree.viewMode === TreeViewMode.Tree;
-
-        let dataURL: string;
-        let filenamePrefix: string;
-
-        if (isTreeView) {
-            // Export tree view
-            const tree = {
-                nodes: state.tree.nodes,
-                rootId: state.tree.rootId,
-                version: 1 as const,
-            };
-            dataURL = generateTreeViewExportImage(
-                state.fumen.pages,
-                state.fumen.guideLineColor,
-                tree,
-                state.listView.trimTopBlank,
-                {
-                    showPageNumbers: state.listView.exportShowPageNumbers,
-                    showComments: state.listView.exportShowComments,
-                },
-            );
-            filenamePrefix = 'fumen_tree';
-        } else {
-            // Export list view
-            dataURL = generateListViewExportImage(
-                state.fumen.pages,
-                state.fumen.guideLineColor,
-                state.listView.trimTopBlank,
-                {
-                    showPageNumbers: state.listView.exportShowPageNumbers,
-                    showComments: state.listView.exportShowComments,
-                },
-            );
-            filenamePrefix = 'fumen_list';
-        }
-
-        if (dataURL) {
-            const filename = createTimestampedImageFileName(filenamePrefix);
-            downloadImage(dataURL, filename);
-        }
-
-        return undefined;
-    },
-    exportListViewAsGif: () => (state): NextState => {
-        const blob = generateGifBlob(
-            state.fumen.pages,
-            state.fumen.guideLineColor,
-            state.listView.trimTopBlank,
-            state.mode.gifFrameDelayMs,
-            {
-                showPageNumbers: state.listView.exportShowPageNumbers,
-                showComments: state.listView.exportShowComments,
-            },
-        );
-
-        if (blob) {
-            const filename = createTimestampedImageFileName('fumen_gif', 'gif');
-            downloadBlob(blob, filename);
-        }
-
-        return undefined;
-    },
     exportListViewAsUrl: () => (state): NextState => {
         (async () => {
             try {
@@ -964,55 +878,6 @@ export const listViewActions: Readonly<ListViewActions> = {
 
         return undefined;
     },
-    exportLeftSegmentAsImage: () => (state): NextState => {
-        const segment = extractRootToActiveSegmentPages(state);
-        if ('error' in segment) {
-            showToast(segment.error);
-            return undefined;
-        }
-
-        const dataURL = generateListViewExportImage(
-            segment.pages,
-            state.fumen.guideLineColor,
-            state.listView.trimTopBlank,
-            {
-                showPageNumbers: state.listView.exportShowPageNumbers,
-                showComments: state.listView.exportShowComments,
-            },
-        );
-
-        if (dataURL) {
-            const filename = createTimestampedImageFileName('fumen_list_active');
-            downloadImage(dataURL, filename);
-        }
-
-        return undefined;
-    },
-    exportLeftSegmentAsGif: () => (state): NextState => {
-        const segment = extractRootToActiveSegmentPages(state);
-        if ('error' in segment) {
-            showToast(segment.error);
-            return undefined;
-        }
-
-        const blob = generateGifBlob(
-            segment.pages,
-            state.fumen.guideLineColor,
-            state.listView.trimTopBlank,
-            state.mode.gifFrameDelayMs,
-            {
-                showPageNumbers: state.listView.exportShowPageNumbers,
-                showComments: state.listView.exportShowComments,
-            },
-        );
-
-        if (blob) {
-            const filename = createTimestampedImageFileName('fumen_gif_active', 'gif');
-            downloadBlob(blob, filename);
-        }
-
-        return undefined;
-    },
     setExportScope: ({ scope }) => (state): NextState => {
         return {
             listView: {
@@ -1093,6 +958,21 @@ export const listViewActions: Readonly<ListViewActions> = {
             listView: {
                 ...state.listView,
                 exportOtherSitesOpen: open,
+            },
+        };
+    },
+    setImagePreviewOptionsOpen: ({ open, persist = true }) => (state): NextState => {
+        if (state.listView.imagePreviewOptionsOpen === open) {
+            return undefined;
+        }
+
+        if (persist) {
+            persistViewSettings(state, { imagePreviewOptionsOpen: open });
+        }
+        return {
+            listView: {
+                ...state.listView,
+                imagePreviewOptionsOpen: open,
             },
         };
     },

@@ -14,6 +14,7 @@ import { ClipboardModal } from './components/modals/clipboard';
 import { UserSettingsModal } from './components/modals/user_settings';
 import { ListViewReplaceModal } from './components/modals/list_view_replace';
 import { ListViewMenuModal } from './components/modals/list_view_menu';
+import { ImagePreviewModal } from './components/modals/image_preview';
 import { TreeDisableConfirmModal } from './components/modals/tree_disable_confirm';
 import { InputWindowModal } from './components/modals/input_window';
 import { describeInputState, resolveInputShareContext } from './lib/input_snapshot';
@@ -148,6 +149,19 @@ export const view: View<State, Actions> = (state, actions) => {
             exportShowComments: state.listView.exportShowComments,
             imageOptionsOpen: state.listView.exportImageOptionsOpen,
             otherSitesOpen: state.listView.exportOtherSitesOpen,
+        }) : undefined as any,
+
+        state.modal.imagePreview && state.temporary.imagePreview ? ImagePreviewModal({
+            actions,
+            pageCount,
+            selectedPathPageCount,
+            preview: state.temporary.imagePreview,
+            treeEnabled: state.tree.enabled,
+            exportScope: state.listView.exportScope,
+            exportShowPageNumbers: state.listView.exportShowPageNumbers,
+            exportShowComments: state.listView.exportShowComments,
+            gifFrameDelayMs: state.mode.gifFrameDelayMs,
+            optionsOpen: state.listView.imagePreviewOptionsOpen,
         }) : undefined as any,
 
         state.modal.treeDisableConfirm ? TreeDisableConfirmModal({

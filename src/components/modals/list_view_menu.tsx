@@ -22,10 +22,7 @@ interface ListViewMenuModalProps {
     actions: {
         closeListViewMenuModal: () => void;
         importPagesFromClipboard: (data: { mode: 'import' | 'add' }) => void;
-        exportListViewAsImage: () => void;
-        exportLeftSegmentAsImage: () => void;
-        exportListViewAsGif: () => void;
-        exportLeftSegmentAsGif: () => void;
+        openImageExportPreview: (data: { format: 'png' | 'gif' }) => void;
         copyAllPagesToClipboard: () => void;
         copyLeftSegmentToClipboard: () => void;
         exportListViewAsUrl: () => void;
@@ -443,17 +440,13 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
                 <div style={rowStyle}>
                     <a href="#" key="btn-export-image" datatest="btn-export-image" style={outlineButtonStyle}
                        className="waves-effect btn-flat"
-                       onclick={runAndClose(() => (
-                           useLeft ? actions.exportLeftSegmentAsImage() : actions.exportListViewAsImage()
-                       ))}>
+                       onclick={runAndClose(() => actions.openImageExportPreview({ format: 'png' }))}>
                         <Icon key="btn-export-image-icon" iconSize={18}>image</Icon>
                         {i18n.ListViewMenu.Buttons.Png()}
                     </a>
                     <a href="#" key="btn-export-gif" datatest="btn-export-gif" style={outlineButtonStyle}
                        className="waves-effect btn-flat"
-                       onclick={runAndClose(() => (
-                           useLeft ? actions.exportLeftSegmentAsGif() : actions.exportListViewAsGif()
-                       ))}>
+                       onclick={runAndClose(() => actions.openImageExportPreview({ format: 'gif' }))}>
                         <Icon key="btn-export-gif-icon" iconSize={18}>gif</Icon>
                         {i18n.ListViewMenu.Buttons.Gif()}
                     </a>

@@ -2,6 +2,7 @@ import { closePageStripState, NextState, sequence } from './commons';
 import { action } from '../actions';
 import { State, UserSettingsTab } from '../states';
 import { coldClearActions } from './cold_clear';
+import { revokeImagePreviewResources } from '../lib/image_preview_resources';
 
 export interface ModalActions {
     showOpenErrorMessage: (data: { message: string }) => action;
@@ -118,6 +119,7 @@ export const modalActions: Readonly<ModalActions> = {
         };
     },
     closeAllModals: () => (state): NextState => {
+        revokeImagePreviewResources();
         return {
             ...closePageStripState(state),
             modal: {
@@ -131,6 +133,11 @@ export const modalActions: Readonly<ModalActions> = {
                 treeDisableConfirm: false,
                 coldClearMenu: state.coldClear.isRunning ? true : false,
                 inputWindow: false,
+                imagePreview: false,
+            },
+            temporary: {
+                ...state.temporary,
+                imagePreview: null,
             },
         };
     },

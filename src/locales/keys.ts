@@ -30,6 +30,9 @@ export const i18n = {
         FailedToImport: () => t('Toast.FailedToImport'),
         NoImportableClipboardData: () => t('Toast.NoImportableClipboardData'),
         AutosaveFailed: () => t('Toast.AutosaveFailed'),
+        Reloading: () => t('Toast.Reloading'),
+        UpdateAvailable: () => t('Toast.UpdateAvailable'),
+        UpdateAction: () => t('Toast.UpdateAction'),
     },
     UserSettings: {
         Title: () => t('UserSettings.Title'),

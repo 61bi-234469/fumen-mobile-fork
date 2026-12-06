@@ -86,7 +86,7 @@ export function generateGifBlob(
     const canvas = document.createElement('canvas');
     canvas.width = layout.width * GIF_SCALE;
     canvas.height = layout.height * GIF_SCALE;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) {
         return null;
     }

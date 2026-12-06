@@ -1,9 +1,11 @@
-import { clearAppCaches } from '../force_reload';
+import { clearAppCaches, forceReload, refreshDocumentHttpCache } from '../force_reload';
 
 describe('force_reload', () => {
     const globalAny = global as any;
     const originalCaches = globalAny.caches;
     const originalNavigator = globalAny.navigator;
+    const originalFetch = globalAny.fetch;
+    const originalWindow = globalAny.window;
     let consoleError: jest.SpyInstance;
 
     const setServiceWorker = (value: any) => {
@@ -18,6 +20,8 @@ describe('force_reload', () => {
         consoleError.mockRestore();
         globalAny.navigator = originalNavigator;
         globalAny.caches = originalCaches;
+        globalAny.fetch = originalFetch;
+        globalAny.window = originalWindow;
     });
 
     test('unregisters every service worker and deletes every cache', async () => {
@@ -50,5 +54,30 @@ describe('force_reload', () => {
         await clearAppCaches();
 
         expect(consoleError).not.toHaveBeenCalled();
+    });
+
+    test('revalidates the document HTTP cache with cache: reload', async () => {
+        const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+        globalAny.fetch = fetchMock;
+        globalAny.window = { location: { href: 'https://example.test/app/' } };
+
+        await refreshDocumentHttpCache();
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            'https://example.test/app/',
+            expect.objectContaining({ cache: 'reload', credentials: 'same-origin' }),
+        );
+    });
+
+    test('still reloads when HTTP cache revalidation fails', async () => {
+        const reload = jest.fn();
+        setServiceWorker({ getRegistrations: jest.fn().mockResolvedValue([]) });
+        globalAny.caches = { keys: jest.fn().mockResolvedValue([]), delete: jest.fn() };
+        globalAny.fetch = jest.fn().mockRejectedValue(new Error('offline'));
+        globalAny.window = { location: { reload, href: 'https://example.test/app/' } };
+
+        await forceReload();
+
+        expect(reload).toHaveBeenCalledTimes(1);
     });
 });

@@ -63,6 +63,7 @@ export interface UtilsActions {
     openReceivedInputSnapshot: (data: { index: number, snapshot: InputSnapshot }) => action;
     executeNewFumen: () => action;
     forceReload: () => action;
+    reloadToApplyUpdate: () => action;
     flushAutosave: () => action;
     refresh: () => action;
     ontapCanvas: (e: any) => action;
@@ -184,17 +185,53 @@ export const utilsActions: Readonly<UtilsActions> = {
             actions.changeToDrawerScreen({ refresh: true }),
         ]);
     },
-    // 編集内容はローカルストレージから復元されるので、遅延保存を先に確定させてから読み込み直す
+    // 編集内容はローカルストレージから復元されるので、入力途中のコメントと遅延保存を確定させてから読み込み直す
     forceReload: () => (state): NextState => {
-        (async () => {
-            try {
-                memento.saveImmediately(toPagesForStorage(state));
-            } catch (e) {
-                console.error(e);
-            }
-            await forceReload();
-        })();
-        return undefined;
+        if (state.temporary.reloading) {
+            return undefined;
+        }
+        return sequence(state, [
+            actions.commitCommentText(),
+            (newState) => {
+                (async () => {
+                    try {
+                        memento.saveImmediately(toPagesForStorage(newState));
+                    } catch (e) {
+                        console.error(e);
+                    }
+                    await forceReload();
+                })();
+                return {
+                    temporary: {
+                        ...newState.temporary,
+                        reloading: true,
+                    },
+                };
+            },
+        ]);
+    },
+    // 新しいService Workerが既に有効な状態での更新適用。キャッシュ破棄は不要で即時再読み込みできる
+    reloadToApplyUpdate: () => (state): NextState => {
+        if (state.temporary.reloading) {
+            return undefined;
+        }
+        return sequence(state, [
+            actions.commitCommentText(),
+            (newState) => {
+                try {
+                    memento.saveImmediately(toPagesForStorage(newState));
+                } catch (e) {
+                    console.error(e);
+                }
+                window.location.reload();
+                return {
+                    temporary: {
+                        ...newState.temporary,
+                        reloading: true,
+                    },
+                };
+            },
+        ]);
     },
     // モバイルでは裏に回ったアプリが通知なく破棄されるため、遅延保存を待たずに入力途中のコメントごと保存する
     flushAutosave: () => (state): NextState => {

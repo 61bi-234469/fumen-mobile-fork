@@ -37,7 +37,7 @@
 - TETR.IO replay: `src/actions/replay.ts`, `src/actions/replay_analysis.ts`, `src/views/replay.tsx`, `src/views/replay_layout.ts`, `src/components/replay/`, `src/lib/ttrm/`, `src/lib/input_replay.ts`, and `src/lib/cold_clear/replay_analysis.ts`. It depends on `@haelp/teto`; `chalk` is aliased to `src/lib/ttrm/chalk_stub.js` in both `webpack.config.js` and `jest.config.js`.
 - Sold Slear (second AI engine, a TETR.IO S2 Cold Clear 2 derivative from the owner's s2-bot-lab): `src/lib/ai_engine.ts` (engine choice and capabilities), `src/lib/sold_slear/`, `src/lib/sold_slear_wasm/`, and `third_party/sold-slear/README.md` (provenance, rebuild steps, checksum). It reuses the Cold Clear worker message protocol, so actions and UI stay in the Cold Clear modules.
 - Web workers: Cold Clear, Sold Slear, and the ttrm replay worker are compiled with `tsconfig.worker.json` (see the worker rules in `webpack.config.js`).
-- PWA, SEO, and build budget: Workbox `GenerateSW` in `webpack.config.js`, `src/lib/force_reload.ts`, `src/lib/seo.ts`, `resources/manifest.json`, `resources/robots.txt`, `resources/sitemap.xml`, and `scripts/check-build-performance.js` (precache URL/byte budget enforced in CI and deploy).
+- PWA, SEO, and build budget: Workbox `GenerateSW` in `webpack.config.js`, `src/lib/service_worker.ts` (registration and the update-available toast), `src/lib/force_reload.ts`, `src/lib/seo.ts`, `resources/manifest.json`, `resources/robots.txt`, `resources/sitemap.xml`, and `scripts/check-build-performance.js` (precache URL/byte budget enforced in CI and deploy).
 
 ## Local Instructions And Skills
 

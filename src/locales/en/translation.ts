@@ -25,6 +25,9 @@
         FailedToImport: 'Failed to import',
         NoImportableClipboardData: 'No fumen / tetgram / field data in clipboard',
         AutosaveFailed: 'Could not autosave: browser storage is full or blocked',
+        Reloading: 'Reloading...',
+        UpdateAvailable: 'A new version is available',
+        UpdateAction: 'Reload',
     },
     UserSettings: {
         Title: 'User Settings',

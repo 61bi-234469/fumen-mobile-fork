@@ -25,6 +25,9 @@ export const resources = {
         FailedToImport: '取り込めませんでした',
         NoImportableClipboardData: 'クリップボードにテト譜・tetgram・盤面データがありません',
         AutosaveFailed: '自動保存できませんでした。ブラウザの保存領域がいっぱいか、使えない状態です',
+        Reloading: '再読み込み中...',
+        UpdateAvailable: '新しいバージョンが利用可能です',
+        UpdateAction: '更新',
     },
     UserSettings: {
         Title: 'ユーザー設定',

@@ -16,7 +16,7 @@ const forbidden = [
     /^(?:manual|third_party)\//,
     /^icons\/(?:favicon[-.]|ms-icon-|apple-icon(?:-precomposed)?\.png$)/,
     /\.wasm$/,
-    /^(?:LICENSE|THIRD_PARTY_LICENSES\.md|vendor\.bundle\.js\.LICENSE\.txt)$/,
+    /^(?:LICENSE|THIRD_PARTY_LICENSES\.md|vendor(?:\.[0-9a-f]+)?\.bundle\.js\.LICENSE\.txt)$/,
     /^(?:robots\.txt|sitemap\.xml|browserconfig\.xml|google47229da306c3f676\.html)$/,
     /material-icons-(?:outlined|round|sharp|two-tone)/,
     // Runtime-cached instead: only browsers without WOFF2 support fetch it.
@@ -88,6 +88,18 @@ for (const requiredPath of [
 ]) {
     if (!fs.existsSync(path.join(destination, requiredPath))) {
         throw new Error(`Missing required Material Icons asset: ${requiredPath}`);
+    }
+}
+for (const bundleName of ['vendor', 'main']) {
+    const match = indexHtml.match(new RegExp(`<script src="(${bundleName}\\.[0-9a-f]+\\.bundle\\.js)"></script>`));
+    if (!match) {
+        throw new Error(`index.html does not reference a content-hashed ${bundleName} bundle`);
+    }
+    if (!fs.existsSync(path.join(destination, match[1]))) {
+        throw new Error(`index.html references missing bundle: ${match[1]}`);
+    }
+    if (!urls.includes(match[1])) {
+        throw new Error(`Hashed bundle ${match[1]} is missing from precache`);
     }
 }
 if (!indexHtml.includes('material-iconfont/filled.css')) {

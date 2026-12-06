@@ -424,6 +424,7 @@ export interface State {
         // INPUTウィンドウのせり上がりタブで編集中の区間（タブを離れるか閉じるまでページには反映しない）
         inputGarbageSegments: InputGarbageSegment[];
         imagePreview: ImagePreviewState | null;
+        reloading: boolean;
     };
     handlers: {
         animation?: ReturnType<typeof setInterval>;
@@ -654,6 +655,7 @@ export const initState: Readonly<State> = {
         pieceQueueFocus: 'next',
         inputGarbageSegments: [],
         imagePreview: null,
+        reloading: false,
     },
     handlers: {
         animation: undefined,
@@ -818,9 +820,11 @@ function createKonvaObjects() {
         hold: {} as Box,
         nexts: [] as Box[],
         layers: {
-            background: new konva.Layer({ name: 'background' }),
+            // background and boxes never receive pointer events; disabling listening skips
+            // their hit-canvas draws and per-event getImageData readbacks.
+            background: new konva.Layer({ name: 'background', listening: false }),
             field: new konva.Layer({ name: 'field' }),
-            boxes: new konva.Layer({ name: 'boxes' }),
+            boxes: new konva.Layer({ name: 'boxes', listening: false }),
             overlay: new konva.Layer({ name: 'overlay' }),
         },
     };

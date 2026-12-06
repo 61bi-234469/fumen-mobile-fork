@@ -1,8 +1,10 @@
 ﻿import { View } from 'hyperapp';
-import { div } from '@hyperapp/html';
+import { div, span } from '@hyperapp/html';
 import { Actions } from './actions';
 import { State } from './states';
 import { Screens } from './lib/enums';
+import { i18n } from './locales/keys';
+import { px, style } from './lib/types';
 import { view as readerView } from './views/reader';
 import { view as editorView } from './views/editor/editor';
 import { view as listView } from './views/list_view';
@@ -30,19 +32,25 @@ import {
 import { aiEngineRotationMismatch, availableAiEngines, resolveAiEngine } from './lib/ai_engine';
 
 export const view: View<State, Actions> = (state, actions) => {
-    const searchBlockedByHoldQueue = isColdClearSearchBlockedByHoldQueue(state);
-    const canSequenceSearch = !searchBlockedByHoldQueue && canStartColdClearSequenceSearch(state);
-    const canTopBranchesSearch = !searchBlockedByHoldQueue && canStartColdClearTopBranchesSearch(state);
-    const canPlacedSpawnScore = canEvaluatePlacedSpawnMinoScore(state);
     const pageCount = state.fumen.pages.length;
-    const realTreeNodeIds = new Set(state.tree.nodes.filter(node => node.pageIndex >= 0).map(node => node.id));
-    const selectedPathPageCount = state.tree.activeNodeId === null
-        ? pageCount
-        : getPathToNode({ nodes: state.tree.nodes, rootId: state.tree.rootId, version: 1 }, state.tree.activeNodeId)
+    const needsSelectedPathCount = state.modal.listViewMenu
+        || (state.modal.imagePreview && state.temporary.imagePreview !== null);
+    const selectedPathPageCount = (() => {
+        if (!needsSelectedPathCount) {
+            return pageCount;
+        }
+        if (state.tree.activeNodeId === null) {
+            return pageCount;
+        }
+        const realTreeNodeIds = new Set(state.tree.nodes.filter(node => node.pageIndex >= 0).map(node => node.id));
+        const tree = { nodes: state.tree.nodes, rootId: state.tree.rootId, version: 1 as const };
+        return getPathToNode(tree, state.tree.activeNodeId)
             .filter(nodeId => realTreeNodeIds.has(nodeId))
             .length;
-    const currentQueueState = resolveCurrentColdClearMenuQueueState(state);
-    const canClearComment = canClearCommentForColdClearQueue(state);
+    })();
+    const needsQueueState = state.modal.inputWindow || state.modal.coldClearMenu;
+    const currentQueueState = needsQueueState ? resolveCurrentColdClearMenuQueueState(state) : null;
+    const canClearComment = needsQueueState ? canClearCommentForColdClearQueue(state) : false;
 
     const selectView = () => {
         const screens = state.mode.screen;
@@ -156,31 +164,67 @@ export const view: View<State, Actions> = (state, actions) => {
             });
         })() : undefined as any,
 
-        state.modal.coldClearMenu ? ColdClearMenuModal({
-            canSequenceSearch,
-            canTopBranchesSearch,
-            canPlacedSpawnScore,
-            searchBlockedByHoldQueue,
-            canClearComment,
-            actions,
-            currentQueueState,
-            queueInputMode: state.editorUi.queueInputMode,
-            engine: resolveAiEngine(state.coldClear.engine),
-            engineSwitchable: availableAiEngines().length > 1,
-            soldSlearBudget: state.coldClear.soldSlearBudget,
-            rotationSystemMismatch: aiEngineRotationMismatch(
-                resolveAiEngine(state.coldClear.engine), state.mode.rotationSystem,
-            ),
-            isRunning: state.coldClear.isRunning,
-            progress: state.coldClear.progress,
-            topBranchCount: state.coldClear.topBranchCount,
-            holdAllowed: state.coldClear.holdAllowed,
-            speculate: state.coldClear.speculate,
-            nextLimit: state.coldClear.nextLimit,
-            weightsPreset: state.coldClear.weightsPreset,
-            thinkMs: state.coldClear.thinkMs,
-            setupNeeds: resolveColdClearSearchSetupNeeds(state),
-        }) : undefined as any,
+        state.modal.coldClearMenu ? (() => {
+            const searchBlockedByHoldQueue = isColdClearSearchBlockedByHoldQueue(state);
+            const canSequenceSearch = !searchBlockedByHoldQueue && canStartColdClearSequenceSearch(state);
+            const canTopBranchesSearch = !searchBlockedByHoldQueue && canStartColdClearTopBranchesSearch(state);
+            const canPlacedSpawnScore = canEvaluatePlacedSpawnMinoScore(state);
+            return ColdClearMenuModal({
+                canSequenceSearch,
+                canTopBranchesSearch,
+                canPlacedSpawnScore,
+                searchBlockedByHoldQueue,
+                canClearComment,
+                actions,
+                currentQueueState,
+                queueInputMode: state.editorUi.queueInputMode,
+                engine: resolveAiEngine(state.coldClear.engine),
+                engineSwitchable: availableAiEngines().length > 1,
+                soldSlearBudget: state.coldClear.soldSlearBudget,
+                rotationSystemMismatch: aiEngineRotationMismatch(
+                    resolveAiEngine(state.coldClear.engine), state.mode.rotationSystem,
+                ),
+                isRunning: state.coldClear.isRunning,
+                progress: state.coldClear.progress,
+                topBranchCount: state.coldClear.topBranchCount,
+                holdAllowed: state.coldClear.holdAllowed,
+                speculate: state.coldClear.speculate,
+                nextLimit: state.coldClear.nextLimit,
+                weightsPreset: state.coldClear.weightsPreset,
+                thinkMs: state.coldClear.thinkMs,
+                setupNeeds: resolveColdClearSearchSetupNeeds(state),
+            });
+        })() : undefined as any,
+
+        state.temporary.reloading ? div({
+            key: 'reloading-overlay',
+            datatest: 'reloading-overlay',
+            role: 'status',
+            'aria-live': 'polite',
+            style: style({
+                position: 'fixed',
+                inset: '0',
+                zIndex: 10000,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: px(12),
+                backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                color: '#ffffff',
+                fontSize: px(15),
+                fontWeight: 500,
+            }),
+        }, [
+            div({ className: 'preloader-wrapper small active' }, [
+                div({ className: 'spinner-layer spinner-blue-only' }, [
+                    div({ className: 'circle-clipper left' }, [div({ className: 'circle' })]),
+                    div({ className: 'gap-patch' }, [div({ className: 'circle' })]),
+                    div({ className: 'circle-clipper right' }, [div({ className: 'circle' })]),
+                ]),
+            ]),
+            span([i18n.Toast.Reloading()]),
+        ]) : undefined as any,
 
         div({ key: 'view-end' }),
     ]);

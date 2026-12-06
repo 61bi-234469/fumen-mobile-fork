@@ -112,9 +112,9 @@ const commitQuizCommentText = (
         : undefined;
     const tasks: OperationTask[] = [];
 
-    // 前のページがQuiz、かつ同じコメントになるか
+    // Quizフラグがないページは参照先のクイズを進行できない。
     if (
-        prevComment !== undefined && isQuizCommentResult(prevComment)
+        page.flags.quiz && prevComment !== undefined && isQuizCommentResult(prevComment)
         && prevComment.quizAfterOperation.format().toString() === text
     ) {
         // refにする
@@ -154,7 +154,7 @@ const commitQuizCommentText = (
         if (isQuizCommentResult(comment)) {
             const lastQuizComment = comment.quizAfterOperation.format().toString();
             const nextPage = pages[nextPageIndex];
-            if (nextPage.comment.text !== undefined && nextPage.comment.text === lastQuizComment) {
+            if (nextPage.flags.quiz && nextPage.comment.text === lastQuizComment) {
                 // commentをrefに変換する
                 const backupComment = nextPage.comment.text;
                 pagesObj.unfreezeComment(nextPageIndex);

@@ -49,6 +49,7 @@ import { isValidSpawnRotationMode } from './lib/spawn_rotation';
 import { restoreViewSettings } from './actions/restore_view_settings';
 import { initReplayFileDrop } from './actions/replay_file_drop';
 import { chooseStartupFumen, loadTabSourceUrlKey, toUrlFumenKey } from './lib/autosave_session';
+import { registerServiceWorker, showAppUpdateAvailableToast } from './lib/service_worker';
 
 export type action = (state: Readonly<State>) => NextState;
 
@@ -249,6 +250,16 @@ const startApp = () => {
     // loadPages(initialLoad) は state.mode の initialScreen 等を参照するので、この順序を崩さないこと。
     loadFumen(urlQuery);
     loadUserSettings();
+
+    // Register the service worker right after startup instead of waiting for window load,
+    // which slow third-party resources (such as gtag.js) can delay by seconds.
+    setTimeout(() => {
+        registerServiceWorker({
+            onUpdateReady: () => {
+                showAppUpdateAvailableToast(() => main.reloadToApplyUpdate());
+            },
+        });
+    }, 0);
 };
 
 const setupI18n = (urlQuery: Query) => {
@@ -501,14 +512,4 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startApp, { once: true });
 } else {
     startApp();
-}
-
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').then((registration) => {
-            console.log('SW registered: ', registration);
-        }).catch((registrationError) => {
-            console.error('SW registration failed: ', registrationError);
-        });
-    });
 }

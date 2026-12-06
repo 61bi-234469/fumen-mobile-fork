@@ -938,6 +938,32 @@ describe('PIECE queues', () => {
         cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'L');
     });
 
+    it('keeps the pasted NEXT when the previous page advances to the same quiz', () => {
+        // Page 1 locks O with #Q=[T](O)OSZTILJ. Page 2 has an empty comment.
+        const fumen = 'v115@vhBTLYcAFLDmClcJSAVztSAVG88A4W88A52jFDU+TP?CAgWAA';
+        visit({ mode: 'edit', fumen });
+        operations.mode.tools.nextPage();
+        operations.mode.piece.openWithQueues();
+
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', '');
+        cy.get(datatest('piece-queue-next')).click();
+        cy.get(datatest('btn-piece-queue-mode-toggle')).click();
+        const paste = '#Q=[T](O)SZTILJ';
+        cy.get(datatest('input-piece-queue-quiz')).then(($input) => {
+            const event = new Event('paste', { bubbles: true, cancelable: true });
+            event.clipboardData = { getData: () => paste };
+            $input[0].dispatchEvent(event);
+        });
+        cy.get(datatest('input-piece-queue-quiz')).should('have.value', paste);
+        operations.inputWindow.close();
+
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'T');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'S');
+        mino(Piece.O, Rotation.Spawn)(4, 20).forEach(selector => {
+            cy.get(selector).should('have.attr', 'color', Color.O.Highlight2);
+        });
+    });
+
     it('inserts piece buttons at the cursor position in #Q= quiz mode', () => {
         visit({ mode: 'edit' });
         operations.mode.piece.openWithQueues();

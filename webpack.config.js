@@ -3,11 +3,30 @@ const { GenerateSW } = require('workbox-webpack-plugin');
 const webpack = require('webpack');
 
 const path = require('path');
+const { execFileSync } = require('child_process');
 // GitHub Actionsへの移行に合わせて、ビルド番号は1000から開始する
 const buildNumber = process.env.GITHUB_RUN_NUMBER
     ? parseInt(process.env.GITHUB_RUN_NUMBER) + 1000
     : undefined
-const version = buildNumber ? `${buildNumber}` : `dev-${new Date().toISOString()}`;
+// CI builds are stamped with the checked-out commit rather than the workflow run number.
+// deploy.yml rebuilds main on every develop push; a per-run stamp would change the main bundle
+// hash and sw.js, so production clients would re-download the bundle and see the update toast
+// although the production source is unchanged. The run number stays as the fallback.
+const resolveCommitVersion = () => {
+    try {
+        const commit = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], {
+            cwd: __dirname,
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+        return commit !== '' ? commit : undefined;
+    } catch (e) {
+        return undefined;
+    }
+};
+const version = buildNumber
+    ? (resolveCommitVersion() || `${buildNumber}`)
+    : `dev-${new Date().toISOString()}`;
 const cacheId = 'fumen-mobile-fork';
 const destDirectory = path.join(__dirname, 'dest')
 
@@ -53,7 +72,11 @@ module.exports = (_env, argv = {}) => {
         main: './src/actions.ts',
     },
     output: {
-        filename: '[name].bundle.js',
+        filename: '[name].[contenthash:8].bundle.js',
+        // Only the entry bundles referenced from index.html are content-hashed. Worker chunks keep
+        // their fixed names: a tab still running the previous build asks for the names it was
+        // built with, and GitHub Pages no longer serves a hashed name from an older deploy.
+        chunkFilename: '[id].bundle.js',
         path: destDirectory,
         // 古い workbox / wasm / チャンクが dest に残って配信・E2E されないよう毎回消す。
         clean: true,
@@ -176,18 +199,53 @@ module.exports = (_env, argv = {}) => {
                 },
             ],
         }),
+        // Rewrite index.html script tags to the content-hashed bundle filenames before GenerateSW
+        // reads compilation assets, so HTTP caches (e.g. GitHub Pages max-age=600) never serve a
+        // stale bundle against a refreshed HTML document.
+        {
+            apply(compiler) {
+                compiler.hooks.thisCompilation.tap('InjectHashedBundlesPlugin', (compilation) => {
+                    compilation.hooks.processAssets.tap({
+                        name: 'InjectHashedBundlesPlugin',
+                        stage: webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_TRANSFER - 20,
+                    }, () => {
+                        const indexAsset = compilation.getAsset('index.html');
+                        if (!indexAsset) {
+                            throw new Error('InjectHashedBundlesPlugin: index.html asset not found');
+                        }
+                        const mainEntry = compilation.entrypoints.get('main');
+                        const entryFiles = mainEntry ? mainEntry.getFiles().filter(file => file.endsWith('.js')) : [];
+                        const vendorFile = entryFiles.find(file => /^vendor\.[0-9a-f]+\.bundle\.js$/.test(file));
+                        const mainFile = entryFiles.find(file => /^main\.[0-9a-f]+\.bundle\.js$/.test(file));
+                        if (!vendorFile || !mainFile) {
+                            throw new Error(
+                                `InjectHashedBundlesPlugin: expected hashed vendor/main bundles, got: ${entryFiles.join(', ')}`
+                            );
+                        }
+                        const html = indexAsset.source.source().toString();
+                        const updated = html
+                            .replace('<script src="vendor.bundle.js"></script>', `<script src="${vendorFile}"></script>`)
+                            .replace('<script src="main.bundle.js"></script>', `<script src="${mainFile}"></script>`);
+                        if (!updated.includes(`<script src="${vendorFile}"></script>`)
+                            || !updated.includes(`<script src="${mainFile}"></script>`)) {
+                            throw new Error('InjectHashedBundlesPlugin: failed to rewrite bundle script tags in index.html');
+                        }
+                        compilation.updateAsset('index.html', new webpack.sources.RawSource(updated));
+                    });
+                });
+            },
+        },
         new GenerateSW({
             cacheId: cacheId,
             swDest: 'sw.js',
             clientsClaim: true,
             skipWaiting: true,
-            offlineGoogleAnalytics: true,
             exclude: [
                 /^(?:manual|third_party)\//,
                 // Keep manifest and apple-touch-icon assets available for offline installation.
                 /^icons\/(?:favicon[-.]|ms-icon-|apple-icon(?:-precomposed)?\.png$)/,
                 /\.wasm$/,
-                /^(?:LICENSE|THIRD_PARTY_LICENSES\.md|vendor\.bundle\.js\.LICENSE\.txt)$/,
+                /^(?:LICENSE|THIRD_PARTY_LICENSES\.md|vendor(?:\.[0-9a-f]+)?\.bundle\.js\.LICENSE\.txt)$/,
                 /^(?:robots\.txt|sitemap\.xml|browserconfig\.xml|google47229da306c3f676\.html)$/,
                 // Browsers fall back to the WOFF only when the WOFF2 cannot be used; runtime-cached below.
                 /^material-iconfont\/material-icons\.woff$/,

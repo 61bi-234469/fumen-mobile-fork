@@ -1,7 +1,9 @@
 import { commentActions } from '../comment';
 import { actions } from '../../actions';
+import { Piece, Rotation } from '../../lib/enums';
 import { encode, decode } from '../../lib/fumen/fumen';
 import { Field } from '../../lib/fumen/field';
+import { Page } from '../../lib/fumen/types';
 import { resolvePageCommentText } from '../../lib/pages';
 
 jest.mock('../../actions', () => ({
@@ -90,6 +92,51 @@ describe('setCommentText and the following comments', () => {
     test('leaves a later page alone when an earlier page has its own comment', () => {
         expect(commitX([{ text: 'A' }, { text: 'B' }, { text: 'C' }, { text: 'X' }])).toEqual(['A', 'X', 'C', 'X']);
         expect(commitX([{ text: 'A' }, { text: 'B' }, { text: '' }, { text: 'X' }])).toEqual(['A', 'X', '', 'X']);
+    });
+});
+
+describe('setCommentText with equivalent quiz comments', () => {
+    const beforePlacement = '#Q=[T](O)OSZTILJ';
+    const afterPlacement = '#Q=[T](O)SZTILJ';
+    const firstPage: Page = {
+        index: 0,
+        field: { obj: new Field({}) },
+        comment: { text: beforePlacement },
+        piece: { type: Piece.O, rotation: Rotation.Spawn, coordinate: { x: 4, y: 0 } },
+        flags: { lock: true, mirror: false, colorize: true, rise: false, quiz: true },
+    };
+    const secondPage = (comment: Page['comment'], quiz: boolean): Page => ({
+        comment, index: 1, field: { ref: 0 }, flags: { ...firstPage.flags, quiz },
+    });
+    const commit = (pages: Page[], pageIndex: number, text: string): Page[] => {
+        const state = { fumen: { pages, currentIndex: pageIndex } };
+        return commentActions.setCommentText({ text, pageIndex })(state as any)?.fumen?.pages ?? pages;
+    };
+
+    test.each([
+        ['empty comment', { text: '' }],
+        ['non-quiz reference', { ref: 0 }],
+    ])('saves a quiz comment and keeps the advanced queue after replacing: %s', (_, comment) => {
+        const pages = commit([{ ...firstPage }, secondPage(comment, false)], 1, afterPlacement);
+
+        expect(resolvePageCommentText(pages, 1)).toBe(afterPlacement);
+        expect(pages[1].flags.quiz).toBe(true);
+        expect(pages[1].comment).toEqual({ text: afterPlacement });
+    });
+
+    test('still reuses the previous quiz for a page with the quiz flag', () => {
+        const pages = commit([{ ...firstPage }, secondPage({ text: '#Q=[](I)' }, true)], 1, afterPlacement);
+
+        expect(pages[1].comment).toEqual({ ref: 0 });
+        expect(resolvePageCommentText(pages, 1)).toBe(afterPlacement);
+    });
+
+    test.each([false, true])('only reuses a quiz comment on a following quiz page (quiz: %s)', (quiz) => {
+        const start = { ...firstPage, flags: { ...firstPage.flags, quiz: false }, comment: { text: '' } };
+        const pages = commit([start, secondPage({ text: afterPlacement }, quiz)], 0, beforePlacement);
+
+        expect(pages[1].comment).toEqual(quiz ? { ref: 0 } : { text: afterPlacement });
+        expect(resolvePageCommentText(pages, 1)).toBe(afterPlacement);
     });
 });
 

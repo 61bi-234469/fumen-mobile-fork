@@ -203,12 +203,17 @@ export const computeInputStats = (
 };
 
 export const formatActionLabel = (result: PlacementResult | undefined): string => {
-    if (!result) return '—';
-    const line = ['', 'SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD'][result.clearedLines];
-    const spinPrefix = result.piece === Piece.T ? 'T-SPIN' : `${Piece[result.piece ?? Piece.Empty]}-SPIN`;
-    if (result.spin === 'full') return [spinPrefix, line].filter(Boolean).join(' ');
-    if (result.spin === 'mini') return [spinPrefix, 'MINI', line].filter(Boolean).join(' ');
-    return line || '—';
+    if (!result) return '';
+    if (result.clearedLines === 0) return result.spin === 'none' ? '' : 'SPIN';
+    const line = ['', 'SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD'][result.clearedLines] ?? `${result.clearedLines} LINES`;
+    if (result.spin !== 'none') {
+        if (result.piece === Piece.T || result.piece === undefined) {
+            const spinName = ['TSS', 'TSD', 'TST'][result.clearedLines - 1];
+            if (spinName !== undefined) return result.spin === 'mini' ? `MINI ${spinName}` : spinName;
+        }
+        return result.spin === 'mini' ? `MINI ${line}` : line;
+    }
+    return line;
 };
 
 export const displayB2b = (b2bChain: number): number => Math.max(0, b2bChain - 1);

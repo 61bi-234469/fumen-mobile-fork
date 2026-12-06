@@ -326,9 +326,6 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
             ...inputGarbageView(inputReplayContext),
             last: inputReplayContext.garbage.last,
         };
-    const inputStatsGarbage = inputReplayContext === undefined ? undefined : {
-        last: inputReplayContext.garbage.last,
-    };
     // B2Bを連鎖として数えるのはSRS+だけ（SRSは最大1、クラシックはなし）。
     // Surgeしきい値はリプレイ文脈ならそのルール、無ければリーグ既定
     const chainPreset = resolveInputRulesPreset(state.mode.rotationSystem);
@@ -348,7 +345,7 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
             : inputStatsPanel({
                 ...computedInputStats,
                 lastAction: state.events.lastInputPlacement ?? computedInputStats.lastAction,
-            }, inputStatsTier, inputStatsGarbage, {
+            }, inputStatsTier, {
                 surgeChargeAt, preset: chainPreset, open: openInputState, rotationSystem: state.mode.rotationSystem,
             });
     const queueOverlays = layout.pieceQueue.visible ? pieceQueueOverlays({

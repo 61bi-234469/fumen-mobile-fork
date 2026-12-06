@@ -9,10 +9,6 @@ import { InputStatsPanelTier } from './responsive_layout';
 import { rotationSystemLabel } from '../../lib/input_snapshot';
 import { RotationSystem } from '../../states';
 
-export interface InputGarbagePanelState {
-    last?: { attack: number; cancelled: number; sent: number; risen: number };
-}
-
 export interface InputChainPanelOptions {
     // Rules of the selected rotation system; only SRS+ counts a B2B chain (default).
     preset?: InputRulesPreset;
@@ -118,28 +114,13 @@ export const inputChainPanel = (stats: InputStats, options: InputChainPanelOptio
     style: style({ ...panelStyle, cursor: options.open === undefined ? undefined : 'pointer' }),
 }, chainRows(stats, options));
 
-// The value wraps under its label in the narrow HOLD column instead of widening it.
-const textValue = (key: string, label: string, current: string, dataValue: string) => div({
-    key, datatest: key, 'data-value': dataValue,
-    style: style({
-        color: CHAIN_IDLE_COLOR, columnGap: px(4), display: 'flex', flexWrap: 'wrap', fontSize: px(10),
-        fontWeight: '700', justifyContent: 'center', letterSpacing: '.04em', lineHeight: px(13), marginTop: px(2),
-        minWidth: '0', textAlign: 'center',
-    }),
-}, [
-    span({ key: `${key}-label` }, label),
-    span({ key: `${key}-value` }, current),
-]);
-
 export const inputStatsPanel = (
     stats: InputStats,
     tier: Exclude<InputStatsPanelTier, 'hidden'>,
-    garbage?: InputGarbagePanelState,
     options: InputChainPanelOptions = {},
 ) => {
     const action = stats.lastAction;
     const actionLabel = formatActionLabel(action);
-    const lastGarbage = garbage?.last;
     return div({
         key: 'input-stats', datatest: 'input-stats', ...panelAttributes(options.open),
         style: style({ ...panelStyle, cursor: options.open === undefined ? undefined : 'pointer' }),
@@ -147,22 +128,22 @@ export const inputStatsPanel = (
         ...(options.rotationSystem === undefined || tier !== 'summary'
             ? [] : [rulesRow(options.rotationSystem, options.preset ?? 'tetrioS2')]),
         ...chainRows(stats, options),
-        div({ key: 'input-stats-action', datatest: 'input-stats-action',
+        div({
+            key: 'input-stats-action', datatest: 'input-stats-action',
             'data-lines': String(action?.clearedLines ?? 0), 'data-spin': action?.spin ?? 'none',
-            style: style({ color: actionLabel === '—' ? CHAIN_IDLE_COLOR : ACTION_COLOR, fontSize: px(11),
-                fontWeight: '700', letterSpacing: '.04em', lineHeight: px(14), minHeight: px(14),
-                textAlign: 'center' }) },
-        actionLabel),
-        ...(garbage !== undefined && tier !== 'compact' ? [
-            textValue(
-                'input-garbage-damage', i18n.InputStats.Attack(),
-                lastGarbage === undefined
-                    ? '—'
-                    : `${lastGarbage.attack} / ${i18n.InputStats.Cancelled()} ${lastGarbage.cancelled}`
-                        + ` / ${i18n.InputStats.Sent()} ${lastGarbage.sent}`,
-                lastGarbage === undefined ? ''
-                    : `${lastGarbage.attack}:${lastGarbage.cancelled}:${lastGarbage.sent}:${lastGarbage.risen}`,
-            ),
+            style: style({
+                color: ACTION_COLOR, fontSize: px(11), fontWeight: '700', letterSpacing: '.04em',
+                lineHeight: px(14), minHeight: px(14), textAlign: 'center',
+            }),
+        }, actionLabel),
+        ...(action?.perfectClear ? [
+            div({
+                key: 'input-stats-all-clear', datatest: 'input-stats-all-clear',
+                style: style({
+                    color: ACTION_COLOR, fontSize: px(11), fontWeight: '700', letterSpacing: '.04em',
+                    lineHeight: px(14), textAlign: 'center', whiteSpace: 'nowrap',
+                }),
+            }, 'ALL CLEAR'),
         ] : []),
     ]);
 };

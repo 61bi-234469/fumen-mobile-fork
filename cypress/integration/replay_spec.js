@@ -745,13 +745,13 @@ describe('TETR.IO Replay', () => {
         });
         operations.inputReplay.b2b().should('exist');
         operations.inputReplay.combo().should('contain', 'COMBO');
-        cy.get(datatest('input-stats-action')).should('have.text', '—');
+        operations.inputReplay.action().should('have.text', '');
 
         // 元リプレイと同じく次lockはライン消去なし。cap内の5行が1手で同時に上がる。
         operations.mode.piece.harddrop();
         operations.inputReplay.fieldGauge().should('have.attr', 'data-gauge', '0');
         operations.inputReplay.fieldGaugeSegments().should('not.exist');
-        operations.inputReplay.damage().should('have.attr', 'data-value', '0:0:0:5');
+        cy.get(datatest('input-garbage-damage')).should('not.exist');
     });
 
     it('keeps AI and independent garbage state after copying a replay INPUT node', () => {
@@ -786,12 +786,12 @@ describe('TETR.IO Replay', () => {
 
         operations.mode.piece.harddrop();
         operations.inputReplay.fieldGauge().should('have.attr', 'data-gauge', '0');
-        operations.inputReplay.damage().should('have.attr', 'data-value', '0:0:0:5');
+        cy.get(datatest('input-garbage-damage')).should('not.exist');
 
         // The source node is still page #2; only the copied branch consumed its incoming rows.
         cy.get('[datatest^="tree-page-link-"]').contains('#2').click({ force: true });
         operations.inputReplay.fieldGauge().should('have.attr', 'data-gauge', GAUGE_ROWS);
-        cy.get(datatest('input-stats-action')).should('have.text', '—');
+        operations.inputReplay.action().should('have.text', '');
     });
 
     it('opens Replay from the shortcut above the INPUT NEXT queue', () => {
@@ -833,7 +833,9 @@ describe('TETR.IO Replay', () => {
         operations.mode.piece.harddrop();
 
         operations.inputReplay.fieldGauge().should('have.attr', 'data-gauge', '0');
-        operations.inputReplay.damage().should('have.attr', 'data-value', '5:2:3:0');
+        operations.inputReplay.action().should('have.text', 'TSD');
+        operations.inputReplay.allClear().should('not.exist');
+        cy.get(datatest('input-garbage-damage')).should('not.exist');
     });
 
     // §7-2 の懸念 1: ゲージ 0 の地点にせり上がり行を混ぜない（盤面と quiz は接地直前のもの）

@@ -467,7 +467,6 @@ export const resources = {
         NonQueueCommentProtected: '既存のコメントを保護しました。置き換える場合はQueueタブから貼り付けてください',
     },
     InputStats: {
-        Attack: 'ATTACK', Cancelled: 'CANCEL', Sent: 'SENT',
         SurgeCharged: 'Surgeチャージ済み: いまB2Bが途切れるとSurgeが発生します',
     },
     InputWindow: {

@@ -820,8 +820,9 @@ describe('PIECE queues', () => {
                 operations.screen.writable();
                 cy.get(datatest('btn-piece-layout')).click();
                 cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'play');
-                // The ATTACK row only exists while the page carries its garbage context.
-                cy.get(datatest('input-garbage-damage')).should('exist');
+                // Reloading restores the risen board while ATTACK / CANCEL / SENT stays hidden.
+                holeColumnAt(0).should('equal', senderColumn);
+                cy.get(datatest('input-garbage-damage')).should('not.exist');
             });
         });
     });
@@ -1101,5 +1102,31 @@ describe('PIECE queues', () => {
         });
         cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'T');
         cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'S');
+    });
+
+    it('shows ALL CLEAR only when a perfect clear is achieved in INPUT', () => {
+        visit({ mode: 'edit' });
+        cy.get(datatest('btn-paint-mode')).click();
+        cy.get(datatest('text-comment')).clear().type('#Q=[](I)O').blur();
+        operations.mode.block.Gray();
+        [0, 1, 2, 3, 4, 5].forEach((x) => {
+            operations.mode.block.click(x, 0);
+        });
+
+        cy.get(datatest('btn-piece-layout')).click();
+        cy.get(datatest('input-stats-action')).should('have.text', '');
+        cy.get(datatest('input-stats-all-clear')).should('not.exist');
+        cy.get(datatest('input-garbage-damage')).should('not.exist');
+
+        operations.mode.piece.moveToRight();
+        operations.mode.piece.moveToRight();
+        operations.mode.piece.moveToRight();
+        operations.mode.piece.harddrop();
+        cy.get(datatest('input-stats-action')).should('have.text', 'SINGLE');
+        cy.get(datatest('input-stats-all-clear')).should('have.text', 'ALL CLEAR');
+
+        operations.mode.piece.harddrop();
+        cy.get(datatest('input-stats-action')).should('have.text', '');
+        cy.get(datatest('input-stats-all-clear')).should('not.exist');
     });
 });

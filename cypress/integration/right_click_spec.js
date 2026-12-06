@@ -296,4 +296,93 @@ describe('Right click', () => {
             cy.get(selector).should('have.attr', 'color', Color.T.Highlight2);
         });
     });
+
+    it('suppresses contextmenu on cell gaps and borders inside the editor field', () => {
+        visit({ mode: 'edit' });
+        cy.get('#canvas-container .konvajs-content').then(($content) => {
+            const content = $content[0];
+            const rect = content.getBoundingClientRect();
+            const pitch = (rect.width - 1) / 10;
+            const fieldHeight = pitch * 23.5 + 4.4;
+            const fieldTop = (rect.height - fieldHeight) / 2;
+            const win = content.ownerDocument.defaultView;
+
+            // Left outer 1px border, 1px gap between column 1 and 2, and the margin line below the playfield.
+            const points = [
+                { x: rect.left + 0.5, y: rect.top + fieldTop + pitch * 10 },
+                { x: rect.left + Math.round(pitch * 2), y: rect.top + fieldTop + pitch * 10 },
+                { x: rect.left + rect.width / 2, y: rect.top + fieldTop + pitch * 22.5 + 2 },
+            ];
+
+            points.forEach(({ x, y }) => {
+                const event = new win.MouseEvent('contextmenu', {
+                    bubbles: true,
+                    cancelable: true,
+                    clientX: x,
+                    clientY: y,
+                    button: 2,
+                });
+                content.dispatchEvent(event);
+                expect(event.defaultPrevented).to.equal(true);
+            });
+        });
+    });
+
+    it('suppresses contextmenu once when a right drag ends outside the field, without blocking comment right-click', () => {
+        visit({ mode: 'edit' });
+        cy.get('#canvas-container').then(($canvas) => {
+            const rect = $canvas[0].getBoundingClientRect();
+            const pitch = (rect.width - 1) / 10;
+            const blockSize = pitch - 1;
+            const fieldHeight = pitch * 23.5 + 4.4;
+            const fieldTop = (rect.height - fieldHeight) / 2;
+            const yField = 22 - 1;
+            const startX = pitch + 1 + blockSize / 2;
+            const startY = fieldTop + (yField - 0.5) * blockSize + yField + 1 + blockSize / 2;
+
+            cy.get('#canvas-container .konvajs-content')
+                .trigger('mousedown', startX, startY, { button: 2 });
+        });
+
+        cy.get('#field-top').then(($fieldTop) => {
+            const target = $fieldTop[0];
+            const win = target.ownerDocument.defaultView;
+            target.dispatchEvent(new win.MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 2 }));
+            const afterDragContextMenu = new win.MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                button: 2,
+            });
+            target.dispatchEvent(afterDragContextMenu);
+            expect(afterDragContextMenu.defaultPrevented).to.equal(true);
+        });
+
+        cy.get('#text-comment').then(($comment) => {
+            const target = $comment[0];
+            const win = target.ownerDocument.defaultView;
+            target.dispatchEvent(new win.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 2 }));
+            const commentContextMenu = new win.MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                button: 2,
+            });
+            target.dispatchEvent(commentContextMenu);
+            expect(commentContextMenu.defaultPrevented).to.equal(false);
+        });
+    });
+
+    it('does not suppress contextmenu on the Reader canvas', () => {
+        visit({ mode: 'readonly' });
+        cy.get('#canvas-container .konvajs-content').then(($content) => {
+            const target = $content[0];
+            const win = target.ownerDocument.defaultView;
+            const event = new win.MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                button: 2,
+            });
+            target.dispatchEvent(event);
+            expect(event.defaultPrevented).to.equal(false);
+        });
+    });
 });

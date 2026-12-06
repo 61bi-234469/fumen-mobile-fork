@@ -263,6 +263,7 @@ export const EXPORT_SCALE = 2; // High DPI scaling for better quality
 export interface ImageExportOptions {
     showPageNumbers: boolean;
     showComments: boolean;
+    pageNumbers?: number[];
 }
 
 export const DEFAULT_IMAGE_EXPORT_OPTIONS: ImageExportOptions = {
@@ -489,9 +490,10 @@ function drawExportMetadata(
     ctx.strokeRect(x, y, EXPORT_ITEM_WIDTH, height);
 
     if (options.showPageNumbers) {
+        const displayPageNumber = options.pageNumbers?.[pageIndex] ?? (pageIndex + 1);
         ctx.fillStyle = '#666666';
         ctx.font = 'bold 10px sans-serif';
-        ctx.fillText(`#${pageIndex + 1}`, x + 4, y + 12);
+        ctx.fillText(`#${displayPageNumber}`, x + 4, y + 12);
     }
 
     if (!options.showComments) return;

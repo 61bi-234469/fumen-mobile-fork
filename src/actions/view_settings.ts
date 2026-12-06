@@ -1,4 +1,4 @@
-import { EditorSidePanelTab, PieceLayoutMode, State } from '../states';
+import { EditorSidePanelTab, PieceLayoutMode, QueueInputMode, State } from '../states';
 import { localStorageWrapper } from '../memento';
 import { TreeOperationScope } from '../lib/fumen/tree_types';
 import { AI_ENGINE_DEFAULT, AiEngineId, isAiEngineId, isSoldSlearAvailable } from '../lib/ai_engine';
@@ -11,12 +11,14 @@ type ViewSettingsOverrides = Partial<{
     exportShowComments: boolean;
     exportImageOptionsOpen: boolean;
     exportOtherSitesOpen: boolean;
+    imagePreviewOptionsOpen: boolean;
     treeOperationScope: TreeOperationScope;
     grayAfterLineClear: boolean;
     editorSidePanel: boolean;
     editorSidePanelTab: EditorSidePanelTab;
     editorSidePanelWidth: number | null;
     pieceLayout: PieceLayoutMode;
+    queueInputMode: QueueInputMode;
     coldClearTopBranchCount: number;
     coldClearHoldAllowed: boolean;
     coldClearSpeculate: boolean;
@@ -115,6 +117,7 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         exportShowComments: overrides.exportShowComments ?? state.listView.exportShowComments ?? true,
         exportImageOptionsOpen: overrides.exportImageOptionsOpen ?? state.listView.exportImageOptionsOpen ?? false,
         exportOtherSitesOpen: overrides.exportOtherSitesOpen ?? state.listView.exportOtherSitesOpen ?? false,
+        imagePreviewOptionsOpen: overrides.imagePreviewOptionsOpen ?? state.listView.imagePreviewOptionsOpen ?? false,
         treeOperationScope: overrides.treeOperationScope ?? state.tree.operationScope ?? 'node',
         grayAfterLineClear: overrides.grayAfterLineClear ?? state.tree.grayAfterLineClear,
         editorSidePanel: overrides.editorSidePanel ?? state.editorPanel.enabled,
@@ -122,6 +125,7 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         editorSidePanelWidth: overrides.editorSidePanelWidth !== undefined
             ? overrides.editorSidePanelWidth : state.editorPanel.width,
         pieceLayout: overrides.pieceLayout ?? state.editorUi.pieceLayout,
+        queueInputMode: overrides.queueInputMode ?? state.editorUi.queueInputMode ?? 'slots',
         coldClearTopBranchCount: overrides.coldClearTopBranchCount ?? state.coldClear.topBranchCount,
         coldClearHoldAllowed: overrides.coldClearHoldAllowed ?? state.coldClear.holdAllowed,
         coldClearSpeculate: overrides.coldClearSpeculate ?? state.coldClear.speculate,

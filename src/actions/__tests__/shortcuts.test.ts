@@ -62,10 +62,9 @@ describe('clipboard insert shortcut', () => {
         toggleReplayPlayback = jest.fn();
         state = {
             modal: {
-                append: false,
-                clipboard: false,
                 coldClearMenu: false,
-                fumen: false,
+                imagePreview: false,
+                inputWindow: false,
                 listViewMenu: false,
                 listViewReplace: false,
                 menu: false,

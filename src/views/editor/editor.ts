@@ -1,4 +1,4 @@
-import { CommentType, GradientPattern, ModeTypes, Piece, Screens } from '../../lib/enums';
+import { GradientPattern, ModeTypes, Piece, Screens } from '../../lib/enums';
 import { Coordinate, getNavigatorHeight, Size } from '../commons';
 import { View } from 'hyperapp';
 import { PieceLayoutMode, resources, State } from '../../states';
@@ -11,7 +11,6 @@ import { DrawingEventCanvas } from '../../components/event/drawing_event_canvas'
 import { div } from '@hyperapp/html';
 import { px, style } from '../../lib/types';
 import { comment } from '../../components/comment';
-import { page_slider } from '../../components/page_slider';
 import { navigatorElement } from '../navigator';
 import { EDITOR_CONTENT_START_GAP, getSidePanelWidth } from './side_panel_layout';
 import { sidePanel } from './side_panel';
@@ -364,6 +363,10 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
         infinitePieceQueue: state.editorUi.infinitePieceQueue,
         sevenBagGrayEnabled: state.mode.sevenBagGrayEnabled,
         openSettings: ({ focus }) => actions.openInputWindow({ focus, tab: 'queue' }),
+        pasteQueueFromClipboard: () => {
+            actions.commitCommentText();
+            actions.pasteQuizQueueFromClipboard();
+        },
         toggleInfinitePieceQueue: () => {
             actions.commitCommentText();
             actions.toggleInfinitePieceQueue();
@@ -373,6 +376,7 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
             actions.setSevenBagGrayEnabled({ enable: !state.mode.sevenBagGrayEnabled });
         },
         openReplay: () => actions.openReplayScreen(),
+        replayLoaded: state.replay.ir !== undefined,
         inputAiGuide: state.coldClear.inputGuide,
         toggleInputAiGuide: actions.toggleInputAiGuide,
         inputAiEngine: {
@@ -385,6 +389,7 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
 
     const fieldColumn = div({
         key: 'field-column',
+        oncontextmenu: (event: Event) => event.preventDefault(),
         style: style({
             display: 'flex',
             flexDirection: 'column',
@@ -584,7 +589,6 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
         shortcutLabelVisible: state.mode.shortcutLabelVisible,
         loop: state.mode.loop,
         actions: {
-            openFumenModal: actions.openFumenModal,
             openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'edit' }),
             openMenuModal: actions.openMenuModal,
             changeToListViewScreen: actions.changeToListViewScreen,
@@ -636,43 +640,22 @@ const pageThumbnailStrip = (state: State, actions: Actions, toolsHeight: number)
 export const getComment = (state: State, actions: Actions, layout: EditorLayout) => {
     const currentIndex = state.fumen.currentIndex;
     const currentPage = state.fumen.pages[currentIndex];
+    const isCommentKey = resources.comment !== undefined
+        || (currentPage !== undefined && currentPage.comment.text !== undefined);
 
-    switch (state.mode.comment) {
-    case CommentType.Writable:
-    case CommentType.Readonly: {
-        const readonly = state.mode.comment === CommentType.Readonly;
-        const isCommentKey = resources.comment !== undefined
-            || (currentPage !== undefined && currentPage.comment.text !== undefined);
-
-        return comment({
-            currentIndex,
-            actions,
-            key: readonly
-                ? `text-comment-editor-readonly-${state.comment.changeKey}`
-                : `text-comment-editor-${state.comment.changeKey}`,
-            dataTest: 'text-comment',
-            id: 'text-comment',
-            textColor: isCommentKey ? '#fff' : '#9e9e9e',
-            backgroundColorClass: 'comment-band',
-            height: layout.comment.size.height,
-            text: resources.comment !== undefined ? resources.comment.text : state.comment.text,
-            ...(readonly ? {} : { placeholder: i18n.EditorUi.CommentPlaceholder() }),
-            readonly,
-        });
-    }
-    case CommentType.PageSlider: {
-        return page_slider({
-            currentIndex,
-            actions,
-            datatest: 'range-page-slider',
-            size: {
-                width: layout.comment.size.width * 0.8,
-                height: layout.comment.size.height,
-            },
-            maxPage: state.fumen.maxPage,
-        });
-    }
-    }
+    return comment({
+        currentIndex,
+        actions,
+        key: `text-comment-editor-${state.comment.changeKey}`,
+        dataTest: 'text-comment',
+        id: 'text-comment',
+        textColor: isCommentKey ? '#fff' : '#9e9e9e',
+        backgroundColorClass: 'comment-band',
+        height: layout.comment.size.height,
+        text: resources.comment !== undefined ? resources.comment.text : state.comment.text,
+        placeholder: i18n.EditorUi.CommentPlaceholder(),
+        readonly: false,
+    });
 };
 
 export const view: View<State, Actions> = (state, actions) => {
@@ -681,11 +664,8 @@ export const view: View<State, Actions> = (state, actions) => {
     // Keep the context tray in the bottom slot on every platform.
     const rightInspectorWidth = 0;
 
-    const pageSliderVisible = state.mode.comment === CommentType.PageSlider;
-    // トレイを盤面下部（せり上がり部と同じ枠）に置くかどうか。
-    // ページスライダー表示中はコメント欄を優先してトレイを出さない。
-    const trayInBottom = !pageSliderVisible;
-    const contextTrayVisible = trayInBottom && state.editorUi.bottomSlot === 'tray';
+    const trayInBottom = true;
+    const contextTrayVisible = state.editorUi.bottomSlot === 'tray';
     const paintOrSelect = state.editorUi.primaryTool === 'paint'
         || state.editorUi.primaryTool === 'select';
     // PAINT/SELECTはトレイとコメントを同時に表示する。トレイと排他にするのは

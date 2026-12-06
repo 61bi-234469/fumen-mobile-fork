@@ -21,9 +21,9 @@ import { Screens } from '../../lib/enums';
 import { State } from '../../states';
 
 const baseModal = {
-    fumen: false, menu: false, append: false, clipboard: false, userSettings: false,
+    menu: false, userSettings: false,
     listViewReplace: false, listViewMenu: false, treeDisableConfirm: false,
-    coldClearMenu: false, inputWindow: false,
+    coldClearMenu: false, inputWindow: false, imagePreview: false,
 };
 
 const createState = ({ open = false, maxPage = 3, screen = Screens.Editor } = {}): State => ({
@@ -42,6 +42,14 @@ describe('page strip actions', () => {
     beforeEach(() => {
         mockActions.closePageStrip = pageActions.closePageStrip;
         mockActions.cancelSpawnMinoPick = () => () => undefined;
+    });
+
+    test('openPageStrip opens when there are two or more pages and is a no-op on one page or already open', () => {
+        const state = createState();
+        const opened = apply(state, pageActions.openPageStrip()(state));
+        expect(opened.pageStrip.open).toBe(true);
+        expect(pageActions.openPageStrip()(opened)).toBeUndefined();
+        expect(pageActions.openPageStrip()(createState({ maxPage: 1 }))).toBeUndefined();
     });
 
     test('togglePageStrip opens and closes when there are two or more pages', () => {
@@ -67,7 +75,6 @@ describe('page strip actions', () => {
 
     test.each([
         ['openMenuModal', () => modalActions.openMenuModal()],
-        ['openFumenModal', () => modalActions.openFumenModal()],
         ['openUserSettingsModal', () => modalActions.openUserSettingsModal({ initialTab: 'general' })],
         ['openListViewMenuModal', () => modalActions.openListViewMenuModal({ initialTab: 'import' })],
     ])('%s closes the strip', (_, open) => {

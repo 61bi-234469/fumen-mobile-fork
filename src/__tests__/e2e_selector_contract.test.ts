@@ -192,6 +192,15 @@ const ALLOWLIST: ReadonlyArray<string> = [
     // 2 ボタンを撤去した。replay_spec.js は復活しないことを恒久的に検証する。
     'btn-replay-basis-self',
     'btn-replay-basis-opponent',
+    // intentionally absent: MENU のフォーク前機能（Clipboard/Open/Append/旧PageSlider/ReadText系）を
+    // 廃止・入れ替えしたため撤去した。list_view_menu_spec.js は復活しないことを検証する。
+    'btn-copy-fumen',
+    'btn-open-fumen',
+    'btn-append-fumen',
+    'btn-page-slider',
+    'btn-show-comment',
+    'btn-comment-writable',
+    'btn-comment-readonly',
 ];
 
 const existsAsStatic = (name: string): boolean => {

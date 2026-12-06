@@ -5,14 +5,13 @@ import { Actions } from '../actions';
 import { div } from '@hyperapp/html';
 import { KonvaCanvas } from '../components/konva_canvas';
 import { comment } from '../components/comment';
-import { CommentType, GradientPattern, isMinoPiece, Piece, Screens } from '../lib/enums';
+import { GradientPattern, isMinoPiece, Piece, Screens } from '../lib/enums';
 import { EventCanvas } from '../components/event/event_canvas';
 import { Box } from '../components/box';
 import { ColorPalette, decideMarkPieceColor, decidePieceColor, Palette } from '../lib/colors';
 import { Field } from '../components/field';
 import { ReaderTools } from '../components/tools/reader_tools';
 import { HighlightType } from '../state_types';
-import { page_slider } from '../components/page_slider';
 import { navigatorElement } from './navigator';
 import { PageThumbnailStrip } from '../components/page_thumbnail_strip';
 
@@ -320,35 +319,19 @@ const pageThumbnailStrip = (state: State, actions: Actions, toolsHeight: number)
 };
 
 export const getComment = (state: State, actions: Actions, layout: ReaderLayout) => {
-    switch (state.mode.comment) {
-    case CommentType.PageSlider: {
-        return page_slider({
-            actions,
-            datatest: 'range-page-slider',
-            size: {
-                width: layout.comment.size.width * 0.8,
-                height: layout.comment.size.height,
-            },
-            currentIndex: state.fumen.currentIndex,
-            maxPage: state.fumen.maxPage,
-        });
-    }
-    default: {
-        const currentIndex = state.fumen.currentIndex;
-        return comment({
-            currentIndex,
-            actions,
-            key: `text-comment-reader-${state.comment.changeKey}`,
-            dataTest: 'text-comment',
-            id: 'text-comment',
-            textColor: state.comment.isChanged ? '#fff' : '#e0e0e0',
-            backgroundColorClass: state.comment.text !== '' && state.comment.isChanged ? 'green darken-1' : 'comment-band',
-            height: layout.comment.size.height,
-            text: state.comment.text,
-            readonly: true,
-        });
-    }
-    }
+    const currentIndex = state.fumen.currentIndex;
+    return comment({
+        currentIndex,
+        actions,
+        key: `text-comment-reader-${state.comment.changeKey}`,
+        dataTest: 'text-comment',
+        id: 'text-comment',
+        textColor: state.comment.isChanged ? '#fff' : '#e0e0e0',
+        backgroundColorClass: state.comment.text !== '' && state.comment.isChanged ? 'green darken-1' : 'comment-band',
+        height: layout.comment.size.height,
+        text: state.comment.text,
+        readonly: true,
+    });
 };
 
 export const view: View<State, Actions> = (state, actions) => {

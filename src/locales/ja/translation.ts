@@ -8,6 +8,7 @@ export const resources = {
     },
     Toast: {
         CopiedToClipboard: 'クリップボードにコピーしました',
+        CopiedImageToClipboard: '画像をクリップボードにコピーしました',
         RefPageNeedsPreviousParent: '分岐の始まりのページはReference pageにできません',
         CopiedShareUrl: '共有URLをコピーしました',
         CopiedTetgramRaw: 'tetgramの生データをコピーしました',
@@ -16,39 +17,14 @@ export const resources = {
         CutToClipboard: 'クリップボードへ切り取りました',
         CutAllPages: '全{{count}}ページを切り取りました',
         FailedToCopy: 'コピーできませんでした',
+        FailedToCopyImage: '画像をコピーできませんでした',
         FailedToCopyUrl: 'URLをコピーできませんでした',
         FailedToCut: '切り取れませんでした',
         FailedToExportUrl: 'URLを書き出せませんでした',
         FailedToOpen: '開けませんでした',
-        FailedToOpenTinyUrl: 'tinyurlを開けませんでした',
         FailedToImport: '取り込めませんでした',
-        FailedToDownloadImage: '画像をダウンロードできませんでした',
         NoImportableClipboardData: 'クリップボードにテト譜・tetgram・盤面データがありません',
         AutosaveFailed: '自動保存できませんでした。ブラウザの保存領域がいっぱいか、使えない状態です',
-    },
-    OpenFumen: {
-        Title: 'テト譜を開く',
-        PlaceHolder: 'URL または v115@~ / v115・v110 に対応',
-        Buttons: {
-            Open: '開く',
-            Cancel: 'キャンセル',
-        },
-        Errors: {
-            FailedToLoad: 'テト譜を読み込めませんでした',
-            EmptyInput: 'データを入力してください',
-            Unexpected: '予期しないエラー: {{message}}',
-        },
-    },
-    AppendFumen: {
-        Title: 'テト譜を追加',
-        PlaceHolder: 'URL または v115@~ / v115・v110 に対応',
-        Buttons: {
-            Cancel: 'キャンセル',
-        },
-        Errors: {
-            FailedToLoad: 'テト譜を読み込めませんでした',
-            Unexpected: '予期しないエラー: {{message}}',
-        },
     },
     UserSettings: {
         Title: 'ユーザー設定',
@@ -185,6 +161,11 @@ export const resources = {
         // 例外は、トースト文、アイコンだけのボタンの読み上げ名、UTILS メニューの説明的な操作名と見出し
         Rotate180: 'Rotate 180°', Hold: 'Hold', SoftDrop: 'Soft drop', HardDrop: 'Hard drop',
         ResetPiece: 'RESPAWN', ResetField: 'RESET', InfiniteBag: '∞ 7bag', SevenBagGray: '7bag gray',
+        ResetToSavedState: '保存したステートへリセット',
+        SaveInputStateAria: '現在のステートを保存（RESETで復元）',
+        SavedInputStateAria: 'ステート保存中（タップで上書き／長押しで解除）',
+        InputStateSavedToast: 'ステートを保存しました（RESETで復元／ピン長押しで解除）',
+        InputStateClearedToast: '保存ステートを解除しました',
         PieceLayoutPlay: 'INPUT',
         // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
         RailLabel: {
@@ -219,10 +200,6 @@ export const resources = {
         Blocks: '{{count}} blocks',
     },
     Clipboard: {
-        Title: 'クリップボードにコピー',
-        Buttons: {
-            Close: '閉じる',
-        },
         Messages: {
             InsertedFromClipboard: 'クリップボードから挿入しました',
             InsertedField: 'フィールドをクリップボードから挿入しました',
@@ -245,6 +222,10 @@ export const resources = {
             Page: 'ページ',
             General: 'ツール',
             View: '表示',
+        },
+        Buttons: {
+            Image: 'Image',
+            Thumbnails: 'Thumbnails',
         },
     },
     TreeView: {
@@ -283,7 +264,11 @@ export const resources = {
     Replay: {
         Title: 'TETR.IO Replay',
         ShortLabel: 'Replay',
-        OpenMenu: 'TETR.IO Replayを開く',
+        OpenMenu: 'TETR.IO Replayを開く (.ttrm)',
+        ReturnToReplay: '読み込み中のTETR.IO Replayに戻る',
+        InputOpenLabel: 'TETR.IO',
+        InputOpenSubFull: 'Open .ttrm',
+        InputOpenSubShort: '.ttrm',
         DefaultPlayer: 'Player {{number}}',
         Import: {
             Prompt: 'TETR.IO の対戦リプレイ（.ttrm）を選択してください',
@@ -421,8 +406,33 @@ export const resources = {
             TetgramUrlHint: 'ツリー構造は含まれません',
             FumenZui: '連続テト譜エディタ',
             FumenForMobile: 'Fumen for mobile',
+            HardDrop: 'Hard Drop',
             ExternalSite: '連続テト譜エディタ (LIST)',
             Cancel: 'キャンセル',
+        },
+    },
+    ImagePreview: {
+        Title: '画像プレビュー',
+        FormatLabel: '画像形式',
+        LayoutLabel: 'レイアウト',
+        Layouts: {
+            Tree: 'Tree',
+            List: 'List',
+        },
+        Scope: {
+            CurrentPage: '現在のページ',
+        },
+        Zoom: {
+            Actual: '等倍表示',
+            Fit: '画面に収める',
+        },
+        GifCopyUnsupported: 'GIFはクリップボードコピー非対応のためダウンロードをご利用ください',
+        FailedToGenerate: 'プレビュー画像を生成できませんでした',
+        Buttons: {
+            Copy: 'コピー',
+            Download: 'ダウンロード',
+            BackToExport: '書き出しに戻る',
+            Close: '閉じる',
         },
     },
     Navigator: {
@@ -441,6 +451,20 @@ export const resources = {
         NextLabel: 'NEXT',
         CurrentEmpty: 'なし',
         OpenSettings: 'ピースキュー設定を開く',
+        QuizModeLabel: '#Q=',
+        SwitchToQuizModeAria: '#Q=形式の入力に切り替え',
+        SwitchToSlotsModeAria: 'HOLD/CURRENT/NEXT形式の入力に切り替え',
+        QuizPlaceholder: '#Q=[](J)IOLSTZ',
+        PasteLabel: 'Paste',
+        CopyLabel: 'Copy',
+        PasteOverwriteLabel: 'クリップボードの #Q= でコメントを置き換える',
+        AppliedToast: 'キューを反映しました: {{queue}}',
+        ClearedToast: 'キューをクリアしました',
+        CopiedToast: '#Q=キューをコピーしました',
+        CopyFailedToast: '#Q=キューをコピーできませんでした',
+        InvalidQueueInput: 'キュー形式として読み取れませんでした（例: #Q=[](J)IOLSTZ）',
+        ClipboardReadFailed: 'クリップボードを読み取れませんでした。入力欄へ直接貼り付けてください',
+        NonQueueCommentProtected: '既存のコメントを保護しました。置き換える場合はQueueタブから貼り付けてください',
     },
     InputStats: {
         Attack: 'ATTACK', Cancelled: 'CANCEL', Sent: 'SENT',

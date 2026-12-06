@@ -5,7 +5,7 @@ import { SerializedTree, TreeOperationScope, TreeViewMode, VIRTUAL_PAGE_INDEX } 
 import { createTreeFromPages, embedTreeInPages, extractTreeFromPages } from './lib/fumen/tree_utils';
 import { encodeSync } from './lib/fumen/fumen';
 import { createAutosaveScheduler } from './lib/autosave_scheduler';
-import { EditorSidePanelTab, PieceLayoutMode, RotationSystem } from './states';
+import { EditorSidePanelTab, PieceLayoutMode, QueueInputMode, RotationSystem } from './states';
 import { InitialScreenSetting, initialScreenSettingFrom } from './lib/initial_screen';
 import { isValidSpawnRotationMode, SpawnRotationMode } from './lib/spawn_rotation';
 // Per-method imports keep the full Lodash build out of the vendor bundle.
@@ -342,12 +342,14 @@ export interface ViewSettings {
     exportShowComments: boolean;
     exportImageOptionsOpen: boolean;
     exportOtherSitesOpen: boolean;
+    imagePreviewOptionsOpen: boolean;
     treeOperationScope: TreeOperationScope;
     grayAfterLineClear: boolean;
     editorSidePanel: boolean;
     editorSidePanelTab: EditorSidePanelTab;
     editorSidePanelWidth: number | null;
     pieceLayout: PieceLayoutMode;
+    queueInputMode: QueueInputMode;
     coldClearTopBranchCount: number;
     coldClearHoldAllowed: boolean;
     coldClearSpeculate: boolean;
@@ -392,6 +394,9 @@ const safer = {
     },
     pieceLayout: (value: any): PieceLayoutMode | undefined => {
         return value === 'play' || value === 'select' ? value : undefined;
+    },
+    queueInputMode: (value: any): QueueInputMode | undefined => {
+        return value === 'slots' || value === 'quiz' ? value : undefined;
     },
     treeOperationScope: (value: any): TreeOperationScope | undefined => {
         return value === 'node' || value === 'subtree' || value === 'descendants' ? value : undefined;
@@ -531,6 +536,7 @@ export const localStorageWrapper = {
             exportShowComments: safer.boolean(obj.exportShowComments),
             exportImageOptionsOpen: safer.boolean(obj.exportImageOptionsOpen),
             exportOtherSitesOpen: safer.boolean(obj.exportOtherSitesOpen),
+            imagePreviewOptionsOpen: safer.boolean(obj.imagePreviewOptionsOpen),
             treeOperationScope: safer.treeOperationScope(obj.treeOperationScope)
                 ?? (legacyScope === undefined ? undefined : legacyScope ? 'subtree' : 'node'),
             grayAfterLineClear: safer.boolean(obj.grayAfterLineClear),
@@ -540,6 +546,7 @@ export const localStorageWrapper = {
                 ? null
                 : safer.number(obj.editorSidePanelWidth),
             pieceLayout: safer.pieceLayout(obj.pieceLayout),
+            queueInputMode: safer.queueInputMode(obj.queueInputMode),
             coldClearTopBranchCount: safer.number(obj.coldClearTopBranchCount),
             coldClearHoldAllowed: safer.boolean(obj.coldClearHoldAllowed),
             coldClearSpeculate: safer.boolean(obj.coldClearSpeculate),

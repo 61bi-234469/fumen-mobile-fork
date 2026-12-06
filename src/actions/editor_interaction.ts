@@ -8,7 +8,9 @@ import {
     PrimaryTool,
     State,
 } from '../states';
-import { ModeTypes, Piece, TouchTypes } from '../lib/enums';
+import { isMinoPiece, ModeTypes, Piece, TouchTypes } from '../lib/enums';
+import { parseQueueStateComment } from '../lib/cold_clear/queueParser';
+import { resolvePageCommentText } from '../lib/pages';
 import { NextState, sequence } from './commons';
 import { inspectorAfterToolChange, isMinoPaletteSelection, legacyModeForPaintTool } from '../lib/editor_interaction';
 import { floatingPartSpawn, initialRectSelectState } from '../lib/rect_selection';
@@ -65,8 +67,12 @@ const clearUnsettledAndSetUnlessRepeatedPart = (
     return clearUnsettledAndSet(update)(state);
 };
 
-const cancelSelectionPreviewAndSet = (update: (state: State) => NextState) => (state: State): NextState => (
-    sequence(state, [actions.cancelRectSelectionPreview(), actions.cancelSpawnMinoPick(), update])
+const settleSelectionPreviewAndSet = (update: (state: State) => NextState) => (state: State): NextState => (
+    sequence(state, [
+        actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
+        actions.cancelSpawnMinoPick(),
+        update,
+    ])
 );
 
 const previousPrimaryTool = (state: State): Exclude<PrimaryTool, 'piece'> | undefined => (
@@ -76,7 +82,7 @@ const previousPrimaryTool = (state: State): Exclude<PrimaryTool, 'piece'> | unde
 );
 
 export const editorInteractionActions: Readonly<EditorInteractionActions> = {
-    changePrimaryTool: ({ tool }) => cancelSelectionPreviewAndSet((state) => {
+    changePrimaryTool: ({ tool }) => settleSelectionPreviewAndSet((state) => {
         // 同じボタンをもう一度押したときはトレイを閉じるトグル動作にする。
         // ただし PAINT は Slide/Comment モード中も primaryTool:'paint' のままのため、
         // それらのモードから戻る操作をトグルの「閉じる」と誤認しないよう除外する。
@@ -128,33 +134,57 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
                 primaryTool: tool,
                 inspector: inspectorAfterToolChange(state),
             },
+            ...(state.mode.type === ModeTypes.Slide ? {
+                rectSelect: initialRectSelectState,
+            } : {}),
         };
     }),
     // PIECEとPlayは対等な画面入口。押された行先を常に直接選び、PIECE状態をトグルしない。
-    selectPieceLayout: ({ layout }) => cancelSelectionPreviewAndSet((state) => {
+    selectPieceLayout: ({ layout }) => settleSelectionPreviewAndSet((state) => {
         if (state.editorUi.pieceLayout !== layout) {
             persistViewSettings(state, { pieceLayout: layout });
         }
-        const page = state.fumen.pages[state.fumen.currentIndex];
-        const pieceAction: PieceAction = page?.piece !== undefined ? 'drag' : 'spawn';
-        return {
-            editorUi: {
-                ...state.editorUi,
-                pieceAction,
-                bottomSlot: 'tray',
-                previousPrimaryTool: previousPrimaryTool(state),
-                primaryTool: 'piece',
-                inspector: inspectorAfterToolChange(state),
-                pieceLayout: layout,
-            },
-            mode: {
-                ...state.mode,
-                type: ModeTypes.Piece,
-                touch: pieceAction === 'drag' ? TouchTypes.MovePiece : TouchTypes.Piece,
-            },
-            parts: { ...state.parts, selectedId: null },
-            rectSelect: initialRectSelectState,
-        };
+        const pageIndex = state.fumen.currentIndex;
+        const page = state.fumen.pages[pageIndex];
+        let queueCurrentToSpawn: State['editorUi']['lastMino'] | undefined;
+        if (layout === 'play' && page !== undefined && page.piece === undefined && page.comment !== undefined) {
+            try {
+                const commentText = resolvePageCommentText(state.fumen.pages, pageIndex);
+                const parsed = parseQueueStateComment(commentText);
+                if (parsed !== null && parsed.current !== null && isMinoPiece(parsed.current)) {
+                    queueCurrentToSpawn = parsed.current as State['editorUi']['lastMino'];
+                }
+            } catch {
+                // Invalid quiz ref chains should not block switching layouts.
+            }
+        }
+        const willHavePiece = page?.piece !== undefined || queueCurrentToSpawn !== undefined;
+        const pieceAction: PieceAction = willHavePiece ? 'drag' : 'spawn';
+        return sequence(state, [
+            ...(queueCurrentToSpawn !== undefined ? [actions.spawnPiece({
+                piece: queueCurrentToSpawn,
+                srs: state.mode.rotationSystem !== 'classic',
+            })] : []),
+            nextState => ({
+                editorUi: {
+                    ...nextState.editorUi,
+                    pieceAction,
+                    bottomSlot: 'tray',
+                    previousPrimaryTool: previousPrimaryTool(nextState),
+                    primaryTool: 'piece',
+                    inspector: inspectorAfterToolChange(nextState),
+                    pieceLayout: layout,
+                    ...(queueCurrentToSpawn !== undefined ? { lastMino: queueCurrentToSpawn } : {}),
+                },
+                mode: {
+                    ...nextState.mode,
+                    type: ModeTypes.Piece,
+                    touch: pieceAction === 'drag' ? TouchTypes.MovePiece : TouchTypes.Piece,
+                },
+                parts: { ...nextState.parts, selectedId: null },
+                rectSelect: initialRectSelectState,
+            }),
+        ]);
     }),
     // 既存のショートカット／呼び出し元との互換性を保つ。
     // 直接入口ではないため、復元済みのレイアウト設定をそのまま使う。
@@ -182,7 +212,7 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
             layout: state.editorUi.pieceLayout === 'play' ? 'select' : 'play',
         })(state)
     ),
-    changePaintTool: ({ tool, restorePalette = false }) => cancelSelectionPreviewAndSet((state) => {
+    changePaintTool: ({ tool, restorePalette = false }) => settleSelectionPreviewAndSet((state) => {
         const legacy = legacyModeForPaintTool(tool);
         const paletteSelection = restorePalette && state.editorUi.paletteSelection === Piece.Empty
             ? state.editorUi.previousPaletteSelection ?? 'comp'
@@ -205,7 +235,7 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
             rectSelect: initialRectSelectState,
         };
     }),
-    changePieceAction: ({ pieceAction }) => cancelSelectionPreviewAndSet((state) => {
+    changePieceAction: ({ pieceAction }) => settleSelectionPreviewAndSet((state) => {
         const editorUi: State['editorUi'] = {
             ...state.editorUi,
             previousPrimaryTool: previousPrimaryTool(state),
@@ -380,6 +410,8 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
             return undefined;
         }
         return sequence(state, [
+            actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
+            actions.cancelSpawnMinoPick(),
             actions.spawnPiece({ piece: selection, srs: state.mode.rotationSystem !== 'classic' }),
             editorInteractionActions.changePieceLayout({ layout: 'select' }),
             nextState => ({
@@ -397,6 +429,8 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
                     lastMino: selection,
                     bottomSlot: 'tray',
                 },
+                parts: { ...nextState.parts, selectedId: null },
+                rectSelect: initialRectSelectState,
             }),
         ]);
     },

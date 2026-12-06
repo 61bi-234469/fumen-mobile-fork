@@ -1,6 +1,5 @@
 import {
     AnimationState,
-    CommentType,
     GradientPattern,
     ModeTypes,
     Piece,
@@ -70,9 +69,39 @@ export type EditorInspector = 'none' | 'utils' | 'flags';
 export type PaletteSelection = Piece | 'comp';
 export type PieceQueueFocus = 'hold' | 'current' | 'next';
 export type InputWindowTab = 'state' | 'garbage' | 'queue';
+export type ImagePreviewFormat = 'png' | 'gif';
+export type ImagePreviewLayout = 'list' | 'tree';
+export type ImagePreviewScope = 'all' | 'left' | 'current';
+export type ImagePreviewZoomMode = 'fit' | 'actual';
+
+export interface ImagePreviewState {
+    format: ImagePreviewFormat;
+    layout: ImagePreviewLayout;
+    scope: ImagePreviewScope;
+    zoomMode: ImagePreviewZoomMode;
+    previewUrl: string | null;
+    filenamePrefix: string;
+    mimeType: 'image/png' | 'image/gif';
+    error: string | null;
+    revision: number;
+}
 // PIECE状態の右列レイアウト。'select'＝カレントミノ選択重視（パレット表示）、
 // 'play'＝テトリス操作重視（HOLD/NEXTキュー表示）
 export type PieceLayoutMode = 'play' | 'select';
+export type QueueInputMode = 'slots' | 'quiz';
+
+export interface InputSavedState {
+    field: Field;
+    piece?: Move;
+    flags: {
+        lock: boolean;
+        mirror: boolean;
+        rise: boolean;
+    };
+    commentText: string;
+    internal?: Page['internal'];
+    stats: InputStats;
+}
 
 // SPAWNミノ⇄ペイントの相互変換トグルの一時状態。永続化しない。
 // pickArmed は「候補をハイライトして、次のフィールドタップで対象を決める」待機状態。
@@ -163,7 +192,7 @@ import { loadBlackTransparentPaste, loadParts } from './lib/parts';
 import { initialRectSelectState } from './lib/rect_selection';
 import { InitialScreenSetting, initialScreenSettingFrom } from './lib/initial_screen';
 import { InputRotationEvidence } from './lib/comment_metadata';
-import { PlacementResult } from './lib/input_stats';
+import { InputStats, PlacementResult } from './lib/input_stats';
 import { InputGarbageSegment } from './lib/input_replay';
 import { ReplayIR } from './lib/ttrm/types';
 
@@ -344,8 +373,6 @@ export interface State {
         currentIndex: number;
         maxPage: number;
         pages: Page[];
-        value?: string;
-        errorMessage?: string;
         guideLineColor: boolean;
     };
     cache: {
@@ -353,16 +380,14 @@ export interface State {
         taskKey?: string;
     };
     modal: {
-        fumen: boolean;
         menu: boolean;
-        append: boolean;
-        clipboard: boolean;
         userSettings: boolean;
         listViewReplace: boolean;
         listViewMenu: boolean;
         treeDisableConfirm: boolean;
         coldClearMenu: boolean;
         inputWindow: boolean;
+        imagePreview: boolean;
     };
     temporary: {
         userSettings: {
@@ -398,6 +423,7 @@ export interface State {
         pieceQueueFocus: PieceQueueFocus;
         // INPUTウィンドウのせり上がりタブで編集中の区間（タブを離れるか閉じるまでページには反映しない）
         inputGarbageSegments: InputGarbageSegment[];
+        imagePreview: ImagePreviewState | null;
     };
     handlers: {
         animation?: ReturnType<typeof setInterval>;
@@ -427,7 +453,6 @@ export interface State {
         type: ModeTypes;
         touch: TouchTypes;
         piece: Piece | undefined;
-        comment: CommentType;
         ghostVisible: boolean;
         deleteSpawnMinoOnPaintDrag: boolean;
         paintPaletteMinoDesign: boolean;
@@ -475,6 +500,7 @@ export interface State {
         menuTab: 'export' | 'import';
         exportImageOptionsOpen: boolean;
         exportOtherSitesOpen: boolean;
+        imagePreviewOptionsOpen: boolean;
         settingsOpened: boolean;
     };
     editorPanel: {
@@ -497,6 +523,8 @@ export interface State {
         lastMino: Piece.I | Piece.L | Piece.O | Piece.Z | Piece.T | Piece.J | Piece.S;
         infinitePieceQueue: boolean;
         pieceLayout: PieceLayoutMode;
+        queueInputMode: QueueInputMode;
+        inputSavedState: InputSavedState | null;
         bottomSlot: 'sentLine' | 'tray';
         spawnMinoToggle: SpawnMinoToggleState;
     };
@@ -577,8 +605,6 @@ export const initState: Readonly<State> = {
                 rise: false,
             },
         }],
-        value: undefined,
-        errorMessage: undefined,
         guideLineColor: true,
     },
     cache: {
@@ -586,16 +612,14 @@ export const initState: Readonly<State> = {
         taskKey: undefined,
     },
     modal: {
-        fumen: false,
         menu: false,
-        append: false,
-        clipboard: false,
         userSettings: false,
         listViewReplace: false,
         listViewMenu: false,
         treeDisableConfirm: false,
         coldClearMenu: false,
         inputWindow: false,
+        imagePreview: false,
     },
     temporary: {
         userSettings: {
@@ -629,6 +653,7 @@ export const initState: Readonly<State> = {
         inputWindowQueueVisited: false,
         pieceQueueFocus: 'next',
         inputGarbageSegments: [],
+        imagePreview: null,
     },
     handlers: {
         animation: undefined,
@@ -650,7 +675,6 @@ export const initState: Readonly<State> = {
         type: ModeTypes.DrawingTool,
         touch: TouchTypes.Drawing,
         piece: undefined,  // UI上で選択されているのピースの種類
-        comment: CommentType.Writable,
         ghostVisible: true,
         deleteSpawnMinoOnPaintDrag: true,
         paintPaletteMinoDesign: false,
@@ -694,6 +718,7 @@ export const initState: Readonly<State> = {
         menuTab: 'export',
         exportImageOptionsOpen: false,
         exportOtherSitesOpen: false,
+        imagePreviewOptionsOpen: false,
         settingsOpened: false,
     },
     editorPanel: {
@@ -715,6 +740,8 @@ export const initState: Readonly<State> = {
         lastMino: Piece.T,
         infinitePieceQueue: false,
         pieceLayout: 'select',
+        queueInputMode: 'slots',
+        inputSavedState: null,
         bottomSlot: 'tray',
         spawnMinoToggle: initialSpawnMinoToggleState,
     },
@@ -758,15 +785,13 @@ export const initState: Readonly<State> = {
 export const resources = {
     modals: {
         menu: undefined as any,
-        fumen: undefined as any,
-        append: undefined as any,
-        clipboard: undefined as any,
         userSettings: undefined as any,
         listViewReplace: undefined as any,
         listViewMenu: undefined as any,
         treeDisableConfirm: undefined as any,
         coldClearMenu: undefined as any,
         inputWindow: undefined as any,
+        imagePreview: undefined as any,
     },
     konva: createKonvaObjects(),
     comment: undefined as ({ text: string, pageIndex: number } | undefined),

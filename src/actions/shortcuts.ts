@@ -3,6 +3,7 @@ import { isModifierKey, matchShortcut } from '../lib/shortcuts';
 import { EditShortcuts, PaletteShortcuts, PieceShortcuts, State } from '../states';
 import { Actions } from '../actions';
 import { isHoldOnlyQueue, parseQueueStateComment } from '../lib/cold_clear/queueParser';
+import { hasAnyQueuePiece, parseExplicitQuizQueueInput } from '../lib/piece_queue';
 import { resolvePageCommentText } from '../lib/pages';
 import { TreeViewMode } from '../lib/fumen/tree_types';
 import {
@@ -273,6 +274,26 @@ export const initShortcutHandlers = (
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', handleBlur);
+    document.addEventListener('paste', handlePaste);
+};
+
+const handlePaste = (event: ClipboardEvent) => {
+    if (!getState || !getActions) return;
+
+    const state = getState();
+    const actions = getActions();
+    if (state.mode.screen !== Screens.Editor || isAnyModalOpen(state) || isInputFocused()) {
+        return;
+    }
+
+    const text = event.clipboardData?.getData('text') ?? '';
+    const parsed = parseExplicitQuizQueueInput(text);
+    if (parsed === null || !hasAnyQueuePiece(parsed)) {
+        return;
+    }
+
+    event.preventDefault();
+    actions.applyQuizQueueToCurrentPage(parsed);
 };
 
 const handleKeyDown = (event: KeyboardEvent) => {

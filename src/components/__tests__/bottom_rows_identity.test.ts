@@ -5,10 +5,9 @@
 import { app } from 'hyperapp';
 import { div } from '@hyperapp/html';
 import { comment } from '../comment';
-import { page_slider } from '../page_slider';
 import { ToolbarLayout } from '../tools/toolbar_layout';
 
-type Row = 'comment' | 'readonly-comment' | 'reserved' | 'slider';
+type Row = 'comment' | 'readonly-comment' | 'reserved';
 
 interface TestState {
     row: Row;
@@ -37,14 +36,6 @@ const topRow = (row: Row) => {
         return commentRow(false);
     case 'readonly-comment':
         return commentRow(true);
-    case 'slider':
-        return page_slider({
-            datatest: 'range-page-slider',
-            size: { width: 100, height: 30 },
-            maxPage: 3,
-            currentIndex: 0,
-            actions: { openPageWhenChange: () => undefined },
-        });
     case 'reserved':
         return div({ key: 'reserved-comment-space' });
     }
@@ -88,7 +79,7 @@ describe('rows above the bottom toolbar', () => {
 
     const toolbar = () => container.querySelector('[datatest="tools"]');
 
-    test.each<Row>(['reserved', 'slider', 'readonly-comment'])(
+    test.each<Row>(['reserved', 'readonly-comment'])(
         'keeps the toolbar element when the comment row is swapped for the %s row',
         async (row) => {
             const before = toolbar();

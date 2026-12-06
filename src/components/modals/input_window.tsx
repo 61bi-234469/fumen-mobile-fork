@@ -6,7 +6,14 @@ import { InputGarbageSegment } from '../../lib/input_replay';
 import { InputStateDescription } from '../../lib/input_snapshot';
 import { InputRulesPreset } from '../../lib/input_stats';
 import { i18n } from '../../locales/keys';
-import { InputWindowTab, PieceQueueFocus, resources, RotationSystem, UserSettingsTab } from '../../states';
+import {
+    InputWindowTab,
+    PieceQueueFocus,
+    QueueInputMode,
+    resources,
+    RotationSystem,
+    UserSettingsTab,
+} from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { InputGarbagePane } from './input_garbage';
 import { InputStatePane } from './input_state';
@@ -24,6 +31,7 @@ interface InputWindowModalProps {
     currentQueueState: ColdClearMenuQueueState | null;
     canClearComment: boolean;
     pieceQueueFocus: PieceQueueFocus;
+    queueInputMode: QueueInputMode;
     actions: {
         selectInputWindowTab: (data: { tab: InputWindowTab }) => void;
         closeInputWindow: () => void;
@@ -37,10 +45,12 @@ interface InputWindowModalProps {
             queue: Piece[];
             b2b: boolean | number;
             combo: number;
+            suffix?: string;
             syncCurrentPiece?: boolean;
         }) => void;
         clearCommentForColdClearQueue: () => void;
         appendColdClearOneBagToComment: () => void;
+        setQueueInputMode: (data: { mode: QueueInputMode }) => void;
     };
 }
 
@@ -119,6 +129,7 @@ export const InputWindowModal: Component<InputWindowModalProps> = (props) => {
                 currentQueueState: props.currentQueueState,
                 canClearComment: props.canClearComment,
                 initialFocus: props.pieceQueueFocus,
+                queueInputMode: props.queueInputMode,
             });
         }
     };

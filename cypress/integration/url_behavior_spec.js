@@ -107,16 +107,6 @@ describe('URL behavior', () => {
         visit({ mode: 'edit' });
 
         closeModalAndAssertUrlStable({
-            open: () => operations.menu.openPage(),
-            modalDatatest: 'mdl-open-fumen',
-        });
-
-        closeModalAndAssertUrlStable({
-            open: () => operations.menu.append(),
-            modalDatatest: 'mdl-append-fumen',
-        });
-
-        closeModalAndAssertUrlStable({
             open: () => operations.menu.openUserSettings(),
             modalDatatest: 'mdl-user-settings',
         });

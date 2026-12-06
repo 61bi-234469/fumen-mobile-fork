@@ -7,10 +7,12 @@ const createActions = () => ({
     setExportShowComments: jest.fn(),
     setExportImageOptionsOpen: jest.fn(),
     setExportOtherSitesOpen: jest.fn(),
+    setImagePreviewOptionsOpen: jest.fn(),
     setEditorSidePanelEnabled: jest.fn(),
     setEditorSidePanelTab: jest.fn(),
     setEditorSidePanelWidth: jest.fn(),
     changePieceLayout: jest.fn(),
+    setQueueInputMode: jest.fn(),
     setColdClearTopBranchCount: jest.fn(),
     setColdClearHoldAllowed: jest.fn(),
     setColdClearSpeculate: jest.fn(),
@@ -37,12 +39,14 @@ describe('restoreViewSettings', () => {
             exportShowComments: false,
             exportImageOptionsOpen: true,
             exportOtherSitesOpen: true,
+            imagePreviewOptionsOpen: true,
             treeOperationScope: 'descendants',
             grayAfterLineClear: true,
             editorSidePanel: true,
             editorSidePanelTab: 'tree',
             editorSidePanelWidth: 320,
             pieceLayout: 'play',
+            queueInputMode: 'quiz',
             coldClearTopBranchCount: 7,
             coldClearHoldAllowed: false,
             coldClearSpeculate: false,
@@ -63,10 +67,12 @@ describe('restoreViewSettings', () => {
         expect(actions.setExportShowComments).toHaveBeenCalledWith({ enabled: false, persist: false });
         expect(actions.setExportImageOptionsOpen).toHaveBeenCalledWith({ open: true, persist: false });
         expect(actions.setExportOtherSitesOpen).toHaveBeenCalledWith({ open: true, persist: false });
+        expect(actions.setImagePreviewOptionsOpen).toHaveBeenCalledWith({ open: true, persist: false });
         expect(actions.setEditorSidePanelEnabled).toHaveBeenCalledWith({ enabled: true, persist: false });
         expect(actions.setEditorSidePanelTab).toHaveBeenCalledWith({ tab: 'tree', persist: false });
         expect(actions.setEditorSidePanelWidth).toHaveBeenCalledWith({ width: 320, persist: false });
         expect(actions.changePieceLayout).toHaveBeenCalledWith({ layout: 'play', persist: false });
+        expect(actions.setQueueInputMode).toHaveBeenCalledWith({ mode: 'quiz', persist: false });
         expect(actions.setColdClearTopBranchCount).toHaveBeenCalledWith({ count: 7, persist: false });
         expect(actions.setColdClearHoldAllowed).toHaveBeenCalledWith({ holdAllowed: false, persist: false });
         expect(actions.setColdClearSpeculate).toHaveBeenCalledWith({ speculate: false, persist: false });

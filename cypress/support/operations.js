@@ -771,17 +771,9 @@ export const operations = {
         open: () => {
             cy.get(datatest('btn-open-menu')).click();
         },
-        openPage: () => {
-            operations.menu.open();
-            cy.get(datatest('btn-open-fumen')).click();
-        },
         newPage: () => {
             operations.menu.open();
             cy.get(datatest('btn-new-fumen')).click();
-        },
-        append: () => {
-            operations.menu.open();
-            cy.get(datatest('btn-append-fumen')).click();
         },
         import: () => {
             operations.menu.open();
@@ -794,16 +786,35 @@ export const operations = {
         importExport: () => {
             operations.menu.export();
         },
+        importFromClipboard: (text, mode = 'import') => {
+            cy.window().then((win) => {
+                Object.defineProperty(win.navigator, 'clipboard', {
+                    configurable: true,
+                    value: {
+                        readText: () => Promise.resolve(text),
+                        read: () => Promise.resolve([{
+                            types: ['text/plain'],
+                            getType: () => Promise.resolve(new Blob([text], { type: 'text/plain' })),
+                        }]),
+                    },
+                });
+            });
+            operations.menu.import();
+            cy.get(datatest(mode === 'add' ? 'btn-add' : 'btn-import')).click();
+            cy.get(datatest('mdl-list-view-menu')).should('not.exist');
+        },
         copyToClipboard: () => {
             // Avoid treating a marker from an earlier copy in the same test as this copy's
             // completion signal.
             cy.get('body').invoke('removeAttr', 'datatest').invoke('removeAttr', 'data');
-            operations.menu.open();
-            cy.get(datatest('btn-copy-fumen')).click();
-            // Clicking btn-raw-fumen waits for the clipboard modal to render and finish animating
-            // (Cypress actionability), so no fixed wait is needed beforehand.
-            cy.get(datatest('btn-raw-fumen')).click();
-            cy.get(datatest('btn-clipboard-cancel')).click();
+            operations.menu.export();
+            cy.get(datatest('mdl-list-view-menu')).should('be.visible').then(($modal) => {
+                if ($modal.find(datatest('btn-scope-all')).length > 0) {
+                    cy.get(datatest('btn-scope-all')).click();
+                }
+            });
+            cy.get(datatest('btn-export-fumen')).click();
+            cy.get(datatest('mdl-list-view-menu')).should('not.exist');
             // The fumen data marker is the deterministic completion signal. The toast is
             // transient and can expire before Cypress observes it on a busy CI runner.
             cy.get(datatest('copied-fumen-data')).should('exist');
@@ -826,19 +837,9 @@ export const operations = {
             cy.get(datatest('btn-last-page')).click();
             cy.wait(100);
         },
-        commentReadonly: () => {
+        thumbnails: () => {
             operations.menu.open();
-            cy.get(datatest('btn-comment-readonly')).click();
-            cy.wait(100);
-        },
-        commentWritable: () => {
-            operations.menu.open();
-            cy.get(datatest('btn-comment-writable')).click();
-            cy.wait(100);
-        },
-        pageSlider: () => {
-            operations.menu.open();
-            cy.get(datatest('btn-page-slider')).click();
+            cy.get(datatest('btn-page-strip')).click();
         },
         openUserSettings: () => {
             operations.menu.open();

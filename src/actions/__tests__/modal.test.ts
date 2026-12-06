@@ -15,11 +15,12 @@ jest.mock('../view_settings', () => ({
 
 import { modalActions } from '../modal';
 import { State } from '../../states';
+import { setImagePreviewBlobResource } from '../../lib/image_preview_resources';
 
 const baseModal = {
-    fumen: false, menu: false, append: false, clipboard: false, userSettings: false,
+    menu: false, userSettings: false,
     listViewReplace: false, listViewMenu: false, treeDisableConfirm: false,
-    coldClearMenu: false, inputWindow: false,
+    coldClearMenu: false, inputWindow: false, imagePreview: false,
 };
 
 const createState = (overrides: {
@@ -36,10 +37,7 @@ const createState = (overrides: {
 describe('modalActions characterization tests', () => {
     describe('simple open actions', () => {
         const cases: [string, keyof State['modal']][] = [
-            ['openFumenModal', 'fumen'],
             ['openMenuModal', 'menu'],
-            ['openAppendModal', 'append'],
-            ['openClipboardModal', 'clipboard'],
             ['openListViewReplaceModal', 'listViewReplace'],
             ['openListViewMenuModal', 'listViewMenu'],
             ['openTreeDisableConfirmModal', 'treeDisableConfirm'],
@@ -101,10 +99,7 @@ describe('modalActions characterization tests', () => {
 
     describe('simple close actions', () => {
         const cases: [string, keyof State['modal']][] = [
-            ['closeFumenModal', 'fumen'],
             ['closeMenuModal', 'menu'],
-            ['closeAppendModal', 'append'],
-            ['closeClipboardModal', 'clipboard'],
             ['closeUserSettingsModal', 'userSettings'],
             ['closeListViewReplaceModal', 'listViewReplace'],
             ['closeListViewMenuModal', 'listViewMenu'],
@@ -138,25 +133,31 @@ describe('modalActions characterization tests', () => {
 
     describe('closeAllModals', () => {
         test('sets all flags false when Cold Clear is not running', () => {
+            const revokeSpy = jest.fn();
+            (URL as any).revokeObjectURL = revokeSpy;
+            setImagePreviewBlobResource(new Blob(['gif'], { type: 'image/gif' }), 'blob:preview-close-all');
+
             const state = createState({
                 modal: {
-                    fumen: true, menu: true, append: true, clipboard: true, userSettings: true,
+                    menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
-                    coldClearMenu: true, inputWindow: true,
+                    coldClearMenu: true, inputWindow: true, imagePreview: true,
                 },
                 coldClearRunning: false,
             });
             const result = (modalActions.closeAllModals as any)()(state);
 
             expect(result.modal).toEqual(baseModal);
+            expect(result.temporary.imagePreview).toBeNull();
+            expect(revokeSpy).toHaveBeenCalledWith('blob:preview-close-all');
         });
 
         test('keeps coldClearMenu true when Cold Clear is running', () => {
             const state = createState({
                 modal: {
-                    fumen: true, menu: true, append: true, clipboard: true, userSettings: true,
+                    menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
-                    coldClearMenu: true, inputWindow: true,
+                    coldClearMenu: true, inputWindow: true, imagePreview: true,
                 },
                 coldClearRunning: true,
             });

@@ -5,6 +5,7 @@ import { State } from '../../states';
 jest.mock('../../actions', () => ({
     actions: {
         removeUnsettledItems: () => () => undefined,
+        settleRectSelectionPreview: jest.fn(() => () => undefined),
         cancelRectSelectionPreview: () => () => undefined,
         cancelSpawnMinoPick: () => () => undefined,
         convertToBlack: () => () => undefined,
@@ -12,7 +13,7 @@ jest.mock('../../actions', () => ({
         clearPiece: () => () => undefined,
         resetPiece: () => () => undefined,
         convertToGray: () => () => undefined,
-        spawnPiece: () => () => undefined,
+        spawnPiece: jest.fn(() => () => undefined),
         toggleInfinitePieceQueue: () => () => undefined,
         toggleBlackTransparentPaste: () => (state: State) => ({
             parts: { ...state.parts, blackTransparent: false },
@@ -64,6 +65,7 @@ const apply = (state: State, action: (state: State) => Partial<State> | undefine
 describe('editorInteractionActions', () => {
     beforeEach(() => {
         (persistViewSettings as jest.Mock).mockClear();
+        (require('../../actions').actions.settleRectSelectionPreview as jest.Mock).mockClear();
     });
 
     test('toggles the PIECE layout without touching the tool, the tray or the pages', () => {
@@ -427,5 +429,95 @@ describe('editorInteractionActions', () => {
 
         expect(next.rectSelect.status).toBe('none');
         expect(next.rectSelect.rect).toBeNull();
+    });
+
+    test('selectPieceLayout spawns queue current piece when entering play layout without a piece', () => {
+        const { actions } = require('../../actions');
+        (actions.spawnPiece as jest.Mock).mockClear();
+        const state = createState();
+        state.fumen.pages = [{
+            index: 0,
+            comment: { text: '#Q=[T](J)IOLSTZ' },
+            flags: { lock: true, mirror: false, colorize: true, rise: false, quiz: true },
+        } as any];
+
+        const next = apply(state, editorInteractionActions.selectPieceLayout({ layout: 'play' }));
+
+        expect(actions.spawnPiece).toHaveBeenCalledWith({ piece: Piece.J, srs: true });
+        expect(next.editorUi.pieceAction).toBe('drag');
+        expect(next.editorUi.lastMino).toBe(Piece.J);
+        expect(next.mode.touch).toBe(TouchTypes.MovePiece);
+    });
+
+    test('settles floating selection previews when transitioning to another editor mode', () => {
+        const { actions } = require('../../actions');
+        const floatingState = (overrides: Partial<State> = {}): State => {
+            const state = createState();
+            state.editorUi.primaryTool = 'select';
+            state.mode.type = ModeTypes.Select;
+            state.mode.touch = TouchTypes.Select;
+            state.rectSelect = {
+                status: 'floating',
+                rect: { minX: 1, minY: 1, maxX: 1, maxY: 1 },
+                anchorIndex: null,
+                floating: {
+                    cells: [Piece.T],
+                    width: 1,
+                    height: 1,
+                    sourceRect: { minX: 1, minY: 1, maxX: 1, maxY: 1 },
+                    targetX: 4,
+                    targetY: 5,
+                    pointerOffsetX: 0,
+                    pointerOffsetY: 0,
+                },
+            };
+            return { ...state, ...overrides };
+        };
+
+        const transitions = [
+            editorInteractionActions.changePrimaryTool({ tool: 'paint' }),
+            editorInteractionActions.changePrimaryTool({ tool: 'piece' }),
+            editorInteractionActions.selectPieceLayout({ layout: 'select' }),
+            editorInteractionActions.selectPieceLayout({ layout: 'play' }),
+            editorInteractionActions.changePaintTool({ tool: 'pen' }),
+            editorInteractionActions.changePieceAction({ pieceAction: 'drag' }),
+            editorInteractionActions.executeEditorPaletteShortcut({ selection: Piece.I }),
+        ];
+
+        transitions.forEach((transition) => {
+            (actions.settleRectSelectionPreview as jest.Mock).mockClear();
+            const next = apply(floatingState(), transition);
+            expect(actions.settleRectSelectionPreview).toHaveBeenCalledTimes(1);
+            expect(next.rectSelect).toEqual(initialRectSelectState);
+        });
+    });
+
+    test('settles and clears the whole-field selection frame when leaving Slide for SELECT', () => {
+        const { actions } = require('../../actions');
+        const state = createState();
+        state.mode.type = ModeTypes.Slide;
+        state.mode.touch = TouchTypes.Select;
+        state.editorUi.primaryTool = 'paint';
+        state.rectSelect = {
+            status: 'floating',
+            rect: { minX: 0, minY: 0, maxX: 9, maxY: 22 },
+            anchorIndex: null,
+            floating: {
+                cells: Array(230).fill(Piece.Empty),
+                width: 10,
+                height: 23,
+                sourceRect: { minX: 0, minY: 0, maxX: 9, maxY: 22 },
+                targetX: 1,
+                targetY: 0,
+                pointerOffsetX: 0,
+                pointerOffsetY: 0,
+            },
+        };
+
+        const next = apply(state, editorInteractionActions.changePrimaryTool({ tool: 'select' }));
+
+        expect(actions.settleRectSelectionPreview).toHaveBeenCalledTimes(1);
+        expect(next.editorUi.primaryTool).toBe('select');
+        expect(next.rectSelect).toEqual(initialRectSelectState);
     });
 });

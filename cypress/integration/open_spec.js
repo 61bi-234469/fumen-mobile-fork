@@ -17,28 +17,8 @@ import { operations } from '../support/operations';
 
 // テト譜を開く
 describe('Open fumen', () => {
-    const dragNDrop = (val) => {
-        cy.get(datatest('range-page-slider')).as('range')
-            .trigger('mousedown')
-            .invoke('val', val)
-            .trigger('input')
-            .trigger('mouseleave');
-    };
-
     const inputData = (data, maxPage) => {
-        // モーダルを開く
-        operations.menu.openPage();
-
-        // 入力に成功するパターン
-        cy.get(datatest('mdl-open-fumen')).should('be.visible')
-            .within(() => {
-                // テト譜を開く
-                cy.get(datatest('input-fumen')).clear().type(data);
-                cy.get(datatest('btn-open')).click();
-            });
-
-        // Assertion: モーダルが閉じられている
-        cy.get(datatest('mdl-open-fumen')).should('not.exist');
+        operations.menu.importFromClipboard(data, 'import');
 
         // Assertion: ページ番号の確認
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / ' + maxPage);
@@ -50,31 +30,20 @@ describe('Open fumen', () => {
     };
 
     const openError = (data) => {
-        // 入力に失敗するパターン
-        cy.get(datatest('mdl-open-fumen')).should('be.visible')
-            .within(() => {
-                // テト譜を開く
-                cy.get(datatest('input-fumen')).clear().type(data);
-                cy.get(datatest('btn-open')).click();
-
-                // Assertion: エラーメッセージ
-                cy.get(datatest('text-message')).should('contain', 'Failed to load');
-
-                cy.get(datatest('btn-open')).should('have.class', 'disabled');
-            });
+        operations.menu.importFromClipboard(data, 'import');
+        cy.get('.toast.top-toast').should('contain', 'No fumen / tetgram / field data in clipboard');
+        cy.window().then((win) => {
+            if (win.M && win.M.Toast && typeof win.M.Toast.dismissAll === 'function') {
+                win.M.Toast.dismissAll();
+            }
+        });
+        cy.get('.toast.top-toast').should('not.exist');
+        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / 1');
     };
 
     // 空の5ページ
-    it('Open modal', () => {
+    it('Import modal: supported fumen formats', () => {
         visit({});
-
-        // 入力前
-        operations.menu.openPage();
-        cy.get(datatest('mdl-open-fumen')).should('be.visible')
-            .within(() => {
-                cy.get(datatest('btn-open')).should('have.class', 'disabled');
-                cy.get(datatest('btn-cancel')).click();
-            });
 
         open('v115@vhEAgHAAAAAAAAAAAA');
         open('http://fumen.zui.jp/?v115@vhEAgHAAAAAAAAAAAA');
@@ -115,11 +84,8 @@ describe('Open fumen', () => {
         open('http://harddrop.com/fumen/?d115@vhEAgHAAAAAAAAAAAA');
     });
 
-    it('Open modal: Unsupported', () => {
+    it('Import modal: Unsupported', () => {
         visit({});
-
-        // モーダルを開く
-        operations.menu.openPage();
 
         openError('v105@7eEAAAAAAAAAAAAAAA');
         openError('m105@7eEAAAAAAAAAAAAAAA');
@@ -145,84 +111,27 @@ describe('Open fumen', () => {
     it('Error -> success', () => {
         visit({ lng: 'ja' });
 
-        // モーダルを開く
-        operations.menu.openPage();
-
         // 入力に失敗するパターン
-        cy.get(datatest('mdl-open-fumen')).should('be.visible')
-            .within(() => {
-                cy.get(datatest('btn-open')).should('have.class', 'disabled');
-
-                // テト譜を開く
-                cy.get(datatest('input-fumen')).clear().type('hello world');
-
-                cy.get(datatest('btn-open')).should('not.have.class', 'disabled');
-                cy.get(datatest('btn-open')).click();
-
-                // Assertion: エラーメッセージ
-                cy.get(datatest('text-message')).should('contain', 'テト譜を読み込めませんでした');
-
-                cy.get(datatest('btn-open')).should('have.class', 'disabled');
-            });
+        operations.menu.importFromClipboard('hello world', 'import');
+        cy.get('.toast.top-toast').should('contain', 'クリップボードにテト譜・tetgram・盤面データがありません');
+        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / 1');
 
         // 入力に成功するパターン
-        cy.get(datatest('mdl-open-fumen')).should('be.visible')
-            .within(() => {
-                // テト譜を開く
-                cy.get(datatest('input-fumen')).clear().type('v115@9gi0EeR4Rpg0DeR4wwRpglCeBtxwilDeBtwwJeAgHv?hERmBuqBMrBXsBAAA');
-
-                cy.get(datatest('btn-open')).should('not.have.class', 'disabled');
-                cy.get(datatest('btn-open')).click();
-            });
-
-        // Assertion: モーダルが閉じられている
-        cy.get(datatest('mdl-open-fumen')).should('not.exist');
-
-        // Assertion: ページ番号の確認
+        operations.menu.importFromClipboard('v115@9gi0EeR4Rpg0DeR4wwRpglCeBtxwilDeBtwwJeAgHv?hERmBuqBMrBXsBAAA', 'import');
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / 6');
     });
 
     it('Cancel', () => {
         visit({ lng: 'ja' });
 
-        // モーダルを開く
-        operations.menu.openPage();
-
-        // 入力に失敗するパターン
-        cy.get(datatest('mdl-open-fumen')).should('be.visible')
-            .within(() => {
-                // テト譜を開く
-                cy.get(datatest('input-fumen')).clear().type('hello world');
-                cy.get(datatest('btn-open')).click();
-
-                // Assertion: エラーメッセージ
-                cy.get(datatest('text-message')).should('contain', 'テト譜を読み込めませんでした');
-
-                cy.get(datatest('btn-open')).should('have.class', 'disabled');
-            });
-
-        // キャンセル
-        cy.get(datatest('mdl-open-fumen')).should('be.visible')
+        operations.menu.import();
+        cy.get(datatest('mdl-list-view-menu')).should('be.visible')
             .within(() => {
                 cy.get(datatest('btn-cancel')).click();
             });
 
-        // Assertion: モーダルが閉じられている
-        cy.get(datatest('mdl-open-fumen')).should('not.exist');
-
-        // Assertion: ページ番号の確認
+        cy.get(datatest('mdl-list-view-menu')).should('not.exist');
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / 1');
-
-        // モーダルを開く
-        operations.menu.openPage();
-
-        // 全てが消えている
-        cy.get(datatest('mdl-open-fumen')).should('be.visible')
-            .within(() => {
-                cy.get(datatest('btn-open')).should('have.class', 'disabled');
-                cy.get(datatest('input-fumen')).should('have.text', '');
-                cy.get(datatest('text-message')).should('have.text', '');
-            });
     });
 
     it('First page/Last page', () => {
@@ -244,19 +153,7 @@ describe('Open fumen', () => {
     it('Empty v110', () => {
         visit({});
 
-        // モーダルを開く
-        operations.menu.openPage();
-
-        // 入力に成功するパターン
-        cy.get(datatest('mdl-open-fumen')).should('be.visible')
-            .within(() => {
-                // テト譜を開く
-                cy.get(datatest('input-fumen')).clear().type('v110@7eAA4G');
-                cy.get(datatest('btn-open')).click();
-            });
-
-        // Assertion: モーダルが閉じられている
-        cy.get(datatest('mdl-open-fumen')).should('not.exist');
+        operations.menu.importFromClipboard('v110@7eAA4G', 'import');
 
         // Assertion: ページ番号の確認
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / 1');
@@ -314,57 +211,49 @@ describe('Open fumen', () => {
         cy.get(block(0, 5)).should('have.attr', 'color', Color.Gray.Normal);
     });
 
-    it('Page Slider: Readonly', () => {
+    it('Thumbnails from Menu: Readonly', () => {
         visit({ fumen: 'v115@vhJTJJ+NJ3MJVQJ0GJXDJFCJuFJT/IJFJ' });
 
-        operations.menu.pageSlider();
-
-        dragNDrop(2);
+        operations.menu.thumbnails();
+        cy.get(datatest('page-thumbnail-strip')).should('be.visible');
+        operations.pageStrip.select(2);
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '2 / 10');
 
-        dragNDrop(5);
-        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '5 / 10');
-
-        dragNDrop(10);
-        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '10 / 10');
-
-        dragNDrop(8);
+        operations.menu.thumbnails();
+        operations.pageStrip.select(8);
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '8 / 10');
 
         leftTap();
-        cy.get(datatest('range-page-slider')).should('have.value', '7');
+        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '7 / 10');
 
         rightTap();
-        cy.get(datatest('range-page-slider')).should('have.value', '8');
+        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '8 / 10');
 
-        dragNDrop(1);
+        operations.menu.thumbnails();
+        operations.pageStrip.select(1);
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / 10');
     });
 
-    it('Page Slider: Writable', () => {
+    it('Thumbnails from Menu: Writable', () => {
         visit({ fumen: 'v115@vhJTJJ+NJ3MJVQJ0GJXDJFCJuFJT/IJFJ', mode: 'edit' });
 
-        operations.menu.pageSlider();
-
-        dragNDrop(2);
-        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '2 / 10');
-
-        dragNDrop(5);
+        operations.menu.thumbnails();
+        cy.get(datatest('page-thumbnail-strip')).should('be.visible');
+        operations.pageStrip.select(5);
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '5 / 10');
 
-        dragNDrop(10);
+        operations.menu.thumbnails();
+        operations.pageStrip.select(10);
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '10 / 10');
 
-        dragNDrop(8);
-        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '8 / 10');
-
         operations.mode.tools.backPage();
-        cy.get(datatest('range-page-slider')).should('have.value', '7');
+        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '9 / 10');
 
         operations.mode.tools.nextPage();
-        cy.get(datatest('range-page-slider')).should('have.value', '8');
+        cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '10 / 10');
 
-        dragNDrop(1);
+        operations.menu.thumbnails();
+        operations.pageStrip.select(1);
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / 10');
     });
 

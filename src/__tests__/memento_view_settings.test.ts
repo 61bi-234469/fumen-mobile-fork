@@ -35,12 +35,14 @@ describe('view settings tree operation scope migration', () => {
             exportShowComments: false,
             exportImageOptionsOpen: true,
             exportOtherSitesOpen: false,
+            imagePreviewOptionsOpen: true,
             treeOperationScope: 'descendants',
             grayAfterLineClear: false,
             editorSidePanel: false,
             editorSidePanelTab: 'list',
             editorSidePanelWidth: null,
             pieceLayout: 'play',
+            queueInputMode: 'quiz',
             coldClearTopBranchCount: 3,
             coldClearHoldAllowed: true,
             coldClearSpeculate: true,
@@ -60,16 +62,19 @@ describe('view settings tree operation scope migration', () => {
         expect(saved.treeOperationScope).toBe('descendants');
         expect(saved.exportImageOptionsOpen).toBe(true);
         expect(saved.exportOtherSitesOpen).toBe(false);
+        expect(saved.imagePreviewOptionsOpen).toBe(true);
         expect(saved.listViewMenuTab).toBeUndefined();
         expect(saved.exportShowPageNumbers).toBe(true);
         expect(saved.exportShowComments).toBe(false);
         expect(saved.pieceLayout).toBe('play');
+        expect(saved.queueInputMode).toBe('quiz');
         expect(saved.coldClearInputGuideEnabled).toBe(true);
         expect(saved.aiEngine).toBe('soldSlear');
         expect(saved.soldSlearBudget).toBe('t500');
         expect(saved.replaySoldSlearBudget).toBe('standard');
         expect(saved.buttonDropMovesSubtree).toBeUndefined();
         expect(localStorageWrapper.loadViewSettings().pieceLayout).toBe('play');
+        expect(localStorageWrapper.loadViewSettings().queueInputMode).toBe('quiz');
     });
 
     test('loads engine and budget settings as strings and drops non-string values', () => {
@@ -126,11 +131,15 @@ describe('view settings tree operation scope migration', () => {
 
     test('loads the export collapsible states as booleans and ignores the old tab key', () => {
         localStorage.setItem('view-settings@1', JSON.stringify({
-            exportImageOptionsOpen: true, exportOtherSitesOpen: 'yes', listViewMenuTab: 'import',
+            exportImageOptionsOpen: true,
+            exportOtherSitesOpen: 'yes',
+            imagePreviewOptionsOpen: true,
+            listViewMenuTab: 'import',
         }));
         const loaded = localStorageWrapper.loadViewSettings() as any;
         expect(loaded.exportImageOptionsOpen).toBe(true);
         expect(loaded.exportOtherSitesOpen).toBeUndefined();
+        expect(loaded.imagePreviewOptionsOpen).toBe(true);
         expect(loaded.listViewMenuTab).toBeUndefined();
     });
 
@@ -156,5 +165,16 @@ describe('view settings tree operation scope migration', () => {
         }));
         expect(localStorageWrapper.loadViewSettings().exportShowPageNumbers).toBeUndefined();
         expect(localStorageWrapper.loadViewSettings().exportShowComments).toBeUndefined();
+    });
+
+    test('loads a valid queue input mode and rejects anything else', () => {
+        localStorage.setItem('view-settings@1', JSON.stringify({ queueInputMode: 'quiz' }));
+        expect(localStorageWrapper.loadViewSettings().queueInputMode).toBe('quiz');
+
+        localStorage.setItem('view-settings@1', JSON.stringify({ queueInputMode: 'slots' }));
+        expect(localStorageWrapper.loadViewSettings().queueInputMode).toBe('slots');
+
+        localStorage.setItem('view-settings@1', JSON.stringify({ queueInputMode: 'invalid' }));
+        expect(localStorageWrapper.loadViewSettings().queueInputMode).toBeUndefined();
     });
 });

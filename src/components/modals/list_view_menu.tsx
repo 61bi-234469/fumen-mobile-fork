@@ -22,10 +22,7 @@ interface ListViewMenuModalProps {
     actions: {
         closeListViewMenuModal: () => void;
         importPagesFromClipboard: (data: { mode: 'import' | 'add' }) => void;
-        exportListViewAsImage: () => void;
-        exportLeftSegmentAsImage: () => void;
-        exportListViewAsGif: () => void;
-        exportLeftSegmentAsGif: () => void;
+        openImageExportPreview: (data: { format: 'png' | 'gif' }) => void;
         copyAllPagesToClipboard: () => void;
         copyLeftSegmentToClipboard: () => void;
         exportListViewAsUrl: () => void;
@@ -41,6 +38,7 @@ interface ListViewMenuModalProps {
         setGifFrameDelay: (data: { delayMs: number }) => void;
         openListViewInFumenZui: () => void;
         openListViewInFumenForMobile: () => void;
+        openListViewInHardDrop: () => void;
         openListViewInExternalSite: () => void;
         openListViewInTetgram: () => void;
     };
@@ -443,17 +441,13 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
                 <div style={rowStyle}>
                     <a href="#" key="btn-export-image" datatest="btn-export-image" style={outlineButtonStyle}
                        className="waves-effect btn-flat"
-                       onclick={runAndClose(() => (
-                           useLeft ? actions.exportLeftSegmentAsImage() : actions.exportListViewAsImage()
-                       ))}>
+                       onclick={runAndClose(() => actions.openImageExportPreview({ format: 'png' }))}>
                         <Icon key="btn-export-image-icon" iconSize={18}>image</Icon>
                         {i18n.ListViewMenu.Buttons.Png()}
                     </a>
                     <a href="#" key="btn-export-gif" datatest="btn-export-gif" style={outlineButtonStyle}
                        className="waves-effect btn-flat"
-                       onclick={runAndClose(() => (
-                           useLeft ? actions.exportLeftSegmentAsGif() : actions.exportListViewAsGif()
-                       ))}>
+                       onclick={runAndClose(() => actions.openImageExportPreview({ format: 'gif' }))}>
                         <Icon key="btn-export-gif-icon" iconSize={18}>gif</Icon>
                         {i18n.ListViewMenu.Buttons.Gif()}
                     </a>
@@ -504,6 +498,8 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
                         () => actions.openListViewInExternalSite())}
                     {siteRow('btn-export-fumen-for-mobile', i18n.ListViewMenu.Buttons.FumenForMobile(),
                         'open_in_new', () => actions.openListViewInFumenForMobile())}
+                    {siteRow('btn-export-harddrop', i18n.ListViewMenu.Buttons.HardDrop(),
+                        'open_in_new', () => actions.openListViewInHardDrop())}
                     <div key="section-tetgram" datatest="section-tetgram">
                         {siteRow('btn-export-tetgram-url', i18n.ListViewMenu.Buttons.TetgramUrl(), 'open_in_new',
                             () => actions.openListViewInTetgram(), tetgramRawButton)}

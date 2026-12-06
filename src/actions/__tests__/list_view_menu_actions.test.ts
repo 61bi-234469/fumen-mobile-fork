@@ -126,6 +126,7 @@ const createState = (overrides: any = {}) => ({
         menuTab: overrides.menuTab || 'export',
         exportImageOptionsOpen: overrides.exportImageOptionsOpen ?? false,
         exportOtherSitesOpen: overrides.exportOtherSitesOpen ?? false,
+        imagePreviewOptionsOpen: overrides.imagePreviewOptionsOpen ?? false,
         trimTopBlank: false,
         shortenUrls: overrides.shortenUrls ?? false,
         exportShowPageNumbers: overrides.exportShowPageNumbers ?? true,
@@ -330,10 +331,22 @@ describe('export collapsible states', () => {
         );
     });
 
+    test('saves the image preview options open state', () => {
+        const state = createState();
+        const next = listViewActions.setImagePreviewOptionsOpen({ open: true })(state) as any;
+
+        expect(next.listView.imagePreviewOptionsOpen).toBe(true);
+        const { localStorageWrapper } = require('../../memento');
+        expect(localStorageWrapper.saveViewSettings).toHaveBeenCalledWith(
+            expect.objectContaining({ imagePreviewOptionsOpen: true }),
+        );
+    });
+
     test('does nothing when the state is unchanged', () => {
         const state = createState();
         expect(listViewActions.setExportImageOptionsOpen({ open: false })(state)).toBeUndefined();
         expect(listViewActions.setExportOtherSitesOpen({ open: false })(state)).toBeUndefined();
+        expect(listViewActions.setImagePreviewOptionsOpen({ open: false })(state)).toBeUndefined();
     });
 });
 

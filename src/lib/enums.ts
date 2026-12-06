@@ -69,12 +69,6 @@ export enum TouchTypes {
     Select = 'Select',
 }
 
-export enum CommentType {
-    Writable = 'Writable',
-    Readonly = 'Readonly',
-    PageSlider = 'PageSlider',
-}
-
 export enum Platforms {
     PC = 'PC',
     Mobile = 'Mobile',  // Smart Phone or Tablet

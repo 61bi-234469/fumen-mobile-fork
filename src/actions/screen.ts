@@ -1,6 +1,6 @@
 import { NextState, sequence } from './commons';
 import { action, actions, main } from '../actions';
-import { CommentType, gradientPatternFrom, ModeTypes, Piece, Screens, TouchTypes } from '../lib/enums';
+import { gradientPatternFrom, ModeTypes, Piece, Screens, TouchTypes } from '../lib/enums';
 import { TreeViewMode } from '../lib/fumen/tree_types';
 import { createTreeFromPages, findNodeByPageIndex } from '../lib/fumen/tree_utils';
 import {
@@ -48,7 +48,6 @@ export interface ScreenActions {
     changeToCommentMode: () => action;
     changeToMovePieceMode: () => action;
     changeScreen: (data: { screen: Screens }) => action;
-    changeCommentMode: (data: { type: CommentType }) => action;
     changeGhostVisible: (data: { visible: boolean }) => action;
     changeDeleteSpawnMinoOnPaintDrag: (data: { enable: boolean }) => action;
     changePaintPaletteMinoDesign: (data: { enable: boolean }) => action;
@@ -93,6 +92,8 @@ export const modeActions: Readonly<ScreenActions> = {
             actions.setListViewSettingsOpened({ opened: false }),
             actions.fixInferencePiece(),
             actions.resetInferencePiece(),
+            actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
+            actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
         ]);
     },
     changeToDrawerScreen: ({ refresh }) => (state): NextState => {
@@ -125,6 +126,8 @@ export const modeActions: Readonly<ScreenActions> = {
             actions.setListViewSettingsOpened({ opened: false }),
             actions.fixInferencePiece(),
             actions.resetInferencePiece(),
+            actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
+            actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
             actions.cancelSpawnMinoPick(),
             animationActions.pauseAnimation(),
             (currentState) => {
@@ -133,9 +136,9 @@ export const modeActions: Readonly<ScreenActions> = {
             },
             setTreeAutoFocus,
             actions.closePageStrip(),
-            () => ({
+            newState => ({
                 mode: {
-                    ...state.mode,
+                    ...newState.mode,
                     screen: Screens.ListView,
                 },
             }),
@@ -174,6 +177,7 @@ export const modeActions: Readonly<ScreenActions> = {
     },
     changeToShiftMode: () => (state): NextState => {
         return sequence(state, [
+            actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
             actions.clearRectSelection(),
             changeTouchType({ type: TouchTypes.Select, clear: true }),
             changeModeType({ type: ModeTypes.Slide }),
@@ -189,14 +193,19 @@ export const modeActions: Readonly<ScreenActions> = {
     changeToCommentMode: () => (state): NextState => {
         focusCommentInput();
         return sequence(state, [
+            actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
+            actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
             changeTouchType({ type: TouchTypes.Drawing, clear: true }),
             changeModeType({ type: ModeTypes.Comment }),
-            newState => ({ editorUi: {
-                ...newState.editorUi,
-                primaryTool: 'paint',
-                inspector: inspectorAfterToolChange(newState),
-                bottomSlot: 'tray',
-            } }),
+            newState => ({
+                editorUi: {
+                    ...newState.editorUi,
+                    primaryTool: 'paint',
+                    inspector: inspectorAfterToolChange(newState),
+                    bottomSlot: 'tray',
+                },
+                ...(newState.parts !== undefined ? { parts: { ...newState.parts, selectedId: null } } : {}),
+            }),
         ]);
     },
     changeToMovePieceMode: () => (state): NextState => {
@@ -215,6 +224,8 @@ export const modeActions: Readonly<ScreenActions> = {
         // SPAWNミノ⇄ペイントの対象選択待ちは持ち越さない。
         // ツールバーの並びも変わるので、サムネイルスライダーも閉じる。
         return sequence(state, [
+            actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
+            actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
             actions.cancelSpawnMinoPick(),
             actions.closePageStrip(),
             newState => ({
@@ -224,14 +235,6 @@ export const modeActions: Readonly<ScreenActions> = {
                 },
             }),
         ]);
-    },
-    changeCommentMode: ({ type }) => (state): NextState => {
-        return {
-            mode: {
-                ...state.mode,
-                comment: type,
-            },
-        };
     },
     changeGhostVisible: ({ visible }) => (state): NextState => {
         if (state.mode.ghostVisible === visible) {

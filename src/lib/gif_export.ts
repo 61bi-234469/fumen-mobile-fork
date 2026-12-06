@@ -150,11 +150,12 @@ const drawGifMetadata = (
     ctx.strokeRect(x, y, THUMBNAIL_WIDTH, height);
 
     if (options.showPageNumbers) {
+        const displayPageNumber = options.pageNumbers?.[pageIndex] ?? (pageIndex + 1);
         ctx.fillStyle = GIF_COMMENT_TEXT;
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(`#${pageIndex + 1}`, x + 4, y + 4);
+        ctx.fillText(`#${displayPageNumber}`, x + 4, y + 4);
     }
 
     if (!options.showComments) return;

@@ -8,10 +8,12 @@ interface ViewSettingsRestorationActions {
     setExportShowComments: (data: { enabled: boolean; persist: false }) => void;
     setExportImageOptionsOpen: (data: { open: boolean; persist: false }) => void;
     setExportOtherSitesOpen: (data: { open: boolean; persist: false }) => void;
+    setImagePreviewOptionsOpen: (data: { open: boolean; persist: false }) => void;
     setEditorSidePanelEnabled: (data: { enabled: boolean; persist: false }) => void;
     setEditorSidePanelTab: (data: { tab: ViewSettings['editorSidePanelTab']; persist: false }) => void;
     setEditorSidePanelWidth: (data: { width: number | null; persist: false }) => void;
     changePieceLayout: (data: { layout: ViewSettings['pieceLayout']; persist: false }) => void;
+    setQueueInputMode: (data: { mode: ViewSettings['queueInputMode']; persist: false }) => void;
     setColdClearTopBranchCount: (data: { count: number; persist: false }) => void;
     setColdClearHoldAllowed: (data: { holdAllowed: boolean; persist: false }) => void;
     setColdClearSpeculate: (data: { speculate: boolean; persist: false }) => void;
@@ -49,6 +51,9 @@ export const restoreViewSettings = (
     if (settings.exportOtherSitesOpen !== undefined) {
         actions.setExportOtherSitesOpen({ open: settings.exportOtherSitesOpen, persist: false });
     }
+    if (settings.imagePreviewOptionsOpen !== undefined) {
+        actions.setImagePreviewOptionsOpen({ open: settings.imagePreviewOptionsOpen, persist: false });
+    }
     if (settings.editorSidePanel !== undefined) {
         actions.setEditorSidePanelEnabled({ enabled: settings.editorSidePanel, persist: false });
     }
@@ -60,6 +65,9 @@ export const restoreViewSettings = (
     }
     if (settings.pieceLayout !== undefined) {
         actions.changePieceLayout({ layout: settings.pieceLayout, persist: false });
+    }
+    if (settings.queueInputMode !== undefined) {
+        actions.setQueueInputMode({ mode: settings.queueInputMode, persist: false });
     }
     if (settings.coldClearTopBranchCount !== undefined) {
         actions.setColdClearTopBranchCount({ count: settings.coldClearTopBranchCount, persist: false });

@@ -43,6 +43,7 @@ import { replayActions, ReplayActions } from './actions/replay';
 import { replayAnalysisActions, ReplayAnalysisActions } from './actions/replay_analysis';
 import { inputGarbageActions, InputGarbageActions } from './actions/input_garbage';
 import { inputWindowActions, InputWindowActions } from './actions/input_window';
+import { imagePreviewActions, ImagePreviewActions } from './actions/image_preview';
 import { isValidSdf, millisecondsToFrames, registerPieceDragGuard } from './lib/piece_das';
 import { isValidSpawnRotationMode } from './lib/spawn_rotation';
 import { restoreViewSettings } from './actions/restore_view_settings';
@@ -73,7 +74,8 @@ export type Actions = AnimationActions
     & ReplayActions
     & ReplayAnalysisActions
     & InputGarbageActions
-    & InputWindowActions;
+    & InputWindowActions
+    & ImagePreviewActions;
 
 export const actions: Readonly<Actions> = {
     ...animationActions,
@@ -97,6 +99,7 @@ export const actions: Readonly<Actions> = {
     ...replayAnalysisActions,
     ...inputGarbageActions,
     ...inputWindowActions,
+    ...imagePreviewActions,
 };
 
 // Current state getter for shortcut handlers

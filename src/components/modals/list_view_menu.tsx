@@ -38,6 +38,7 @@ interface ListViewMenuModalProps {
         setGifFrameDelay: (data: { delayMs: number }) => void;
         openListViewInFumenZui: () => void;
         openListViewInFumenForMobile: () => void;
+        openListViewInHardDrop: () => void;
         openListViewInExternalSite: () => void;
         openListViewInTetgram: () => void;
     };
@@ -497,6 +498,8 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
                         () => actions.openListViewInExternalSite())}
                     {siteRow('btn-export-fumen-for-mobile', i18n.ListViewMenu.Buttons.FumenForMobile(),
                         'open_in_new', () => actions.openListViewInFumenForMobile())}
+                    {siteRow('btn-export-harddrop', i18n.ListViewMenu.Buttons.HardDrop(),
+                        'open_in_new', () => actions.openListViewInHardDrop())}
                     <div key="section-tetgram" datatest="section-tetgram">
                         {siteRow('btn-export-tetgram-url', i18n.ListViewMenu.Buttons.TetgramUrl(), 'open_in_new',
                             () => actions.openListViewInTetgram(), tetgramRawButton)}

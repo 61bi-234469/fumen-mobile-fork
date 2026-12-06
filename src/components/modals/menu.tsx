@@ -1,28 +1,19 @@
 import { Component, ComponentWithText, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
-import { resources } from '../../states';
-import { CommentType, Platforms, Screens } from '../../lib/enums';
+import { ImagePreviewFormat, resources } from '../../states';
+import { Screens } from '../../lib/enums';
 import { TreeViewMode } from '../../lib/fumen/tree_types';
 import { i18n } from '../../locales/keys';
 import { Icon } from '../atomics/icons';
-import { getFieldLayout as getReaderFieldLayout } from '../../views/reader';
-import { getFieldLayout as getEditorFieldLayout } from '../../views/editor/editor';
-import { getNavigatorHeight } from '../../views/commons';
 
 declare const M: any;
 
 interface MenuProps {
     version: string;
     screen: Screens;
-    comment: CommentType;
+    maxPage: number;
     treeEnabled: boolean;
     treeViewMode: TreeViewMode;
-    display: {
-        width: number;
-        height: number;
-    };
-    platform: Platforms;
-    editorSidePanelWidth: number;
     actions: {
         closeMenuModal: () => void;
         changeToReaderScreen: () => void;
@@ -30,37 +21,25 @@ interface MenuProps {
         changeToListViewScreen: () => void;
         changeToTreeViewScreen: () => void;
         setTreeViewMode: (data: { mode: TreeViewMode }) => void;
-        changeCommentMode: (data: { type: CommentType }) => void;
         removeUnsettledItems: () => void;
         loadNewFumen: () => void;
         firstPage: () => void;
         lastPage: () => void;
-        openAppendModal: () => void;
-        openClipboardModal: () => void;
-        changeGhostVisible: (data: { visible: boolean }) => void;
-        reopenCurrentPage: () => void;
-        openFumenModal: () => void;
+        openPageStrip: () => void;
         openUserSettingsModal: () => void;
         forceReload: () => void;
         openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) => void;
-        openPlayfieldImagePreview: (data: { dataURL: string | null }) => void;
+        openImageExportPreview: (data: { format: ImagePreviewFormat }) => void;
     };
 }
 
 export const MenuModal: Component<MenuProps> = (
     {
-        version, screen, comment, treeEnabled, treeViewMode,
-        display, platform, editorSidePanelWidth, actions,
+        version, screen, maxPage, treeEnabled, treeViewMode, actions,
     },
 ) => {
     const oncreate = (element: HTMLDivElement) => {
         const instance = M.Modal.init(element, {
-            onOpenEnd: () => {
-                const element = document.getElementById('textarea-fumen');
-                if (element !== null) {
-                    element.focus();
-                }
-            },
             onCloseStart: () => {
                 actions.closeMenuModal();
             },
@@ -156,83 +135,19 @@ export const MenuModal: Component<MenuProps> = (
                        }}>
             {i18n.ListViewMenu.Tabs.Export()}
         </SettingButton>,
-
-        <SettingButton key="btn-copy-fumen" datatest="btn-copy-fumen" href="#"
-                       icons={[{ name: 'content_copy', size: 29.3 }]}
-                       onclick={() => {
-                           actions.removeUnsettledItems();
-                           actions.closeMenuModal();
-                           actions.openClipboardModal();
-                       }}>
-            {i18n.Menu.Buttons.Clipboard()}
-        </SettingButton>,
-
-        <SettingButton key="btn-open-fumen" datatest="btn-open-fumen" href="#"
-                       icons={[{ name: 'open_in_new', size: 32.3 }]}
-                       onclick={() => {
-                           actions.removeUnsettledItems();
-                           actions.closeMenuModal();
-                           actions.openFumenModal();
-                       }}>
-            {i18n.Menu.Buttons.Open()}
-        </SettingButton>,
-
-        <SettingButton key="btn-append-fumen" datatest="btn-append-fumen" href="#"
-                       icons={[{ name: 'library_add', size: 29 }]}
-                       onclick={() => {
-                           actions.closeMenuModal();
-                           actions.openAppendModal();
-                       }}>
-            {i18n.Menu.Buttons.Append()}
-        </SettingButton>,
     ];
 
     const generalButtons = [
-        screen === Screens.Reader || screen === Screens.Editor ?
-            <SettingButton key="btn-save-playfield-to-image" href="#"
-                           datatest="btn-save-playfield-to-image"
-                           icons={[{ name: 'file_download', size: 30 }]}
-                           onclick={() => {
-                               function openPlayfieldPreview(
-                                   config: { x: number, y: number, width: number, height: number },
-                               ) {
-                                   const dataURL = resources.konva.stage.toDataURL(config);
-                                   actions.openPlayfieldImagePreview({ dataURL });
-                               }
-
-                               switch (screen) {
-                               case Screens.Reader: {
-                                   const layout = getReaderFieldLayout({
-                                       ...display,
-                                       topLeftY: getNavigatorHeight(platform),
-                                   });
-                                   openPlayfieldPreview({
-                                       ...layout.topLeft,
-                                       ...layout.size,
-                                   });
-                                   break;
-                               }
-                               case Screens.Editor: {
-                                   // キャプチャ座標はKonvaステージ相対のため、
-                                   // パネル表示中もブロックサイズの一致だけ合わせればよい
-                                   const layout = getEditorFieldLayout({
-                                       ...display,
-                                       topLeftY: getNavigatorHeight(platform),
-                                       sidePanelWidth: editorSidePanelWidth,
-                                   });
-                                   openPlayfieldPreview({
-                                       ...layout.topLeft,
-                                       ...layout.size,
-                                   });
-                                   break;
-                               }
-                               }
-
-                               actions.closeMenuModal();
-                           }}>
-                {i18n.Menu.Buttons.SavePlayfieldToImage()}
-            </SettingButton>
-            : undefined,
+        <SettingButton key="btn-image-preview" href="#"
+                       datatest="btn-image-preview"
+                       icons={[{ name: 'image', size: 30 }]}
+                       onclick={() => {
+                           actions.removeUnsettledItems();
+                           actions.closeMenuModal();
+                           actions.openImageExportPreview({ format: 'png' });
+                       }}>
+            {i18n.Menu.Buttons.Image()}
+        </SettingButton>,
 
         <SettingButton key="btn-user-settings" datatest="btn-user-settings" href="#"
                        icons={[{ name: 'build', size: 30 }]}
@@ -278,51 +193,19 @@ export const MenuModal: Component<MenuProps> = (
             {i18n.Menu.Buttons.LastPage()}
         </SettingButton>,
 
-        comment !== CommentType.PageSlider ?
-            <SettingButton key="btn-page-slider" href="#"
-                           datatest="btn-page-slider"
-                           icons={[{ name: 'looks_one', size: 30 }]}
+        screen === Screens.Reader || screen === Screens.Editor ?
+            <SettingButton key="btn-page-strip" href="#"
+                           datatest="btn-page-strip"
+                           icons={[{ name: 'view_carousel', size: 30 }]}
+                           enable={1 < maxPage}
                            onclick={() => {
-                               actions.changeCommentMode({ type: CommentType.PageSlider });
+                               if (maxPage < 2) {
+                                   return;
+                               }
                                actions.closeMenuModal();
+                               actions.openPageStrip();
                            }}>
-                {i18n.Menu.Buttons.PageSlider()}
-            </SettingButton>
-            : undefined,
-
-        screen === Screens.Reader && comment === CommentType.PageSlider ?
-            <SettingButton key="btn-show-comment" href="#"
-                           datatest="btn-show-comment"
-                           icons={[{ name: 'text_fields', size: 32 }]}
-                           onclick={() => {
-                               actions.changeCommentMode({ type: CommentType.Writable });
-                               actions.closeMenuModal();
-                           }}>
-                {i18n.Menu.Buttons.ShowComment()}
-            </SettingButton>
-            : undefined,
-
-        screen === Screens.Editor && comment !== CommentType.Writable ?
-            <SettingButton key="btn-comment-writable" href="#"
-                           datatest="btn-comment-writable"
-                           icons={[{ name: 'text_fields', size: 32 }]}
-                           onclick={() => {
-                               actions.changeCommentMode({ type: CommentType.Writable });
-                               actions.closeMenuModal();
-                           }}>
-                {i18n.Menu.Buttons.WritableComment()}
-            </SettingButton>
-            : undefined,
-
-        screen === Screens.Editor && comment !== CommentType.Readonly ?
-            <SettingButton key="btn-comment-readonly" href="#"
-                           datatest="btn-comment-readonly"
-                           icons={[{ name: 'lock_outline', size: 30 }]}
-                           onclick={() => {
-                               actions.changeCommentMode({ type: CommentType.Readonly });
-                               actions.closeMenuModal();
-                           }}>
-                {i18n.Menu.Buttons.ReadonlyComment()}
+                {i18n.Menu.Buttons.Thumbnails()}
             </SettingButton>
             : undefined,
     ];
@@ -428,17 +311,18 @@ export const SettingButton: ComponentWithText<SettingButtonProps> = (
             {icon.name}
         </Icon>
     ));
-    return <a key={key} href={href} onclick={onclick !== undefined ? (event: MouseEvent) => {
-        onclick(event);
-        event.stopPropagation();
-        event.preventDefault();
-    } : undefined} style={style({
-        minWidth: px(60),
-        display: 'inline-flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        flexShrink: 0,
-    })}>
+    return <a key={key} href={href} aria-disabled={enable ? undefined : 'true'}
+              onclick={onclick !== undefined ? (event: MouseEvent) => {
+                  onclick(event);
+                  event.stopPropagation();
+                  event.preventDefault();
+              } : undefined} style={style({
+                  minWidth: px(60),
+                  display: 'inline-flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  flexShrink: 0,
+              })}>
         <div key={`${key}-icon`} datatest={datatest}
              className={enable ? '' : 'disabled'}
              style={style({
@@ -453,7 +337,7 @@ export const SettingButton: ComponentWithText<SettingButtonProps> = (
                  border: `solid 1px ${enable ? '#bbb' : '#bdbdbd'}`,
                  borderRadius: px(4),
                  boxSizing: 'border-box',
-                 cursor: 'pointer',
+                 cursor: enable ? 'pointer' : 'default',
              })}
         >
             {...iconsElements}

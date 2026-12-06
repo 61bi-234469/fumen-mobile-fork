@@ -3,33 +3,35 @@ import { closePageStripState, NextState, sequence } from './commons';
 import { extractRootToActiveSegmentPages } from './list_view';
 import { copyImageBlobToClipboard, dataUrlToBlob } from '../lib/clipboard_copy';
 import { SerializedTree, TreeViewMode } from '../lib/fumen/tree_types';
+import { Page } from '../lib/fumen/types';
 import { createTimestampedImageFileName, generateExportImage } from '../lib/image_export';
 import {
     getImagePreviewBlobResource,
     revokeImagePreviewResources,
     setImagePreviewBlobResource,
 } from '../lib/image_preview_resources';
+import { isTextCommentResult, PageFieldOperation, Pages } from '../lib/pages';
 import { downloadBlob, downloadImage } from '../lib/thumbnail';
 import { showToast } from '../lib/toast';
 import { i18n } from '../locales/keys';
 import {
     ImagePreviewFormat,
     ImagePreviewLayout,
+    ImagePreviewScope,
     ImagePreviewState,
     ImagePreviewZoomMode,
     State,
 } from '../states';
 
 export interface ImagePreviewActions {
-    openImageExportPreview: (data: { format: ImagePreviewFormat }) => action;
-    openPlayfieldImagePreview: (data: { dataURL: string | null }) => action;
+    openImageExportPreview: (data: { format: ImagePreviewFormat; scope?: ImagePreviewScope }) => action;
     closeImagePreviewModal: () => action;
     returnToExportFromImagePreview: () => action;
     setImagePreviewFormat: (data: { format: ImagePreviewFormat }) => action;
     setImagePreviewLayout: (data: { layout: ImagePreviewLayout }) => action;
     setImagePreviewZoomMode: (data: { zoomMode: ImagePreviewZoomMode }) => action;
     toggleImagePreviewZoom: () => action;
-    setImagePreviewScope: (data: { scope: 'all' | 'left' }) => action;
+    setImagePreviewScope: (data: { scope: ImagePreviewScope }) => action;
     setImagePreviewShowPageNumbers: (data: { enabled: boolean }) => action;
     setImagePreviewShowComments: (data: { enabled: boolean }) => action;
     setImagePreviewGifFrameDelay: (data: { delayMs: number }) => action;
@@ -48,11 +50,63 @@ const resolveExportTree = (state: Readonly<State>): SerializedTree | null => {
     };
 };
 
+const extractCurrentPageForImage = (state: Readonly<State>): { page: Page; pageNumber: number } | null => {
+    const pages = state.fumen.pages;
+    const currentIndex = state.fumen.currentIndex;
+    const currentPage = pages[currentIndex];
+    if (!currentPage) {
+        return null;
+    }
+
+    const pagesObj = new Pages(pages);
+    const field = pagesObj.getField(currentIndex, PageFieldOperation.Command);
+    const commentResult = pagesObj.getComment(currentIndex);
+    const commentText = isTextCommentResult(commentResult) ? commentResult.text : commentResult.quiz;
+
+    const standalonePage: Page = {
+        index: 0,
+        field: { obj: field.copy() },
+        comment: { text: commentText },
+        flags: {
+            ...currentPage.flags,
+            colorize: pages[0]?.flags.colorize ?? true,
+        },
+        piece: currentPage.piece,
+    };
+
+    return {
+        page: standalonePage,
+        pageNumber: currentIndex + 1,
+    };
+};
+
+const resolveDefaultFilenamePrefix = (format: ImagePreviewFormat, scope: ImagePreviewScope): string => {
+    if (format === 'gif') {
+        switch (scope) {
+        case 'left':
+            return 'fumen_gif_active';
+        case 'current':
+            return 'fumen_gif_page';
+        default:
+            return 'fumen_gif';
+        }
+    }
+    switch (scope) {
+    case 'left':
+        return 'fumen_list_active';
+    case 'current':
+        return 'fumen_page';
+    default:
+        return 'fumen_list';
+    }
+};
+
 const buildExportPreviewState = (
     state: Readonly<State>,
     params: {
         format: ImagePreviewFormat;
         layout: ImagePreviewLayout;
+        scope: ImagePreviewScope;
         zoomMode: ImagePreviewZoomMode;
         prevRevision: number;
     },
@@ -60,15 +114,16 @@ const buildExportPreviewState = (
     revokeImagePreviewResources();
 
     const { format, layout, zoomMode, prevRevision } = params;
-    const isLeftSegment = state.tree.enabled && state.listView.exportScope === 'left';
+    const effectiveScope: ImagePreviewScope = params.scope === 'left' && !state.tree.enabled
+        ? 'all'
+        : params.scope;
     const revision = prevRevision + 1;
-    const defaultPrefix = format === 'gif'
-        ? (isLeftSegment ? 'fumen_gif_active' : 'fumen_gif')
-        : (isLeftSegment ? 'fumen_list_active' : 'fumen_list');
+    const defaultPrefix = resolveDefaultFilenamePrefix(format, effectiveScope);
     const mimeType = format === 'gif' ? 'image/gif' : 'image/png';
 
     let pages = state.fumen.pages;
-    if (isLeftSegment) {
+    let pageNumbers: number[] | undefined = undefined;
+    if (effectiveScope === 'left') {
         const segment = extractRootToActiveSegmentPages(state);
         if ('error' in segment) {
             return {
@@ -77,21 +132,37 @@ const buildExportPreviewState = (
                 zoomMode,
                 mimeType,
                 revision,
-                source: 'export',
+                scope: effectiveScope,
                 previewUrl: null,
                 filenamePrefix: defaultPrefix,
-                fixedFilename: null,
                 error: segment.error,
             };
         }
         pages = segment.pages;
+    } else if (effectiveScope === 'current') {
+        const current = extractCurrentPageForImage(state);
+        if (!current) {
+            return {
+                format,
+                layout,
+                zoomMode,
+                mimeType,
+                revision,
+                scope: effectiveScope,
+                previewUrl: null,
+                filenamePrefix: defaultPrefix,
+                error: i18n.ImagePreview.FailedToGenerate(),
+            };
+        }
+        pages = [current.page];
+        pageNumbers = [current.pageNumber];
     }
 
     const generated = generateExportImage({
         pages,
         format,
         layout,
-        isLeftSegment,
+        scope: effectiveScope,
         guideLineColor: state.fumen.guideLineColor,
         trimTopBlank: state.listView.trimTopBlank,
         tree: resolveExportTree(state),
@@ -99,6 +170,7 @@ const buildExportPreviewState = (
         options: {
             showPageNumbers: state.listView.exportShowPageNumbers,
             showComments: state.listView.exportShowComments,
+            ...(pageNumbers !== undefined ? { pageNumbers } : {}),
         },
     });
 
@@ -109,10 +181,9 @@ const buildExportPreviewState = (
             zoomMode,
             mimeType,
             revision,
-            source: 'export',
+            scope: effectiveScope,
             previewUrl: null,
             filenamePrefix: defaultPrefix,
-            fixedFilename: null,
             error: i18n.ImagePreview.FailedToGenerate(),
         };
     }
@@ -125,10 +196,9 @@ const buildExportPreviewState = (
             layout,
             zoomMode,
             revision,
-            source: 'export',
+            scope: effectiveScope,
             previewUrl: objectUrl,
             filenamePrefix: generated.filenamePrefix,
-            fixedFilename: null,
             mimeType: 'image/gif',
             error: null,
         };
@@ -139,18 +209,17 @@ const buildExportPreviewState = (
         layout,
         zoomMode,
         revision,
-        source: 'export',
+        scope: effectiveScope,
         previewUrl: generated.dataURL,
         filenamePrefix: generated.filenamePrefix,
-        fixedFilename: null,
         mimeType: 'image/png',
         error: null,
     };
 };
 
-const refreshExportPreview = (state: Readonly<State>): NextState => {
+const refreshExportPreview = (state: Readonly<State>, scopeOverride?: ImagePreviewScope): NextState => {
     const current = state.temporary.imagePreview;
-    if (!state.modal.imagePreview || !current || current.source !== 'export') {
+    if (!state.modal.imagePreview || !current) {
         return undefined;
     }
 
@@ -160,6 +229,7 @@ const refreshExportPreview = (state: Readonly<State>): NextState => {
             imagePreview: buildExportPreviewState(state, {
                 format: current.format,
                 layout: current.layout,
+                scope: scopeOverride ?? current.scope,
                 zoomMode: current.zoomMode,
                 prevRevision: current.revision,
             }),
@@ -168,15 +238,18 @@ const refreshExportPreview = (state: Readonly<State>): NextState => {
 };
 
 export const imagePreviewActions: Readonly<ImagePreviewActions> = {
-    openImageExportPreview: ({ format }) => (state): NextState => {
+    openImageExportPreview: ({ format, scope }) => (state): NextState => {
         const initialLayout: ImagePreviewLayout = state.tree.enabled && state.tree.viewMode === TreeViewMode.Tree
             ? 'tree'
             : 'list';
+        const initialScope: ImagePreviewScope = scope
+            ?? (state.tree.enabled && state.listView.exportScope === 'left' ? 'left' : 'all');
         const prevRevision = state.temporary.imagePreview?.revision ?? 0;
         const preview = buildExportPreviewState(state, {
             format,
             prevRevision,
             layout: initialLayout,
+            scope: initialScope,
             zoomMode: 'fit',
         });
 
@@ -189,38 +262,6 @@ export const imagePreviewActions: Readonly<ImagePreviewActions> = {
             temporary: {
                 ...state.temporary,
                 imagePreview: preview,
-            },
-        };
-    },
-    openPlayfieldImagePreview: ({ dataURL }) => (state): NextState => {
-        if (!dataURL) {
-            showToast(i18n.Toast.FailedToDownloadImage(), 5000);
-            return undefined;
-        }
-
-        revokeImagePreviewResources();
-        const prevRevision = state.temporary.imagePreview?.revision ?? 0;
-
-        return {
-            ...closePageStripState(state),
-            modal: {
-                ...state.modal,
-                imagePreview: true,
-            },
-            temporary: {
-                ...state.temporary,
-                imagePreview: {
-                    source: 'playfield',
-                    format: 'png',
-                    layout: 'list',
-                    zoomMode: 'fit',
-                    previewUrl: dataURL,
-                    filenamePrefix: 'playfield_fumen',
-                    fixedFilename: 'playfield_fumen.png',
-                    mimeType: 'image/png',
-                    error: null,
-                    revision: prevRevision + 1,
-                },
             },
         };
     },
@@ -247,7 +288,7 @@ export const imagePreviewActions: Readonly<ImagePreviewActions> = {
     ]),
     setImagePreviewFormat: ({ format }) => (state): NextState => {
         const current = state.temporary.imagePreview;
-        if (!state.modal.imagePreview || !current || current.source !== 'export' || current.format === format) {
+        if (!state.modal.imagePreview || !current || current.format === format) {
             return undefined;
         }
         return {
@@ -256,6 +297,7 @@ export const imagePreviewActions: Readonly<ImagePreviewActions> = {
                 imagePreview: buildExportPreviewState(state, {
                     format,
                     layout: current.layout,
+                    scope: current.scope,
                     zoomMode: current.zoomMode,
                     prevRevision: current.revision,
                 }),
@@ -264,7 +306,7 @@ export const imagePreviewActions: Readonly<ImagePreviewActions> = {
     },
     setImagePreviewLayout: ({ layout }) => (state): NextState => {
         const current = state.temporary.imagePreview;
-        if (!state.modal.imagePreview || !current || current.source !== 'export' || current.layout === layout) {
+        if (!state.modal.imagePreview || !current || current.layout === layout) {
             return undefined;
         }
         return {
@@ -273,6 +315,7 @@ export const imagePreviewActions: Readonly<ImagePreviewActions> = {
                 imagePreview: buildExportPreviewState(state, {
                     layout,
                     format: current.format,
+                    scope: current.scope,
                     zoomMode: current.zoomMode,
                     prevRevision: current.revision,
                 }),
@@ -302,29 +345,40 @@ export const imagePreviewActions: Readonly<ImagePreviewActions> = {
         const zoomMode: ImagePreviewZoomMode = current.zoomMode === 'fit' ? 'actual' : 'fit';
         return imagePreviewActions.setImagePreviewZoomMode({ zoomMode })(state);
     },
-    setImagePreviewScope: ({ scope }) => (state): NextState => sequence(state, [
-        actions.setExportScope({ scope }),
-        refreshExportPreview,
-    ]),
+    setImagePreviewScope: ({ scope }) => (state): NextState => {
+        const current = state.temporary.imagePreview;
+        if (!state.modal.imagePreview || !current) {
+            return undefined;
+        }
+        if (scope === 'current') {
+            if (current.scope === 'current') {
+                return undefined;
+            }
+            return refreshExportPreview(state, 'current');
+        }
+        return sequence(state, [
+            actions.setExportScope({ scope }),
+            nextState => refreshExportPreview(nextState, scope),
+        ]);
+    },
     setImagePreviewShowPageNumbers: ({ enabled }) => (state): NextState => sequence(state, [
         actions.setExportShowPageNumbers({ enabled }),
-        refreshExportPreview,
+        nextState => refreshExportPreview(nextState),
     ]),
     setImagePreviewShowComments: ({ enabled }) => (state): NextState => sequence(state, [
         actions.setExportShowComments({ enabled }),
-        refreshExportPreview,
+        nextState => refreshExportPreview(nextState),
     ]),
     setImagePreviewGifFrameDelay: ({ delayMs }) => (state): NextState => sequence(state, [
         actions.setGifFrameDelay({ delayMs }),
-        refreshExportPreview,
+        nextState => refreshExportPreview(nextState),
     ]),
     downloadPreviewImage: () => (state): NextState => {
         const preview = state.temporary.imagePreview;
         if (!preview || !preview.previewUrl) {
             return undefined;
         }
-        const filename = preview.fixedFilename
-            ?? createTimestampedImageFileName(preview.filenamePrefix, preview.format);
+        const filename = createTimestampedImageFileName(preview.filenamePrefix, preview.format);
 
         if (preview.format === 'gif') {
             const blob = getImagePreviewBlobResource();

@@ -22,35 +22,9 @@
         FailedToCut: 'Failed to cut',
         FailedToExportUrl: 'Failed to export URL',
         FailedToOpen: 'Failed to open',
-        FailedToOpenTinyUrl: 'Failed to open tinyurl',
         FailedToImport: 'Failed to import',
-        FailedToDownloadImage: 'Failed to download image',
         NoImportableClipboardData: 'No fumen / tetgram / field data in clipboard',
         AutosaveFailed: 'Could not autosave: browser storage is full or blocked',
-    },
-    OpenFumen: {
-        Title: 'Open fumen',
-        PlaceHolder: 'URL or v115@~ / Support v115 or v110',
-        Buttons: {
-            Open: 'Open',
-            Cancel: 'Cancel',
-        },
-        Errors: {
-            FailedToLoad: 'Failed to load',
-            EmptyInput: 'Enter fumen data',
-            Unexpected: 'Unexpected error: {{message}}',
-        },
-    },
-    AppendFumen: {
-        Title: 'Append fumen',
-        PlaceHolder: 'URL or v115@~ / Support v115 or v110',
-        Buttons: {
-            Cancel: 'Cancel',
-        },
-        Errors: {
-            FailedToLoad: 'Failed to load',
-            Unexpected: 'Unexpected error: {{message}}',
-        },
     },
     UserSettings: {
         Title: 'User Settings',
@@ -223,10 +197,6 @@
         Blocks: '{{count}} blocks',
     },
     Clipboard: {
-        Title: 'Copy to clipboard',
-        Buttons: {
-            Close: 'Close',
-        },
         Messages: {
             InsertedFromClipboard: 'Inserted from clipboard',
             InsertedField: 'Inserted field from clipboard',
@@ -257,19 +227,13 @@
             Tree: 'Tree',
             Readonly: 'Readonly',
             Writable: 'Edit',
-            Clipboard: 'Clipboard',
             FirstPage: 'FirstPage',
             LastPage: 'LastPage',
             New: 'New',
-            Open: 'Open',
             Help: 'Help',
-            ShowComment: 'ShowText',
-            ReadonlyComment: 'ReadText',
-            WritableComment: 'WriteText',
-            PageSlider: 'PageSlider',
-            Append: 'Append',
+            Thumbnails: 'Thumbnails',
             UserSettings: 'Settings',
-            SavePlayfieldToImage: 'Image/field',
+            Image: 'Image',
             ForceReload: 'Reload',
         },
     },
@@ -449,6 +413,7 @@
             TetgramUrlHint: 'Tree is not included',
             FumenZui: 'Fumen Editor',
             FumenForMobile: 'Fumen for mobile',
+            HardDrop: 'Hard Drop',
             ExternalSite: 'Fumen Editor (LIST)',
             Cancel: 'Cancel',
         },
@@ -460,6 +425,9 @@
         Layouts: {
             Tree: 'Tree',
             List: 'List',
+        },
+        Scope: {
+            CurrentPage: 'Current page',
         },
         Zoom: {
             Actual: '100%',

@@ -1,6 +1,5 @@
 import {
     AnimationState,
-    CommentType,
     GradientPattern,
     ModeTypes,
     Piece,
@@ -70,19 +69,18 @@ export type EditorInspector = 'none' | 'utils' | 'flags';
 export type PaletteSelection = Piece | 'comp';
 export type PieceQueueFocus = 'hold' | 'current' | 'next';
 export type InputWindowTab = 'state' | 'garbage' | 'queue';
-export type ImagePreviewSource = 'export' | 'playfield';
 export type ImagePreviewFormat = 'png' | 'gif';
 export type ImagePreviewLayout = 'list' | 'tree';
+export type ImagePreviewScope = 'all' | 'left' | 'current';
 export type ImagePreviewZoomMode = 'fit' | 'actual';
 
 export interface ImagePreviewState {
-    source: ImagePreviewSource;
     format: ImagePreviewFormat;
     layout: ImagePreviewLayout;
+    scope: ImagePreviewScope;
     zoomMode: ImagePreviewZoomMode;
     previewUrl: string | null;
     filenamePrefix: string;
-    fixedFilename: string | null;
     mimeType: 'image/png' | 'image/gif';
     error: string | null;
     revision: number;
@@ -375,8 +373,6 @@ export interface State {
         currentIndex: number;
         maxPage: number;
         pages: Page[];
-        value?: string;
-        errorMessage?: string;
         guideLineColor: boolean;
     };
     cache: {
@@ -384,10 +380,7 @@ export interface State {
         taskKey?: string;
     };
     modal: {
-        fumen: boolean;
         menu: boolean;
-        append: boolean;
-        clipboard: boolean;
         userSettings: boolean;
         listViewReplace: boolean;
         listViewMenu: boolean;
@@ -460,7 +453,6 @@ export interface State {
         type: ModeTypes;
         touch: TouchTypes;
         piece: Piece | undefined;
-        comment: CommentType;
         ghostVisible: boolean;
         deleteSpawnMinoOnPaintDrag: boolean;
         paintPaletteMinoDesign: boolean;
@@ -613,8 +605,6 @@ export const initState: Readonly<State> = {
                 rise: false,
             },
         }],
-        value: undefined,
-        errorMessage: undefined,
         guideLineColor: true,
     },
     cache: {
@@ -622,10 +612,7 @@ export const initState: Readonly<State> = {
         taskKey: undefined,
     },
     modal: {
-        fumen: false,
         menu: false,
-        append: false,
-        clipboard: false,
         userSettings: false,
         listViewReplace: false,
         listViewMenu: false,
@@ -688,7 +675,6 @@ export const initState: Readonly<State> = {
         type: ModeTypes.DrawingTool,
         touch: TouchTypes.Drawing,
         piece: undefined,  // UI上で選択されているのピースの種類
-        comment: CommentType.Writable,
         ghostVisible: true,
         deleteSpawnMinoOnPaintDrag: true,
         paintPaletteMinoDesign: false,
@@ -799,9 +785,6 @@ export const initState: Readonly<State> = {
 export const resources = {
     modals: {
         menu: undefined as any,
-        fumen: undefined as any,
-        append: undefined as any,
-        clipboard: undefined as any,
         userSettings: undefined as any,
         listViewReplace: undefined as any,
         listViewMenu: undefined as any,

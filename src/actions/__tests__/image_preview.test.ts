@@ -233,9 +233,9 @@ describe('imagePreviewActions', () => {
 
         expect(next.modal.imagePreview).toBe(true);
         expect(next.temporary.imagePreview).toMatchObject({
-            source: 'export',
             format: 'png',
             layout: 'list',
+            scope: 'all',
             zoomMode: 'fit',
             previewUrl: 'data:image/png;base64,aGVsbG8=',
             filenamePrefix: 'fumen_list',
@@ -370,33 +370,56 @@ describe('imagePreviewActions', () => {
         expect(fit.temporary.imagePreview.zoomMode).toBe('fit');
     });
 
-    test('opens playfield preview or shows toast when dataURL is null', () => {
-        const initial = createState();
+    test('switches to current page scope without mutating exportScope and renders resolved standalone page', () => {
+        const initial = createState({ treeEnabled: true, treeViewMode: TreeViewMode.Tree });
+        const opened = mergeState(initial, imagePreviewActions.openImageExportPreview({ format: 'png' })(initial));
+        expect(opened.temporary.imagePreview.scope).toBe('all');
 
-        expect(imagePreviewActions.openPlayfieldImagePreview({ dataURL: null })(initial)).toBeUndefined();
-        expect(mockShowToast).toHaveBeenCalledWith(resourcesEn.Toast.FailedToDownloadImage, 5000);
-
-        const opened = imagePreviewActions.openPlayfieldImagePreview({
-            dataURL: 'data:image/png;base64,aGVsbG8=',
-        })(initial);
-        expect(opened.modal.imagePreview).toBe(true);
-        expect(opened.temporary.imagePreview).toMatchObject({
-            source: 'playfield',
+        const currentPage = mergeState(
+            opened,
+            imagePreviewActions.setImagePreviewScope({ scope: 'current' })(opened),
+        );
+        expect(currentPage.temporary.imagePreview).toMatchObject({
             format: 'png',
-            fixedFilename: 'playfield_fumen.png',
+            scope: 'current',
+            filenamePrefix: 'fumen_page',
             previewUrl: 'data:image/png;base64,aGVsbG8=',
+            error: null,
         });
+        expect(mockSetExportScope).not.toHaveBeenCalled();
+        expect(mockGenerateListViewExportImage).toHaveBeenCalledTimes(1);
+        const [exportedPages, , , exportOptions] = mockGenerateListViewExportImage.mock.calls[0];
+        expect(exportedPages).toHaveLength(1);
+        expect(exportedPages[0].field.obj).toBeDefined();
+        expect(exportedPages[0].comment.text).toBe('p3');
+        expect(exportOptions).toEqual({
+            showPageNumbers: true,
+            showComments: true,
+            pageNumbers: [3],
+        });
+
+        // Switching back to all restores tree layout and preserves page count
+        const backToAll = mergeState(
+            currentPage,
+            imagePreviewActions.setImagePreviewScope({ scope: 'all' })(currentPage),
+        );
+        expect(backToAll.temporary.imagePreview.scope).toBe('all');
+        expect(backToAll.temporary.imagePreview.filenamePrefix).toBe('fumen_tree');
+        expect(mockGenerateTreeViewExportImage).toHaveBeenCalledTimes(2);
     });
 
     test('downloads PNG or GIF without closing the modal', () => {
         const initial = createState();
-        const playfield = mergeState(
+        const pngCurrent = mergeState(
             initial,
-            imagePreviewActions.openPlayfieldImagePreview({ dataURL: 'data:image/png;base64,aGVsbG8=' })(initial),
+            imagePreviewActions.openImageExportPreview({ format: 'png', scope: 'current' })(initial),
         );
 
-        expect(imagePreviewActions.downloadPreviewImage()(playfield)).toBeUndefined();
-        expect(mockDownloadImage).toHaveBeenCalledWith('data:image/png;base64,aGVsbG8=', 'playfield_fumen.png');
+        expect(imagePreviewActions.downloadPreviewImage()(pngCurrent)).toBeUndefined();
+        expect(mockDownloadImage).toHaveBeenCalledWith(
+            'data:image/png;base64,aGVsbG8=',
+            expect.stringMatching(/^fumen_page_\d{4}_\d{2}_\d{2}_\d{6}\.png$/),
+        );
 
         const gif = mergeState(initial, imagePreviewActions.openImageExportPreview({ format: 'gif' })(initial));
         expect(imagePreviewActions.downloadPreviewImage()(gif)).toBeUndefined();

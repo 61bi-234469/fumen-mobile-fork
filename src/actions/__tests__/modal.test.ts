@@ -18,7 +18,7 @@ import { State } from '../../states';
 import { setImagePreviewBlobResource } from '../../lib/image_preview_resources';
 
 const baseModal = {
-    fumen: false, menu: false, append: false, clipboard: false, userSettings: false,
+    menu: false, userSettings: false,
     listViewReplace: false, listViewMenu: false, treeDisableConfirm: false,
     coldClearMenu: false, inputWindow: false, imagePreview: false,
 };
@@ -37,10 +37,7 @@ const createState = (overrides: {
 describe('modalActions characterization tests', () => {
     describe('simple open actions', () => {
         const cases: [string, keyof State['modal']][] = [
-            ['openFumenModal', 'fumen'],
             ['openMenuModal', 'menu'],
-            ['openAppendModal', 'append'],
-            ['openClipboardModal', 'clipboard'],
             ['openListViewReplaceModal', 'listViewReplace'],
             ['openListViewMenuModal', 'listViewMenu'],
             ['openTreeDisableConfirmModal', 'treeDisableConfirm'],
@@ -102,10 +99,7 @@ describe('modalActions characterization tests', () => {
 
     describe('simple close actions', () => {
         const cases: [string, keyof State['modal']][] = [
-            ['closeFumenModal', 'fumen'],
             ['closeMenuModal', 'menu'],
-            ['closeAppendModal', 'append'],
-            ['closeClipboardModal', 'clipboard'],
             ['closeUserSettingsModal', 'userSettings'],
             ['closeListViewReplaceModal', 'listViewReplace'],
             ['closeListViewMenuModal', 'listViewMenu'],
@@ -145,7 +139,7 @@ describe('modalActions characterization tests', () => {
 
             const state = createState({
                 modal: {
-                    fumen: true, menu: true, append: true, clipboard: true, userSettings: true,
+                    menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
                     coldClearMenu: true, inputWindow: true, imagePreview: true,
                 },
@@ -161,7 +155,7 @@ describe('modalActions characterization tests', () => {
         test('keeps coldClearMenu true when Cold Clear is running', () => {
             const state = createState({
                 modal: {
-                    fumen: true, menu: true, append: true, clipboard: true, userSettings: true,
+                    menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
                     coldClearMenu: true, inputWindow: true, imagePreview: true,
                 },

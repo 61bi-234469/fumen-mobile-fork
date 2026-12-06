@@ -186,17 +186,30 @@ describe('History (comment)', () => {
     });
 
     it('Append', () => {
+        const insertNextFromClipboard = (fumen) => {
+            cy.window().then((win) => {
+                Object.defineProperty(win.navigator, 'clipboard', {
+                    configurable: true,
+                    value: {
+                        readText: () => Promise.resolve(fumen),
+                        read: () => Promise.resolve([{
+                            types: ['text/plain'],
+                            getType: () => Promise.resolve(new Blob([fumen], { type: 'text/plain' })),
+                        }]),
+                    },
+                });
+            });
+            cy.get(datatest('btn-insert-from-clipboard')).click();
+            cy.wait(500);
+        };
+
         const testCases = [
             {
                 callback: () => {
-                    operations.menu.append();
-
-                    cy.get(datatest('mdl-append-fumen')).should('be.visible')
-                        .within(() => {
-                            cy.get(datatest('input-fumen')).clear().type('v115@vhExOYZAFLDmClcJSAVjiSAVG88A4N88A5N1LCpAAA?AxpBTrBxxBxxB');
-                            cy.get(datatest('btn-append-to-end')).click();
-                        });
-
+                    operations.menu.importFromClipboard(
+                        'v115@vhExOYZAFLDmClcJSAVjiSAVG88A4N88A5N1LCpAAA?AxpBTrBxxBxxB',
+                        'add',
+                    );
                     cy.wait(500);
                 },
                 fumen: 'v115@vhJ2OYYAFLDmClcJSAVzbSAVG88AYP88A5tSgCRqBT?sBTtBSwBxOYZAFLDmClcJSAVjiSAVG88A4N88A5N1LCpAAA?AxpBTrBxxBxxB',
@@ -208,15 +221,7 @@ describe('History (comment)', () => {
                     operations.mode.tools.nextPage();
                     operations.mode.tools.nextPage();
 
-                    operations.menu.append();
-
-                    cy.get(datatest('mdl-append-fumen')).should('be.visible')
-                        .within(() => {
-                            cy.get(datatest('input-fumen')).clear().type('v115@bhI8KeAgWFAooMDEPBAAARhI8UeAAAHhI8eeAAA');
-                            cy.get(datatest('btn-append-to-next')).click();
-                        });
-
-                    cy.wait(500);
+                    insertNextFromClipboard('v115@bhI8KeAgWFAooMDEPBAAARhI8UeAAAHhI8eeAAA');
                 },
                 fumen: 'v115@vhC2OYYAFLDmClcJSAVzbSAVG88AYP88A5tSgCRqBT?sBRhgHTaAexSBeilC8xwA8KeAgWFAooMDEPBAAARhI8UeAA?AHhI8eeAAAHhIAAegWzDAARLAAAeiWCARLAAKeTNYVAFLDm?ClcJSAVzbSAVG88A4W88AZAAAAvhFSwBxOYZAFLDmClcJSA?VjiSAVG88A4N88A5N1LCpAAAAxpBTrBxxBxxB',
                 count: 1,
@@ -229,15 +234,7 @@ describe('History (comment)', () => {
                     operations.mode.tools.nextPage();
                     operations.mode.tools.nextPage();
 
-                    operations.menu.append();
-
-                    cy.get(datatest('mdl-append-fumen')).should('be.visible')
-                        .within(() => {
-                            cy.get(datatest('input-fumen')).clear().type('v115@zgwhIewhIewhIewhIewhSeAgH0gwhIewhIewhIewhI?ewhReAAA1gwhIewhIewhIewhIewhQeAAA');
-                            cy.get(datatest('btn-append-to-next')).click();
-                        });
-
-                    cy.wait(500);
+                    insertNextFromClipboard('v115@zgwhIewhIewhIewhIewhSeAgH0gwhIewhIewhIewhI?ewhReAAA1gwhIewhIewhIewhIewhQeAAA');
                 },
                 fumen: 'v115@vhC2OYYAFLDmClcJSAVzbSAVG88AYP88A5tSgCRqBT?sBRhgHTaAexSBeilC8xwA8KeAgWFAooMDEPBAAARhI8UeAA?AzgwhIewhIewhIewDHAAewDHAKeAgWAA0gwhIewhIewhIew?hIewhReAAA1gwhIewhIewhIewhIewhQeAAAzgSaGeSaGeS4?F8AeS4F8AeS4F8KeAgWFAooMDEPBAAAHhIAAegWzDAARLAA?AeiWCARLAAKeTNYVAFLDmClcJSAVzbSAVG88A4W88AZAAAA?vhFSwBxOYZAFLDmClcJSAVjiSAVG88A4N88A5N1LCpAAAAx?pBTrBxxBxxB',
                 count: 1,

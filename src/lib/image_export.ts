@@ -6,6 +6,7 @@ import { generateTreeViewExportImage } from './tree_export';
 
 export type ExportImageFormat = 'png' | 'gif';
 export type ExportImageLayout = 'list' | 'tree';
+export type ExportImageScope = 'all' | 'left' | 'current';
 
 export interface GeneratedExportImage {
     format: ExportImageFormat;
@@ -29,6 +30,30 @@ export const createTimestampedImageFileName = (
     return `${prefix}_${yyyy}_${mm}_${dd}_${hh}${min}${ss}.${extension}`;
 };
 
+const resolveFilenamePrefix = (format: ExportImageFormat, scope: ExportImageScope, useTreeLayout: boolean): string => {
+    if (format === 'gif') {
+        switch (scope) {
+        case 'left':
+            return 'fumen_gif_active';
+        case 'current':
+            return 'fumen_gif_page';
+        default:
+            return 'fumen_gif';
+        }
+    }
+    if (useTreeLayout) {
+        return 'fumen_tree';
+    }
+    switch (scope) {
+    case 'left':
+        return 'fumen_list_active';
+    case 'current':
+        return 'fumen_page';
+    default:
+        return 'fumen_list';
+    }
+};
+
 export const generateExportImage = (params: {
     pages: Page[];
     guideLineColor: boolean;
@@ -36,7 +61,7 @@ export const generateExportImage = (params: {
     tree: SerializedTree | null;
     format: ExportImageFormat;
     layout: ExportImageLayout;
-    isLeftSegment: boolean;
+    scope: ExportImageScope;
     gifFrameDelayMs: number;
     options: ImageExportOptions;
 }): GeneratedExportImage | null => {
@@ -47,7 +72,7 @@ export const generateExportImage = (params: {
         tree,
         format,
         layout,
-        isLeftSegment,
+        scope,
         gifFrameDelayMs,
         options,
     } = params;
@@ -61,13 +86,13 @@ export const generateExportImage = (params: {
             blob,
             format: 'gif',
             mimeType: 'image/gif',
-            filenamePrefix: isLeftSegment ? 'fumen_gif_active' : 'fumen_gif',
+            filenamePrefix: resolveFilenamePrefix('gif', scope, false),
             dataURL: null,
         };
     }
 
     const useTreeLayout = layout === 'tree'
-        && !isLeftSegment
+        && scope === 'all'
         && tree !== null
         && tree.rootId !== null
         && tree.nodes.length > 0;
@@ -81,7 +106,7 @@ export const generateExportImage = (params: {
             dataURL,
             format: 'png',
             mimeType: 'image/png',
-            filenamePrefix: 'fumen_tree',
+            filenamePrefix: resolveFilenamePrefix('png', scope, true),
             blob: null,
         };
     }
@@ -94,7 +119,7 @@ export const generateExportImage = (params: {
         dataURL,
         format: 'png',
         mimeType: 'image/png',
-        filenamePrefix: isLeftSegment ? 'fumen_list_active' : 'fumen_list',
+        filenamePrefix: resolveFilenamePrefix('png', scope, false),
         blob: null,
     };
 };

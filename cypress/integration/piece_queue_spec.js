@@ -430,12 +430,7 @@ describe('PIECE queues', () => {
         ].join('');
 
         visit({ mode: 'edit', userSettings: { sevenBagGrayEnabled: true } });
-        operations.menu.openPage();
-        cy.get(datatest('mdl-open-fumen')).should('be.visible').within(() => {
-            cy.get(datatest('input-fumen')).clear().type(suppliedFumen);
-            cy.get(datatest('btn-open')).click();
-        });
-        cy.get(datatest('mdl-open-fumen')).should('not.exist');
+        operations.menu.importFromClipboard(suppliedFumen, 'import');
         cy.get(datatest('text-pages')).should('contain', '1 / 41');
 
         operations.mode.piece.open();
@@ -842,12 +837,7 @@ describe('PIECE queues', () => {
         cy.get(datatest('text-pages')).should('contain', '2 / 2');
 
         // 別のテト譜を読み込む。ここから先は別のキューセッションになる。
-        operations.menu.openPage();
-        cy.get(datatest('mdl-open-fumen')).should('be.visible').within(() => {
-            cy.get(datatest('input-fumen')).clear().type('v115@vhAAgH');
-            cy.get(datatest('btn-open')).click();
-        });
-        cy.get(datatest('mdl-open-fumen')).should('not.exist');
+        operations.menu.importFromClipboard('v115@vhAAgH', 'import');
         cy.get(datatest('text-pages')).should('contain', '1 / 1');
 
         cy.get(datatest('btn-paint-mode')).click();

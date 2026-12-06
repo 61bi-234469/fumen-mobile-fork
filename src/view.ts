@@ -7,10 +7,7 @@ import { view as readerView } from './views/reader';
 import { view as editorView } from './views/editor/editor';
 import { view as listView } from './views/list_view';
 import { view as replayView } from './views/replay';
-import { OpenFumenModal } from './components/modals/open';
 import { MenuModal } from './components/modals/menu';
-import { AppendFumenModal } from './components/modals/append';
-import { ClipboardModal } from './components/modals/clipboard';
 import { UserSettingsModal } from './components/modals/user_settings';
 import { ListViewReplaceModal } from './components/modals/list_view_replace';
 import { ListViewMenuModal } from './components/modals/list_view_menu';
@@ -20,9 +17,7 @@ import { InputWindowModal } from './components/modals/input_window';
 import { describeInputState, resolveInputShareContext } from './lib/input_snapshot';
 import { resolveInputRulesPreset } from './lib/input_stats';
 import { ColdClearMenuModal } from './components/modals/cold_clear_menu';
-import { embedTreeInPages, getPathToNode } from './lib/fumen/tree_utils';
-import { SerializedTree } from './lib/fumen/tree_types';
-import { getSidePanelWidth } from './views/editor/side_panel_layout';
+import { getPathToNode } from './lib/fumen/tree_utils';
 import {
     canStartColdClearSequenceSearch,
     canStartColdClearTopBranchesSearch,
@@ -68,41 +63,13 @@ export const view: View<State, Actions> = (state, actions) => {
     return div([
         selectView(),
 
-        state.modal.fumen ? OpenFumenModal({
-            actions,
-            errorMessage: state.fumen.errorMessage,
-            textAreaValue: state.fumen.value !== undefined ? state.fumen.value : '',
-        }) : undefined as any,
-
         state.modal.menu ? MenuModal({
             actions,
             version: state.version,
             screen: state.mode.screen,
-            comment: state.mode.comment,
+            maxPage: state.fumen.maxPage,
             treeEnabled: state.tree.enabled,
             treeViewMode: state.tree.viewMode,
-            display: state.display,
-            platform: state.platform,
-            editorSidePanelWidth: getSidePanelWidth(state),
-        }) : undefined as any,
-
-        state.modal.append ? AppendFumenModal({
-            actions,
-            errorMessage: state.fumen.errorMessage,
-            textAreaValue: state.fumen.value !== undefined ? state.fumen.value : '',
-        }) : undefined as any,
-
-        state.modal.clipboard ? ClipboardModal({
-            actions,
-            pages: (() => {
-                // Embed tree data if tree mode is enabled
-                const tree: SerializedTree | null = state.tree.enabled ? {
-                    nodes: state.tree.nodes,
-                    rootId: state.tree.rootId,
-                    version: 1,
-                } : null;
-                return embedTreeInPages(state.fumen.pages, tree, state.tree.enabled);
-            })(),
         }) : undefined as any,
 
         state.modal.userSettings ? UserSettingsModal({
@@ -157,7 +124,6 @@ export const view: View<State, Actions> = (state, actions) => {
             selectedPathPageCount,
             preview: state.temporary.imagePreview,
             treeEnabled: state.tree.enabled,
-            exportScope: state.listView.exportScope,
             exportShowPageNumbers: state.listView.exportShowPageNumbers,
             exportShowComments: state.listView.exportShowComments,
             gifFrameDelayMs: state.mode.gifFrameDelayMs,

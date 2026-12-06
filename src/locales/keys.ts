@@ -27,35 +27,9 @@ export const i18n = {
         FailedToCut: () => t('Toast.FailedToCut'),
         FailedToExportUrl: () => t('Toast.FailedToExportUrl'),
         FailedToOpen: () => t('Toast.FailedToOpen'),
-        FailedToOpenTinyUrl: () => t('Toast.FailedToOpenTinyUrl'),
         FailedToImport: () => t('Toast.FailedToImport'),
-        FailedToDownloadImage: () => t('Toast.FailedToDownloadImage'),
         NoImportableClipboardData: () => t('Toast.NoImportableClipboardData'),
         AutosaveFailed: () => t('Toast.AutosaveFailed'),
-    },
-    OpenFumen: {
-        Title: () => t('OpenFumen.Title'),
-        PlaceHolder: () => t('OpenFumen.PlaceHolder'),
-        Buttons: {
-            Open: () => t('OpenFumen.Buttons.Open'),
-            Cancel: () => t('OpenFumen.Buttons.Cancel'),
-        },
-        Errors: {
-            FailedToLoad: () => t('OpenFumen.Errors.FailedToLoad'),
-            EmptyInput: () => t('OpenFumen.Errors.EmptyInput'),
-            Unexpected: (message: string) => t('OpenFumen.Errors.Unexpected', { message }),
-        },
-    },
-    AppendFumen: {
-        Title: () => t('AppendFumen.Title'),
-        PlaceHolder: () => t('AppendFumen.PlaceHolder'),
-        Buttons: {
-            Cancel: () => t('AppendFumen.Buttons.Cancel'),
-        },
-        Errors: {
-            FailedToLoad: () => t('AppendFumen.Errors.FailedToLoad'),
-            Unexpected: (message: string) => t('AppendFumen.Errors.Unexpected', { message }),
-        },
     },
     UserSettings: {
         Title: () => t('UserSettings.Title'),
@@ -248,10 +222,6 @@ export const i18n = {
         Blocks: (count: number) => t('EditorUi.Blocks', { count }),
     },
     Clipboard: {
-        Title: () => t('Clipboard.Title'),
-        Buttons: {
-            Close: () => t('Clipboard.Buttons.Close'),
-        },
         Messages: {
             InsertedFromClipboard: () => t('Clipboard.Messages.InsertedFromClipboard'),
             InsertedField: () => t('Clipboard.Messages.InsertedField'),
@@ -277,19 +247,13 @@ export const i18n = {
             Tree: () => t('Menu.Buttons.Tree'),
             Readonly: () => t('Menu.Buttons.Readonly'),
             Writable: () => t('Menu.Buttons.Writable'),
-            Clipboard: () => t('Menu.Buttons.Clipboard'),
             FirstPage: () => t('Menu.Buttons.FirstPage'),
             LastPage: () => t('Menu.Buttons.LastPage'),
             New: () => t('Menu.Buttons.New'),
-            Open: () => t('Menu.Buttons.Open'),
-            ShowComment: () => t('Menu.Buttons.ShowComment'),
-            ReadonlyComment: () => t('Menu.Buttons.ReadonlyComment'),
-            WritableComment: () => t('Menu.Buttons.WritableComment'),
-            PageSlider: () => t('Menu.Buttons.PageSlider'),
+            Thumbnails: () => t('Menu.Buttons.Thumbnails'),
             Help: () => t('Menu.Buttons.Help'),
-            Append: () => t('Menu.Buttons.Append'),
             UserSettings: () => t('Menu.Buttons.UserSettings'),
-            SavePlayfieldToImage: () => t('Menu.Buttons.SavePlayfieldToImage'),
+            Image: () => t('Menu.Buttons.Image'),
             ForceReload: () => t('Menu.Buttons.ForceReload'),
         },
     },
@@ -474,6 +438,7 @@ export const i18n = {
             TetgramUrlHint: () => t('ListViewMenu.Buttons.TetgramUrlHint'),
             FumenZui: () => t('ListViewMenu.Buttons.FumenZui'),
             FumenForMobile: () => t('ListViewMenu.Buttons.FumenForMobile'),
+            HardDrop: () => t('ListViewMenu.Buttons.HardDrop'),
             ExternalSite: () => t('ListViewMenu.Buttons.ExternalSite'),
             Cancel: () => t('ListViewMenu.Buttons.Cancel'),
         },
@@ -485,6 +450,9 @@ export const i18n = {
         Layouts: {
             Tree: () => t('ImagePreview.Layouts.Tree'),
             List: () => t('ImagePreview.Layouts.List'),
+        },
+        Scope: {
+            CurrentPage: () => t('ImagePreview.Scope.CurrentPage'),
         },
         Zoom: {
             Actual: () => t('ImagePreview.Zoom.Actual'),

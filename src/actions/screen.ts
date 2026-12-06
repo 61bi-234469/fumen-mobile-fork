@@ -1,6 +1,6 @@
 import { NextState, sequence } from './commons';
 import { action, actions, main } from '../actions';
-import { CommentType, gradientPatternFrom, ModeTypes, Piece, Screens, TouchTypes } from '../lib/enums';
+import { gradientPatternFrom, ModeTypes, Piece, Screens, TouchTypes } from '../lib/enums';
 import { TreeViewMode } from '../lib/fumen/tree_types';
 import { createTreeFromPages, findNodeByPageIndex } from '../lib/fumen/tree_utils';
 import {
@@ -48,7 +48,6 @@ export interface ScreenActions {
     changeToCommentMode: () => action;
     changeToMovePieceMode: () => action;
     changeScreen: (data: { screen: Screens }) => action;
-    changeCommentMode: (data: { type: CommentType }) => action;
     changeGhostVisible: (data: { visible: boolean }) => action;
     changeDeleteSpawnMinoOnPaintDrag: (data: { enable: boolean }) => action;
     changePaintPaletteMinoDesign: (data: { enable: boolean }) => action;
@@ -236,14 +235,6 @@ export const modeActions: Readonly<ScreenActions> = {
                 },
             }),
         ]);
-    },
-    changeCommentMode: ({ type }) => (state): NextState => {
-        return {
-            mode: {
-                ...state.mode,
-                comment: type,
-            },
-        };
     },
     changeGhostVisible: ({ visible }) => (state): NextState => {
         if (state.mode.ghostVisible === visible) {

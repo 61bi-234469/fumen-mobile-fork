@@ -22,35 +22,9 @@ export const resources = {
         FailedToCut: '切り取れませんでした',
         FailedToExportUrl: 'URLを書き出せませんでした',
         FailedToOpen: '開けませんでした',
-        FailedToOpenTinyUrl: 'tinyurlを開けませんでした',
         FailedToImport: '取り込めませんでした',
-        FailedToDownloadImage: '画像をダウンロードできませんでした',
         NoImportableClipboardData: 'クリップボードにテト譜・tetgram・盤面データがありません',
         AutosaveFailed: '自動保存できませんでした。ブラウザの保存領域がいっぱいか、使えない状態です',
-    },
-    OpenFumen: {
-        Title: 'テト譜を開く',
-        PlaceHolder: 'URL または v115@~ / v115・v110 に対応',
-        Buttons: {
-            Open: '開く',
-            Cancel: 'キャンセル',
-        },
-        Errors: {
-            FailedToLoad: 'テト譜を読み込めませんでした',
-            EmptyInput: 'データを入力してください',
-            Unexpected: '予期しないエラー: {{message}}',
-        },
-    },
-    AppendFumen: {
-        Title: 'テト譜を追加',
-        PlaceHolder: 'URL または v115@~ / v115・v110 に対応',
-        Buttons: {
-            Cancel: 'キャンセル',
-        },
-        Errors: {
-            FailedToLoad: 'テト譜を読み込めませんでした',
-            Unexpected: '予期しないエラー: {{message}}',
-        },
     },
     UserSettings: {
         Title: 'ユーザー設定',
@@ -226,10 +200,6 @@ export const resources = {
         Blocks: '{{count}} blocks',
     },
     Clipboard: {
-        Title: 'クリップボードにコピー',
-        Buttons: {
-            Close: '閉じる',
-        },
         Messages: {
             InsertedFromClipboard: 'クリップボードから挿入しました',
             InsertedField: 'フィールドをクリップボードから挿入しました',
@@ -252,6 +222,10 @@ export const resources = {
             Page: 'ページ',
             General: 'ツール',
             View: '表示',
+        },
+        Buttons: {
+            Image: 'Image',
+            Thumbnails: 'Thumbnails',
         },
     },
     TreeView: {
@@ -432,6 +406,7 @@ export const resources = {
             TetgramUrlHint: 'ツリー構造は含まれません',
             FumenZui: '連続テト譜エディタ',
             FumenForMobile: 'Fumen for mobile',
+            HardDrop: 'Hard Drop',
             ExternalSite: '連続テト譜エディタ (LIST)',
             Cancel: 'キャンセル',
         },
@@ -443,6 +418,9 @@ export const resources = {
         Layouts: {
             Tree: 'Tree',
             List: 'List',
+        },
+        Scope: {
+            CurrentPage: '現在のページ',
         },
         Zoom: {
             Actual: '等倍表示',

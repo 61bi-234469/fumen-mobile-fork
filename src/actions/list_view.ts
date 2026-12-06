@@ -280,6 +280,7 @@ export interface ListViewActions {
     setExportScope: (data: { scope: 'all' | 'left' }) => action;
     openListViewInFumenZui: () => action;
     openListViewInFumenForMobile: () => action;
+    openListViewInHardDrop: () => action;
     openListViewInExternalSite: () => action;
     openListViewInTetgram: () => action;
     copyLeftSegmentToClipboard: () => action;
@@ -1010,6 +1011,25 @@ export const listViewActions: Readonly<ListViewActions> = {
                     `https://knewjade.github.io/fumen-for-mobile/#?d=v115@${encoded}`,
                     state.listView.shortenUrls,
                 );
+            } catch (error) {
+                console.error(error);
+                showToast(`${i18n.Toast.FailedToOpen()}: ${error}`);
+            }
+        })();
+
+        return undefined;
+    },
+    openListViewInHardDrop: () => (state): NextState => {
+        (async () => {
+            try {
+                const resolved = resolvePagesToEncode(state);
+                if ('error' in resolved) {
+                    showToast(resolved.error);
+                    return;
+                }
+
+                const encoded = await encode(resolved.pages);
+                openGeneratedUrl(`https://harddrop.com/fumen/?v115@${encoded}`, state.listView.shortenUrls);
             } catch (error) {
                 console.error(error);
                 showToast(`${i18n.Toast.FailedToOpen()}: ${error}`);

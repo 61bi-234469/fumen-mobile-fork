@@ -41,7 +41,6 @@ import { showToast } from '../lib/toast';
 
 export interface UtilsActions {
     resize: (data: { width: number, height: number }) => action;
-    commitOpenFumenData: () => action;
     loadFumen: (data: {
         fumen: string,
         purgeOnFailed?: boolean,
@@ -50,7 +49,6 @@ export interface UtilsActions {
         sourceUrlKey?: string,
     }) => action;
     loadNewFumen: (data?: { initialLoad?: boolean }) => action;
-    commitAppendFumenData: (data: { position: 'next' | 'end' }) => action;
     loadPages: (data: {
         pages: Page[],
         loadedFumen: string,
@@ -161,13 +159,6 @@ export const utilsActions: Readonly<UtilsActions> = {
         return {
             display: { ...state.display, width, height },
         };
-    },
-    commitOpenFumenData: () => (state): NextState => {
-        const fumen = state.fumen.value;
-        if (!fumen) {
-            return undefined;
-        }
-        return loadFumen(fumen, false);
     },
     loadFumen: ({ fumen, purgeOnFailed = false, initialLoad = false, pageIndex, sourceUrlKey }) => (): NextState => {
         return loadFumen(fumen, purgeOnFailed, initialLoad, { pageIndex, sourceUrlKey });
@@ -381,21 +372,6 @@ export const utilsActions: Readonly<UtilsActions> = {
             }),
         ]);
     },
-    commitAppendFumenData: ({ position }) => (state): NextState => {
-        const fumen = state.fumen.value;
-        if (!fumen) {
-            return undefined;
-        }
-
-        switch (position) {
-        case 'end':
-            return appendFumen(fumen, state.fumen.maxPage);
-        case 'next':
-            return appendFumen(fumen, state.fumen.currentIndex + 1);
-        default:
-            return undefined;
-        }
-    },
     appendPages: ({ pages, pageIndex, pieceSpawn = false }) => (state): NextState => {
         // 挿入は今の作業の続きなので、INPUT状態は戻すが画面は切り替えない
         const inputSnapshots = extractInputSnapshotsFromPages(pages);
@@ -549,7 +525,6 @@ const loadFumen = (
     main.pauseAnimation();
 
     if (fumen === undefined) {
-        main.showOpenErrorMessage({ message: i18n.OpenFumen.Errors.EmptyInput() });
         return undefined;
     }
 
@@ -564,10 +539,8 @@ const loadFumen = (
             console.error(e);
             if (purgeOnFailed) {
                 main.loadNewFumen();
-            } else if (e instanceof FumenError) {
-                main.showOpenErrorMessage({ message: i18n.OpenFumen.Errors.FailedToLoad() });
             } else {
-                main.showOpenErrorMessage({ message: i18n.OpenFumen.Errors.Unexpected(e.message) });
+                showToast(i18n.Toast.FailedToOpen());
             }
             return;
         }
@@ -583,52 +556,13 @@ const loadFumen = (
                 treeViewModeParam: parsedInput.treeViewMode,
             });
             main.closeAllModals();
-            main.clearFumenData();
         } catch (e: any) {
             console.error(e);
             if (purgeOnFailed) {
                 main.loadNewFumen();
             } else {
-                main.showOpenErrorMessage({ message: i18n.OpenFumen.Errors.Unexpected(e.message) });
+                showToast(i18n.Toast.FailedToOpen());
             }
-        }
-    })();
-
-    return undefined;
-};
-
-const appendFumen = (fumen: string, pageIndex: number): NextState => {
-    main.pauseAnimation();
-
-    if (fumen === undefined) {
-        main.showOpenErrorMessage({ message: i18n.OpenFumen.Errors.EmptyInput() });
-        return undefined;
-    }
-
-    const parsedInput = parseFumenInput(fumen);
-    const normalizedFumen = parsedInput.fumen;
-
-    (async () => {
-        let pages: Page[];
-        try {
-            pages = await decode(normalizedFumen);
-        } catch (e: any) {
-            console.error(e);
-            if (e instanceof FumenError) {
-                main.showOpenErrorMessage({ message: i18n.AppendFumen.Errors.FailedToLoad() });
-            } else {
-                main.showOpenErrorMessage({ message: i18n.AppendFumen.Errors.Unexpected(e.message) });
-            }
-            return;
-        }
-
-        try {
-            main.appendPages({ pages, pageIndex });
-            main.closeAllModals();
-            main.clearFumenData();
-        } catch (e: any) {
-            console.error(e);
-            main.showOpenErrorMessage({ message: i18n.AppendFumen.Errors.Unexpected(e.message) });
         }
     })();
 

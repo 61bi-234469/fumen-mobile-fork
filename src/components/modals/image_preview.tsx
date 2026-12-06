@@ -3,6 +3,7 @@ import { h } from 'hyperapp';
 import {
     ImagePreviewFormat,
     ImagePreviewLayout,
+    ImagePreviewScope,
     ImagePreviewState,
     resources,
 } from '../../states';
@@ -15,7 +16,6 @@ declare const M: any;
 interface ImagePreviewModalProps {
     preview: ImagePreviewState;
     treeEnabled: boolean;
-    exportScope: 'all' | 'left';
     pageCount: number;
     selectedPathPageCount: number;
     exportShowPageNumbers: boolean;
@@ -28,7 +28,7 @@ interface ImagePreviewModalProps {
         setImagePreviewFormat: (data: { format: ImagePreviewFormat }) => void;
         setImagePreviewLayout: (data: { layout: ImagePreviewLayout }) => void;
         toggleImagePreviewZoom: () => void;
-        setImagePreviewScope: (data: { scope: 'all' | 'left' }) => void;
+        setImagePreviewScope: (data: { scope: ImagePreviewScope }) => void;
         setImagePreviewShowPageNumbers: (data: { enabled: boolean }) => void;
         setImagePreviewShowComments: (data: { enabled: boolean }) => void;
         setImagePreviewGifFrameDelay: (data: { delayMs: number }) => void;
@@ -42,7 +42,6 @@ export const ImagePreviewModal: Component<ImagePreviewModalProps> = (
     {
         preview,
         treeEnabled,
-        exportScope,
         pageCount,
         selectedPathPageCount,
         exportShowPageNumbers,
@@ -90,11 +89,10 @@ export const ImagePreviewModal: Component<ImagePreviewModalProps> = (
         destroy();
     };
 
-    const isExportSource = preview.source === 'export';
     const isGif = preview.format === 'gif';
     const isActualZoom = preview.zoomMode === 'actual';
     const hasPreview = preview.previewUrl !== null && preview.error === null;
-    const canSwitchLayout = isExportSource && treeEnabled && !isGif && exportScope === 'all';
+    const canSwitchLayout = treeEnabled && !isGif && preview.scope === 'all';
     const effectiveLayout: ImagePreviewLayout = canSwitchLayout ? preview.layout : 'list';
     const copyDisabled = isGif || !hasPreview;
 
@@ -140,8 +138,8 @@ export const ImagePreviewModal: Component<ImagePreviewModalProps> = (
         whiteSpace: 'nowrap',
     });
 
-    const stageMaxHeight = isExportSource && optionsOpen ? '42vh' : '54vh';
-    const actualMaxHeight = isExportSource && optionsOpen ? '50vh' : '60vh';
+    const stageMaxHeight = optionsOpen ? '42vh' : '54vh';
+    const actualMaxHeight = optionsOpen ? '50vh' : '60vh';
 
     const stageStyle = style({
         alignItems: isActualZoom ? 'flex-start' : 'center',
@@ -317,7 +315,7 @@ export const ImagePreviewModal: Component<ImagePreviewModalProps> = (
     const footerStyle = style({
         alignItems: 'center',
         display: 'flex',
-        justifyContent: isExportSource ? 'space-between' : 'flex-end',
+        justifyContent: 'space-between',
         padding: '4px 12px',
     });
 
@@ -350,7 +348,7 @@ export const ImagePreviewModal: Component<ImagePreviewModalProps> = (
 
     return (
         <div key="image-preview-modal-top">
-            <div key="mdl-image-preview" datatest="mdl-image-preview" data-source={preview.source}
+            <div key="mdl-image-preview" datatest="mdl-image-preview"
                  className="modal" style={modalStyle} oncreate={oncreate} ondestroy={ondestroy}>
                 <div key="modal-content" className="modal-content" style={contentStyle}>
                     <div key="image-preview-header" style={headerStyle}>
@@ -378,113 +376,119 @@ export const ImagePreviewModal: Component<ImagePreviewModalProps> = (
                         ) : preview.previewUrl !== null ? (
                             <img key={`img-export-preview-${preview.revision}`} datatest="img-export-preview"
                                  data-format={preview.format} data-layout={effectiveLayout}
-                                 data-revision={preview.revision}
+                                 data-scope={preview.scope} data-revision={preview.revision}
                                  src={preview.previewUrl} alt={i18n.ImagePreview.Title()}
                                  style={imageStyle}
                                  onclick={() => actions.toggleImagePreviewZoom()}/>
                         ) : undefined}
                     </div>
 
-                    {isExportSource ? (
-                        <details key="image-preview-controls" datatest="image-preview-controls"
-                                 open={optionsOpen} ontoggle={ontoggleOptions} style={controlsDetailsStyle}>
-                            <summary key="image-preview-controls-summary" datatest="image-preview-controls-summary"
-                                     style={controlsSummaryStyle}>
-                                {i18n.ListViewMenu.Sections.ImageOptions()}
-                            </summary>
-                            <div key="image-preview-controls-body" style={controlsBodyStyle}>
-                                <div key="image-preview-controls-segments" style={controlsRowStyle}>
-                                    <div key="image-preview-format" datatest="image-preview-format" role="radiogroup"
-                                         aria-label={i18n.ImagePreview.FormatLabel()} style={segmentGroupStyle}>
-                                        <button key="btn-preview-format-png" datatest="btn-preview-format-png"
+                    <details key="image-preview-controls" datatest="image-preview-controls"
+                             open={optionsOpen} ontoggle={ontoggleOptions} style={controlsDetailsStyle}>
+                        <summary key="image-preview-controls-summary" datatest="image-preview-controls-summary"
+                                 style={controlsSummaryStyle}>
+                            {i18n.ListViewMenu.Sections.ImageOptions()}
+                        </summary>
+                        <div key="image-preview-controls-body" style={controlsBodyStyle}>
+                            <div key="image-preview-controls-segments" style={controlsRowStyle}>
+                                <div key="image-preview-format" datatest="image-preview-format" role="radiogroup"
+                                     aria-label={i18n.ImagePreview.FormatLabel()} style={segmentGroupStyle}>
+                                    <button key="btn-preview-format-png" datatest="btn-preview-format-png"
+                                            type="button" role="radio"
+                                            aria-checked={!isGif ? 'true' : 'false'}
+                                            style={!isGif ? segmentActiveStyle : segmentInactiveStyle}
+                                            onclick={() => actions.setImagePreviewFormat({ format: 'png' })}>
+                                        {i18n.ListViewMenu.Buttons.Png()}
+                                    </button>
+                                    <button key="btn-preview-format-gif" datatest="btn-preview-format-gif"
+                                            type="button" role="radio"
+                                            aria-checked={isGif ? 'true' : 'false'}
+                                            style={isGif ? segmentActiveStyle : segmentInactiveStyle}
+                                            onclick={() => actions.setImagePreviewFormat({ format: 'gif' })}>
+                                        {i18n.ListViewMenu.Buttons.Gif()}
+                                    </button>
+                                </div>
+
+                                {canSwitchLayout ? (
+                                    <div key="image-preview-layout" datatest="image-preview-layout"
+                                         role="radiogroup" aria-label={i18n.ImagePreview.LayoutLabel()}
+                                         style={segmentGroupStyle}>
+                                        <button key="btn-preview-layout-tree" datatest="btn-preview-layout-tree"
                                                 type="button" role="radio"
-                                                aria-checked={!isGif ? 'true' : 'false'}
-                                                style={!isGif ? segmentActiveStyle : segmentInactiveStyle}
-                                                onclick={() => actions.setImagePreviewFormat({ format: 'png' })}>
-                                            {i18n.ListViewMenu.Buttons.Png()}
+                                                aria-checked={effectiveLayout === 'tree' ? 'true' : 'false'}
+                                                style={effectiveLayout === 'tree'
+                                                    ? segmentActiveStyle : segmentInactiveStyle}
+                                                onclick={() => actions.setImagePreviewLayout({ layout: 'tree' })}>
+                                            {i18n.ImagePreview.Layouts.Tree()}
                                         </button>
-                                        <button key="btn-preview-format-gif" datatest="btn-preview-format-gif"
+                                        <button key="btn-preview-layout-list" datatest="btn-preview-layout-list"
                                                 type="button" role="radio"
-                                                aria-checked={isGif ? 'true' : 'false'}
-                                                style={isGif ? segmentActiveStyle : segmentInactiveStyle}
-                                                onclick={() => actions.setImagePreviewFormat({ format: 'gif' })}>
-                                            {i18n.ListViewMenu.Buttons.Gif()}
+                                                aria-checked={effectiveLayout === 'list' ? 'true' : 'false'}
+                                                style={effectiveLayout === 'list'
+                                                    ? segmentActiveStyle : segmentInactiveStyle}
+                                                onclick={() => actions.setImagePreviewLayout({ layout: 'list' })}>
+                                            {i18n.ImagePreview.Layouts.List()}
                                         </button>
                                     </div>
+                                ) : undefined}
 
-                                    {canSwitchLayout ? (
-                                        <div key="image-preview-layout" datatest="image-preview-layout"
-                                             role="radiogroup" aria-label={i18n.ImagePreview.LayoutLabel()}
-                                             style={segmentGroupStyle}>
-                                            <button key="btn-preview-layout-tree" datatest="btn-preview-layout-tree"
-                                                    type="button" role="radio"
-                                                    aria-checked={effectiveLayout === 'tree' ? 'true' : 'false'}
-                                                    style={effectiveLayout === 'tree'
-                                                        ? segmentActiveStyle : segmentInactiveStyle}
-                                                    onclick={() => actions.setImagePreviewLayout({ layout: 'tree' })}>
-                                                {i18n.ImagePreview.Layouts.Tree()}
-                                            </button>
-                                            <button key="btn-preview-layout-list" datatest="btn-preview-layout-list"
-                                                    type="button" role="radio"
-                                                    aria-checked={effectiveLayout === 'list' ? 'true' : 'false'}
-                                                    style={effectiveLayout === 'list'
-                                                        ? segmentActiveStyle : segmentInactiveStyle}
-                                                    onclick={() => actions.setImagePreviewLayout({ layout: 'list' })}>
-                                                {i18n.ImagePreview.Layouts.List()}
-                                            </button>
-                                        </div>
-                                    ) : undefined}
-
+                                <div key="image-preview-scope" datatest="image-preview-scope" role="radiogroup"
+                                     aria-label={i18n.ListViewMenu.Scope.Label()} style={segmentGroupStyle}>
+                                    <button key="btn-preview-scope-all" datatest="btn-preview-scope-all"
+                                            type="button" role="radio"
+                                            aria-checked={preview.scope === 'all' ? 'true' : 'false'}
+                                            style={preview.scope === 'all'
+                                                ? segmentActiveStyle : segmentInactiveStyle}
+                                            onclick={() => actions.setImagePreviewScope({ scope: 'all' })}>
+                                        {i18n.ListViewMenu.Scope.AllWithCount(pageCount)}
+                                    </button>
                                     {treeEnabled ? (
-                                        <div key="image-preview-scope" datatest="image-preview-scope" role="radiogroup"
-                                             aria-label={i18n.ListViewMenu.Scope.Label()} style={segmentGroupStyle}>
-                                            <button key="btn-preview-scope-all" datatest="btn-preview-scope-all"
-                                                    type="button" role="radio"
-                                                    aria-checked={exportScope === 'all' ? 'true' : 'false'}
-                                                    style={exportScope === 'all'
-                                                        ? segmentActiveStyle : segmentInactiveStyle}
-                                                    onclick={() => actions.setImagePreviewScope({ scope: 'all' })}>
-                                                {i18n.ListViewMenu.Scope.AllWithCount(pageCount)}
-                                            </button>
-                                            <button key="btn-preview-scope-left" datatest="btn-preview-scope-left"
-                                                    type="button" role="radio"
-                                                    aria-checked={exportScope === 'left' ? 'true' : 'false'}
-                                                    style={exportScope === 'left'
-                                                        ? segmentActiveStyle : segmentInactiveStyle}
-                                                    onclick={() => actions.setImagePreviewScope({ scope: 'left' })}>
-                                                {i18n.ListViewMenu.Scope.LeftToActiveWithCount(selectedPathPageCount)}
-                                            </button>
-                                        </div>
+                                        <button key="btn-preview-scope-left" datatest="btn-preview-scope-left"
+                                                type="button" role="radio"
+                                                aria-checked={preview.scope === 'left' ? 'true' : 'false'}
+                                                style={preview.scope === 'left'
+                                                    ? segmentActiveStyle : segmentInactiveStyle}
+                                                onclick={() => actions.setImagePreviewScope({ scope: 'left' })}>
+                                            {i18n.ListViewMenu.Scope.LeftToActiveWithCount(selectedPathPageCount)}
+                                        </button>
                                     ) : undefined}
-                                </div>
-
-                                <div key="image-preview-controls-options" style={controlsRowStyle}>
-                                    <label key="label-preview-page-numbers" style={checkboxLabelStyle}>
-                                        <input key="toggle-preview-page-numbers" datatest="toggle-preview-page-numbers"
-                                               type="checkbox" checked={exportShowPageNumbers}
-                                               onchange={onchangePageNumbers}/>
-                                        <span>{i18n.ListViewMenu.ImageOptions.PageNumbers()}</span>
-                                    </label>
-                                    <label key="label-preview-comments" style={checkboxLabelStyle}>
-                                        <input key="toggle-preview-comments" datatest="toggle-preview-comments"
-                                               type="checkbox" checked={exportShowComments}
-                                               onchange={onchangeComments}/>
-                                        <span>{i18n.ListViewMenu.ImageOptions.Comments()}</span>
-                                    </label>
-                                    {isGif ? (
-                                        <div key="preview-gif-delay" style={gifDelayRowStyle}>
-                                            <span>{i18n.ListViewMenu.ImageOptions.GifFrameDelay()}</span>
-                                            <input key="input-preview-gif-delay" datatest="input-preview-gif-delay"
-                                                   type="number" value={gifFrameDelayMs} min={100} max={10000}
-                                                   step={100} onchange={onchangeGifFrameDelay}
-                                                   style={gifDelayInputStyle}/>
-                                            <span>{i18n.ListViewMenu.GifFrameDelayUnit()}</span>
-                                        </div>
-                                    ) : undefined}
+                                    <button key="btn-preview-scope-current" datatest="btn-preview-scope-current"
+                                            type="button" role="radio"
+                                            aria-checked={preview.scope === 'current' ? 'true' : 'false'}
+                                            style={preview.scope === 'current'
+                                                ? segmentActiveStyle : segmentInactiveStyle}
+                                            onclick={() => actions.setImagePreviewScope({ scope: 'current' })}>
+                                        {i18n.ImagePreview.Scope.CurrentPage()}
+                                    </button>
                                 </div>
                             </div>
-                        </details>
-                    ) : undefined}
+
+                            <div key="image-preview-controls-options" style={controlsRowStyle}>
+                                <label key="label-preview-page-numbers" style={checkboxLabelStyle}>
+                                    <input key="toggle-preview-page-numbers" datatest="toggle-preview-page-numbers"
+                                           type="checkbox" checked={exportShowPageNumbers}
+                                           onchange={onchangePageNumbers}/>
+                                    <span>{i18n.ListViewMenu.ImageOptions.PageNumbers()}</span>
+                                </label>
+                                <label key="label-preview-comments" style={checkboxLabelStyle}>
+                                    <input key="toggle-preview-comments" datatest="toggle-preview-comments"
+                                           type="checkbox" checked={exportShowComments}
+                                           onchange={onchangeComments}/>
+                                    <span>{i18n.ListViewMenu.ImageOptions.Comments()}</span>
+                                </label>
+                                {isGif ? (
+                                    <div key="preview-gif-delay" style={gifDelayRowStyle}>
+                                        <span>{i18n.ListViewMenu.ImageOptions.GifFrameDelay()}</span>
+                                        <input key="input-preview-gif-delay" datatest="input-preview-gif-delay"
+                                               type="number" value={gifFrameDelayMs} min={100} max={10000}
+                                               step={100} onchange={onchangeGifFrameDelay}
+                                               style={gifDelayInputStyle}/>
+                                        <span>{i18n.ListViewMenu.GifFrameDelayUnit()}</span>
+                                    </div>
+                                ) : undefined}
+                            </div>
+                        </div>
+                    </details>
 
                     <div key="image-preview-actions" style={actionRowStyle}>
                         <button key="btn-image-preview-copy" datatest="btn-image-preview-copy" type="button"
@@ -512,12 +516,10 @@ export const ImagePreviewModal: Component<ImagePreviewModalProps> = (
                 </div>
 
                 <div key="modal-footer" className="modal-footer" style={footerStyle}>
-                    {isExportSource ? (
-                        <a href="#" key="btn-image-preview-back" datatest="btn-image-preview-back"
-                           className="waves-effect waves-teal btn-flat" onclick={backToExport}>
-                            {i18n.ImagePreview.Buttons.BackToExport()}
-                        </a>
-                    ) : undefined}
+                    <a href="#" key="btn-image-preview-back" datatest="btn-image-preview-back"
+                       className="waves-effect waves-teal btn-flat" onclick={backToExport}>
+                        {i18n.ImagePreview.Buttons.BackToExport()}
+                    </a>
                     <a href="#" key="btn-image-preview-close" datatest="btn-image-preview-close"
                        className="waves-effect waves-teal btn-flat" onclick={close}>
                         {i18n.ImagePreview.Buttons.Close()}

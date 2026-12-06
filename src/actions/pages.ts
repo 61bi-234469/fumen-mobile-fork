@@ -76,6 +76,7 @@ export interface PageActions {
     reopenCurrentPage: () => action;
     openPage: (data: { index: number }) => action;
     openPageWhenChange: (data: { index: number }) => action;
+    openPageStrip: () => action;
     togglePageStrip: () => action;
     closePageStrip: () => action;
     insertPage: (data: { index: number; skipGrayAfterLineClear?: boolean }) => action;
@@ -303,6 +304,17 @@ export const pageActions: Readonly<PageActions> = {
         }
 
         return pageActions.openPage({ index })(state);
+    },
+    openPageStrip: () => (state): NextState => {
+        if (state.pageStrip.open || state.fumen.maxPage < 2) {
+            return undefined;
+        }
+        return {
+            pageStrip: {
+                ...state.pageStrip,
+                open: true,
+            },
+        };
     },
     togglePageStrip: () => (state): NextState => {
         if (!state.pageStrip.open && state.fumen.maxPage < 2) {
@@ -833,6 +845,9 @@ export const pageActions: Readonly<PageActions> = {
             try {
                 const encoded = await encode(pages);
                 const url = `v115@${encoded}`;
+                // データをElementに保存する（主にE2Eテスト用）
+                document.body.setAttribute('datatest', 'copied-fumen-data');
+                document.body.setAttribute('data', url);
 
                 if (await copyTextToClipboard(url)) {
                     showToast(i18n.Toast.CopiedAllPages(pages.length), 1000);

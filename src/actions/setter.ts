@@ -9,8 +9,6 @@ import { getBlockPositions } from '../lib/piece';
 
 export interface SetterActions {
     setPages: (data: { pages: Page[], open?: boolean, index?: number }) => action;
-    updateFumenData: (data: { value: string }) => action;
-    clearFumenData: () => action;
     setComment: (data: { comment: string }) => action;
     setField: (data: {
         field: Block[],
@@ -48,24 +46,6 @@ export const setterActions: Readonly<SetterActions> = {
                 ...state.fumen,
                 pages,
                 maxPage: pages.length,
-            },
-        };
-    },
-    updateFumenData: ({ value }) => (state): NextState => {
-        return {
-            fumen: {
-                ...state.fumen,
-                value,
-                errorMessage: undefined,
-            },
-        };
-    },
-    clearFumenData: () => (state): NextState => {
-        return {
-            fumen: {
-                ...state.fumen,
-                value: undefined,
-                errorMessage: undefined,
             },
         };
     },

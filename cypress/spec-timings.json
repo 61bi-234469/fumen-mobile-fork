@@ -6,7 +6,6 @@
   },
   "defaultSeconds": 60,
   "specs": {
-    "append_spec.js": 6,
     "box_spec.js": 21,
     "cold_clear_spec.js": 36,
     "color_spec.js": 4,

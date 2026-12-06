@@ -5,20 +5,13 @@ import { coldClearActions } from './cold_clear';
 import { revokeImagePreviewResources } from '../lib/image_preview_resources';
 
 export interface ModalActions {
-    showOpenErrorMessage: (data: { message: string }) => action;
-    openFumenModal: () => action;
     openMenuModal: () => action;
-    openAppendModal: () => action;
-    openClipboardModal: () => action;
     openUserSettingsModal: (data?: { initialTab?: UserSettingsTab }) => action;
     openListViewReplaceModal: () => action;
     openListViewMenuModal: (data?: { initialTab?: 'export' | 'import' }) => action;
     openTreeDisableConfirmModal: () => action;
     openColdClearMenuModal: () => action;
-    closeFumenModal: () => action;
     closeMenuModal: () => action;
-    closeAppendModal: () => action;
-    closeClipboardModal: () => action;
     closeUserSettingsModal: () => action;
     closeListViewReplaceModal: () => action;
     closeListViewMenuModal: () => action;
@@ -39,20 +32,7 @@ const setModal = (name: ModalName, open: boolean) =>
     });
 
 export const modalActions: Readonly<ModalActions> = {
-    showOpenErrorMessage: ({ message }) => (state): NextState => {
-        return sequence(state, [
-            () => ({
-                fumen: {
-                    ...state.fumen,
-                    errorMessage: message,
-                },
-            }),
-        ]);
-    },
-    openFumenModal: () => setModal('fumen', true),
     openMenuModal: () => setModal('menu', true),
-    openAppendModal: () => setModal('append', true),
-    openClipboardModal: () => setModal('clipboard', true),
     openUserSettingsModal: (data = {}) => (state): NextState => {
         return {
             ...closePageStripState(state),
@@ -66,10 +46,7 @@ export const modalActions: Readonly<ModalActions> = {
             },
         };
     },
-    closeFumenModal: () => setModal('fumen', false),
     closeMenuModal: () => setModal('menu', false),
-    closeAppendModal: () => setModal('append', false),
-    closeClipboardModal: () => setModal('clipboard', false),
     closeUserSettingsModal: () => setModal('userSettings', false),
     openListViewReplaceModal: () => setModal('listViewReplace', true),
     closeListViewReplaceModal: () => setModal('listViewReplace', false),
@@ -123,10 +100,7 @@ export const modalActions: Readonly<ModalActions> = {
         return {
             ...closePageStripState(state),
             modal: {
-                append: false,
-                fumen: false,
                 menu: false,
-                clipboard: false,
                 userSettings: false,
                 listViewReplace: false,
                 listViewMenu: false,

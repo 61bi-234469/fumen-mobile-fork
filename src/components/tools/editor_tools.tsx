@@ -23,7 +23,6 @@ interface Props {
     loop: boolean;
     pageStripOpen: boolean;
     actions: {
-        openFumenModal: () => void;
         openUserSettingsModal: () => void;
         openMenuModal: () => void;
         changeToListViewScreen: () => void;

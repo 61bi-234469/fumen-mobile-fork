@@ -45,23 +45,6 @@ describe('Comments', () => {
         cy.get(datatest('text-comment')).should('have.value', 'page two');
     });
 
-    it('Comment readonly/writable', () => {
-        visit({ mode: 'edit' });
-
-        operations.mode.piece.open();
-
-        operations.mode.comment.open();
-        cy.get(datatest('text-comment')).type('hello');
-
-        operations.menu.commentReadonly();
-
-        cy.get(datatest('text-comment')).should('have.attr', 'readonly');
-
-        operations.menu.commentWritable();
-
-        cy.get(datatest('text-comment')).should('not.have.attr', 'readonly');
-    });
-
     it('Write comments', () => {
         visit({ mode: 'edit' });
 
@@ -433,10 +416,6 @@ describe('Comment band', () => {
         assertCommentColors(BAND, WHITE);
         operations.mode.tools.nextPage();
         cy.get(datatest('text-comment')).should('have.value', 'hello');
-        assertCommentColors(BAND, 'rgb(158, 158, 158)');
-
-        operations.menu.commentReadonly();
-        cy.get(datatest('text-comment')).should('have.attr', 'readonly');
         assertCommentColors(BAND, 'rgb(158, 158, 158)');
         operations.mode.tools.backPage();
         assertCommentColors(BAND, WHITE);

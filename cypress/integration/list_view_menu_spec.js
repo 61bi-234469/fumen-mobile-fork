@@ -109,6 +109,24 @@ describe('Unified import/export menu', () => {
         });
     });
 
+    it('opens Hard Drop with a v115 payload from the unified modal', () => {
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH' });
+        cy.wait(300);
+
+        cy.window().then((win) => {
+            cy.stub(win, 'open').as('windowOpen');
+        });
+
+        operations.menu.importExport();
+        operations.listView.expandOtherSites();
+        cy.get(datatest('btn-export-harddrop')).click();
+
+        cy.get('@windowOpen').then((windowOpen) => {
+            const url = windowOpen.getCall(0).args[0];
+            expect(url).to.include('https://harddrop.com/fumen/?v115@');
+        });
+    });
+
     it('opens tetgram with a percent-encoded v115 payload', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH' });
         cy.wait(300);
@@ -207,9 +225,10 @@ describe('Unified import/export menu', () => {
             ['btn-export-fumen-zui', '連続テト譜エディタ', 'open_in_new'],
             ['btn-export-external-site', '連続テト譜エディタ (LIST)', 'open_in_new'],
             ['btn-export-fumen-for-mobile', 'Fumen for mobile', 'open_in_new'],
+            ['btn-export-harddrop', 'Hard Drop', 'open_in_new'],
             ['btn-export-tetgram-url', 'tetgram', 'open_in_new'],
         ].forEach(([button, label, icon]) => {
-            cy.get(datatest(button)).should('be.visible').and('contain.text', label);
+            cy.get(datatest(button)).scrollIntoView().should('be.visible').and('contain.text', label);
             cy.get(datatest(button)).find('.material-icons').should('contain.text', icon);
         });
         // tetgram の raw コピーは tetgram の行に並ぶ
@@ -225,6 +244,8 @@ describe('Unified import/export menu', () => {
                 .map(element => element.getAttribute('datatest'));
             expect(ids.indexOf('section-export')).to.be.lessThan(ids.indexOf('section-image'));
             expect(ids.indexOf('section-image')).to.be.lessThan(ids.indexOf('section-external'));
+            expect(ids.indexOf('btn-export-fumen-for-mobile')).to.be.lessThan(ids.indexOf('btn-export-harddrop'));
+            expect(ids.indexOf('btn-export-harddrop')).to.be.lessThan(ids.indexOf('btn-export-tetgram-url'));
             expect(ids.indexOf('btn-export-tetgram-url')).to.be.lessThan(ids.indexOf('btn-export-tetgram'));
             expect(ids.indexOf('btn-export-tetgram')).to.be.lessThan(ids.indexOf('switch-shorten-urls'));
         });
@@ -438,8 +459,7 @@ describe('Unified import/export menu', () => {
         operations.menu.export();
         cy.get(datatest('btn-export-image')).click();
 
-        cy.get(datatest('mdl-image-preview')).should('be.visible')
-            .and('have.attr', 'data-source', 'export');
+        cy.get(datatest('mdl-image-preview')).should('be.visible');
         cy.get(datatest('mdl-list-view-menu')).should('not.exist');
         cy.get(datatest('img-export-preview'))
             .should('be.visible')
@@ -553,8 +573,8 @@ describe('Unified import/export menu', () => {
         cy.get('.modal-overlay').should('not.exist');
     });
 
-    it('opens the shared image preview modal from Save Playfield to Image in Menu', () => {
-        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
+    it('opens export image preview from Menu Image and allows selecting current page in options', () => {
+        visit({ mode: 'edit', fumen: 'v115@vhBzKJCsB', lng: 'ja' });
 
         const downloaded = [];
         cy.window().then((win) => {
@@ -569,20 +589,26 @@ describe('Unified import/export menu', () => {
         });
 
         operations.menu.open();
-        cy.get(datatest('btn-save-playfield-to-image')).scrollIntoView().click();
+        cy.get(datatest('btn-image-preview')).scrollIntoView().click();
 
-        cy.get(datatest('mdl-image-preview')).should('be.visible')
-            .and('have.attr', 'data-source', 'playfield');
-        cy.get(datatest('image-preview-controls')).should('not.exist');
-        cy.get(datatest('btn-image-preview-back')).should('not.exist');
+        cy.get(datatest('mdl-image-preview')).should('be.visible');
+        cy.get(datatest('btn-image-preview-back')).should('be.visible');
         cy.get(datatest('img-export-preview'))
             .should('be.visible')
+            .and('have.attr', 'data-scope', 'all')
             .and('have.attr', 'src')
             .and('match', /^data:image\/png;base64,/);
 
+        // オプション内で「現在のページ」を選択できる
+        cy.get(datatest('image-preview-controls-summary')).click();
+        cy.get(datatest('image-preview-scope')).should('be.visible');
+        cy.get(datatest('btn-preview-scope-current')).should('contain.text', '現在のページ').click();
+        cy.get(datatest('btn-preview-scope-current')).should('have.attr', 'aria-checked', 'true');
+        cy.get(datatest('img-export-preview')).should('have.attr', 'data-scope', 'current');
+
         cy.get(datatest('btn-image-preview-download')).click().then(() => {
             expect(downloaded).to.have.length(1);
-            expect(downloaded[0].download).to.equal('playfield_fumen.png');
+            expect(downloaded[0].download).to.match(/^fumen_page_.*\.png$/);
         });
 
         cy.get(datatest('btn-image-preview-close')).click();
@@ -593,9 +619,17 @@ describe('Unified import/export menu', () => {
 
 describe('Menu sheet', () => {
     const sectionOrder = ['menu-section-mode', 'menu-section-page', 'menu-section-general', 'menu-section-view'];
+    const removedButtons = [
+        'btn-copy-fumen',
+        'btn-open-fumen',
+        'btn-append-fumen',
+        'btn-page-slider',
+        'btn-show-comment',
+        'btn-comment-writable',
+        'btn-comment-readonly',
+    ];
 
-    // Open のモーダルも mdl-open-fumen を使うので、確認は .bottom-sheet の中に限る
-    const assertMenuSheet = ({ image, comments }) => {
+    const assertMenuSheet = ({ thumbnails, thumbnailsDisabled = false }) => {
         operations.menu.open();
         cy.get('.bottom-sheet').should('be.visible').within(() => {
             cy.get('.modal-content').children().first()
@@ -613,17 +647,26 @@ describe('Menu sheet', () => {
             // モード切替は見出しを持たず、その他の見出しはシート名と重ならない「Tools」にする
             cy.get(datatest('menu-section-mode-heading')).should('not.exist');
             cy.get(datatest('menu-section-general-heading')).should('have.text', 'Tools');
-            ['btn-new-fumen', 'btn-copy-fumen', 'btn-open-fumen', 'btn-append-fumen'].forEach((name) => {
+            ['btn-new-fumen', 'btn-list-menu-import', 'btn-list-menu-export'].forEach((name) => {
                 cy.get(datatest('menu-section-page')).find(datatest(name)).should('exist');
             });
-            ['btn-first-page', 'btn-last-page', 'btn-page-slider'].forEach((name) => {
+            removedButtons.forEach((name) => {
+                cy.get(datatest(name)).should('not.exist');
+            });
+            cy.get(datatest('menu-section-general')).find(datatest('btn-image-preview'))
+                .should('exist')
+                .find('.material-icons').should('contain.text', 'image');
+            ['btn-first-page', 'btn-last-page'].forEach((name) => {
                 cy.get(datatest('menu-section-view')).find(datatest(name)).should('exist');
             });
-            cy.get(datatest('menu-section-general')).find(datatest('btn-save-playfield-to-image'))
-                .should(image ? 'exist' : 'not.exist');
-            comments.forEach(([name, visible]) => {
-                cy.get(datatest('menu-section-view')).find(datatest(name)).should(visible ? 'exist' : 'not.exist');
-            });
+            if (thumbnails) {
+                cy.get(datatest('menu-section-view')).find(datatest('btn-page-strip'))
+                    .should('exist')
+                    .and(thumbnailsDisabled ? 'have.class' : 'not.have.class', 'disabled')
+                    .find('.material-icons').should('contain.text', 'view_carousel');
+            } else {
+                cy.get(datatest('menu-section-view')).find(datatest('btn-page-strip')).should('not.exist');
+            }
             cy.get(datatest('btn-new-fumen')).should('not.have.class', 'z-depth-1')
                 .and('have.css', 'border-top-left-radius', '4px');
         });
@@ -633,23 +676,14 @@ describe('Menu sheet', () => {
 
     it('groups the buttons into mode, page, general and view sections on every screen', () => {
         visit({ reload: true, mode: 'edit', fumen: 'v115@vhAAgH' });
-        assertMenuSheet({
-            image: true,
-            comments: [['btn-show-comment', false], ['btn-comment-writable', false], ['btn-comment-readonly', true]],
-        });
+        assertMenuSheet({ thumbnails: true, thumbnailsDisabled: true });
 
-        visit({ reload: true, fumen: 'v115@vhAAgH' });
-        assertMenuSheet({
-            image: true,
-            comments: [['btn-show-comment', false], ['btn-comment-writable', false], ['btn-comment-readonly', false]],
-        });
+        visit({ reload: true, fumen: 'v115@vhBzKJCsB' });
+        assertMenuSheet({ thumbnails: true, thumbnailsDisabled: false });
 
         visit({ reload: true, mode: 'edit', fumen: 'v115@vhAAgH' });
         cy.get(datatest('btn-list-view')).click();
         cy.get(datatest('list-view-tools')).should('be.visible');
-        assertMenuSheet({
-            image: false,
-            comments: [['btn-show-comment', false], ['btn-comment-writable', false], ['btn-comment-readonly', false]],
-        });
+        assertMenuSheet({ thumbnails: false });
     });
 });

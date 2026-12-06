@@ -15,6 +15,7 @@ jest.mock('../../actions', () => {
         actions: {
             fixInferencePiece: record('fixInferencePiece'),
             clearInferencePiece: record('clearInferencePiece'),
+            settleRectSelectionPreview: record('settleRectSelectionPreview'),
             clearRectSelection: record('clearRectSelection'),
             commitCommentText: record('commitCommentText'),
             cancelSpawnMinoPick: record('cancelSpawnMinoPick'),
@@ -106,6 +107,7 @@ const createState = (overrides: any = {}): any => ({
 const leftPage = (index: number) => [
     `fixInferencePiece@${index}`,
     `clearInferencePiece@${index}`,
+    `settleRectSelectionPreview@${index}`,
     `clearRectSelection@${index}`,
     `commitCommentText@${index}`,
     `cancelSpawnMinoPick@${index}`,

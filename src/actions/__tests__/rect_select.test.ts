@@ -520,4 +520,117 @@ describe('rectSelectActions', () => {
             expect(mockClearPiece).not.toHaveBeenCalled();
         });
     });
+
+    describe('settleRectSelectionPreview', () => {
+        const pageState = (field: Field, rectSelect: State['rectSelect'], selectedId: string | null = null): State => ({
+            rectSelect,
+            fumen: {
+                currentIndex: 0,
+                pages: [{
+                    index: 0,
+                    field: { obj: field },
+                    comment: { text: '' },
+                    flags: { lock: false, mirror: false, colorize: true, rise: false, quiz: false },
+                }],
+            },
+            parts: { selectedId, items: [], blackTransparent: true },
+        } as unknown as State);
+
+        test('commits a moved range to the field and records history', () => {
+            const field = new Field({});
+            field.add(1, 1, Piece.T);
+            const state = pageState(field, {
+                status: 'floating',
+                rect: { minX: 1, minY: 1, maxX: 1, maxY: 1 },
+                anchorIndex: null,
+                floating: {
+                    cells: [Piece.T],
+                    width: 1,
+                    height: 1,
+                    sourceRect: { minX: 1, minY: 1, maxX: 1, maxY: 1 },
+                    targetX: 4,
+                    targetY: 5,
+                    pointerOffsetX: 0,
+                    pointerOffsetY: 0,
+                },
+            });
+
+            const next = rectSelectActions.settleRectSelectionPreview()(state) as any;
+            const committed = new Pages(next.fumen.pages).getField(0, PageFieldOperation.Command);
+
+            expect(committed.get(1, 1)).toBe(Piece.Empty);
+            expect(committed.get(4, 5)).toBe(Piece.T);
+            expect(next.rectSelect.status).toBe('selected');
+            expect(next.rectSelect.rect).toEqual({ minX: 4, minY: 5, maxX: 4, maxY: 5 });
+            expect(mockHistoryStates).toHaveLength(1);
+        });
+
+        test('commits a dragged part preview and clears the active part', () => {
+            const state = pageState(new Field({}), {
+                status: 'floating',
+                rect: null,
+                anchorIndex: null,
+                floating: {
+                    cells: [Piece.T],
+                    width: 1,
+                    height: 1,
+                    sourceRect: null,
+                    targetX: 6,
+                    targetY: 2,
+                    pointerOffsetX: 0,
+                    pointerOffsetY: 0,
+                    firstTapPending: false,
+                    firstTapInProgress: false,
+                },
+            }, 'part');
+
+            const next = rectSelectActions.settleRectSelectionPreview()(state) as any;
+            const committed = new Pages(next.fumen.pages).getField(0, PageFieldOperation.Command);
+
+            expect(committed.get(6, 2)).toBe(Piece.T);
+            expect(next.parts.selectedId).toBeNull();
+            expect(next.rectSelect.status).toBe('selected');
+            expect(mockHistoryStates).toHaveLength(1);
+        });
+
+        test('cancels an untouched spawned part preview without editing the field', () => {
+            const state = pageState(new Field({}), {
+                status: 'floating',
+                rect: null,
+                anchorIndex: null,
+                floating: {
+                    cells: [Piece.T],
+                    width: 1,
+                    height: 1,
+                    sourceRect: null,
+                    targetX: 4,
+                    targetY: 3,
+                    pointerOffsetX: 0,
+                    pointerOffsetY: 0,
+                    firstTapPending: true,
+                },
+            }, 'part');
+
+            const next = rectSelectActions.settleRectSelectionPreview()(state) as any;
+
+            expect(next.fumen).toBeUndefined();
+            expect(next.parts.selectedId).toBeNull();
+            expect(next.rectSelect.status).toBe('none');
+            expect(mockHistoryStates).toHaveLength(0);
+        });
+
+        test('cancels an in-progress selection drag', () => {
+            const state = pageState(new Field({}), {
+                status: 'selecting',
+                rect: { minX: 1, minY: 1, maxX: 3, maxY: 3 },
+                anchorIndex: 11,
+                floating: null,
+            });
+
+            const next = rectSelectActions.settleRectSelectionPreview()(state) as any;
+
+            expect(next.rectSelect).toEqual(initialRectSelectState);
+            expect(mockHistoryStates).toHaveLength(0);
+        });
+    });
 });

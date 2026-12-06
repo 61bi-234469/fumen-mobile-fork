@@ -28,6 +28,7 @@ export interface RectSelectActions {
     moveRectSelection(data: { index: number }): action;
     endRectSelection(): action;
     commitRectSelection(): action;
+    settleRectSelectionPreview(): action;
     cancelRectSelectionPreview(): action;
     clearRectSelection(): action;
     deleteRectSelection(): action;
@@ -360,6 +361,24 @@ export const rectSelectActions: Readonly<RectSelectActions> = {
     },
     commitRectSelection: () => (state): NextState => {
         if (state.rectSelect.status === 'floating' && state.rectSelect.floating !== null) {
+            return commitFloating(state.rectSelect.floating)(state);
+        }
+        return undefined;
+    },
+    // モード・画面・ページ遷移など「プレビューを離れる操作」での確定処理。
+    // 移動・回転・反転した範囲やドラッグ配置したパーツはフィールドへ確定し、
+    // パレットから出した直後で未操作のパーツプレビュー（firstTapPending）とドラッグ途中の選択枠は取り消す。
+    settleRectSelectionPreview: () => (state): NextState => {
+        if (state.rectSelect === undefined) {
+            return undefined;
+        }
+        if (state.rectSelect.status === 'selecting') {
+            return { rectSelect: initialRectSelectState };
+        }
+        if (state.rectSelect.status === 'floating' && state.rectSelect.floating !== null) {
+            if (state.rectSelect.floating.firstTapPending) {
+                return rectSelectActions.cancelRectSelectionPreview()(state);
+            }
             return commitFloating(state.rectSelect.floating)(state);
         }
         return undefined;

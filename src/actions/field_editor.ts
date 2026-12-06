@@ -614,7 +614,7 @@ export const fieldEditorActions: Readonly<FieldEditorActions> = {
         return sequence(state, [
             fieldEditorActions.fixInferencePiece(),
             fieldEditorActions.resetInferencePiece(),
-            actions.cancelRectSelectionPreview(),
+            actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
         ]);
     },
     ontouchStartField: ({ index }) => (state): NextState => {

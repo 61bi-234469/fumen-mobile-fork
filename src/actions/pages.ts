@@ -120,6 +120,7 @@ export interface PageActions {
 export const leaveCurrentPage = (state: State): NextState => sequence(state, [
     actions.fixInferencePiece(),
     actions.clearInferencePiece(),
+    actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
     actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
     actions.commitCommentText(),
     actions.cancelSpawnMinoPick(),
@@ -209,87 +210,91 @@ export const pageActions: Readonly<PageActions> = {
     openPage: ({ index }) => (state): NextState => {
         rememberPageIndex(index);
 
-        const pages = new Pages(state.fumen.pages);
-
-        const comment = pages.getComment(index);
-
-        let text;
-        let next;
-        let hold;
-        if (isQuizCommentResult(comment)) {
-            text = comment.quiz;
-            if (comment.quiz !== '') {
-                next = comment.quizAfterOperation.getNextPieces(5).filter(piece => piece !== Piece.Empty);
-                hold = comment.quizAfterOperation.getHoldPiece();
-            }
-        } else {
-            text = comment.text;
-            next = comment.next;
-            hold = undefined;
-        }
-
-        const field = pages.getField(index, PageFieldOperation.None);
-
-        const page = state.fumen.pages[index];
-        const blocks = parseToBlocks(field, page.piece, page.commands);
-
-        // テト譜の仕様により、最初のページのフラグが全体に反映される
-        const globalFlags = state.fumen.pages[0]?.flags;
-        const guideLineColor = globalFlags?.colorize ?? true;
-
         return sequence(state, [
             state.play.status === AnimationState.Play ? actions.startAnimation() : undefined,
             state.fumen.currentIndex !== index ? leaveCurrentPage : undefined,
-            actions.setComment({ comment: text }),
-            actions.setField({
-                field: blocks.playField,
-                move: page.piece,
-                filledHighlight: page.flags.lock,
-                inferences: state.events.inferences,
-                ghost: state.mode.ghostVisible,
-                allowSplit: state.mode.touch === TouchTypes.Drawing,
-                // 対象選択待ちのときだけ、タップできるミノ化候補を算出して光らせる
-                liftableCells: state.editorUi?.spawnMinoToggle?.pickArmed
-                    ? liftableCellIndices(pages.getField(index, PageFieldOperation.Command))
-                    : undefined,
-            }),
-            actions.setFieldColor({ guideLineColor }),
-            actions.setSentLine({ sentLine: blocks.sentLine }),
-            actions.setHold({ hold }),
-            actions.setNext({ next }),
-            newState => ({
-                fumen: {
-                    ...newState.fumen,
-                    currentIndex: index,
-                },
-                cache: {
-                    ...newState.cache,
-                    currentInitField: field,
-                },
-            }),
-            (newState) => {
-                // ツリー無効中もデータが残っている限りactiveNodeIdを追従させる
-                // (insertKeyPageなどのページ操作はenabledに関係なくツリーを更新するため)
-                if (newState.tree.rootId === null || newState.tree.nodes.length === 0) return undefined;
-                const tree: SerializedTree = {
-                    nodes: newState.tree.nodes,
-                    rootId: newState.tree.rootId,
-                    version: 1,
-                };
-                const currentNode = findNodeByPageIndex(tree, index);
-                if (!currentNode || currentNode.id === newState.tree.activeNodeId) {
-                    return undefined;
+            (settledState) => {
+                const pages = new Pages(settledState.fumen.pages);
+
+                const comment = pages.getComment(index);
+
+                let text;
+                let next;
+                let hold;
+                if (isQuizCommentResult(comment)) {
+                    text = comment.quiz;
+                    if (comment.quiz !== '') {
+                        next = comment.quizAfterOperation.getNextPieces(5).filter(piece => piece !== Piece.Empty);
+                        hold = comment.quizAfterOperation.getHoldPiece();
+                    }
+                } else {
+                    text = comment.text;
+                    next = comment.next;
+                    hold = undefined;
                 }
-                return {
-                    tree: {
-                        ...newState.tree,
-                        activeNodeId: currentNode.id,
+
+                const field = pages.getField(index, PageFieldOperation.None);
+
+                const page = settledState.fumen.pages[index];
+                const blocks = parseToBlocks(field, page.piece, page.commands);
+
+                // テト譜の仕様により、最初のページのフラグが全体に反映される
+                const globalFlags = settledState.fumen.pages[0]?.flags;
+                const guideLineColor = globalFlags?.colorize ?? true;
+
+                return sequence(settledState, [
+                    actions.setComment({ comment: text }),
+                    actions.setField({
+                        field: blocks.playField,
+                        move: page.piece,
+                        filledHighlight: page.flags.lock,
+                        inferences: settledState.events.inferences,
+                        ghost: settledState.mode.ghostVisible,
+                        allowSplit: settledState.mode.touch === TouchTypes.Drawing,
+                        // 対象選択待ちのときだけ、タップできるミノ化候補を算出して光らせる
+                        liftableCells: settledState.editorUi?.spawnMinoToggle?.pickArmed
+                            ? liftableCellIndices(pages.getField(index, PageFieldOperation.Command))
+                            : undefined,
+                    }),
+                    actions.setFieldColor({ guideLineColor }),
+                    actions.setSentLine({ sentLine: blocks.sentLine }),
+                    actions.setHold({ hold }),
+                    actions.setNext({ next }),
+                    newState => ({
+                        fumen: {
+                            ...newState.fumen,
+                            currentIndex: index,
+                        },
+                        cache: {
+                            ...newState.cache,
+                            currentInitField: field,
+                        },
+                    }),
+                    (newState) => {
+                        // ツリー無効中もデータが残っている限りactiveNodeIdを追従させる
+                        // (insertKeyPageなどのページ操作はenabledに関係なくツリーを更新するため)
+                        if (newState.tree.rootId === null || newState.tree.nodes.length === 0) return undefined;
+                        const tree: SerializedTree = {
+                            nodes: newState.tree.nodes,
+                            rootId: newState.tree.rootId,
+                            version: 1,
+                        };
+                        const currentNode = findNodeByPageIndex(tree, index);
+                        if (!currentNode || currentNode.id === newState.tree.activeNodeId) {
+                            return undefined;
+                        }
+                        return {
+                            tree: {
+                                ...newState.tree,
+                                activeNodeId: currentNode.id,
+                            },
+                        };
                     },
-                };
+                    // 1ページになったらサムネイルスライダーは役目がないので閉じる
+                    newState => newState.pageStrip?.open && newState.fumen.maxPage < 2
+                        ? pageActions.closePageStrip()(newState) : undefined,
+                ]);
             },
-            // 1ページになったらサムネイルスライダーは役目がないので閉じる
-            newState => newState.pageStrip?.open && newState.fumen.maxPage < 2
-                ? pageActions.closePageStrip()(newState) : undefined,
         ]);
     },
     openPageWhenChange: ({ index }) => (state): NextState => {
@@ -419,7 +424,7 @@ export const pageActions: Readonly<PageActions> = {
     removeUnsettledItems: () => (state): NextState => {
         return sequence(state, [
             actions.removeUnsettledItemsInField(),
-            actions.cancelRectSelectionPreview(),
+            actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
         ]);
     },
     backLoopPage: () => (state): NextState => {

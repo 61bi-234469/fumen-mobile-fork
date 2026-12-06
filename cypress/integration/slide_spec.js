@@ -29,5 +29,9 @@ describe('Slide', () => {
 
         cy.get(block(0, 0)).should('not.have.attr', 'color', Color.T.Normal);
         cy.get(block(1, 0)).should('have.attr', 'color', Color.T.Normal);
+
+        cy.get('[datatest="tray-slide-done"]').click();
+        cy.get(block(0, 0)).should('not.have.attr', 'color', Color.T.Normal);
+        cy.get(block(1, 0)).should('have.attr', 'color', Color.T.Normal);
     });
 });

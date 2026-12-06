@@ -1078,6 +1078,35 @@ describe('Editor UI final concept', () => {
         cy.get(block(4, 3)).should('not.have.attr', 'color', Color.T.Normal);
     });
 
+    it('commits a moved SELECT range when switching to PAINT or PIECE', () => {
+        visit({ mode: 'edit' });
+        cy.get(datatest('btn-piece-t')).click();
+        operations.mode.block.click(1, 1);
+
+        cy.get(datatest('btn-select-mode')).click();
+        operations.mode.block.drag({ x: 1, y: 1 }, { x: 1, y: 1 });
+        operations.mode.block.drag({ x: 1, y: 1 }, { x: 4, y: 5 });
+        cy.get(block(4, 5)).should('have.attr', 'color', Color.T.Normal);
+
+        // PAINT へ遷移すると移動先が確定し、元の位置には戻らない。
+        cy.get(datatest('btn-paint-mode')).click();
+        cy.get(block(1, 1)).should('not.have.attr', 'color', Color.T.Normal);
+        cy.get(block(4, 5)).should('have.attr', 'color', Color.T.Normal);
+
+        // 確定した移動は Undo で元に戻せる。
+        cy.get(datatest('btn-undo')).click();
+        cy.get(block(1, 1)).should('have.attr', 'color', Color.T.Normal);
+        cy.get(block(4, 5)).should('not.have.attr', 'color', Color.T.Normal);
+
+        // PIECE へ遷移したときも同様に確定する。
+        cy.get(datatest('btn-select-mode')).click();
+        operations.mode.block.drag({ x: 1, y: 1 }, { x: 1, y: 1 });
+        operations.mode.block.drag({ x: 1, y: 1 }, { x: 6, y: 3 });
+        cy.get(datatest('btn-piece-mode')).click();
+        cy.get(block(1, 1)).should('not.have.attr', 'color', Color.T.Normal);
+        cy.get(block(6, 3)).should('have.attr', 'color', Color.T.Normal);
+    });
+
     it('spawns a SELECT part three rows above the landing surface', () => {
         visit({ mode: 'edit' });
         cy.get(datatest('btn-piece-t')).click();

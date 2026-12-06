@@ -423,4 +423,49 @@ describe('Cold Clear menu', () => {
         operations.mode.comment.open();
         cy.get(datatest('text-comment')).should('have.value', '#Q=[Z](L)');
     });
+
+    it('inserts piece buttons at the cursor position in AI menu #Q= quiz mode', () => {
+        visit({ mode: 'edit', lng: 'en' });
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
+
+        cy.get(datatest('btn-cold-clear-queue-mode-toggle')).scrollIntoView().click();
+        cy.get(datatest('input-cold-clear-quiz')).should('have.value', '');
+
+        // Starting from empty fills CURRENT first, then appends into NEXT.
+        cy.get(datatest('btn-cold-clear-queue-add-T')).click();
+        cy.get(datatest('input-cold-clear-quiz')).should('have.value', '#Q=[](T)');
+        cy.get(datatest('btn-cold-clear-queue-add-I')).click();
+        cy.get(datatest('btn-cold-clear-queue-add-O')).click();
+        cy.get(datatest('input-cold-clear-quiz')).should('have.value', '#Q=[](T)IO');
+
+        // Cursor inside [...] sets and overwrites HOLD.
+        cy.get(datatest('input-cold-clear-quiz')).then(($input) => {
+            $input[0].focus();
+            $input[0].setSelectionRange(4, 4);
+        });
+        cy.get(datatest('btn-cold-clear-queue-add-S')).click();
+        cy.get(datatest('input-cold-clear-quiz')).should('have.value', '#Q=[S](T)IO');
+
+        // Cursor inside (...) sets CURRENT.
+        cy.get(datatest('input-cold-clear-quiz')).then(($input) => {
+            $input[0].focus();
+            $input[0].setSelectionRange(7, 7);
+        });
+        cy.get(datatest('btn-cold-clear-queue-add-J')).click();
+        cy.get(datatest('input-cold-clear-quiz')).should('have.value', '#Q=[S](J)IO');
+
+        // Cursor inside NEXT inserts sequentially at that position.
+        cy.get(datatest('input-cold-clear-quiz')).then(($input) => {
+            $input[0].focus();
+            $input[0].setSelectionRange(10, 10);
+        });
+        cy.get(datatest('btn-cold-clear-queue-add-L')).click();
+        cy.get(datatest('btn-cold-clear-queue-add-Z')).click();
+        cy.get(datatest('input-cold-clear-quiz')).should('have.value', '#Q=[S](J)ILZO');
+
+        cy.get(datatest('btn-cold-clear-menu-close')).click();
+        operations.mode.comment.open();
+        cy.get(datatest('text-comment')).should('have.value', '#Q=[S](J)ILZO');
+    });
 });

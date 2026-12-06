@@ -947,6 +947,59 @@ describe('PIECE queues', () => {
         cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'L');
     });
 
+    it('inserts piece buttons at the cursor position in #Q= quiz mode', () => {
+        visit({ mode: 'edit' });
+        operations.mode.piece.openWithQueues();
+
+        cy.get(datatest('piece-queue-next')).click();
+        cy.get(datatest('btn-piece-queue-mode-toggle')).click();
+        cy.get(datatest('input-piece-queue-quiz')).should('have.value', '');
+
+        // Starting from empty fills CURRENT first, then appends into NEXT.
+        cy.get(datatest('btn-piece-queue-add-T')).click();
+        cy.get(datatest('input-piece-queue-quiz')).should('have.value', '#Q=[](T)');
+        cy.get(datatest('btn-piece-queue-add-I')).click();
+        cy.get(datatest('btn-piece-queue-add-O')).click();
+        cy.get(datatest('input-piece-queue-quiz')).should('have.value', '#Q=[](T)IO');
+
+        // Placing the cursor inside [...] sets and overwrites HOLD.
+        cy.get(datatest('input-piece-queue-quiz')).then(($input) => {
+            $input[0].focus();
+            $input[0].setSelectionRange(4, 4);
+        });
+        cy.get(datatest('btn-piece-queue-add-S')).click();
+        cy.get(datatest('input-piece-queue-quiz')).should('have.value', '#Q=[S](T)IO');
+        cy.get(datatest('btn-piece-queue-add-Z')).click();
+        cy.get(datatest('input-piece-queue-quiz')).should('have.value', '#Q=[Z](T)IO');
+
+        // Placing the cursor inside (...) sets CURRENT.
+        cy.get(datatest('input-piece-queue-quiz')).then(($input) => {
+            $input[0].focus();
+            $input[0].setSelectionRange(7, 7);
+        });
+        cy.get(datatest('btn-piece-queue-add-J')).click();
+        cy.get(datatest('input-piece-queue-quiz')).should('have.value', '#Q=[Z](J)IO');
+
+        // Placing the cursor inside NEXT inserts sequentially at that position.
+        cy.get(datatest('input-piece-queue-quiz')).then(($input) => {
+            $input[0].focus();
+            $input[0].setSelectionRange(10, 10);
+        });
+        cy.get(datatest('btn-piece-queue-add-L')).click();
+        cy.get(datatest('btn-piece-queue-add-S')).click();
+        cy.get(datatest('input-piece-queue-quiz')).should('have.value', '#Q=[Z](J)ILSO');
+
+        operations.inputWindow.close();
+        cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'Z');
+        cy.get(datatest('piece-queue-next-0')).should('have.attr', 'data-piece', 'I');
+        cy.get(datatest('piece-queue-next-1')).should('have.attr', 'data-piece', 'L');
+        cy.get(datatest('piece-queue-next-2')).should('have.attr', 'data-piece', 'S');
+        cy.get(datatest('piece-queue-next-3')).should('have.attr', 'data-piece', 'O');
+        mino(Piece.J, Rotation.Spawn)(4, 20).forEach(selector => {
+            cy.get(selector).should('have.attr', 'color', Color.J.Highlight2);
+        });
+    });
+
     it('applies pasted #Q= directly on the editor screen without opening the modal', () => {
         visit({ mode: 'edit' });
         operations.mode.piece.openWithQueues();

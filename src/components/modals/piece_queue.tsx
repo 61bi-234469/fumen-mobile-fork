@@ -3,7 +3,6 @@ import { ColdClearMenuQueueState } from '../../actions/cold_clear';
 import { Piece } from '../../lib/enums';
 import {
     formatQuizQueueText,
-    parseFlexibleQueueInput,
     parsePieceHoldText,
     parsePieceQueueText,
     parseStructuredQueueInput,
@@ -18,7 +17,7 @@ import { PieceQueueFocus, QueueInputMode } from '../../states';
 import {
     buildPreviewPayloadFromParsed,
     copyQuizQueueToClipboard,
-    createQuizInputDraftController,
+    createQuizInputController,
     flashQueuePanes,
     handleSlotPaste,
     notifyAppliedQueue,
@@ -42,7 +41,9 @@ interface PieceQueuePaneProps {
 
 let focusTarget: QueueSlotTarget = 'next';
 let paneMounted = false;
-const quizDraft = createQuizInputDraftController();
+const quizInput = createQuizInputController();
+
+const QUIZ_INPUT_SELECTOR = '[datatest="input-piece-queue-quiz"]';
 
 const SLOT_FLASH_SELECTORS = [
     '[datatest="pane-piece-queue-hold"]',
@@ -62,9 +63,8 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
     const renderedFocusTarget: QueueSlotTarget = paneMounted ? focusTarget : initialFocus;
     const isQuizMode = queueInputMode === 'quiz';
 
-    const focusQuizInput = () => {
-        const input = document.querySelector('[datatest="input-piece-queue-quiz"]') as HTMLInputElement | null;
-        input?.focus();
+    const focusQuizInput = (target: QueueSlotTarget = 'next') => {
+        quizInput.focusInput(QUIZ_INPUT_SELECTOR, target);
     };
 
     const setFocus = (target: QueueSlotTarget) => {
@@ -94,11 +94,11 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
     const oncreate = () => {
         paneMounted = true;
         focusTarget = initialFocus;
-        quizDraft.clear();
+        quizInput.clearAll();
         // The pane is created before the window's modal opens; focus once it is displayed.
         setTimeout(() => {
             if (isQuizMode) {
-                focusQuizInput();
+                focusQuizInput(focusTarget);
             } else {
                 setFocus(focusTarget);
             }
@@ -208,8 +208,8 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
             currentQueueState.queue,
             currentQueueState.suffix ?? '',
         );
-    const quizDisplayValue = quizDraft.getDisplayValue(canonicalQuizText);
-    const quizHasError = quizDraft.hasError();
+    const quizDisplayValue = quizInput.getDisplayValue(canonicalQuizText);
+    const quizHasError = quizInput.hasError();
     const canCopy = canonicalQuizText !== '';
 
     const setQuizPaneErrorBorder = (hasError: boolean) => {
@@ -222,11 +222,11 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
 
     const toggleMode = () => {
         const nextMode: QueueInputMode = isQuizMode ? 'slots' : 'quiz';
-        quizDraft.clear();
+        quizInput.clearAll();
         actions.setQueueInputMode({ mode: nextMode });
         setTimeout(() => {
             if (nextMode === 'quiz') {
-                focusQuizInput();
+                focusQuizInput(focusTarget);
             } else {
                 setFocus(focusTarget);
             }
@@ -240,7 +240,7 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
             oncreate={oncreate}
             ondestroy={() => {
                 paneMounted = false;
-                quizDraft.clear();
+                quizInput.clearAll();
             }}
         >
             <div key="piece-queue-editor" style={sectionStyle}>
@@ -310,7 +310,7 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
                                         pasteQueueFromClipboardIntoModal({
                                             currentQueueState,
                                             previewQueue: (payload) => {
-                                                quizDraft.clear();
+                                                quizInput.clearAll();
                                                 actions.previewColdClearQueueComment(payload);
                                             },
                                             onSuccess: () => {
@@ -378,89 +378,47 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
                                     type="text"
                                     placeholder={i18n.PieceQueue.QuizPlaceholder()}
                                     value={quizDisplayValue}
+                                    onfocus={quizInput.resetCursor}
+                                    onblur={quizInput.onBlur}
+                                    onpointerdown={quizInput.resetCursor}
+                                    onmouseup={quizInput.resetCursor}
+                                    onkeyup={quizInput.resetCursor}
+                                    onselect={quizInput.resetCursor}
+                                    onupdate={quizInput.syncPendingCursor}
                                     oninput={(event: Event) => {
-                                        const value = (event.target as HTMLInputElement).value;
-                                        const parsed = parseFlexibleQueueInput(value);
-                                        if (parsed === null) {
-                                            quizDraft.setDraft(value, canonicalQuizText, false);
-                                            setQuizPaneErrorBorder(true);
-                                            return;
-                                        }
-                                        const nextCanonical = formatQuizQueueText(
-                                            parsed.hold,
-                                            parsed.current,
-                                            parsed.queue,
-                                            parsed.suffix ?? '',
-                                        );
-                                        quizDraft.setDraft(value, nextCanonical, true);
-                                        setQuizPaneErrorBorder(false);
-                                        actions.previewColdClearQueueComment(
-                                            buildPreviewPayloadFromParsed(parsed, currentQueueState, false),
-                                        );
+                                        quizInput.handleInput({
+                                            event,
+                                            canonicalQuizText,
+                                            currentQueueState,
+                                            previewQueue: actions.previewColdClearQueueComment,
+                                            setErrorBorder: setQuizPaneErrorBorder,
+                                        });
                                     }}
                                     onpaste={(event: ClipboardEvent) => {
-                                        const pasted = event.clipboardData?.getData('text') ?? '';
-                                        if (pasted.length === 0) return;
-                                        const parsed = parseFlexibleQueueInput(pasted);
-                                        if (parsed === null) {
-                                            return;
-                                        }
-                                        event.preventDefault();
-                                        quizDraft.clear();
-                                        setQuizPaneErrorBorder(false);
-                                        const payload = buildPreviewPayloadFromParsed(parsed, currentQueueState);
-                                        actions.previewColdClearQueueComment(payload);
-                                        const input = event.target as HTMLInputElement;
-                                        input.value = formatQuizQueueText(
-                                            payload.hold,
-                                            payload.current,
-                                            payload.queue,
-                                            payload.suffix ?? '',
-                                        );
-                                        flashQueuePanes(QUIZ_FLASH_SELECTORS);
-                                        notifyAppliedQueue({ ...parsed, ...payload });
+                                        quizInput.handlePaste({
+                                            event,
+                                            currentQueueState,
+                                            previewQueue: actions.previewColdClearQueueComment,
+                                            setErrorBorder: setQuizPaneErrorBorder,
+                                            flashSelectors: QUIZ_FLASH_SELECTORS,
+                                        });
                                     }}
                                     onkeydown={(event: KeyboardEvent) => {
-                                        if (event.key !== 'Enter') return;
-                                        event.preventDefault();
-                                        const input = event.target as HTMLInputElement;
-                                        const parsed = parseFlexibleQueueInput(input.value);
-                                        if (parsed === null) {
-                                            setQuizPaneErrorBorder(true);
-                                            showToast(i18n.PieceQueue.InvalidQueueInput(), 2500);
-                                            return;
-                                        }
-                                        quizDraft.clear();
-                                        setQuizPaneErrorBorder(false);
-                                        const payload = buildPreviewPayloadFromParsed(parsed, currentQueueState);
-                                        actions.previewColdClearQueueComment(payload);
-                                        input.value = formatQuizQueueText(
-                                            payload.hold,
-                                            payload.current,
-                                            payload.queue,
-                                            payload.suffix ?? '',
-                                        );
-                                        flashQueuePanes(QUIZ_FLASH_SELECTORS);
-                                        notifyAppliedQueue({ ...parsed, ...payload });
+                                        quizInput.handleKeyDown({
+                                            event,
+                                            currentQueueState,
+                                            previewQueue: actions.previewColdClearQueueComment,
+                                            setErrorBorder: setQuizPaneErrorBorder,
+                                            flashSelectors: QUIZ_FLASH_SELECTORS,
+                                        });
                                     }}
                                     onchange={(event: Event) => {
-                                        const input = event.target as HTMLInputElement;
-                                        const parsed = parseFlexibleQueueInput(input.value);
-                                        if (parsed === null) {
-                                            setQuizPaneErrorBorder(true);
-                                            showToast(i18n.PieceQueue.InvalidQueueInput(), 2500);
-                                            return;
-                                        }
-                                        quizDraft.clear();
-                                        setQuizPaneErrorBorder(false);
-                                        const payload = buildPreviewPayloadFromParsed(parsed, currentQueueState);
-                                        actions.previewColdClearQueueComment(payload);
-                                        input.value = formatQuizQueueText(
-                                            payload.hold,
-                                            payload.current,
-                                            payload.queue,
-                                            payload.suffix ?? '',
-                                        );
+                                        quizInput.handleChange({
+                                            event,
+                                            currentQueueState,
+                                            previewQueue: actions.previewColdClearQueueComment,
+                                            setErrorBorder: setQuizPaneErrorBorder,
+                                        });
                                     }}
                                     style={quizInputStyle}
                                 />
@@ -610,13 +568,28 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
                             {PIECE_QUEUE_ORDER.map(piece => <button
                                 key={`btn-piece-queue-add-${pieceQueuePieceToChar(piece)}`}
                                 datatest={`btn-piece-queue-add-${pieceQueuePieceToChar(piece)}`}
+                                onmousedown={(event: MouseEvent) => {
+                                    if (isQuizMode) {
+                                        event.preventDefault();
+                                    }
+                                }}
                                 onclick={(event: MouseEvent) => {
                                     event.preventDefault();
-                                    quizDraft.clear();
+                                    if (isQuizMode) {
+                                        quizInput.insertPiece({
+                                            piece,
+                                            currentQueueState,
+                                            canonicalQuizText,
+                                            inputSelector: QUIZ_INPUT_SELECTOR,
+                                            fallbackDisplayValue: quizDisplayValue,
+                                            previewQueue: actions.previewColdClearQueueComment,
+                                            setErrorBorder: setQuizPaneErrorBorder,
+                                        });
+                                        return;
+                                    }
+
+                                    quizInput.clearAll();
                                     updateQueue((queue) => {
-                                        if (isQuizMode) {
-                                            return { ...queue, queue: queue.queue.concat(piece) };
-                                        }
                                         switch (focusTarget) {
                                         case 'hold':
                                             return { ...queue, hold: piece };
@@ -625,16 +598,21 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
                                         default:
                                             return { ...queue, queue: queue.queue.concat(piece) };
                                         }
-                                    }, !isQuizMode && focusTarget === 'current');
+                                    }, focusTarget === 'current');
                                 }}
                                 style={pieceButtonStyle}
                             >{pieceQueuePieceToChar(piece)}</button>)}
                             <button
                                 key="btn-piece-queue-clear"
                                 datatest="btn-piece-queue-clear"
+                                onmousedown={(event: MouseEvent) => {
+                                    if (isQuizMode) {
+                                        event.preventDefault();
+                                    }
+                                }}
                                 onclick={(event: MouseEvent) => {
                                     event.preventDefault();
-                                    quizDraft.clear();
+                                    quizInput.clearAll();
                                     if (isQuizMode) {
                                         updateQueue(
                                             queue => ({ ...queue, hold: null, current: null, queue: [] }),
@@ -662,7 +640,7 @@ export const PieceQueuePane: Component<PieceQueuePaneProps> = ({
                                 disabled={!isQuizMode && renderedFocusTarget !== 'next'}
                                 onclick={(event: MouseEvent) => {
                                     event.preventDefault();
-                                    quizDraft.clear();
+                                    quizInput.clearAll();
                                     actions.appendColdClearOneBagToComment();
                                 }}
                                 style={pieceButtonStyle}

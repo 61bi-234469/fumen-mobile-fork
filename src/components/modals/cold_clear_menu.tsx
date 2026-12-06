@@ -14,7 +14,6 @@ import {
 } from '../../actions/cold_clear';
 import {
     formatQuizQueueText,
-    parseFlexibleQueueInput,
     parsePieceHoldText,
     parsePieceQueueText,
     parseStructuredQueueInput,
@@ -26,7 +25,7 @@ import { showToast } from '../../lib/toast';
 import {
     buildPreviewPayloadFromParsed,
     copyQuizQueueToClipboard,
-    createQuizInputDraftController,
+    createQuizInputController,
     flashQueuePanes,
     handleSlotPaste,
     notifyAppliedQueue,
@@ -119,7 +118,8 @@ const parseQueueText = parsePieceQueueText;
 const parseHoldText = parsePieceHoldText;
 
 let queueFocusTarget: QueueSlotTarget = 'next';
-const coldClearQuizDraft = createQuizInputDraftController();
+const coldClearQuizInput = createQuizInputController();
+const COLD_CLEAR_QUIZ_INPUT_SELECTOR = '[datatest="input-cold-clear-quiz"]';
 const COLD_CLEAR_SLOT_FLASH_SELECTORS = [
     '[datatest="pane-cold-clear-hold"]',
     '[datatest="pane-cold-clear-current"]',
@@ -180,6 +180,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     };
 
     const oncreate = (element: HTMLDivElement) => {
+        coldClearQuizInput.clearAll();
         syncRunningState(element);
         const instance = M.Modal.init(element, {
             onCloseStart: () => {
@@ -201,7 +202,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     };
 
     const ondestroy = () => {
-        coldClearQuizDraft.clear();
+        coldClearQuizInput.clearAll();
         close();
         destroy();
     };
@@ -384,8 +385,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
             currentQueueState.queue,
             currentQueueState.suffix ?? '',
         );
-    const quizDisplayValue = coldClearQuizDraft.getDisplayValue(canonicalQuizText);
-    const quizHasError = coldClearQuizDraft.hasError();
+    const quizDisplayValue = coldClearQuizInput.getDisplayValue(canonicalQuizText);
+    const quizHasError = coldClearQuizInput.hasError();
     const canCopyQueue = !isRunning && canonicalQuizText !== '';
 
     const setColdClearQuizErrorBorder = (hasError: boolean) => {
@@ -396,9 +397,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         }
     };
 
-    const focusColdClearQuizInput = () => {
-        const input = document.querySelector('[datatest="input-cold-clear-quiz"]') as HTMLInputElement | null;
-        input?.focus();
+    const focusColdClearQuizInput = (target: QueueSlotTarget = 'next', options?: { preventScroll?: boolean }) => {
+        coldClearQuizInput.focusInput(COLD_CLEAR_QUIZ_INPUT_SELECTOR, target, options);
     };
 
     const queueToolbarStyle = style({
@@ -533,12 +533,13 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     const setupQueue = () => {
         const section = document.querySelector('[datatest="section-cold-clear-queue-state"]');
         section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        const input = (document.querySelector('[datatest="input-cold-clear-queue"]')
-            ?? document.querySelector('[datatest="input-cold-clear-quiz"]')) as HTMLInputElement | null;
+        if (isQuizMode) {
+            focusColdClearQuizInput('next', { preventScroll: true });
+            return;
+        }
+        const input = document.querySelector('[datatest="input-cold-clear-queue"]') as HTMLInputElement | null;
         if (input && !input.disabled) {
-            if (!isQuizMode) {
-                setQueueFocus('next');
-            }
+            setQueueFocus('next');
             input.focus({ preventScroll: true });
         }
     };
@@ -822,11 +823,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         onclick={(event: MouseEvent) => {
                                             event.preventDefault();
                                             const nextMode: QueueInputMode = isQuizMode ? 'slots' : 'quiz';
-                                            coldClearQuizDraft.clear();
+                                            coldClearQuizInput.clearAll();
                                             actions.setQueueInputMode({ mode: nextMode });
                                             setTimeout(() => {
                                                 if (nextMode === 'quiz') {
-                                                    focusColdClearQuizInput();
+                                                    focusColdClearQuizInput(queueFocusTarget);
                                                 } else {
                                                     setQueueFocus(queueFocusTarget);
                                                 }
@@ -850,7 +851,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 pasteQueueFromClipboardIntoModal({
                                                     currentQueueState: coldClearQueueStateWithPageIndex,
                                                     previewQueue: (payload) => {
-                                                        coldClearQuizDraft.clear();
+                                                        coldClearQuizInput.clearAll();
                                                         actions.previewColdClearQueueComment(payload);
                                                     },
                                                     onSuccess: () => {
@@ -923,102 +924,47 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             placeholder={i18n.PieceQueue.QuizPlaceholder()}
                                             value={quizDisplayValue}
                                             disabled={queueEditorDisabled}
+                                            onfocus={coldClearQuizInput.resetCursor}
+                                            onblur={coldClearQuizInput.onBlur}
+                                            onpointerdown={coldClearQuizInput.resetCursor}
+                                            onmouseup={coldClearQuizInput.resetCursor}
+                                            onkeyup={coldClearQuizInput.resetCursor}
+                                            onselect={coldClearQuizInput.resetCursor}
+                                            onupdate={coldClearQuizInput.syncPendingCursor}
                                             oninput={(event: Event) => {
-                                                const value = (event.target as HTMLInputElement).value;
-                                                const parsed = parseFlexibleQueueInput(value);
-                                                if (parsed === null) {
-                                                    coldClearQuizDraft.setDraft(value, canonicalQuizText, false);
-                                                    setColdClearQuizErrorBorder(true);
-                                                    return;
-                                                }
-                                                const nextCanonical = formatQuizQueueText(
-                                                    parsed.hold,
-                                                    parsed.current,
-                                                    parsed.queue,
-                                                    parsed.suffix ?? '',
-                                                );
-                                                coldClearQuizDraft.setDraft(value, nextCanonical, true);
-                                                setColdClearQuizErrorBorder(false);
-                                                actions.previewColdClearQueueComment(
-                                                    buildPreviewPayloadFromParsed(
-                                                        parsed,
-                                                        coldClearQueueStateWithPageIndex,
-                                                        false,
-                                                    ),
-                                                );
+                                                coldClearQuizInput.handleInput({
+                                                    event,
+                                                    canonicalQuizText,
+                                                    currentQueueState: coldClearQueueStateWithPageIndex,
+                                                    previewQueue: actions.previewColdClearQueueComment,
+                                                    setErrorBorder: setColdClearQuizErrorBorder,
+                                                });
                                             }}
                                             onpaste={(event: ClipboardEvent) => {
-                                                const pasted = event.clipboardData?.getData('text') ?? '';
-                                                if (pasted.length === 0) return;
-                                                const parsed = parseFlexibleQueueInput(pasted);
-                                                if (parsed === null) {
-                                                    return;
-                                                }
-                                                event.preventDefault();
-                                                coldClearQuizDraft.clear();
-                                                setColdClearQuizErrorBorder(false);
-                                                const payload = buildPreviewPayloadFromParsed(
-                                                    parsed,
-                                                    coldClearQueueStateWithPageIndex,
-                                                );
-                                                actions.previewColdClearQueueComment(payload);
-                                                const input = event.target as HTMLInputElement;
-                                                input.value = formatQuizQueueText(
-                                                    payload.hold,
-                                                    payload.current,
-                                                    payload.queue,
-                                                    payload.suffix ?? '',
-                                                );
-                                                flashQueuePanes(COLD_CLEAR_QUIZ_FLASH_SELECTORS);
-                                                notifyAppliedQueue({ ...parsed, ...payload });
+                                                coldClearQuizInput.handlePaste({
+                                                    event,
+                                                    currentQueueState: coldClearQueueStateWithPageIndex,
+                                                    previewQueue: actions.previewColdClearQueueComment,
+                                                    setErrorBorder: setColdClearQuizErrorBorder,
+                                                    flashSelectors: COLD_CLEAR_QUIZ_FLASH_SELECTORS,
+                                                });
                                             }}
                                             onkeydown={(event: KeyboardEvent) => {
-                                                if (event.key !== 'Enter') return;
-                                                event.preventDefault();
-                                                const input = event.target as HTMLInputElement;
-                                                const parsed = parseFlexibleQueueInput(input.value);
-                                                if (parsed === null) {
-                                                    setColdClearQuizErrorBorder(true);
-                                                    showToast(i18n.PieceQueue.InvalidQueueInput(), 2500);
-                                                    return;
-                                                }
-                                                coldClearQuizDraft.clear();
-                                                setColdClearQuizErrorBorder(false);
-                                                const payload = buildPreviewPayloadFromParsed(
-                                                    parsed,
-                                                    coldClearQueueStateWithPageIndex,
-                                                );
-                                                actions.previewColdClearQueueComment(payload);
-                                                input.value = formatQuizQueueText(
-                                                    payload.hold,
-                                                    payload.current,
-                                                    payload.queue,
-                                                    payload.suffix ?? '',
-                                                );
-                                                flashQueuePanes(COLD_CLEAR_QUIZ_FLASH_SELECTORS);
-                                                notifyAppliedQueue({ ...parsed, ...payload });
+                                                coldClearQuizInput.handleKeyDown({
+                                                    event,
+                                                    currentQueueState: coldClearQueueStateWithPageIndex,
+                                                    previewQueue: actions.previewColdClearQueueComment,
+                                                    setErrorBorder: setColdClearQuizErrorBorder,
+                                                    flashSelectors: COLD_CLEAR_QUIZ_FLASH_SELECTORS,
+                                                });
                                             }}
                                             onchange={(event: Event) => {
-                                                const input = event.target as HTMLInputElement;
-                                                const parsed = parseFlexibleQueueInput(input.value);
-                                                if (parsed === null) {
-                                                    setColdClearQuizErrorBorder(true);
-                                                    showToast(i18n.PieceQueue.InvalidQueueInput(), 2500);
-                                                    return;
-                                                }
-                                                coldClearQuizDraft.clear();
-                                                setColdClearQuizErrorBorder(false);
-                                                const payload = buildPreviewPayloadFromParsed(
-                                                    parsed,
-                                                    coldClearQueueStateWithPageIndex,
-                                                );
-                                                actions.previewColdClearQueueComment(payload);
-                                                input.value = formatQuizQueueText(
-                                                    payload.hold,
-                                                    payload.current,
-                                                    payload.queue,
-                                                    payload.suffix ?? '',
-                                                );
+                                                coldClearQuizInput.handleChange({
+                                                    event,
+                                                    currentQueueState: coldClearQueueStateWithPageIndex,
+                                                    previewQueue: actions.previewColdClearQueueComment,
+                                                    setErrorBorder: setColdClearQuizErrorBorder,
+                                                });
                                             }}
                                             style={style({
                                                 ...textInputStyle,
@@ -1250,16 +1196,29 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             key={`cold-clear-add-piece-${PIECE_TO_CHAR[piece]}`}
                                             datatest={`btn-cold-clear-queue-add-${PIECE_TO_CHAR[piece]}`}
                                             disabled={queueEditorDisabled}
+                                            onmousedown={(event: MouseEvent) => {
+                                                if (isQuizMode && !queueEditorDisabled) {
+                                                    event.preventDefault();
+                                                }
+                                            }}
                                             onclick={(event: MouseEvent) => {
                                                 event.preventDefault();
-                                                coldClearQuizDraft.clear();
-                                                if (isQuizMode) {
-                                                    updateQueueState(queueState => ({
-                                                        ...queueState,
-                                                        queue: queueState.queue.concat(piece),
-                                                    }));
+                                                if (queueEditorDisabled) {
                                                     return;
                                                 }
+                                                if (isQuizMode) {
+                                                    coldClearQuizInput.insertPiece({
+                                                        piece,
+                                                        canonicalQuizText,
+                                                        inputSelector: COLD_CLEAR_QUIZ_INPUT_SELECTOR,
+                                                        currentQueueState: coldClearQueueStateWithPageIndex,
+                                                        fallbackDisplayValue: quizDisplayValue,
+                                                        previewQueue: actions.previewColdClearQueueComment,
+                                                        setErrorBorder: setColdClearQuizErrorBorder,
+                                                    });
+                                                    return;
+                                                }
+                                                coldClearQuizInput.clearAll();
                                                 if (queueFocusTarget === 'hold') {
                                                     updateQueueState(queueState => ({
                                                         ...queueState,
@@ -1286,9 +1245,14 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         key="cold-clear-clear-target"
                                         datatest="btn-cold-clear-queue-clear"
                                         disabled={queueEditorDisabled}
+                                        onmousedown={(event: MouseEvent) => {
+                                            if (isQuizMode && !queueEditorDisabled) {
+                                                event.preventDefault();
+                                            }
+                                        }}
                                         onclick={(event: MouseEvent) => {
                                             event.preventDefault();
-                                            coldClearQuizDraft.clear();
+                                            coldClearQuizInput.clearAll();
                                             if (isQuizMode) {
                                                 updateQueueState(queueState => ({
                                                     ...queueState,
@@ -1325,7 +1289,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         disabled={isRunning || (!isQuizMode && queueFocusTarget !== 'next')}
                                         onclick={(event: MouseEvent) => {
                                             event.preventDefault();
-                                            coldClearQuizDraft.clear();
+                                            coldClearQuizInput.clearAll();
                                             actions.appendColdClearOneBagToComment();
                                         }}
                                         style={queueButtonStyle}

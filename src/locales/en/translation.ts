@@ -474,7 +474,6 @@
         NonQueueCommentProtected: 'Existing comment was kept. Replace it from the Queue tab.',
     },
     InputStats: {
-        Attack: 'ATTACK', Cancelled: 'CANCEL', Sent: 'SENT',
         SurgeCharged: 'Surge charged: breaking B2B now releases a Surge',
     },
     InputWindow: {

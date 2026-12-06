@@ -49,9 +49,31 @@ describe('input stats', () => {
         expect(evaluatePlacement(field, piece, 'ppt', undefined).spin).toBe('none');
         expect(evaluatePlacement(field, piece, 'ppt', { direction: '180', kickIndex: 4 }).spin).toBe('none');
         expect(formatActionLabel({ clearedLines: 0, spin: 'full', perfectClear: false, piece: Piece.T }))
-            .toBe('T-SPIN');
+            .toBe('SPIN');
         expect(formatActionLabel({ clearedLines: 0, spin: 'mini', perfectClear: false, piece: Piece.T }))
-            .toBe('T-SPIN MINI');
+            .toBe('SPIN');
+    });
+
+    test('formats short clear names matching s2-bot-lab granularity', () => {
+        expect(formatActionLabel(undefined)).toBe('');
+        expect(formatActionLabel({ clearedLines: 0, spin: 'none', perfectClear: false })).toBe('');
+        expect(formatActionLabel({ clearedLines: 1, spin: 'none', perfectClear: false })).toBe('SINGLE');
+        expect(formatActionLabel({ clearedLines: 2, spin: 'none', perfectClear: false })).toBe('DOUBLE');
+        expect(formatActionLabel({ clearedLines: 3, spin: 'none', perfectClear: false })).toBe('TRIPLE');
+        expect(formatActionLabel({ clearedLines: 4, spin: 'none', perfectClear: false })).toBe('QUAD');
+        expect(formatActionLabel({ clearedLines: 1, spin: 'full', perfectClear: false, piece: Piece.T })).toBe('TSS');
+        expect(formatActionLabel({ clearedLines: 2, spin: 'full', perfectClear: false, piece: Piece.T })).toBe('TSD');
+        expect(formatActionLabel({ clearedLines: 3, spin: 'full', perfectClear: false, piece: Piece.T })).toBe('TST');
+        expect(formatActionLabel({ clearedLines: 1, spin: 'mini', perfectClear: false, piece: Piece.T }))
+            .toBe('MINI TSS');
+        expect(formatActionLabel({ clearedLines: 2, spin: 'mini', perfectClear: false, piece: Piece.T }))
+            .toBe('MINI TSD');
+        expect(formatActionLabel({ clearedLines: 3, spin: 'mini', perfectClear: false, piece: Piece.T }))
+            .toBe('MINI TST');
+        expect(formatActionLabel({ clearedLines: 1, spin: 'mini', perfectClear: false, piece: Piece.S }))
+            .toBe('MINI SINGLE');
+        expect(formatActionLabel({ clearedLines: 0, spin: 'mini', perfectClear: false, piece: Piece.S }))
+            .toBe('SPIN');
     });
 
     test('displays B2B and REN as their bonus counts', () => {

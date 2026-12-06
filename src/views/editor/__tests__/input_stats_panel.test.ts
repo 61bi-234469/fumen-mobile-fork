@@ -1,10 +1,15 @@
 import { default as i18next } from 'i18next';
 import { resources as resourcesEn } from '../../../locales/en/translation';
 import { resources as resourcesJa } from '../../../locales/ja/translation';
+import { Piece } from '../../../lib/enums';
 import { InputStats } from '../../../lib/input_stats';
 import { inputChainPanel, inputStatsPanel, shownB2b, shownCombo } from '../input_stats_panel';
 
 const stats: InputStats = { b2bChain: 0, renChain: 0, pieces: 3, lines: 2, perfectClears: 0 };
+
+const rowByDatatest = (vnode: any, name: string) => vnode.children.find(
+    (row: any) => row.attributes && row.attributes.datatest === name,
+);
 
 const labelsOf = (vnode: any): { [datatest: string]: string } => {
     const labels: { [datatest: string]: string } = {};
@@ -26,34 +31,53 @@ describe('inputStatsPanel', () => {
         });
     });
 
-    it.each(['en', 'ja'])('writes every row label in upper case (%s)', async (lng) => {
+    it.each(['en', 'ja'])('writes every row label in upper case and omits attack/cancel rows (%s)', async (lng) => {
         await i18next.changeLanguage(lng);
-        const labels = labelsOf(inputStatsPanel(stats, 'summary', { last: undefined }));
+        const panel = inputStatsPanel(stats, 'summary');
+        const labels = labelsOf(panel);
         expect(labels).toMatchObject({
             'input-stats-b2b': 'B2B',
             'input-stats-combo': 'COMBO',
-            'input-garbage-damage': 'ATTACK',
         });
+        expect(rowByDatatest(panel, 'input-garbage-damage')).toBeUndefined();
         Object.values(labels).forEach(label => expect(label).toBe(label.toUpperCase()));
     });
 
+    it('keeps the action line empty when idle and shows ALL CLEAR only on a perfect clear', () => {
+        const idle = inputStatsPanel(stats, 'summary');
+        expect(rowByDatatest(idle, 'input-stats-action').children[0]).toBe('');
+        expect(rowByDatatest(idle, 'input-stats-all-clear')).toBeUndefined();
+
+        const nonPc = inputStatsPanel({
+            ...stats,
+            lastAction: { clearedLines: 2, spin: 'full', perfectClear: false, piece: Piece.T },
+        }, 'summary');
+        expect(rowByDatatest(nonPc, 'input-stats-action').children[0]).toBe('TSD');
+        expect(rowByDatatest(nonPc, 'input-stats-all-clear')).toBeUndefined();
+
+        const pc = inputStatsPanel({
+            ...stats,
+            lastAction: { clearedLines: 4, spin: 'none', perfectClear: true, piece: Piece.I },
+        }, 'summary');
+        expect(rowByDatatest(pc, 'input-stats-action').children[0]).toBe('QUAD');
+        expect(rowByDatatest(pc, 'input-stats-all-clear').children[0]).toBe('ALL CLEAR');
+    });
+
     it('names the kick table only in the summary tier', () => {
-        const rulesRowOf = (vnode: any) => vnode.children.find(
-            (row: any) => row.attributes && row.attributes.datatest === 'input-stats-rules',
-        );
+        const rulesRowOf = (vnode: any) => rowByDatatest(vnode, 'input-stats-rules');
         const summary = inputStatsPanel(
-            stats, 'summary', { last: undefined }, { preset: 'none', rotationSystem: 'classic' },
+            stats, 'summary', { preset: 'none', rotationSystem: 'classic' },
         );
         expect(rulesRowOf(summary).attributes['data-preset']).toBe('none');
         expect(rulesRowOf(summary).children[0]).toBe('CLASSIC');
         const srsPlus = inputStatsPanel(
-            stats, 'summary', undefined, { preset: 'tetrioS2', rotationSystem: 'srsPlus' },
+            stats, 'summary', { preset: 'tetrioS2', rotationSystem: 'srsPlus' },
         );
         expect(rulesRowOf(srsPlus).children[0]).toBe('SRS+');
-        expect(rulesRowOf(inputStatsPanel(stats, 'summary', undefined, { preset: 'none' }))).toBeUndefined();
+        expect(rulesRowOf(inputStatsPanel(stats, 'summary', { preset: 'none' }))).toBeUndefined();
         expect(rulesRowOf(inputChainPanel(stats, { preset: 'none', rotationSystem: 'classic' }))).toBeUndefined();
         expect(rulesRowOf(inputStatsPanel(
-            stats, 'compact', undefined, { preset: 'none', rotationSystem: 'classic' },
+            stats, 'compact', { preset: 'none', rotationSystem: 'classic' },
         ))).toBeUndefined();
     });
 

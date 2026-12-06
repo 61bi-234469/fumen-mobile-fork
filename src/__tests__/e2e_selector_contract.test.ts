@@ -201,6 +201,9 @@ const ALLOWLIST: ReadonlyArray<string> = [
     'btn-show-comment',
     'btn-comment-writable',
     'btn-comment-readonly',
+    // intentionally absent: INPUT 統計パネルの ATTACK / CANCEL / SENT 行を非表示化したため撤去。
+    // piece_queue_spec.js と replay_spec.js は復活しないことを検証する。
+    'input-garbage-damage',
 ];
 
 const existsAsStatic = (name: string): boolean => {

@@ -499,9 +499,6 @@ export const i18n = {
         NonQueueCommentProtected: () => t('PieceQueue.NonQueueCommentProtected'),
     },
     InputStats: {
-        Attack: () => t('InputStats.Attack'),
-        Cancelled: () => t('InputStats.Cancelled'),
-        Sent: () => t('InputStats.Sent'),
         SurgeCharged: () => t('InputStats.SurgeCharged'),
     },
     InputWindow: {

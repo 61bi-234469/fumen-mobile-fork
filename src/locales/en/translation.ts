@@ -309,7 +309,11 @@
     Replay: {
         Title: 'TETR.IO Replay',
         ShortLabel: 'Replay',
-        OpenMenu: 'Open TETR.IO replay',
+        OpenMenu: 'Open TETR.IO replay (.ttrm)',
+        ReturnToReplay: 'Return to TETR.IO replay',
+        InputOpenLabel: 'TETR.IO',
+        InputOpenSubFull: 'Open .ttrm',
+        InputOpenSubShort: '.ttrm',
         DefaultPlayer: 'Player {{number}}',
         Import: {
             Prompt: 'Select a TETR.IO multiplayer replay (.ttrm)',

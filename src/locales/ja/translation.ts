@@ -290,7 +290,11 @@ export const resources = {
     Replay: {
         Title: 'TETR.IO Replay',
         ShortLabel: 'Replay',
-        OpenMenu: 'TETR.IO Replayを開く',
+        OpenMenu: 'TETR.IO Replayを開く (.ttrm)',
+        ReturnToReplay: '読み込み中のTETR.IO Replayに戻る',
+        InputOpenLabel: 'TETR.IO',
+        InputOpenSubFull: 'Open .ttrm',
+        InputOpenSubShort: '.ttrm',
         DefaultPlayer: 'Player {{number}}',
         Import: {
             Prompt: 'TETR.IO の対戦リプレイ（.ttrm）を選択してください',

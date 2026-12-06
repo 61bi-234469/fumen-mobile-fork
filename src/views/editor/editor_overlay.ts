@@ -361,7 +361,8 @@ export const editorOverlay = (state: State, actions: Actions, layout?: EditorLay
             children: [
                 overlayButton({
                     key: 'btn-open-replay', datatest: 'btn-open-replay',
-                    label: i18n.Replay.OpenMenu(), iconName: 'movie',
+                    label: state.replay.ir !== undefined ? i18n.Replay.ReturnToReplay() : i18n.Replay.OpenMenu(),
+                    iconName: state.replay.ir !== undefined ? 'movie' : 'folder_open',
                     onclick: () => closeAndRun(actions.openReplayScreen),
                 }),
             ],

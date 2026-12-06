@@ -330,6 +330,10 @@ export const i18n = {
         Title: () => t('Replay.Title'),
         ShortLabel: () => t('Replay.ShortLabel'),
         OpenMenu: () => t('Replay.OpenMenu'),
+        ReturnToReplay: () => t('Replay.ReturnToReplay'),
+        InputOpenLabel: () => t('Replay.InputOpenLabel'),
+        InputOpenSubFull: () => t('Replay.InputOpenSubFull'),
+        InputOpenSubShort: () => t('Replay.InputOpenSubShort'),
         DefaultPlayer: (number: number) => t('Replay.DefaultPlayer', { number }),
         Import: {
             Prompt: () => t('Replay.Import.Prompt'),

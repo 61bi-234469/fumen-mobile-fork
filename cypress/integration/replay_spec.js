@@ -796,11 +796,19 @@ describe('TETR.IO Replay', () => {
 
     it('opens Replay from the shortcut above the INPUT NEXT queue', () => {
         cy.clearLocalStorage();
+        visit({ mode: 'edit', mobile: false });
+        operations.mode.piece.openWithQueues();
+        cy.get(datatest('btn-open-replay-input'))
+            .should('be.visible')
+            .and('have.attr', 'data-replay-loaded', 'false');
+
         startPlayingOnPC();
 
         operations.replay.seek(GAUGE_FRAME);
         operations.replay.openInEditor();
-        cy.get(datatest('btn-open-replay-input')).should('be.visible');
+        cy.get(datatest('btn-open-replay-input'))
+            .should('be.visible')
+            .and('have.attr', 'data-replay-loaded', 'true');
 
         operations.inputReplay.openReplay();
         cy.get(datatest('replay-screen')).should('exist');

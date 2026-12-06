@@ -377,6 +377,7 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
             actions.setSevenBagGrayEnabled({ enable: !state.mode.sevenBagGrayEnabled });
         },
         openReplay: () => actions.openReplayScreen(),
+        replayLoaded: state.replay.ir !== undefined,
         inputAiGuide: state.coldClear.inputGuide,
         toggleInputAiGuide: actions.toggleInputAiGuide,
         inputAiEngine: {

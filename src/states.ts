@@ -424,6 +424,7 @@ export interface State {
         // INPUTウィンドウのせり上がりタブで編集中の区間（タブを離れるか閉じるまでページには反映しない）
         inputGarbageSegments: InputGarbageSegment[];
         imagePreview: ImagePreviewState | null;
+        listViewImportText: string;
         reloading: boolean;
     };
     handlers: {
@@ -655,6 +656,7 @@ export const initState: Readonly<State> = {
         pieceQueueFocus: 'next',
         inputGarbageSegments: [],
         imagePreview: null,
+        listViewImportText: '',
         reloading: false,
     },
     handlers: {

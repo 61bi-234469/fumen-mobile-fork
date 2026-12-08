@@ -11,6 +11,7 @@ interface ListViewMenuModalProps {
     treeEnabled: boolean;
     exportScope: 'all' | 'left';
     menuTab: 'export' | 'import';
+    importText: string;
     pageCount: number;
     selectedPathPageCount: number;
     gifFrameDelayMs: number;
@@ -21,7 +22,9 @@ interface ListViewMenuModalProps {
     otherSitesOpen: boolean;
     actions: {
         closeListViewMenuModal: () => void;
+        setListViewImportText: (data: { text: string }) => void;
         importPagesFromClipboard: (data: { mode: 'import' | 'add' }) => void;
+        importPagesFromText: (data: { text: string; mode: 'import' | 'add' }) => void;
         openImageExportPreview: (data: { format: 'png' | 'gif' }) => void;
         copyAllPagesToClipboard: () => void;
         copyLeftSegmentToClipboard: () => void;
@@ -51,6 +54,7 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
         treeEnabled,
         exportScope,
         menuTab,
+        importText,
         pageCount,
         selectedPathPageCount,
         gifFrameDelayMs,
@@ -219,6 +223,32 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
         color: '#424242',
     });
 
+    const disabledOutlineButtonStyle = style({
+        ...buttonBase,
+        backgroundColor: '#f5f5f5',
+        border: '1px solid #e0e0e0',
+        borderRadius: px(2),
+        color: '#9e9e9e',
+        cursor: 'default',
+    });
+
+    const importTextareaStyle = style({
+        backgroundColor: '#fafafa',
+        border: '1px solid #d0d0d0',
+        borderRadius: px(4),
+        boxSizing: 'border-box',
+        color: '#212121',
+        display: 'block',
+        fontFamily: 'inherit',
+        fontSize: px(13),
+        lineHeight: '1.4',
+        margin: `0px 0px ${px(8)} 0px`,
+        minHeight: px(76),
+        padding: '8px 10px',
+        resize: 'vertical',
+        width: '100%',
+    });
+
     const summaryStyle = style({
         color: '#616161',
         cursor: 'pointer',
@@ -350,6 +380,24 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
 
     const title = menuTab === 'import' ? i18n.ListViewMenu.Tabs.Import() : i18n.ListViewMenu.Tabs.Export();
 
+    const hasImportText = importText.trim() !== '';
+
+    const syncImportTextarea = (element: HTMLTextAreaElement) => {
+        if (element.value !== importText) {
+            element.value = importText;
+        }
+    };
+
+    const runTextImport = (mode: 'import' | 'add') => (event: Event) => {
+        event.preventDefault();
+        if (!hasImportText) {
+            return;
+        }
+        actions.importPagesFromText({ mode, text: importText });
+        close();
+        destroy();
+    };
+
     const importBody = (
         <div key="panel-list-view-menu-import" datatest="panel-list-view-menu-import">
             <div key="section-read" datatest="section-read" style={sectionStyle}>
@@ -365,6 +413,43 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
                        className="waves-effect btn-flat"
                        onclick={runAndClose(() => actions.importPagesFromClipboard({ mode: 'add' }))}>
                         <Icon key="btn-add-icon" iconSize={18}>add</Icon>
+                        {i18n.ListViewMenu.Buttons.Insert()}
+                    </a>
+                </div>
+            </div>
+            <div key="section-import-text" datatest="section-import-text" style={sectionStyle}>
+                <div style={sectionHeadingStyle}>{i18n.ListViewMenu.Sections.Text()}</div>
+                <textarea
+                    key="input-import-text"
+                    datatest="input-import-text"
+                    className="browser-default"
+                    rows={3}
+                    placeholder={i18n.ListViewMenu.ImportText.Placeholder()}
+                    aria-label={i18n.ListViewMenu.Sections.Text()}
+                    style={importTextareaStyle}
+                    oncreate={syncImportTextarea}
+                    onupdate={syncImportTextarea}
+                    oninput={(event: Event) => {
+                        actions.setListViewImportText({
+                            text: (event.target as HTMLTextAreaElement).value,
+                        });
+                    }}
+                />
+                <div style={rowStyle}>
+                    <a href="#" key="btn-import-text" datatest="btn-import-text"
+                       aria-disabled={hasImportText ? 'false' : 'true'}
+                       style={hasImportText ? outlineButtonStyle : disabledOutlineButtonStyle}
+                       className={`waves-effect btn-flat${hasImportText ? '' : ' disabled'}`}
+                       onclick={runTextImport('import')}>
+                        <Icon key="btn-import-text-icon" iconSize={18}>move_to_inbox</Icon>
+                        {i18n.ListViewMenu.Buttons.Import()}
+                    </a>
+                    <a href="#" key="btn-add-text" datatest="btn-add-text"
+                       aria-disabled={hasImportText ? 'false' : 'true'}
+                       style={hasImportText ? outlineButtonStyle : disabledOutlineButtonStyle}
+                       className={`waves-effect btn-flat${hasImportText ? '' : ' disabled'}`}
+                       onclick={runTextImport('add')}>
+                        <Icon key="btn-add-text-icon" iconSize={18}>add</Icon>
                         {i18n.ListViewMenu.Buttons.Insert()}
                     </a>
                 </div>

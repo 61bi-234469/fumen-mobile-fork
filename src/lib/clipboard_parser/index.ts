@@ -32,10 +32,14 @@ const extractFumenFromText = (text: string): string | null => {
         const searchParams = url.searchParams;
         const dParam = hashParams.get('d') ?? searchParams.get('d');
         if (dParam) {
+            let decoded: string;
             try {
-                return decodeURIComponent(dParam);
+                decoded = decodeURIComponent(dParam);
             } catch {
-                return dParam;
+                decoded = dParam;
+            }
+            if (/^[vdVDmM](?:110|115)@/.test(decoded.trim())) {
+                return decoded.trim();
             }
         }
     } catch {

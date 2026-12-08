@@ -3,6 +3,7 @@ import { isModifierKey, matchShortcut } from '../lib/shortcuts';
 import { EditShortcuts, PaletteShortcuts, PieceShortcuts, State } from '../states';
 import { Actions } from '../actions';
 import { isHoldOnlyQueue, parseQueueStateComment } from '../lib/cold_clear/queueParser';
+import { extractClipboardImageBlob, looksImportableText } from '../lib/import_input';
 import { hasAnyQueuePiece, parseExplicitQuizQueueInput } from '../lib/piece_queue';
 import { resolvePageCommentText } from '../lib/pages';
 import { TreeViewMode } from '../lib/fumen/tree_types';
@@ -26,11 +27,17 @@ type ActiveShortcut = {
     key: PieceShortcutKey;
 };
 
+interface CapturedPasteData {
+    text: string;
+    imageBlob: Blob | null;
+}
+
 // 押下中のキーごとの状態（同時押しに対応するためMapで管理）
 interface PressedKeyState {
     shortcut: ActiveShortcut;
     longPressTimer: ReturnType<typeof setTimeout> | null;
     longPressExecuted: boolean;
+    capturedPaste?: CapturedPasteData;
 }
 
 const pressedKeys = new Map<string, PressedKeyState>();
@@ -142,8 +149,38 @@ const executePaletteLongPress = (palette: PaletteKey, actions: Actions) => {
     actions.executeEditorPaletteShortcut({ selection: piece === null ? 'comp' : piece });
 };
 
+const executeInsertWithPaste = (
+    mode: 'add' | 'import',
+    state: State,
+    actions: Actions,
+    capturedPaste?: CapturedPasteData,
+) => {
+    if (capturedPaste === undefined) {
+        actions.importPagesFromClipboard({ mode });
+        return;
+    }
+    if (state.mode.screen === Screens.Editor) {
+        const parsed = parseExplicitQuizQueueInput(capturedPaste.text);
+        if (parsed !== null && hasAnyQueuePiece(parsed)) {
+            actions.applyQuizQueueToCurrentPage(parsed);
+            return;
+        }
+    }
+    actions.importPagesFromText({
+        mode,
+        text: capturedPaste.text,
+        imageBlob: capturedPaste.imageBlob ?? undefined,
+        source: 'clipboard',
+    });
+};
+
 // 編集用ショートカット短押し動作を実行
-const executeEditShortPress = (key: EditShortcutKey, state: State, actions: Actions) => {
+const executeEditShortPress = (
+    key: EditShortcutKey,
+    state: State,
+    actions: Actions,
+    capturedPaste?: CapturedPasteData,
+) => {
     const screen = state.mode.screen;
     const loop = state.mode.loop;
 
@@ -190,7 +227,7 @@ const executeEditShortPress = (key: EditShortcutKey, state: State, actions: Acti
         actions.insertNewPage({ index: state.fumen.currentIndex + 1 });
         break;
     case 'Insert':
-        actions.importPagesFromClipboard({ mode: 'add' });
+        executeInsertWithPaste('add', state, actions, capturedPaste);
         break;
     case 'Copy':
         actions.copyCurrentPageToClipboard();
@@ -208,7 +245,12 @@ const executeEditShortPress = (key: EditShortcutKey, state: State, actions: Acti
 };
 
 // 編集用ショートカット長押し動作を実行
-const executeEditLongPress = (key: EditShortcutKey, state: State, actions: Actions) => {
+const executeEditLongPress = (
+    key: EditShortcutKey,
+    state: State,
+    actions: Actions,
+    capturedPaste?: CapturedPasteData,
+) => {
     switch (key) {
     case 'PrevPage':
         actions.firstPage();
@@ -221,7 +263,7 @@ const executeEditLongPress = (key: EditShortcutKey, state: State, actions: Actio
         actions.changeToTreeViewScreen();
         break;
     case 'Insert':
-        actions.importPagesFromClipboard({ mode: 'import' });
+        executeInsertWithPaste('import', state, actions, capturedPaste);
         break;
     case 'Copy':
         actions.copyAllPagesToClipboard();
@@ -277,23 +319,86 @@ export const initShortcutHandlers = (
     document.addEventListener('paste', handlePaste);
 };
 
+const isImportModalOnlyOpen = (state: State): boolean => {
+    if (!state.modal.listViewMenu || state.listView?.menuTab !== 'import') {
+        return false;
+    }
+    return Object.entries(state.modal).every(([key, open]) => key === 'listViewMenu' || !open);
+};
+
+const isNativePasteKeyChord = (event: KeyboardEvent): boolean => (
+    event.code === 'KeyV' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
+);
+
+const findActiveInsertPress = (): PressedKeyState | null => {
+    for (const pressState of Array.from(pressedKeys.values())) {
+        if (pressState.shortcut.type === 'edit' && pressState.shortcut.key === 'Insert') {
+            return pressState;
+        }
+    }
+    return null;
+};
+
 const handlePaste = (event: ClipboardEvent) => {
     if (!getState || !getActions) return;
 
     const state = getState();
     const actions = getActions();
-    if (state.mode.screen !== Screens.Editor || isAnyModalOpen(state) || isInputFocused()) {
+    if (isInputFocused()) {
         return;
     }
 
     const text = event.clipboardData?.getData('text') ?? '';
-    const parsed = parseExplicitQuizQueueInput(text);
-    if (parsed === null || !hasAnyQueuePiece(parsed)) {
+
+    if (isImportModalOnlyOpen(state)) {
+        if (text.trim() !== '') {
+            event.preventDefault();
+            actions.setListViewImportText({ text });
+        }
         return;
     }
 
-    event.preventDefault();
-    actions.applyQuizQueueToCurrentPage(parsed);
+    if (isAnyModalOpen(state)) {
+        return;
+    }
+
+    const screen = state.mode.screen;
+    if (screen === Screens.Replay) {
+        return;
+    }
+
+    const imageBlob = extractClipboardImageBlob(event.clipboardData);
+
+    // Insert (Mod+KeyV) 押下中に届いたネイティブ paste は、短押し（追加）／長押し（置き換え）の
+    // 判定が終わるまで内容を保持して二重実行を防ぐ
+    const activeInsertPress = findActiveInsertPress();
+    if (activeInsertPress !== null) {
+        event.preventDefault();
+        if (activeInsertPress.capturedPaste === undefined) {
+            activeInsertPress.capturedPaste = { text, imageBlob };
+        }
+        return;
+    }
+
+    if (screen === Screens.Editor) {
+        const parsed = parseExplicitQuizQueueInput(text);
+        if (parsed !== null && hasAnyQueuePiece(parsed)) {
+            event.preventDefault();
+            actions.applyQuizQueueToCurrentPage(parsed);
+            return;
+        }
+    }
+
+    if (looksImportableText(text)) {
+        event.preventDefault();
+        actions.importPagesFromText({ text, mode: 'add', source: 'clipboard' });
+        return;
+    }
+
+    if (imageBlob !== null) {
+        event.preventDefault();
+        actions.importPagesFromText({ imageBlob, text: '', mode: 'add', source: 'clipboard' });
+    }
 };
 
 const handleKeyDown = (event: KeyboardEvent) => {
@@ -361,7 +466,14 @@ const handleKeyDown = (event: KeyboardEvent) => {
     if (isModifierKey(event.code)) return;
 
     // リピート防止（event.code のみで判定）
-    if (pressedKeys.has(event.code)) return;
+    const existingPress = pressedKeys.get(event.code);
+    if (existingPress) {
+        // 長押し中のキーリピートでネイティブ paste が多重発火しないよう抑止する
+        if (existingPress.shortcut.type === 'edit' && existingPress.shortcut.key === 'Insert') {
+            event.preventDefault();
+        }
+        return;
+    }
 
     const pieceModeShortcut = screen === Screens.Editor
         && state.editorUi?.primaryTool === 'piece'
@@ -404,7 +516,12 @@ const handleKeyDown = (event: KeyboardEvent) => {
     }
 
     if (editShortcut && allowedKeys.includes(editShortcut)) {
-        event.preventDefault();
+        // 既定の Mod+KeyV はネイティブ paste イベントを発火させ、handlePaste で
+        // clipboardData を受け取れるようにする（readText() 権限不要で短押し／長押しを動かす）
+        const allowNativePaste = editShortcut === 'Insert' && isNativePasteKeyChord(event);
+        if (!allowNativePaste) {
+            event.preventDefault();
+        }
         const pressState: PressedKeyState = {
             shortcut: { type: 'edit', key: editShortcut },
             longPressTimer: null,
@@ -414,7 +531,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
         // 長押しタイマー開始（長押し動作がある場合のみ）
         if (hasEditLongPress(editShortcut)) {
             pressState.longPressTimer = setTimeout(() => {
-                executeEditLongPress(editShortcut, getState!(), getActions!());
+                executeEditLongPress(editShortcut, getState!(), getActions!(), pressState.capturedPaste);
                 pressState.longPressExecuted = true;
                 pressState.longPressTimer = null;
             }, LONG_PRESS_DURATION);
@@ -484,7 +601,7 @@ const handleKeyUp = (event: KeyboardEvent) => {
             const screen = state.mode.screen;
             const isCutShortcut = shortcut.key === 'Cut';
             if (!(screen !== Screens.Editor && isCutShortcut)) {
-                executeEditShortPress(shortcut.key, state, actions);
+                executeEditShortPress(shortcut.key, state, actions, pressState.capturedPaste);
             }
         } else if (shortcut.type === 'palette') {
             executePaletteShortPress(shortcut.key, actions);

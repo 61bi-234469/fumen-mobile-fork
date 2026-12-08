@@ -24,6 +24,7 @@
         FailedToOpen: 'Failed to open',
         FailedToImport: 'Failed to import',
         NoImportableClipboardData: 'No fumen / tetgram / field data in clipboard',
+        NoImportableTextData: 'No fumen / tetgram / field data found in text',
         AutosaveFailed: 'Could not autosave: browser storage is full or blocked',
         Reloading: 'Reloading...',
         UpdateAvailable: 'A new version is available',
@@ -382,10 +383,14 @@
         },
         Sections: {
             Clipboard: 'From clipboard',
+            Text: 'From text',
             Share: 'Share',
             Image: 'Image',
             ImageOptions: 'Options',
             OtherSites: 'Open in other sites',
+        },
+        ImportText: {
+            Placeholder: 'Paste fumen, URL, tetgram raw, or 20×10 field',
         },
         Scope: {
             Label: 'Pages to export',

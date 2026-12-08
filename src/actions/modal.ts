@@ -51,12 +51,23 @@ export const modalActions: Readonly<ModalActions> = {
     openListViewReplaceModal: () => setModal('listViewReplace', true),
     closeListViewReplaceModal: () => setModal('listViewReplace', false),
     openListViewMenuModal: (data = {}) => (state): NextState => {
+        const temporary = state.temporary && state.temporary.listViewImportText !== ''
+            ? { ...state.temporary, listViewImportText: '' }
+            : state.temporary;
         if (data.initialTab === undefined || state.listView.menuTab === data.initialTab) {
-            return setModal('listViewMenu', true)(state);
+            return {
+                temporary,
+                ...closePageStripState(state),
+                modal: {
+                    ...state.modal,
+                    listViewMenu: true,
+                },
+            };
         }
 
         // 取り込み・書き出しのどちらを出すかは入口で決まるので、保存はしない
         return {
+            temporary,
             ...closePageStripState(state),
             modal: {
                 ...state.modal,
@@ -82,7 +93,15 @@ export const modalActions: Readonly<ModalActions> = {
             }),
         ]);
     },
-    closeListViewMenuModal: () => setModal('listViewMenu', false),
+    closeListViewMenuModal: () => (state): NextState => ({
+        modal: {
+            ...state.modal,
+            listViewMenu: false,
+        },
+        ...(state.temporary && state.temporary.listViewImportText !== '' ? {
+            temporary: { ...state.temporary, listViewImportText: '' },
+        } : {}),
+    }),
     closeTreeDisableConfirmModal: () => setModal('treeDisableConfirm', false),
     closeColdClearMenuModal: () => (state): NextState => {
         if (state.coldClear.isRunning) {
@@ -112,6 +131,7 @@ export const modalActions: Readonly<ModalActions> = {
             temporary: {
                 ...state.temporary,
                 imagePreview: null,
+                listViewImportText: '',
             },
         };
     },

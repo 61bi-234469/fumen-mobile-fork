@@ -118,6 +118,7 @@ export const view: View<State, Actions> = (state, actions) => {
             treeEnabled: state.tree.enabled,
             exportScope: state.listView.exportScope,
             menuTab: state.listView.menuTab,
+            importText: state.temporary.listViewImportText,
             gifFrameDelayMs: state.mode.gifFrameDelayMs,
             shortenUrls: state.listView.shortenUrls,
             exportShowPageNumbers: state.listView.exportShowPageNumbers,

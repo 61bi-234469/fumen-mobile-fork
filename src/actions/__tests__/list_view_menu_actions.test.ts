@@ -57,10 +57,11 @@ jest.mock('../../lib/cold_clear/ColdClearWrapper', () => ({
     ColdClearWrapper: jest.fn().mockImplementation(() => ({})),
 }));
 
+const decodeMock = jest.fn();
 const encodeMock = jest.fn();
 jest.mock('../../lib/fumen/fumen', () => ({
     encode: (...args: any[]) => encodeMock(...args),
-    decode: jest.fn(),
+    decode: (...args: any[]) => decodeMock(...args),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -134,6 +135,12 @@ const createState = (overrides: any = {}) => ({
         scale: 1.0,
         dragState: { draggingIndex: null, dropTargetIndex: null },
     },
+    modal: {
+        listViewMenu: overrides.listViewMenuOpen ?? false,
+    },
+    temporary: {
+        listViewImportText: overrides.listViewImportText ?? '',
+    },
     tree: treeState(overrides.treeEnabled ?? false),
     editorPanel: {
         enabled: false,
@@ -154,8 +161,11 @@ const createState = (overrides: any = {}) => ({
 }) as any;
 
 beforeEach(() => {
+    decodeMock.mockReset();
     encodeMock.mockReset();
     encodeMock.mockResolvedValue('ENC');
+    require('../../actions').main.loadPages.mockClear();
+    require('../../actions').main.addPagesFromClipboard.mockClear();
     require('../../memento').localStorageWrapper.saveViewSettings.mockClear();
     (global as any).M = { toast: jest.fn() };
 });
@@ -575,58 +585,138 @@ describe('openListViewInTetgram', () => {
     });
 });
 
+const withMockClipboard = async (clipboard: any, run: () => Promise<void>) => {
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: clipboard,
+    });
+    try {
+        await run();
+    } finally {
+        if (originalClipboard) {
+            Object.defineProperty(navigator, 'clipboard', originalClipboard);
+        } else {
+            delete (navigator as any).clipboard;
+        }
+    }
+};
+
 describe('importPagesFromClipboard with tetgram RawData', () => {
     test('routes RawData through the existing replace flow', async () => {
         const actionsModule = require('../../actions');
-        const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
         const rawData = JSON.stringify({
             pages: [[[8]]],
             comments: ['imported'],
             actions: [null],
             listLayout: { perPage: {}, cols: 5 },
         });
-        Object.defineProperty(navigator, 'clipboard', {
-            configurable: true,
-            value: { readText: jest.fn().mockResolvedValue(rawData) },
+        await withMockClipboard({ readText: jest.fn().mockResolvedValue(rawData) }, async () => {
+            listViewActions.importPagesFromClipboard({ mode: 'import' })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect(actionsModule.main.loadPages).toHaveBeenCalledWith(expect.objectContaining({
+                loadedFumen: 'v115@ENC',
+                pages: expect.any(Array),
+            }));
         });
-
-        listViewActions.importPagesFromClipboard({ mode: 'import' })(createState());
-        await flushPromises();
-        await flushPromises();
-
-        expect(actionsModule.main.loadPages).toHaveBeenCalledWith(expect.objectContaining({
-            loadedFumen: 'v115@ENC',
-            pages: expect.any(Array),
-        }));
-
-        if (originalClipboard) {
-            Object.defineProperty(navigator, 'clipboard', originalClipboard);
-        } else {
-            delete (navigator as any).clipboard;
-        }
     });
 
     test('keeps field text support when using the shared add flow', async () => {
         const actionsModule = require('../../actions');
-        const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
         const fieldText = Array(20).fill('..........').join('\n');
-        Object.defineProperty(navigator, 'clipboard', {
-            configurable: true,
-            value: { readText: jest.fn().mockResolvedValue(fieldText) },
-        });
+        await withMockClipboard({ readText: jest.fn().mockResolvedValue(fieldText) }, async () => {
+            listViewActions.importPagesFromClipboard({ mode: 'add' })(createState());
+            await flushPromises();
+            await flushPromises();
 
-        listViewActions.importPagesFromClipboard({ mode: 'add' })(createState());
+            expect(actionsModule.main.addPagesFromClipboard).toHaveBeenCalledWith(expect.objectContaining({
+                pages: [expect.objectContaining({ field: { obj: expect.any(Field) } })],
+            }));
+        });
+    });
+});
+
+describe('setListViewImportText and importPagesFromText', () => {
+    test('setListViewImportText updates temporary text and skips no-op updates', () => {
+        const state = createState({ listViewImportText: '' });
+        const next = listViewActions.setListViewImportText({ text: 'v115@vhAAgH' })(state) as any;
+
+        expect(next.temporary.listViewImportText).toBe('v115@vhAAgH');
+        expect(listViewActions.setListViewImportText({ text: '' })(state)).toBeUndefined();
+    });
+
+    test('imports fumen URL directly from text without calling navigator.clipboard', async () => {
+        const actionsModule = require('../../actions');
+        const readText = jest.fn();
+        const decoded = [segmentPages()[0]];
+        decodeMock.mockResolvedValue(decoded);
+
+        await withMockClipboard({ readText }, async () => {
+            listViewActions.importPagesFromText({
+                mode: 'import',
+                text: 'https://example.com/#?d=v115%40vhAAgH',
+            })(createState({ listViewMenuOpen: true }));
+            await flushPromises();
+            await flushPromises();
+
+            expect(readText).not.toHaveBeenCalled();
+            expect(decodeMock).toHaveBeenCalledWith('v115@vhAAgH');
+            expect(actionsModule.main.loadPages).toHaveBeenCalledWith(expect.objectContaining({
+                loadedFumen: 'v115@vhAAgH',
+                pages: decoded,
+            }));
+        });
+    });
+
+    test('appends 20x10 field text directly from text input', async () => {
+        const actionsModule = require('../../actions');
+        const fieldText = Array(20).fill('..........').join('\n');
+
+        listViewActions.importPagesFromText({
+            mode: 'add',
+            text: fieldText,
+        })(createState());
         await flushPromises();
         await flushPromises();
 
         expect(actionsModule.main.addPagesFromClipboard).toHaveBeenCalledWith(expect.objectContaining({
             pages: [expect.objectContaining({ field: { obj: expect.any(Field) } })],
         }));
+    });
 
-        if (originalClipboard) {
-            Object.defineProperty(navigator, 'clipboard', originalClipboard);
-        } else {
-            delete (navigator as any).clipboard;
-        }
+    test('shows a text-specific toast when text is not importable', async () => {
+        const actionsModule = require('../../actions');
+
+        listViewActions.importPagesFromText({
+            mode: 'import',
+            text: 'not valid fumen',
+        })(createState());
+        await flushPromises();
+        await flushPromises();
+
+        expect(actionsModule.main.loadPages).not.toHaveBeenCalled();
+        expect((global as any).M.toast).toHaveBeenCalledWith(
+            expect.objectContaining({ html: 'No fumen / tetgram / field data found in text' }),
+        );
+    });
+
+    test('shows the clipboard toast when a paste or image import is not importable', async () => {
+        const read = jest.fn();
+        await withMockClipboard({ read }, async () => {
+            listViewActions.importPagesFromText({
+                mode: 'add',
+                text: 'not valid fumen',
+                source: 'clipboard',
+            })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect(read).not.toHaveBeenCalled();
+            expect((global as any).M.toast).toHaveBeenCalledWith(
+                expect.objectContaining({ html: 'No fumen / tetgram / field data in clipboard' }),
+            );
+        });
     });
 });

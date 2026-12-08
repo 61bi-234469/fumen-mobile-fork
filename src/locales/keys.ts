@@ -29,6 +29,7 @@ export const i18n = {
         FailedToOpen: () => t('Toast.FailedToOpen'),
         FailedToImport: () => t('Toast.FailedToImport'),
         NoImportableClipboardData: () => t('Toast.NoImportableClipboardData'),
+        NoImportableTextData: () => t('Toast.NoImportableTextData'),
         AutosaveFailed: () => t('Toast.AutosaveFailed'),
         Reloading: () => t('Toast.Reloading'),
         UpdateAvailable: () => t('Toast.UpdateAvailable'),
@@ -407,10 +408,14 @@ export const i18n = {
         },
         Sections: {
             Clipboard: () => t('ListViewMenu.Sections.Clipboard'),
+            Text: () => t('ListViewMenu.Sections.Text'),
             Image: () => t('ListViewMenu.Sections.Image'),
             Share: () => t('ListViewMenu.Sections.Share'),
             ImageOptions: () => t('ListViewMenu.Sections.ImageOptions'),
             OtherSites: () => t('ListViewMenu.Sections.OtherSites'),
+        },
+        ImportText: {
+            Placeholder: () => t('ListViewMenu.ImportText.Placeholder'),
         },
         Scope: {
             Label: () => t('ListViewMenu.Scope.Label'),

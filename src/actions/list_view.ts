@@ -18,8 +18,10 @@ import { Page } from '../lib/fumen/types';
 import {
     createPageFromClipboardField,
     parseClipboard,
+    parseFieldImage,
     resolveTextClipboardContent,
 } from '../lib/clipboard_parser';
+import { ParsedImportInput, parseImportInput } from '../lib/import_input';
 import { decode, encode } from '../lib/fumen/fumen';
 import { LIST_VIEW_SCALE_RANGE, SerializedTree, TreeViewMode } from '../lib/fumen/tree_types';
 import { persistViewSettings } from './view_settings';
@@ -68,123 +70,6 @@ const setCommentWithTasks = (pagesObj: Pages, pageIndex: number, text: string, t
     const primitivePrev = toPrimitivePage(page);
     pagesObj.setComment(pageIndex, text);
     tasks.push(toSinglePageTask(pageIndex, primitivePrev, page));
-};
-
-interface ParsedClipboardInput {
-    fumen: string;
-    treeParam?: boolean;
-    treeViewMode?: TreeViewMode;
-}
-
-const parseBooleanParam = (value: string | undefined): boolean | undefined => {
-    if (value === undefined) {
-        return undefined;
-    }
-    const normalized = value.toLowerCase();
-    if (normalized === '1' || normalized === 'true') {
-        return true;
-    }
-    if (normalized === '0' || normalized === 'false') {
-        return false;
-    }
-    return undefined;
-};
-
-const parseTreeViewModeParam = (value: string | undefined): TreeViewMode | undefined => {
-    if (!value) {
-        return undefined;
-    }
-    const normalized = value.toLowerCase();
-    if (normalized === 'tree') {
-        return TreeViewMode.Tree;
-    }
-    if (normalized === 'list') {
-        return TreeViewMode.List;
-    }
-    return undefined;
-};
-
-const safeDecodeURIComponent = (value: string): string => {
-    try {
-        return decodeURIComponent(value);
-    } catch {
-        return value;
-    }
-};
-
-const parseClipboardParams = (raw: string): ParsedClipboardInput | null => {
-    if (!/[?#].*d=/.test(raw)) {
-        return null;
-    }
-    const parseParams = (paramString: string): ParsedClipboardInput | null => {
-        const params = new URLSearchParams(paramString);
-        const dParam = params.get('d');
-        if (!dParam) {
-            return null;
-        }
-        return {
-            fumen: safeDecodeURIComponent(dParam),
-            treeParam: parseBooleanParam(params.get('tree') ?? undefined),
-            treeViewMode: parseTreeViewModeParam(params.get('treeView') ?? undefined),
-        };
-    };
-
-    const hashIndex = raw.indexOf('#');
-    if (hashIndex >= 0) {
-        let hash = raw.slice(hashIndex + 1);
-        if (hash.startsWith('?')) {
-            hash = hash.slice(1);
-        }
-        const parsed = parseParams(hash);
-        if (parsed) {
-            return parsed;
-        }
-    }
-
-    const queryIndex = raw.indexOf('?');
-    if (queryIndex >= 0) {
-        const query = raw.slice(queryIndex + 1);
-        return parseParams(query);
-    }
-
-    return null;
-};
-
-const parseClipboardInput = (value: string): ParsedClipboardInput | null => {
-    const trimmed = value.trim();
-    if (!trimmed) {
-        return null;
-    }
-
-    try {
-        const url = new URL(trimmed);
-        const hash = url.hash.startsWith('#?') ? url.hash.slice(2) : url.hash.replace(/^#/, '');
-        const hashParams = new URLSearchParams(hash);
-        const searchParams = url.searchParams;
-        const getParam = (key: string) => hashParams.get(key) ?? searchParams.get(key);
-        const dParam = getParam('d');
-        if (dParam) {
-            return {
-                fumen: safeDecodeURIComponent(dParam),
-                treeParam: parseBooleanParam(getParam('tree') ?? undefined),
-                treeViewMode: parseTreeViewModeParam(getParam('treeView') ?? undefined),
-            };
-        }
-    } catch {
-        // Not a URL; fall through
-    }
-
-    const parsedParams = parseClipboardParams(trimmed);
-    if (parsedParams) {
-        return parsedParams;
-    }
-
-    const fumenMatch = trimmed.match(/[vdVDmM](?:110|115)@[a-zA-Z0-9+/?]+/);
-    if (!fumenMatch) {
-        return null;
-    }
-
-    return { fumen: fumenMatch[0] };
 };
 
 const offsetTreeIndices = (tree: SerializedTree, offset: number): SerializedTree => {
@@ -285,7 +170,14 @@ export interface ListViewActions {
     openListViewInTetgram: () => action;
     copyLeftSegmentToClipboard: () => action;
     replaceAllComments: (data: { searchText: string; replaceText: string }) => action;
+    setListViewImportText: (data: { text: string }) => action;
     importPagesFromClipboard: (data: { mode: ClipboardImportMode }) => action;
+    importPagesFromText: (data: {
+        text: string;
+        mode: ClipboardImportMode;
+        imageBlob?: Blob;
+        source?: 'clipboard' | 'text';
+    }) => action;
     addPagesFromClipboard: (data: {
         pages: Page[];
         treeEnabledParam?: boolean;
@@ -1138,6 +1030,17 @@ export const listViewActions: Readonly<ListViewActions> = {
             actions.reopenCurrentPage(),
         ]);
     },
+    setListViewImportText: ({ text }) => (state): NextState => {
+        if (state.temporary.listViewImportText === text) {
+            return undefined;
+        }
+        return {
+            temporary: {
+                ...state.temporary,
+                listViewImportText: text,
+            },
+        };
+    },
     addPagesFromClipboard: data => state => data.pages.length === 0 ? undefined : sequence(state, [
         // Adding opens the first added page by moving currentIndex, which skips openPage's cleanup
         leaveCurrentPage,
@@ -1148,75 +1051,12 @@ export const listViewActions: Readonly<ListViewActions> = {
             try {
                 // Read text from clipboard
                 const text = await navigator.clipboard.readText();
-
-                let parsedInput: ParsedClipboardInput | null = null;
-                let fumenData: string;
-                let decodedPages: Page[];
-                if (looksLikeTetgramRawData(text)) {
-                    const parsedTetgram = parseTetgramRawData(text);
-                    if ('error' in parsedTetgram) {
-                        showToast(`${i18n.Toast.FailedToImport()}: ${parsedTetgram.error}`);
-                        return;
-                    }
-                    decodedPages = parsedTetgram.pages;
-                    const encoded = await encode(decodedPages);
-                    fumenData = `v115@${encoded}`;
-                } else {
-                    parsedInput = parseClipboardInput(text);
-                    if (parsedInput) {
-                        fumenData = parsedInput.fumen;
-                        // Decode (decode function supports v/d/D/V/m/M formats)
-                        decodedPages = await decode(fumenData);
-                    } else {
-                        const explicitQuiz = state.mode.screen === Screens.Editor
-                            ? parseExplicitQuizQueueInput(text)
-                            : null;
-                        if (explicitQuiz !== null && hasAnyQueuePiece(explicitQuiz)) {
-                            main.applyQuizQueueToCurrentPage(explicitQuiz);
-                            return;
-                        }
-
-                        const textContent = resolveTextClipboardContent(text);
-                        const content = textContent ?? await parseClipboard();
-                        if ((content.type !== 'fieldText' && content.type !== 'fieldImage') || !content.field) {
-                            showToast(i18n.Toast.NoImportableClipboardData());
-                            return;
-                        }
-
-                        decodedPages = [createPageFromClipboardField(content.field)];
-                        const encoded = await encode(decodedPages);
-                        fumenData = `v115@${encoded}`;
-                    }
-                }
-
-                const { tree: importedTree } = extractTreeFromPages(decodedPages);
-                const hasImportedTree = importedTree !== null && importedTree.nodes.length > 0;
-                const treeEnabledParam = !state.tree.enabled && hasImportedTree
-                    ? true
-                    : parsedInput?.treeParam;
-                const treeViewModeParam = parsedInput?.treeViewMode;
-
-                if (mode === 'import') {
-                    // Replace all pages
-                    main.loadPages({
-                        treeEnabledParam,
-                        treeViewModeParam,
-                        pages: decodedPages,
-                        loadedFumen: fumenData,
-                    });
-                    const msg = `Replaced with ${decodedPages.length} pages`;
-                    showToast(msg, 1000);
-                    return;
-                }
-
-                // Add as independent tree
-                main.addPagesFromClipboard({
-                    treeEnabledParam,
-                    treeViewModeParam,
-                    pages: decodedPages,
+                await runImport(state, {
+                    mode,
+                    text,
+                    allowClipboardImageFallback: true,
+                    source: 'clipboard',
                 });
-                const msg = `Added ${decodedPages.length} pages`;
-                showToast(msg, 1000);
             } catch (error) {
                 console.error(error);
                 showToast(`${i18n.Toast.FailedToImport()}: ${error}`);
@@ -1228,4 +1068,125 @@ export const listViewActions: Readonly<ListViewActions> = {
             actions.closeListViewMenuModal(),
         ]);
     },
+    importPagesFromText: ({ text, mode, imageBlob, source }) => (state): NextState => {
+        const effectiveSource = source ?? (imageBlob ? 'clipboard' : 'text');
+        (async () => {
+            try {
+                await runImport(state, {
+                    mode,
+                    text,
+                    imageBlob,
+                    allowClipboardImageFallback: false,
+                    source: effectiveSource,
+                });
+            } catch (error) {
+                console.error(error);
+                showToast(`${i18n.Toast.FailedToImport()}: ${error}`);
+            }
+        })();
+
+        if (!state.modal?.listViewMenu) {
+            return undefined;
+        }
+        return sequence(state, [
+            actions.closeListViewMenuModal(),
+        ]);
+    },
+};
+
+const runImport = async (
+    state: State,
+    { mode, text, imageBlob, allowClipboardImageFallback, source }: {
+        mode: ClipboardImportMode;
+        text: string;
+        imageBlob?: Blob;
+        allowClipboardImageFallback: boolean;
+        source: 'clipboard' | 'text';
+    },
+): Promise<void> => {
+    let parsedInput: ParsedImportInput | null = null;
+    let fumenData: string;
+    let decodedPages: Page[];
+    if (looksLikeTetgramRawData(text)) {
+        const parsedTetgram = parseTetgramRawData(text);
+        if ('error' in parsedTetgram) {
+            showToast(`${i18n.Toast.FailedToImport()}: ${parsedTetgram.error}`);
+            return;
+        }
+        decodedPages = parsedTetgram.pages;
+        const encoded = await encode(decodedPages);
+        fumenData = `v115@${encoded}`;
+    } else {
+        parsedInput = parseImportInput(text);
+        if (parsedInput) {
+            fumenData = parsedInput.fumen;
+            // Decode (decode function supports v/d/D/V/m/M formats)
+            decodedPages = await decode(fumenData);
+        } else {
+            const explicitQuiz = state.mode.screen === Screens.Editor
+                ? parseExplicitQuizQueueInput(text)
+                : null;
+            if (explicitQuiz !== null && hasAnyQueuePiece(explicitQuiz)) {
+                main.applyQuizQueueToCurrentPage(explicitQuiz);
+                return;
+            }
+
+            const textContent = resolveTextClipboardContent(text);
+            let field = textContent?.type === 'fieldText' ? textContent.field : undefined;
+
+            if (!field && imageBlob) {
+                const parsedImage = await parseFieldImage(imageBlob);
+                if (parsedImage.success && parsedImage.field) {
+                    field = parsedImage.field;
+                }
+            }
+
+            if (!field && allowClipboardImageFallback) {
+                const content = await parseClipboard();
+                if ((content.type === 'fieldText' || content.type === 'fieldImage') && content.field) {
+                    field = content.field;
+                }
+            }
+
+            if (!field) {
+                showToast(source === 'clipboard'
+                    ? i18n.Toast.NoImportableClipboardData()
+                    : i18n.Toast.NoImportableTextData());
+                return;
+            }
+
+            decodedPages = [createPageFromClipboardField(field)];
+            const encoded = await encode(decodedPages);
+            fumenData = `v115@${encoded}`;
+        }
+    }
+
+    const { tree: importedTree } = extractTreeFromPages(decodedPages);
+    const hasImportedTree = importedTree !== null && importedTree.nodes.length > 0;
+    const treeEnabledParam = !state.tree.enabled && hasImportedTree
+        ? true
+        : parsedInput?.treeParam;
+    const treeViewModeParam = parsedInput?.treeViewMode;
+
+    if (mode === 'import') {
+        // Replace all pages
+        main.loadPages({
+            treeEnabledParam,
+            treeViewModeParam,
+            pages: decodedPages,
+            loadedFumen: fumenData,
+        });
+        const msg = `Replaced with ${decodedPages.length} pages`;
+        showToast(msg, 1000);
+        return;
+    }
+
+    // Add as independent tree
+    main.addPagesFromClipboard({
+        treeEnabledParam,
+        treeViewModeParam,
+        pages: decodedPages,
+    });
+    const msg = `Added ${decodedPages.length} pages`;
+    showToast(msg, 1000);
 };

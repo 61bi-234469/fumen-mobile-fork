@@ -273,6 +273,10 @@ describe('Unified import/export menu', () => {
             .should('contain.text', '末尾に追加')
             .and('not.have.class', 'btn')
             .find('.material-icons').should('contain.text', 'add');
+        cy.get(datatest('section-import-text')).should('contain.text', 'テキストから');
+        cy.get(datatest('input-import-text')).should('be.visible').and('have.value', '');
+        cy.get(datatest('btn-import-text')).should('have.class', 'disabled');
+        cy.get(datatest('btn-add-text')).should('have.class', 'disabled');
     });
 
     it('persists image metadata visibility and exposes it in tree export', () => {
@@ -421,6 +425,87 @@ describe('Unified import/export menu', () => {
         operations.mode.block.click(0, 0);
         cy.get(datatest('btn-list-view')).click();
         cy.get(datatest('btn-list-view-export')).should('be.visible');
+    });
+
+    it('imports and appends directly from pasted text even when clipboard read is blocked', () => {
+        const twoPageUrl = 'https://example.com/fumen/#?d=v115%40vhBzKJCsB';
+        const onePageFumen = 'v115@vhAAgH';
+
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
+        cy.window().then((win) => {
+            Object.defineProperty(win.navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    readText: () => Promise.reject(new Error('Permission denied')),
+                },
+            });
+        });
+
+        operations.menu.import();
+        cy.get(datatest('btn-import-text')).should('have.class', 'disabled');
+        cy.get(datatest('btn-add-text')).should('have.class', 'disabled');
+
+        cy.get(datatest('input-import-text')).type(twoPageUrl, { delay: 0 });
+        cy.get(datatest('btn-import-text')).should('not.have.class', 'disabled').click();
+        cy.get(datatest('mdl-list-view-menu')).should('not.exist');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 2');
+
+        // Reopening starts with a clean textarea and allows appending without clipboard access.
+        operations.menu.import();
+        cy.get(datatest('input-import-text')).should('have.value', '');
+        cy.get(datatest('input-import-text')).type(onePageFumen, { delay: 0 });
+        cy.get(datatest('btn-add-text')).should('not.have.class', 'disabled').click();
+        cy.get(datatest('mdl-list-view-menu')).should('not.exist');
+        cy.get(datatest('text-pages')).should('have.text', '3 / 3');
+    });
+
+    it('handles global paste on editor and populates the import textarea when the import modal is open', () => {
+        const dispatchPaste = (win, text) => {
+            const event = new win.Event('paste', { bubbles: true, cancelable: true });
+            Object.defineProperty(event, 'clipboardData', {
+                value: {
+                    files: [],
+                    items: [],
+                    getData: format => (format === 'text' ? text : ''),
+                },
+            });
+            win.document.dispatchEvent(event);
+        };
+
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH' });
+        cy.window().then((win) => {
+            Object.defineProperty(win.navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    readText: () => Promise.reject(new Error('Permission denied')),
+                },
+            });
+        });
+
+        // Real browser Ctrl+V fires keydown -> paste -> keyup; short press appends, long press replaces.
+        cy.get('body').trigger('keydown', { code: 'KeyV', ctrlKey: true, key: 'v' });
+        cy.window().then((win) => {
+            dispatchPaste(win, 'https://example.com/fumen/#?d=v115%40vhBzKJCsB');
+        });
+        cy.get('body').trigger('keyup', { code: 'KeyV', ctrlKey: true, key: 'v' });
+        cy.get(datatest('text-pages')).should('have.text', '2 / 3');
+
+        cy.get('body').trigger('keydown', { code: 'KeyV', ctrlKey: true, key: 'v' });
+        cy.window().then((win) => {
+            dispatchPaste(win, 'v115@vhAAgH');
+        });
+        cy.wait(550);
+        cy.get('body').trigger('keyup', { code: 'KeyV', ctrlKey: true, key: 'v' });
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+
+        operations.menu.import();
+        cy.window().then((win) => {
+            dispatchPaste(win, 'https://example.com/fumen/#?d=v115%40vhBzKJCsB');
+        });
+        cy.get(datatest('input-import-text')).should('have.value', 'https://example.com/fumen/#?d=v115%40vhBzKJCsB');
+        cy.get(datatest('btn-import-text')).should('not.have.class', 'disabled').click();
+        cy.get(datatest('mdl-list-view-menu')).should('not.exist');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 2');
     });
 
     it('previews PNG/GIF exports, adjusts options live, copies PNG, and downloads without closing', () => {

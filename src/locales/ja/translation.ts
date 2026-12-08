@@ -24,6 +24,7 @@ export const resources = {
         FailedToOpen: '開けませんでした',
         FailedToImport: '取り込めませんでした',
         NoImportableClipboardData: 'クリップボードにテト譜・tetgram・盤面データがありません',
+        NoImportableTextData: '入力テキストにテト譜・tetgram・盤面データがありません',
         AutosaveFailed: '自動保存できませんでした。ブラウザの保存領域がいっぱいか、使えない状態です',
         Reloading: '再読み込み中...',
         UpdateAvailable: '新しいバージョンが利用可能です',
@@ -375,10 +376,14 @@ export const resources = {
         },
         Sections: {
             Clipboard: 'クリップボードから',
+            Text: 'テキストから',
             Share: '共有',
             Image: '画像',
             ImageOptions: 'オプション',
             OtherSites: '他のサイトで開く',
+        },
+        ImportText: {
+            Placeholder: 'テト譜・URL・tetgram raw・20×10盤面を貼り付け',
         },
         Scope: {
             Label: '書き出すページ',

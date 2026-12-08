@@ -34,6 +34,9 @@ describe('clipboard insert shortcut', () => {
     let toggleSpawnMinoAndBlocks: jest.Mock;
     let stepReplayLock: jest.Mock;
     let toggleReplayPlayback: jest.Mock;
+    let applyQuizQueueToCurrentPage: jest.Mock;
+    let importPagesFromText: jest.Mock;
+    let setListViewImportText: jest.Mock;
 
     beforeAll(() => {
         initShortcutHandlers(() => state, () => actions);
@@ -60,6 +63,9 @@ describe('clipboard insert shortcut', () => {
         toggleSpawnMinoAndBlocks = jest.fn();
         stepReplayLock = jest.fn();
         toggleReplayPlayback = jest.fn();
+        applyQuizQueueToCurrentPage = jest.fn();
+        importPagesFromText = jest.fn();
+        setListViewImportText = jest.fn();
         state = {
             modal: {
                 coldClearMenu: false,
@@ -109,6 +115,9 @@ describe('clipboard insert shortcut', () => {
                 inspector: 'none',
                 primaryTool: 'paint',
             },
+            listView: {
+                menuTab: 'export',
+            },
             fumen: {
                 currentIndex: 0,
                 pages: [{ piece: {} }],
@@ -134,6 +143,9 @@ describe('clipboard insert shortcut', () => {
             undo,
             stepReplayLock,
             toggleReplayPlayback,
+            applyQuizQueueToCurrentPage,
+            importPagesFromText,
+            setListViewImportText,
         } as unknown as Actions;
     });
 
@@ -413,6 +425,181 @@ describe('clipboard insert shortcut', () => {
 
             expect(stepReplayLock).not.toHaveBeenCalled();
             expect(toggleReplayPlayback).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('global paste handler', () => {
+        const dispatchPaste = ({ text = '', items = [], files = [] }: {
+            text?: string;
+            items?: { type: string; getAsFile: () => Blob | null }[];
+            files?: Blob[];
+        }) => {
+            const event = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+            Object.defineProperty(event, 'clipboardData', {
+                value: {
+                    files,
+                    items,
+                    getData: (format: string) => (format === 'text' ? text : ''),
+                },
+            });
+            document.dispatchEvent(event);
+            return event;
+        };
+
+        test('applies explicit #Q= quiz queue on editor without calling importPagesFromText', () => {
+            const event = dispatchPaste({ text: '#Q=[I](T)OJL' });
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(applyQuizQueueToCurrentPage).toHaveBeenCalledTimes(1);
+            expect(importPagesFromText).not.toHaveBeenCalled();
+        });
+
+        test('imports pasted fumen URL on editor, reader, and list view', () => {
+            const url = 'https://example.com/#?d=v115%40vhAAgH';
+
+            for (const screen of [Screens.Editor, Screens.Reader, Screens.ListView]) {
+                importPagesFromText.mockClear();
+                state.mode.screen = screen;
+
+                const event = dispatchPaste({ text: url });
+
+                expect(event.defaultPrevented).toBe(true);
+                expect(importPagesFromText).toHaveBeenCalledWith({
+                    text: url,
+                    mode: 'add',
+                    source: 'clipboard',
+                });
+            }
+        });
+
+        test('imports pasted field image blob via importPagesFromText', () => {
+            const imageBlob = new Blob(['png'], { type: 'image/png' });
+            const event = dispatchPaste({
+                items: [{ type: 'image/png', getAsFile: () => imageBlob }],
+            });
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(importPagesFromText).toHaveBeenCalledWith({
+                imageBlob,
+                text: '',
+                mode: 'add',
+                source: 'clipboard',
+            });
+        });
+
+        test('ignores unrelated text, non-fumen URLs with d=, replay screen, and focused inputs', () => {
+            const plainEvent = dispatchPaste({ text: 'plain memo text' });
+            expect(plainEvent.defaultPrevented).toBe(false);
+            expect(importPagesFromText).not.toHaveBeenCalled();
+
+            const nonFumenUrlEvent = dispatchPaste({ text: 'https://example.com/?d=2024-12-08' });
+            expect(nonFumenUrlEvent.defaultPrevented).toBe(false);
+            expect(importPagesFromText).not.toHaveBeenCalled();
+
+            state.mode.screen = Screens.Replay;
+            const replayEvent = dispatchPaste({ text: 'v115@vhAAgH' });
+            expect(replayEvent.defaultPrevented).toBe(false);
+            expect(importPagesFromText).not.toHaveBeenCalled();
+
+            state.mode.screen = Screens.Editor;
+            const textarea = document.createElement('textarea');
+            document.body.appendChild(textarea);
+            textarea.focus();
+            const focusedEvent = dispatchPaste({ text: 'v115@vhAAgH' });
+            expect(focusedEvent.defaultPrevented).toBe(false);
+            expect(importPagesFromText).not.toHaveBeenCalled();
+            document.body.removeChild(textarea);
+        });
+
+        test('captures native paste during Mod+KeyV short press without duplicate execution', () => {
+            const keydownEvent = new KeyboardEvent('keydown', {
+                bubbles: true,
+                cancelable: true,
+                code: 'KeyV',
+                ctrlKey: true,
+                key: 'v',
+            });
+            window.dispatchEvent(keydownEvent);
+            expect(keydownEvent.defaultPrevented).toBe(false);
+
+            const pasteEvent = dispatchPaste({ text: 'v115@vhAAgH' });
+            expect(pasteEvent.defaultPrevented).toBe(true);
+            expect(importPagesFromText).not.toHaveBeenCalled();
+            expect(importPagesFromClipboard).not.toHaveBeenCalled();
+
+            dispatchPasteShortcut('keyup');
+
+            expect(importPagesFromText).toHaveBeenCalledTimes(1);
+            expect(importPagesFromText).toHaveBeenCalledWith({
+                mode: 'add',
+                text: 'v115@vhAAgH',
+                imageBlob: undefined,
+                source: 'clipboard',
+            });
+            expect(importPagesFromClipboard).not.toHaveBeenCalled();
+        });
+
+        test('uses captured native paste for Mod+KeyV long press and suppresses repeat keydown', () => {
+            const imageBlob = new Blob(['png'], { type: 'image/png' });
+            dispatchPasteShortcut('keydown');
+            dispatchPaste({
+                items: [{ type: 'image/png', getAsFile: () => imageBlob }],
+            });
+
+            const repeatEvent = new KeyboardEvent('keydown', {
+                bubbles: true,
+                cancelable: true,
+                code: 'KeyV',
+                ctrlKey: true,
+                key: 'v',
+                repeat: true,
+            });
+            window.dispatchEvent(repeatEvent);
+            expect(repeatEvent.defaultPrevented).toBe(true);
+
+            jest.advanceTimersByTime(500);
+            dispatchPasteShortcut('keyup');
+
+            expect(importPagesFromText).toHaveBeenCalledTimes(1);
+            expect(importPagesFromText).toHaveBeenCalledWith({
+                imageBlob,
+                mode: 'import',
+                text: '',
+                source: 'clipboard',
+            });
+            expect(importPagesFromClipboard).not.toHaveBeenCalled();
+        });
+
+        test('applies captured #Q= quiz queue on editor during Mod+KeyV short press', () => {
+            dispatchPasteShortcut('keydown');
+            dispatchPaste({ text: '#Q=[I](T)OJL' });
+            dispatchPasteShortcut('keyup');
+
+            expect(applyQuizQueueToCurrentPage).toHaveBeenCalledTimes(1);
+            expect(importPagesFromText).not.toHaveBeenCalled();
+            expect(importPagesFromClipboard).not.toHaveBeenCalled();
+        });
+
+        test('populates the import modal text area when pasted with the import modal open', () => {
+            state.modal.listViewMenu = true;
+            state.listView.menuTab = 'import';
+
+            const event = dispatchPaste({ text: 'v115@vhAAgH' });
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(setListViewImportText).toHaveBeenCalledWith({ text: 'v115@vhAAgH' });
+            expect(importPagesFromText).not.toHaveBeenCalled();
+        });
+
+        test('ignores paste when export modal is open', () => {
+            state.modal.listViewMenu = true;
+            state.listView.menuTab = 'export';
+
+            const event = dispatchPaste({ text: 'v115@vhAAgH' });
+
+            expect(event.defaultPrevented).toBe(false);
+            expect(setListViewImportText).not.toHaveBeenCalled();
+            expect(importPagesFromText).not.toHaveBeenCalled();
         });
     });
 });

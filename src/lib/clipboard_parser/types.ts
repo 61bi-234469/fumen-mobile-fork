@@ -1,10 +1,40 @@
 import { Piece } from '../enums';
 import { Field } from '../fumen/field';
 
+export interface ImageDataLike {
+    width: number;
+    height: number;
+    data: Uint8ClampedArray;
+}
+
+export interface DetectedGrid {
+    x0: number;
+    y0: number;
+    cellWidth: number;
+    cellHeight: number;
+    rows: number;
+    confidence: number;
+}
+
+export type ClipboardImageErrorKey =
+    | 'Clipboard.Errors.InvalidImageRatio'
+    | 'Clipboard.Errors.TooManyUnknownColors'
+    | 'Clipboard.Errors.CanvasError'
+    | 'Clipboard.Errors.ImageDecodeFailed'
+    | 'Clipboard.Errors.PermissionDenied'
+    | 'Clipboard.Errors.FieldNotDetected';
+
+export interface ClipboardImageError {
+    error: string;
+    errorKey: ClipboardImageErrorKey;
+}
+
 export interface ClipboardParseResult {
     success: true;
     field: Field;
     warning?: string;
+    unknownCellCount?: number;
+    detectedGrid?: DetectedGrid;
 }
 
 export interface ClipboardParseError {
@@ -13,7 +43,12 @@ export interface ClipboardParseError {
     errorKey: string;
 }
 
+export interface ImageParseError extends ClipboardParseError {
+    errorKey: ClipboardImageErrorKey;
+}
+
 export type ClipboardParseOutcome = ClipboardParseResult | ClipboardParseError;
+export type ImageParseOutcome = ClipboardParseResult | ImageParseError;
 
 export interface TextParseOptions {
     expectedRows?: number;
@@ -21,9 +56,13 @@ export interface TextParseOptions {
 }
 
 export interface ImageParseOptions {
+    /** @deprecated Kept for backwards compatibility; ignored by the adaptive grid pipeline. */
     ratioTolerance?: number;
     alphaThreshold?: number;
     unknownColorThreshold?: number;
+    enableGridCorrection?: boolean;
+    minGridConfidence?: number;
+    includeSmallMarkers?: boolean;
 }
 
 export const VALID_PIECE_SYMBOLS = new Set(['.', '_', ' ', 'I', 'O', 'T', 'L', 'J', 'S', 'Z', 'G', 'X']);

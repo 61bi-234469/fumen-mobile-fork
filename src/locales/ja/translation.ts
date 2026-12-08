@@ -219,6 +219,13 @@ export const resources = {
             InvalidSymbol: 'フィールドに不正な文字があります',
             InvalidImageRatio: '画像のアスペクト比が不正です（10列・1〜23行を想定）',
             TooManyUnknownColors: '画像に不明な色が多すぎます',
+            CanvasError: '画像の読み込み処理（Canvas）に失敗しました',
+            ImageDecodeFailed: 'クリップボードの画像を読み込めませんでした',
+            PermissionDenied: 'クリップボードへのアクセスが許可されていません',
+            FieldNotDetected: '画像からテトリス盤面を検出できませんでした',
+        },
+        Warnings: {
+            UnknownCells: '{{count}}マスは色を判別できなかったため空マスとして取り込みました',
         },
     },
     Menu: {

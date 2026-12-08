@@ -236,6 +236,15 @@ export const i18n = {
             NoValidData: () => t('Clipboard.Errors.NoValidData'),
             FailedToInsert: () => t('Clipboard.Errors.FailedToInsert'),
             FailedToReplace: () => t('Clipboard.Errors.FailedToReplace'),
+            InvalidImageRatio: () => t('Clipboard.Errors.InvalidImageRatio'),
+            TooManyUnknownColors: () => t('Clipboard.Errors.TooManyUnknownColors'),
+            CanvasError: () => t('Clipboard.Errors.CanvasError'),
+            ImageDecodeFailed: () => t('Clipboard.Errors.ImageDecodeFailed'),
+            PermissionDenied: () => t('Clipboard.Errors.PermissionDenied'),
+            FieldNotDetected: () => t('Clipboard.Errors.FieldNotDetected'),
+        },
+        Warnings: {
+            UnknownCells: (count: number) => t('Clipboard.Warnings.UnknownCells', { count }),
         },
     },
     Menu: {

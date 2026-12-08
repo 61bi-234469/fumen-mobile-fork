@@ -1,13 +1,35 @@
 import { Field } from '../fumen/field';
 import { Page } from '../fumen/types';
-import { ClipboardParseOutcome, ClipboardParseResult, ClipboardParseError } from './types';
+import {
+    ClipboardImageError,
+    ClipboardParseError,
+    ClipboardParseOutcome,
+    ClipboardParseResult,
+    DetectedGrid,
+    ImageDataLike,
+    ImageParseError,
+    ImageParseOutcome,
+} from './types';
 import { parseFieldText, looksLikeFieldText } from './text_parser';
 import { parseFieldImage } from './image_parser';
 
-export { ClipboardParseOutcome, ClipboardParseResult, ClipboardParseError } from './types';
+export {
+    ClipboardImageError,
+    ClipboardImageErrorKey,
+    ClipboardParseError,
+    ClipboardParseOutcome,
+    ClipboardParseResult,
+    DetectedGrid,
+    ImageDataLike,
+    ImageParseError,
+    ImageParseOutcome,
+} from './types';
 export { parseFieldText, looksLikeFieldText } from './text_parser';
-export { parseFieldImage, validateImageDimensions } from './image_parser';
+export { parseFieldImage, parseFieldImageData, validateImageDimensions } from './image_parser';
+export { detectFieldGrid } from './grid_detector';
+export { classifyGridCells, rgbToHsv, rgbToOklab, oklabDistance } from './color_classifier';
 export { TETRIO_PALETTE, matchColorToPiece, isGrayColor, colorDistance } from './palette';
+export { getClipboardImageErrorMessage, getUnknownCellsWarningMessage } from './error_messages';
 
 export type ClipboardContentType = 'fumen' | 'fieldText' | 'fieldImage' | 'none';
 
@@ -16,7 +38,95 @@ export interface ClipboardContent {
     fumen?: string;
     field?: Field;
     warning?: string;
+    unknownCellCount?: number;
+    imageError?: ClipboardImageError;
 }
+
+export interface ClipboardSnapshot {
+    text: string;
+    texts: string[];
+    imageBlobs: Blob[];
+    permissionDenied: boolean;
+}
+
+const isPermissionDeniedError = (error: unknown): boolean => {
+    return typeof error === 'object'
+        && error !== null
+        && (error as { name?: unknown }).name === 'NotAllowedError';
+};
+
+export const PERMISSION_DENIED_ERROR: ClipboardImageError = {
+    error: 'Clipboard access was denied',
+    errorKey: 'Clipboard.Errors.PermissionDenied',
+};
+
+/**
+ * Reads clipboard text and image blobs in a single navigator.clipboard.read() call
+ * when supported, avoiding double permission prompts on mobile browsers.
+ * Falls back to navigator.clipboard.readText() only when read() is unavailable.
+ */
+export const readClipboardSnapshot = async (): Promise<ClipboardSnapshot> => {
+    const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+    if (!clipboard) {
+        return { text: '', texts: [], imageBlobs: [], permissionDenied: false };
+    }
+
+    if (typeof clipboard.read === 'function') {
+        try {
+            const clipboardItems = await clipboard.read();
+            const texts: string[] = [];
+            const imageBlobs: Blob[] = [];
+
+            for (const item of clipboardItems) {
+                if (item.types.includes('text/plain')) {
+                    const textBlob = await item.getType('text/plain');
+                    const itemText = await textBlob.text();
+                    texts.push(itemText);
+                }
+                for (const type of item.types) {
+                    if (type.startsWith('image/')) {
+                        const imageBlob = await item.getType(type);
+                        imageBlobs.push(imageBlob);
+                    }
+                }
+            }
+
+            const primaryText = texts.find(t => t.length > 0) ?? (texts[0] ?? '');
+            return {
+                imageBlobs,
+                texts,
+                text: primaryText,
+                permissionDenied: false,
+            };
+        } catch (error) {
+            if (isPermissionDeniedError(error)) {
+                return { text: '', texts: [], imageBlobs: [], permissionDenied: true };
+            }
+            console.error('Clipboard read error:', error);
+            return { text: '', texts: [], imageBlobs: [], permissionDenied: false };
+        }
+    }
+
+    if (typeof clipboard.readText === 'function') {
+        try {
+            const text = await clipboard.readText();
+            return {
+                text,
+                texts: text ? [text] : [],
+                imageBlobs: [],
+                permissionDenied: false,
+            };
+        } catch (error) {
+            if (isPermissionDeniedError(error)) {
+                return { text: '', texts: [], imageBlobs: [], permissionDenied: true };
+            }
+            console.error('Clipboard read error:', error);
+            return { text: '', texts: [], imageBlobs: [], permissionDenied: false };
+        }
+    }
+
+    return { text: '', texts: [], imageBlobs: [], permissionDenied: false };
+};
 
 /**
  * Extract fumen string from text (URL or raw)
@@ -93,44 +203,35 @@ export const createPageFromClipboardField = (field: Field): Page => ({
  * text -> fumen -> 20x10 text -> image -> none
  */
 export const parseClipboard = async (): Promise<ClipboardContent> => {
-    try {
-        const clipboardItems = await navigator.clipboard.read();
-
-        // First, check for text content
-        for (const item of clipboardItems) {
-            if (item.types.includes('text/plain')) {
-                const textBlob = await item.getType('text/plain');
-                const text = await textBlob.text();
-
-                const content = resolveTextClipboardContent(text);
-                if (content) {
-                    return content;
-                }
-            }
-        }
-
-        // Then, check for image content
-        for (const item of clipboardItems) {
-            for (const type of item.types) {
-                if (type.startsWith('image/')) {
-                    const imageBlob = await item.getType(type);
-                    const result = await parseFieldImage(imageBlob);
-                    if (result.success) {
-                        return {
-                            type: 'fieldImage',
-                            field: result.field,
-                            warning: result.warning,
-                        };
-                    }
-                }
-            }
-        }
-
-        return { type: 'none' };
-    } catch (error) {
-        console.error('Clipboard read error:', error);
-        return { type: 'none' };
+    const snapshot = await readClipboardSnapshot();
+    if (snapshot.permissionDenied) {
+        return { type: 'none', imageError: PERMISSION_DENIED_ERROR };
     }
+
+    for (const text of snapshot.texts) {
+        const content = resolveTextClipboardContent(text);
+        if (content) {
+            return content;
+        }
+    }
+
+    let firstImageError: ClipboardImageError | undefined;
+    for (const imageBlob of snapshot.imageBlobs) {
+        const result = await parseFieldImage(imageBlob);
+        if (result.success) {
+            return {
+                type: 'fieldImage',
+                field: result.field,
+                warning: result.warning,
+                unknownCellCount: result.unknownCellCount,
+            };
+        }
+        if (!firstImageError) {
+            firstImageError = { error: result.error, errorKey: result.errorKey };
+        }
+    }
+
+    return firstImageError ? { type: 'none', imageError: firstImageError } : { type: 'none' };
 };
 
 /**

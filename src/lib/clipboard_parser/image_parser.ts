@@ -1,7 +1,8 @@
 import { FieldConstants, Piece } from '../enums';
 import { Field } from '../fumen/field';
-import { ClipboardParseOutcome, ImageParseOptions } from './types';
-import { RGBColor, matchColorToPiece } from './palette';
+import { DetectedGrid, ImageDataLike, ImageParseOptions, ImageParseOutcome } from './types';
+import { detectFieldGrid } from './grid_detector';
+import { classifyGridCells } from './color_classifier';
 
 // Type declarations for OffscreenCanvas (not available in all environments)
 declare const OffscreenCanvas: {
@@ -15,7 +16,10 @@ const MAX_ROWS = FieldConstants.Height;
 const DEFAULT_OPTIONS: Required<ImageParseOptions> = {
     ratioTolerance: 0.15,
     alphaThreshold: 128,
-    unknownColorThreshold: 0.05,
+    unknownColorThreshold: 0.10,
+    enableGridCorrection: true,
+    minGridConfidence: 0.25,
+    includeSmallMarkers: true,
 };
 
 const inferRowCount = (
@@ -53,57 +57,100 @@ const inferRowCount = (
 };
 
 /**
- * Get average color from center region of a cell
+ * Pure-function field parser operating directly on ImageDataLike (DOM/Canvas independent).
  */
-const getCellCenterColor = (
-    imageData: ImageData,
-    cellX: number,
-    cellY: number,
-    cellWidth: number,
-    cellHeight: number,
-    alphaThreshold: number,
-): RGBColor | null => {
-    const centerX = Math.floor(cellX + cellWidth / 2);
-    const centerY = Math.floor(cellY + cellHeight / 2);
+export const parseFieldImageData = (
+    imageData: ImageDataLike,
+    options: ImageParseOptions = {},
+): ImageParseOutcome => {
+    const opts = { ...DEFAULT_OPTIONS, ...options };
+    const { width, height } = imageData;
 
-    const sampleSize = Math.min(5, Math.floor(cellWidth / 3), Math.floor(cellHeight / 3));
-    const halfSample = Math.floor(sampleSize / 2);
+    let grid: DetectedGrid | null;
+    if (opts.enableGridCorrection) {
+        grid = detectFieldGrid(imageData, opts.alphaThreshold);
+        if (grid === null) {
+            const ratio = width > 0 ? height / width : 0;
+            return {
+                success: false,
+                error: `Invalid aspect ratio or undetected grid: ${ratio.toFixed(2)}`,
+                errorKey: 'Clipboard.Errors.InvalidImageRatio',
+            };
+        }
+        if (grid.confidence < opts.minGridConfidence) {
+            return {
+                success: false,
+                error: `Field grid not detected (confidence=${grid.confidence.toFixed(2)})`,
+                errorKey: 'Clipboard.Errors.FieldNotDetected',
+            };
+        }
+    } else {
+        const inferredRows = inferRowCount(width, height, opts.ratioTolerance);
+        if (inferredRows === null) {
+            const ratio = width > 0 ? height / width : 0;
+            return {
+                success: false,
+                error: `Invalid aspect ratio: ${ratio.toFixed(2)} (expected ${EXPECTED_COLS} columns, ${MIN_ROWS}-${MAX_ROWS} rows)`,
+                errorKey: 'Clipboard.Errors.InvalidImageRatio',
+            };
+        }
+        grid = {
+            x0: 0,
+            y0: 0,
+            cellWidth: width / EXPECTED_COLS,
+            cellHeight: height / inferredRows,
+            rows: inferredRows,
+            confidence: 1,
+        };
+    }
 
-    let totalR = 0;
-    let totalG = 0;
-    let totalB = 0;
-    let validPixels = 0;
+    const classified = classifyGridCells(imageData, grid, {
+        alphaThreshold: opts.alphaThreshold,
+        includeSmallMarkers: opts.includeSmallMarkers,
+    });
 
-    for (let dy = -halfSample; dy <= halfSample; dy += 1) {
-        for (let dx = -halfSample; dx <= halfSample; dx += 1) {
-            const px = centerX + dx;
-            const py = centerY + dy;
+    const totalCells = grid.rows * EXPECTED_COLS;
+    const unknownRatio = totalCells > 0 ? classified.unknownCount / totalCells : 0;
 
-            if (px < 0 || px >= imageData.width || py < 0 || py >= imageData.height) {
-                continue;
-            }
+    if (unknownRatio > opts.unknownColorThreshold) {
+        return {
+            success: false,
+            error: `Too many unknown colors: ${(unknownRatio * 100).toFixed(1)}%`,
+            errorKey: 'Clipboard.Errors.TooManyUnknownColors',
+        };
+    }
 
-            const idx = (py * imageData.width + px) * 4;
-            const alpha = imageData.data[idx + 3];
+    if (classified.nonEmptyCount === 0) {
+        return {
+            success: false,
+            error: 'No field blocks detected in image',
+            errorKey: 'Clipboard.Errors.FieldNotDetected',
+        };
+    }
 
-            if (alpha >= alphaThreshold) {
-                totalR += imageData.data[idx];
-                totalG += imageData.data[idx + 1];
-                totalB += imageData.data[idx + 2];
-                validPixels += 1;
+    const field = new Field({});
+    for (let row = 0; row < grid.rows; row += 1) {
+        const fieldRow = grid.rows - 1 - row;
+        for (let col = 0; col < EXPECTED_COLS; col += 1) {
+            const piece = classified.pieces[row * EXPECTED_COLS + col];
+            if (piece !== Piece.Empty) {
+                field.setToPlayField(col + fieldRow * EXPECTED_COLS, piece);
             }
         }
     }
 
-    if (validPixels === 0) {
-        return null;
+    const result: ImageParseOutcome = {
+        field,
+        success: true,
+        unknownCellCount: classified.unknownCount,
+        detectedGrid: grid,
+    };
+
+    if (classified.unknownCount > 0) {
+        result.warning = `${classified.unknownCount} cells had unknown colors (treated as empty)`;
     }
 
-    return {
-        r: Math.round(totalR / validPixels),
-        g: Math.round(totalG / validPixels),
-        b: Math.round(totalB / validPixels),
-    };
+    return result;
 };
 
 /**
@@ -112,22 +159,19 @@ const getCellCenterColor = (
 export const parseFieldImage = async (
     imageBlob: Blob,
     options: ImageParseOptions = {},
-): Promise<ClipboardParseOutcome> => {
-    const opts = { ...DEFAULT_OPTIONS, ...options };
-
-    const imageBitmap = await createImageBitmap(imageBlob);
-    const { width, height } = imageBitmap;
-
-    const ratio = height / width;
-    const inferredRows = inferRowCount(width, height, opts.ratioTolerance);
-
-    if (inferredRows === null) {
+): Promise<ImageParseOutcome> => {
+    let imageBitmap: ImageBitmap;
+    try {
+        imageBitmap = await createImageBitmap(imageBlob);
+    } catch (error) {
         return {
             success: false,
-            error: `Invalid aspect ratio: ${ratio.toFixed(2)} (expected ${EXPECTED_COLS} columns, ${MIN_ROWS}-${MAX_ROWS} rows)`,
-            errorKey: 'Clipboard.Errors.InvalidImageRatio',
+            error: `Failed to decode image: ${error}`,
+            errorKey: 'Clipboard.Errors.ImageDecodeFailed',
         };
     }
+
+    const { width, height } = imageBitmap;
 
     // Use OffscreenCanvas if available, otherwise fall back to HTMLCanvasElement
     let canvas: HTMLCanvasElement;
@@ -151,60 +195,7 @@ export const parseFieldImage = async (
     ctx.drawImage(imageBitmap, 0, 0);
     const imageData = ctx.getImageData(0, 0, width, height);
 
-    const cellWidth = width / EXPECTED_COLS;
-    const cellHeight = height / inferredRows;
-
-    const field = new Field({});
-    let unknownCells = 0;
-    const totalCells = inferredRows * EXPECTED_COLS;
-
-    for (let row = 0; row < inferredRows; row += 1) {
-        for (let col = 0; col < EXPECTED_COLS; col += 1) {
-            const cellX = col * cellWidth;
-            const cellY = row * cellHeight;
-
-            const color = getCellCenterColor(
-                imageData, cellX, cellY, cellWidth, cellHeight, opts.alphaThreshold,
-            );
-
-            let piece: Piece;
-
-            if (color === null) {
-                piece = Piece.Empty;
-            } else {
-                const matched = matchColorToPiece(color);
-                if (matched === null) {
-                    unknownCells += 1;
-                    piece = Piece.Empty;
-                } else {
-                    piece = matched;
-                }
-            }
-
-            if (piece !== Piece.Empty) {
-                const fieldRow = inferredRows - 1 - row;
-                field.setToPlayField(col + fieldRow * EXPECTED_COLS, piece);
-            }
-        }
-    }
-
-    const unknownRatio = unknownCells / totalCells;
-
-    if (unknownRatio > opts.unknownColorThreshold) {
-        return {
-            success: false,
-            error: `Too many unknown colors: ${(unknownRatio * 100).toFixed(1)}%`,
-            errorKey: 'Clipboard.Errors.TooManyUnknownColors',
-        };
-    }
-
-    const result: ClipboardParseOutcome = { field, success: true };
-
-    if (unknownCells > 0) {
-        result.warning = `${unknownCells} cells had unknown colors (treated as empty)`;
-    }
-
-    return result;
+    return parseFieldImageData(imageData, options);
 };
 
 /**

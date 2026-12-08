@@ -216,6 +216,13 @@
             InvalidSymbol: 'Invalid symbol in field',
             InvalidImageRatio: 'Invalid image ratio (expected 10 columns with 1-23 rows)',
             TooManyUnknownColors: 'Too many unknown colors in image',
+            CanvasError: 'Failed to process image on canvas',
+            ImageDecodeFailed: 'Failed to decode clipboard image',
+            PermissionDenied: 'Clipboard access was denied',
+            FieldNotDetected: 'Could not detect a Tetris field in the image',
+        },
+        Warnings: {
+            UnknownCells: '{{count}} cell(s) had unknown colors (treated as empty)',
         },
     },
     Menu: {

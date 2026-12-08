@@ -719,4 +719,109 @@ describe('setListViewImportText and importPagesFromText', () => {
             );
         });
     });
+
+    test('imports image-only clipboard via a single clipboard.read() call without readText()', async () => {
+        const actionsModule = require('../../actions');
+        const imageParser = require('../../lib/clipboard_parser/image_parser');
+        const blob = new Blob(['img'], { type: 'image/png' });
+        const read = jest.fn().mockResolvedValue([{
+            types: ['image/png'],
+            getType: jest.fn().mockResolvedValue(blob),
+        }]);
+        const readText = jest.fn();
+        const parseSpy = jest.spyOn(imageParser, 'parseFieldImage').mockResolvedValue({
+            success: true,
+            field: new Field({}),
+            unknownCellCount: 0,
+        });
+
+        try {
+            await withMockClipboard({ read, readText }, async () => {
+                listViewActions.importPagesFromClipboard({ mode: 'add' })(createState());
+                await flushPromises();
+                await flushPromises();
+
+                expect(read).toHaveBeenCalledTimes(1);
+                expect(readText).not.toHaveBeenCalled();
+                expect(parseSpy).toHaveBeenCalledWith(blob);
+                expect(actionsModule.main.addPagesFromClipboard).toHaveBeenCalledWith(expect.objectContaining({
+                    pages: [expect.objectContaining({ field: { obj: expect.any(Field) } })],
+                }));
+            });
+        } finally {
+            parseSpy.mockRestore();
+        }
+    });
+
+    test('shows PermissionDenied toast when clipboard.read() throws NotAllowedError', async () => {
+        const err = new Error('not allowed');
+        err.name = 'NotAllowedError';
+        const read = jest.fn().mockRejectedValue(err);
+
+        await withMockClipboard({ read }, async () => {
+            listViewActions.importPagesFromClipboard({ mode: 'import' })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect((global as any).M.toast).toHaveBeenCalledWith(
+                expect.objectContaining({ html: 'Clipboard access was denied' }),
+            );
+        });
+    });
+
+    test('shows specific image error toast instead of NoImportableTextData when pasted image fails', async () => {
+        const imageParser = require('../../lib/clipboard_parser/image_parser');
+        const blob = new Blob(['not-a-board'], { type: 'image/png' });
+        const parseSpy = jest.spyOn(imageParser, 'parseFieldImage').mockResolvedValue({
+            success: false,
+            error: 'grid not detected',
+            errorKey: 'Clipboard.Errors.FieldNotDetected',
+        });
+
+        try {
+            listViewActions.importPagesFromText({
+                mode: 'add',
+                text: '',
+                imageBlob: blob,
+            })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect((global as any).M.toast).toHaveBeenCalledWith(
+                expect.objectContaining({ html: 'Could not detect a Tetris field in the image' }),
+            );
+        } finally {
+            parseSpy.mockRestore();
+        }
+    });
+
+    test('includes translated unknown-cell warning toast when pasted image succeeds with unknown cells', async () => {
+        const actionsModule = require('../../actions');
+        const imageParser = require('../../lib/clipboard_parser/image_parser');
+        const blob = new Blob(['board'], { type: 'image/png' });
+        const parseSpy = jest.spyOn(imageParser, 'parseFieldImage').mockResolvedValue({
+            success: true,
+            field: new Field({}),
+            unknownCellCount: 3,
+        });
+
+        try {
+            listViewActions.importPagesFromText({
+                mode: 'add',
+                text: '',
+                imageBlob: blob,
+            })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect(actionsModule.main.addPagesFromClipboard).toHaveBeenCalled();
+            expect((global as any).M.toast).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    html: expect.stringContaining('3 cell(s) had unknown colors (treated as empty)'),
+                }),
+            );
+        } finally {
+            parseSpy.mockRestore();
+        }
+    });
 });

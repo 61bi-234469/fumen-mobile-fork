@@ -16,9 +16,13 @@ import {
 import { generateKey } from '../lib/random';
 import { Page } from '../lib/fumen/types';
 import {
+    ClipboardImageError,
     createPageFromClipboardField,
-    parseClipboard,
+    getClipboardImageErrorMessage,
+    getUnknownCellsWarningMessage,
     parseFieldImage,
+    PERMISSION_DENIED_ERROR,
+    readClipboardSnapshot,
     resolveTextClipboardContent,
 } from '../lib/clipboard_parser';
 import { ParsedImportInput, parseImportInput } from '../lib/import_input';
@@ -1049,12 +1053,15 @@ export const listViewActions: Readonly<ListViewActions> = {
     importPagesFromClipboard: ({ mode }) => (state): NextState => {
         (async () => {
             try {
-                // Read text from clipboard
-                const text = await navigator.clipboard.readText();
+                const snapshot = await readClipboardSnapshot();
+                if (snapshot.permissionDenied) {
+                    showToast(getClipboardImageErrorMessage(PERMISSION_DENIED_ERROR));
+                    return;
+                }
                 await runImport(state, {
                     mode,
-                    text,
-                    allowClipboardImageFallback: true,
+                    text: snapshot.text,
+                    imageBlobs: snapshot.imageBlobs,
                     source: 'clipboard',
                 });
             } catch (error) {
@@ -1075,8 +1082,7 @@ export const listViewActions: Readonly<ListViewActions> = {
                 await runImport(state, {
                     mode,
                     text,
-                    imageBlob,
-                    allowClipboardImageFallback: false,
+                    imageBlobs: imageBlob ? [imageBlob] : [],
                     source: effectiveSource,
                 });
             } catch (error) {
@@ -1096,17 +1102,17 @@ export const listViewActions: Readonly<ListViewActions> = {
 
 const runImport = async (
     state: State,
-    { mode, text, imageBlob, allowClipboardImageFallback, source }: {
+    { mode, text, imageBlobs, source }: {
         mode: ClipboardImportMode;
         text: string;
-        imageBlob?: Blob;
-        allowClipboardImageFallback: boolean;
+        imageBlobs: Blob[];
         source: 'clipboard' | 'text';
     },
 ): Promise<void> => {
     let parsedInput: ParsedImportInput | null = null;
     let fumenData: string;
     let decodedPages: Page[];
+    let unknownCellCount = 0;
     if (looksLikeTetgramRawData(text)) {
         const parsedTetgram = parseTetgramRawData(text);
         if ('error' in parsedTetgram) {
@@ -1133,22 +1139,30 @@ const runImport = async (
 
             const textContent = resolveTextClipboardContent(text);
             let field = textContent?.type === 'fieldText' ? textContent.field : undefined;
+            let firstImageError: ClipboardImageError | undefined;
 
-            if (!field && imageBlob) {
-                const parsedImage = await parseFieldImage(imageBlob);
-                if (parsedImage.success && parsedImage.field) {
-                    field = parsedImage.field;
-                }
-            }
-
-            if (!field && allowClipboardImageFallback) {
-                const content = await parseClipboard();
-                if ((content.type === 'fieldText' || content.type === 'fieldImage') && content.field) {
-                    field = content.field;
+            if (!field && imageBlobs.length > 0) {
+                for (const blob of imageBlobs) {
+                    const parsedImage = await parseFieldImage(blob);
+                    if (parsedImage.success) {
+                        field = parsedImage.field;
+                        unknownCellCount = parsedImage.unknownCellCount ?? 0;
+                        break;
+                    }
+                    if (!firstImageError) {
+                        firstImageError = {
+                            error: parsedImage.error,
+                            errorKey: parsedImage.errorKey,
+                        };
+                    }
                 }
             }
 
             if (!field) {
+                if (firstImageError) {
+                    showToast(getClipboardImageErrorMessage(firstImageError));
+                    return;
+                }
                 showToast(source === 'clipboard'
                     ? i18n.Toast.NoImportableClipboardData()
                     : i18n.Toast.NoImportableTextData());
@@ -1167,6 +1181,10 @@ const runImport = async (
         ? true
         : parsedInput?.treeParam;
     const treeViewModeParam = parsedInput?.treeViewMode;
+    const warningSuffix = unknownCellCount > 0
+        ? ` (${getUnknownCellsWarningMessage(unknownCellCount)})`
+        : '';
+    const toastDuration = unknownCellCount > 0 ? 3000 : 1000;
 
     if (mode === 'import') {
         // Replace all pages
@@ -1176,8 +1194,8 @@ const runImport = async (
             pages: decodedPages,
             loadedFumen: fumenData,
         });
-        const msg = `Replaced with ${decodedPages.length} pages`;
-        showToast(msg, 1000);
+        const msg = `Replaced with ${decodedPages.length} pages${warningSuffix}`;
+        showToast(msg, toastDuration);
         return;
     }
 
@@ -1187,6 +1205,6 @@ const runImport = async (
         treeViewModeParam,
         pages: decodedPages,
     });
-    const msg = `Added ${decodedPages.length} pages`;
-    showToast(msg, 1000);
+    const msg = `Added ${decodedPages.length} pages${warningSuffix}`;
+    showToast(msg, toastDuration);
 };

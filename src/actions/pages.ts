@@ -33,7 +33,12 @@ import { SerializedTree } from '../lib/fumen/tree_types';
 import { toTreeOperationTask, createSnapshot } from './tree_operations';
 import { mementoActions } from './memento';
 import { generateKey } from '../lib/random';
-import { createPageFromClipboardField, parseClipboard } from '../lib/clipboard_parser';
+import {
+    createPageFromClipboardField,
+    getClipboardImageErrorMessage,
+    getUnknownCellsWarningMessage,
+    parseClipboard,
+} from '../lib/clipboard_parser';
 import { i18n } from '../locales/keys';
 import { showToast } from '../lib/toast';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
@@ -818,15 +823,20 @@ export const pageActions: Readonly<PageActions> = {
                     const page = createPageFromClipboardField(content.field!);
                     main.appendPages({ pages: [page], pageIndex: currentIndex + 1 });
                     let msg = i18n.Clipboard.Messages.InsertedField();
-                    if (content.warning) {
-                        msg += ` (${content.warning})`;
+                    const warningText = content.unknownCellCount && content.unknownCellCount > 0
+                        ? getUnknownCellsWarningMessage(content.unknownCellCount)
+                        : content.warning;
+                    if (warningText) {
+                        msg += ` (${warningText})`;
                     }
-                    showToast(msg, 1000);
+                    showToast(msg, warningText ? 3000 : 1000);
                     break;
                 }
                 case 'none':
                 default:
-                    showToast(i18n.Clipboard.Errors.NoValidData());
+                    showToast(content.imageError
+                        ? getClipboardImageErrorMessage(content.imageError)
+                        : i18n.Clipboard.Errors.NoValidData());
                 }
             } catch (error) {
                 console.error(error);
@@ -900,15 +910,20 @@ export const pageActions: Readonly<PageActions> = {
                     const encoded = await encode([page]);
                     main.loadFumen({ fumen: `v115@${encoded}` });
                     let msg = i18n.Clipboard.Messages.ReplacedWithField();
-                    if (content.warning) {
-                        msg += ` (${content.warning})`;
+                    const warningText = content.unknownCellCount && content.unknownCellCount > 0
+                        ? getUnknownCellsWarningMessage(content.unknownCellCount)
+                        : content.warning;
+                    if (warningText) {
+                        msg += ` (${warningText})`;
                     }
-                    showToast(msg, 1000);
+                    showToast(msg, warningText ? 3000 : 1000);
                     break;
                 }
                 case 'none':
                 default:
-                    showToast(i18n.Clipboard.Errors.NoValidData());
+                    showToast(content.imageError
+                        ? getClipboardImageErrorMessage(content.imageError)
+                        : i18n.Clipboard.Errors.NoValidData());
                 }
             } catch (error) {
                 console.error(error);

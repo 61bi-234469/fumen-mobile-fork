@@ -10,6 +10,7 @@ declare const M: any;
 interface ListViewMenuModalProps {
     treeEnabled: boolean;
     exportScope: 'all' | 'left';
+    importMode: 'import' | 'add';
     menuTab: 'export' | 'import';
     importText: string;
     pageCount: number;
@@ -25,6 +26,8 @@ interface ListViewMenuModalProps {
         setListViewImportText: (data: { text: string }) => void;
         importPagesFromClipboard: (data: { mode: 'import' | 'add' }) => void;
         importPagesFromText: (data: { text: string; mode: 'import' | 'add' }) => void;
+        openImageImportFromClipboard: () => void;
+        openImageImportFromBlob: (data: { blob: Blob }) => void;
         openImageExportPreview: (data: { format: 'png' | 'gif' }) => void;
         copyAllPagesToClipboard: () => void;
         copyLeftSegmentToClipboard: () => void;
@@ -33,6 +36,7 @@ interface ListViewMenuModalProps {
         copyListViewUrlToClipboard: () => void;
         copyTetgramRawToClipboard: () => void;
         setExportScope: (data: { scope: 'all' | 'left' }) => void;
+        setImportMode: (data: { mode: 'import' | 'add' }) => void;
         setListViewShortenUrls: (data: { enabled: boolean }) => void;
         setExportShowPageNumbers: (data: { enabled: boolean }) => void;
         setExportShowComments: (data: { enabled: boolean }) => void;
@@ -53,6 +57,7 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
     {
         treeEnabled,
         exportScope,
+        importMode,
         menuTab,
         importText,
         pageCount,
@@ -93,6 +98,14 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
 
         instance.open();
         resources.modals.listViewMenu = instance;
+    };
+
+    const ondestroy = () => {
+        const modal = resources.modals.listViewMenu;
+        resources.modals.listViewMenu = undefined;
+        if (modal !== undefined) {
+            modal.close();
+        }
     };
 
     // 出力アクションを実行してからモーダルを閉じて破棄する
@@ -220,7 +233,10 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
         backgroundColor: '#fff',
         border: '1px solid #d0d0d0',
         borderRadius: px(2),
+        boxSizing: 'border-box',
         color: '#424242',
+        cursor: 'pointer',
+        fontSize: px(14),
     });
 
     const disabledOutlineButtonStyle = style({
@@ -398,6 +414,37 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
         destroy();
     };
 
+    const onSelectImageFile = (event: Event) => {
+        const target = event.target as HTMLInputElement;
+        const file = target.files !== null && target.files.length > 0 ? target.files[0] : null;
+        target.value = '';
+        if (file !== null) {
+            close();
+            destroy();
+            actions.openImageImportFromBlob({ blob: file });
+        }
+    };
+
+    const isAppendMode = importMode === 'add';
+
+    const importModeControl = (
+        <div key="import-mode" datatest="import-mode" role="radiogroup"
+             aria-label={i18n.ListViewMenu.ImportMode.Label()} style={scopeGroupStyle}>
+            <button key="btn-import-mode-replace" datatest="btn-import-mode-replace" type="button" role="radio"
+                    aria-checked={!isAppendMode ? 'true' : 'false'}
+                    style={!isAppendMode ? scopeActiveStyle : scopeInactiveStyle}
+                    onclick={() => actions.setImportMode({ mode: 'import' })}>
+                {i18n.ListViewMenu.ImportMode.Replace()}
+            </button>
+            <button key="btn-import-mode-add" datatest="btn-import-mode-add" type="button" role="radio"
+                    aria-checked={isAppendMode ? 'true' : 'false'}
+                    style={isAppendMode ? scopeActiveStyle : scopeInactiveStyle}
+                    onclick={() => actions.setImportMode({ mode: 'add' })}>
+                {i18n.ListViewMenu.ImportMode.Append()}
+            </button>
+        </div>
+    );
+
     const importBody = (
         <div key="panel-list-view-menu-import" datatest="panel-list-view-menu-import">
             <div key="section-read" datatest="section-read" style={sectionStyle}>
@@ -405,16 +452,40 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
                 <div style={rowStyle}>
                     <a href="#" key="btn-import" datatest="btn-import" style={primaryButtonStyle}
                        className="waves-effect waves-light btn red"
-                       onclick={runAndClose(() => actions.importPagesFromClipboard({ mode: 'import' }))}>
-                        <Icon key="btn-import-icon" iconSize={18}>move_to_inbox</Icon>
-                        {i18n.ListViewMenu.Buttons.Import()}
+                       onclick={runAndClose(() => actions.importPagesFromClipboard({ mode: importMode }))}>
+                        <Icon key="btn-import-icon" iconSize={18}>
+                            {isAppendMode ? 'add' : 'move_to_inbox'}
+                        </Icon>
+                        {isAppendMode
+                            ? i18n.ListViewMenu.Buttons.ImportClipboardAppend()
+                            : i18n.ListViewMenu.Buttons.ImportClipboardReplace()}
                     </a>
-                    <a href="#" key="btn-add" datatest="btn-add" style={outlineButtonStyle}
+                </div>
+            </div>
+            <div key="section-import-image" datatest="section-import-image" style={sectionStyle}>
+                <div style={sectionHeadingStyle}>{i18n.ListViewMenu.Sections.ImageConfirm()}</div>
+                <div style={rowStyle}>
+                    <a href="#" key="btn-import-image-confirm" datatest="btn-import-image-confirm"
+                       style={outlineButtonStyle}
                        className="waves-effect btn-flat"
-                       onclick={runAndClose(() => actions.importPagesFromClipboard({ mode: 'add' }))}>
-                        <Icon key="btn-add-icon" iconSize={18}>add</Icon>
-                        {i18n.ListViewMenu.Buttons.Insert()}
+                       onclick={runAndClose(() => actions.openImageImportFromClipboard())}>
+                        <Icon key="btn-import-image-confirm-icon" iconSize={18}>crop</Icon>
+                        {i18n.ListViewMenu.Buttons.ImportImageClipboard()}
                     </a>
+                    <label key="btn-import-image-file" datatest="btn-import-image-file"
+                           style={outlineButtonStyle}
+                           className="waves-effect btn-flat">
+                        <Icon key="btn-import-image-file-icon" iconSize={18}>image</Icon>
+                        {i18n.ListViewMenu.Buttons.ImportImageFile()}
+                        <input
+                            key="input-import-image-file"
+                            datatest="input-import-image-file"
+                            type="file"
+                            accept="image/*"
+                            style={style({ display: 'none' })}
+                            onchange={onSelectImageFile}
+                        />
+                    </label>
                 </div>
             </div>
             <div key="section-import-text" datatest="section-import-text" style={sectionStyle}>
@@ -440,17 +511,13 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
                        aria-disabled={hasImportText ? 'false' : 'true'}
                        style={hasImportText ? outlineButtonStyle : disabledOutlineButtonStyle}
                        className={`waves-effect btn-flat${hasImportText ? '' : ' disabled'}`}
-                       onclick={runTextImport('import')}>
-                        <Icon key="btn-import-text-icon" iconSize={18}>move_to_inbox</Icon>
-                        {i18n.ListViewMenu.Buttons.Import()}
-                    </a>
-                    <a href="#" key="btn-add-text" datatest="btn-add-text"
-                       aria-disabled={hasImportText ? 'false' : 'true'}
-                       style={hasImportText ? outlineButtonStyle : disabledOutlineButtonStyle}
-                       className={`waves-effect btn-flat${hasImportText ? '' : ' disabled'}`}
-                       onclick={runTextImport('add')}>
-                        <Icon key="btn-add-text-icon" iconSize={18}>add</Icon>
-                        {i18n.ListViewMenu.Buttons.Insert()}
+                       onclick={runTextImport(importMode)}>
+                        <Icon key="btn-import-text-icon" iconSize={18}>
+                            {isAppendMode ? 'add' : 'move_to_inbox'}
+                        </Icon>
+                        {isAppendMode
+                            ? i18n.ListViewMenu.Buttons.ImportTextAppend()
+                            : i18n.ListViewMenu.Buttons.ImportTextReplace()}
                     </a>
                 </div>
             </div>
@@ -608,7 +675,7 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
     return (
         <div key="list-view-menu-modal-top">
             <div key="mdl-list-view-menu" datatest="mdl-list-view-menu" data-menu={menuTab}
-                 className="modal" style={modalStyle} oncreate={oncreate}>
+                 className="modal" style={modalStyle} oncreate={oncreate} ondestroy={ondestroy}>
                 <div key="modal-content" className="modal-content" style={contentStyle}>
                     <div key="menu-header" style={headerStyle}>
                         <h4 key="menu-label" datatest="list-view-menu-title" style={titleStyle}>{title}</h4>
@@ -617,7 +684,7 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
                                 {i18n.ListViewMenu.Scope.PageCount(pageCount)}
                             </span>
                         ) : undefined}
-                        {menuTab === 'export' ? scopeControl : undefined}
+                        {menuTab === 'export' ? scopeControl : importModeControl}
                     </div>
                     {menuTab === 'import' ? importBody : exportBody}
                 </div>

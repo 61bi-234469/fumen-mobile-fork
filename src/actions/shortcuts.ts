@@ -354,6 +354,12 @@ const handlePaste = (event: ClipboardEvent) => {
         if (text.trim() !== '') {
             event.preventDefault();
             actions.setListViewImportText({ text });
+            return;
+        }
+        const modalImageBlob = extractClipboardImageBlob(event.clipboardData);
+        if (modalImageBlob !== null) {
+            event.preventDefault();
+            actions.openImageImportFromBlob({ blob: modalImageBlob });
         }
         return;
     }

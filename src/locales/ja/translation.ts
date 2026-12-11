@@ -208,6 +208,7 @@ export const resources = {
             InsertedFromClipboard: 'クリップボードから挿入しました',
             InsertedField: 'フィールドをクリップボードから挿入しました',
             ReplacedPages: '{{count}}ページで置き換えました',
+            AddedPages: '{{count}}ページを追加しました',
             ReplacedWithField: 'フィールドで置き換えました',
         },
         Errors: {
@@ -383,6 +384,7 @@ export const resources = {
         },
         Sections: {
             Clipboard: 'クリップボードから',
+            ImageConfirm: '画像を確認して取り込む',
             Text: 'テキストから',
             Share: '共有',
             Image: '画像',
@@ -391,6 +393,11 @@ export const resources = {
         },
         ImportText: {
             Placeholder: 'テト譜・URL・tetgram raw・20×10盤面を貼り付け',
+        },
+        ImportMode: {
+            Label: '取り込み方法',
+            Replace: '置き換え',
+            Append: '末尾に追加',
         },
         Scope: {
             Label: '書き出すページ',
@@ -410,6 +417,12 @@ export const resources = {
         Buttons: {
             Insert: '末尾に追加',
             Import: '置き換え',
+            ImportClipboardReplace: 'クリップボードから置き換え',
+            ImportClipboardAppend: 'クリップボードから末尾に追加',
+            ImportTextReplace: 'テキストで置き換え',
+            ImportTextAppend: 'テキストを末尾に追加',
+            ImportImageClipboard: 'クリップボード',
+            ImportImageFile: 'ファイルを選択',
             Png: 'PNG',
             Gif: 'GIF',
             Fumen: 'テト譜をコピー',
@@ -448,6 +461,32 @@ export const resources = {
             Download: 'ダウンロード',
             BackToExport: '書き出しに戻る',
             Close: '閉じる',
+        },
+    },
+    ImageImport: {
+        Title: '画像取り込みの確認',
+        StatusAuto: '自動検出（{{rows}}行）',
+        StatusManual: '手動調整（{{rows}}行）',
+        DragHint: '枠・辺・四隅をドラッグして10列の盤面に合わせてください。',
+        PreviewLabel: '認識プレビュー',
+        RowsLabel: '行数',
+        FineTune: '微調整',
+        PositionLabel: '位置',
+        WidthLabel: '幅',
+        HeightLabel: '高さ',
+        IncludeSmallMarkers: '小さい色マーカーもブロックとして取り込む',
+        NoBlocksWarning: '選択範囲内にブロックが検出されていません。',
+        Buttons: {
+            Auto: '自動検出',
+            Square: '正方形',
+            SelectFile: 'ファイル選択',
+            Replace: '置き換え',
+            Append: '末尾に追加',
+            BackToImport: '取り込みに戻る',
+            Close: '閉じる',
+        },
+        Errors: {
+            NoClipboardImage: 'クリップボードに画像がありません',
         },
     },
     Navigator: {

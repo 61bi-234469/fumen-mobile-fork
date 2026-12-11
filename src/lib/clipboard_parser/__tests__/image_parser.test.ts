@@ -1,5 +1,14 @@
 import { Piece } from '../../enums';
-import { parseFieldImage, parseFieldImageData, validateImageDimensions } from '../image_parser';
+import {
+    clampManualGrid,
+    classifyFieldWithGrid,
+    createDefaultManualGrid,
+    decodeImageBlobToImageData,
+    MAX_IMAGE_DECODE_DIMENSION,
+    parseFieldImage,
+    parseFieldImageData,
+    validateImageDimensions,
+} from '../image_parser';
 import {
     drawHollowGhostCell,
     drawSmallMarkerCell,
@@ -168,6 +177,76 @@ describe('image_parser', () => {
             }
         });
 
+        test('classifyFieldWithGrid respects explicit grid and includeSmallMarkers toggle', () => {
+            const base = [
+                '..........',
+                'OO.......I',
+                'GGG..JJJGG',
+                'GG...SSGGG',
+                'GGG.SSGGGG',
+            ];
+            const whiteBg = { r: 255, g: 255, b: 255 };
+            const img = renderSyntheticBoard(base, {
+                cellWidth: 20,
+                bgColor: whiteBg,
+                gridLineColor: { r: 220, g: 220, b: 220 },
+                palette: {
+                    [Piece.Gray]: { r: 200, g: 200, b: 200 },
+                    [Piece.I]: { r: 45, g: 195, b: 235 },
+                    [Piece.J]: { r: 85, g: 100, b: 175 },
+                    [Piece.O]: { r: 247, g: 211, b: 8 },
+                    [Piece.S]: { r: 60, g: 185, b: 60 },
+                },
+                customCellDrawer: (image, row, col, x0, y0, cw, ch) => {
+                    if (row === 3 && col === 3) {
+                        drawSmallMarkerCell(image, x0, y0, cw, ch, { r: 170, g: 70, b: 160 }, whiteBg);
+                        return true;
+                    }
+                    return false;
+                },
+            });
+
+            const manualGrid = { x0: 0, y0: 0, cellWidth: 20, cellHeight: 20, rows: 5, confidence: 1 };
+            const withMarkers = classifyFieldWithGrid(img, manualGrid, { includeSmallMarkers: true });
+            expect(withMarkers.field.get(3, 1)).toBe(Piece.T);
+
+            const withoutMarkers = classifyFieldWithGrid(img, manualGrid, { includeSmallMarkers: false });
+            expect(withoutMarkers.field.get(3, 1)).toBe(Piece.Empty);
+        });
+
+        test('createDefaultManualGrid and clampManualGrid enforce valid image bounds', () => {
+            const def = createDefaultManualGrid(400, 300);
+            expect(def.rows).toBeGreaterThanOrEqual(1);
+            expect(def.rows).toBeLessThanOrEqual(20);
+            expect(def.x0).toBeGreaterThanOrEqual(0);
+            expect(def.x0 + def.cellWidth * 10).toBeLessThanOrEqual(400.01);
+
+            const clamped = clampManualGrid({
+                x0: -50,
+                y0: 999,
+                cellWidth: 999,
+                cellHeight: 999,
+                rows: 40,
+                confidence: 0.5,
+            }, 200, 400);
+            expect(clamped.rows).toBe(23);
+            expect(clamped.x0).toBeGreaterThanOrEqual(0);
+            expect(clamped.cellWidth).toBeLessThanOrEqual(20);
+            expect(clamped.y0 + clamped.rows * clamped.cellHeight).toBeLessThanOrEqual(400.01);
+
+            const clampedSingleRow = clampManualGrid({
+                x0: 0,
+                y0: 0,
+                cellWidth: 20,
+                cellHeight: 9999,
+                rows: 1,
+                confidence: 0,
+            }, 200, 100);
+            expect(clampedSingleRow.rows).toBe(1);
+            expect(clampedSingleRow.cellHeight).toBeLessThanOrEqual(100);
+            expect(clampedSingleRow.y0 + clampedSingleRow.cellHeight).toBeLessThanOrEqual(100.01);
+        });
+
         test('rejects all 5 negative non-board image categories', () => {
             for (const kind of ['solid', 'gradient', 'photo', 'text', 'ui'] as const) {
                 const res = parseFieldImageData(makeSyntheticNegativeImage(kind));
@@ -198,6 +277,62 @@ describe('image_parser', () => {
                     delete (global as any).createImageBitmap;
                 } else {
                     (global as any).createImageBitmap = originalCreateImageBitmap;
+                }
+            }
+        });
+        test('decodeImageBlobToImageData downscales oversized images to MAX_IMAGE_DECODE_DIMENSION', async () => {
+            const originalCreateImageBitmap = (global as any).createImageBitmap;
+            const originalOffscreenCanvas = (global as any).OffscreenCanvas;
+            const drawImage = jest.fn();
+            const getImageData = jest.fn((_x: number, _y: number, w: number, h: number) => ({
+                width: w,
+                height: h,
+                data: new Uint8ClampedArray(w * h * 4),
+            }));
+            const close = jest.fn();
+
+            (global as any).createImageBitmap = jest.fn().mockResolvedValue({
+                close,
+                width: 4096,
+                height: 3072,
+            });
+            (global as any).OffscreenCanvas = class {
+                width: number;
+                height: number;
+                constructor(w: number, h: number) {
+                    this.width = w;
+                    this.height = h;
+                }
+                getContext() {
+                    return { drawImage, getImageData };
+                }
+            };
+
+            try {
+                const res = await decodeImageBlobToImageData({ type: 'image/jpeg' } as unknown as Blob);
+                expect(res.success).toBe(true);
+                if (res.success) {
+                    expect(res.imageData.width).toBe(MAX_IMAGE_DECODE_DIMENSION);
+                    expect(res.imageData.height).toBe(Math.round(3072 * (MAX_IMAGE_DECODE_DIMENSION / 4096)));
+                }
+                expect(drawImage).toHaveBeenCalledWith(
+                    expect.anything(),
+                    0,
+                    0,
+                    MAX_IMAGE_DECODE_DIMENSION,
+                    Math.round(3072 * (MAX_IMAGE_DECODE_DIMENSION / 4096)),
+                );
+                expect(close).toHaveBeenCalledTimes(1);
+            } finally {
+                if (originalCreateImageBitmap === undefined) {
+                    delete (global as any).createImageBitmap;
+                } else {
+                    (global as any).createImageBitmap = originalCreateImageBitmap;
+                }
+                if (originalOffscreenCanvas === undefined) {
+                    delete (global as any).OffscreenCanvas;
+                } else {
+                    (global as any).OffscreenCanvas = originalOffscreenCanvas;
                 }
             }
         });

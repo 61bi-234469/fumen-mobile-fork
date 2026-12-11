@@ -37,6 +37,7 @@ describe('clipboard insert shortcut', () => {
     let applyQuizQueueToCurrentPage: jest.Mock;
     let importPagesFromText: jest.Mock;
     let setListViewImportText: jest.Mock;
+    let openImageImportFromBlob: jest.Mock;
 
     beforeAll(() => {
         initShortcutHandlers(() => state, () => actions);
@@ -66,9 +67,11 @@ describe('clipboard insert shortcut', () => {
         applyQuizQueueToCurrentPage = jest.fn();
         importPagesFromText = jest.fn();
         setListViewImportText = jest.fn();
+        openImageImportFromBlob = jest.fn();
         state = {
             modal: {
                 coldClearMenu: false,
+                imageImport: false,
                 imagePreview: false,
                 inputWindow: false,
                 listViewMenu: false,
@@ -146,6 +149,7 @@ describe('clipboard insert shortcut', () => {
             applyQuizQueueToCurrentPage,
             importPagesFromText,
             setListViewImportText,
+            openImageImportFromBlob,
         } as unknown as Actions;
     });
 
@@ -588,6 +592,20 @@ describe('clipboard insert shortcut', () => {
 
             expect(event.defaultPrevented).toBe(true);
             expect(setListViewImportText).toHaveBeenCalledWith({ text: 'v115@vhAAgH' });
+            expect(importPagesFromText).not.toHaveBeenCalled();
+        });
+
+        test('opens image import confirm modal when an image is pasted with the import modal open', () => {
+            state.modal.listViewMenu = true;
+            state.listView.menuTab = 'import';
+            const imageBlob = new Blob(['png'], { type: 'image/png' });
+
+            const event = dispatchPaste({
+                items: [{ type: 'image/png', getAsFile: () => imageBlob }],
+            });
+
+            expect(event.defaultPrevented).toBe(true);
+            expect(openImageImportFromBlob).toHaveBeenCalledWith({ blob: imageBlob });
             expect(importPagesFromText).not.toHaveBeenCalled();
         });
 

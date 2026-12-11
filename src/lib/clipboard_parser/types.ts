@@ -50,6 +50,17 @@ export interface ImageParseError extends ClipboardParseError {
 export type ClipboardParseOutcome = ClipboardParseResult | ClipboardParseError;
 export type ImageParseOutcome = ClipboardParseResult | ImageParseError;
 
+export type ImageDecodeOutcome =
+    | { success: true; imageData: ImageDataLike }
+    | ImageParseError;
+
+export interface ManualGridClassificationResult {
+    field: Field;
+    unknownCellCount: number;
+    nonEmptyCount: number;
+    totalCells: number;
+}
+
 export interface TextParseOptions {
     expectedRows?: number;
     expectedCols?: number;

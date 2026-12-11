@@ -167,6 +167,7 @@ export interface ListViewActions {
     copyListViewUrlToClipboard: () => action;
     copyTetgramRawToClipboard: () => action;
     setExportScope: (data: { scope: 'all' | 'left' }) => action;
+    setImportMode: (data: { mode: ClipboardImportMode }) => action;
     openListViewInFumenZui: () => action;
     openListViewInFumenForMobile: () => action;
     openListViewInHardDrop: () => action;
@@ -781,6 +782,17 @@ export const listViewActions: Readonly<ListViewActions> = {
             listView: {
                 ...state.listView,
                 exportScope: scope,
+            },
+        };
+    },
+    setImportMode: ({ mode }) => (state): NextState => {
+        if (state.listView.importMode === mode) {
+            return undefined;
+        }
+        return {
+            listView: {
+                ...state.listView,
+                importMode: mode,
             },
         };
     },

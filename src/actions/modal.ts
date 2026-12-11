@@ -3,6 +3,7 @@ import { action } from '../actions';
 import { State, UserSettingsTab } from '../states';
 import { coldClearActions } from './cold_clear';
 import { revokeImagePreviewResources } from '../lib/image_preview_resources';
+import { revokeImageImportResources } from '../lib/image_import_resources';
 
 export interface ModalActions {
     openMenuModal: () => action;
@@ -116,6 +117,7 @@ export const modalActions: Readonly<ModalActions> = {
     },
     closeAllModals: () => (state): NextState => {
         revokeImagePreviewResources();
+        revokeImageImportResources();
         return {
             ...closePageStripState(state),
             modal: {
@@ -127,10 +129,12 @@ export const modalActions: Readonly<ModalActions> = {
                 coldClearMenu: state.coldClear.isRunning ? true : false,
                 inputWindow: false,
                 imagePreview: false,
+                imageImport: false,
             },
             temporary: {
                 ...state.temporary,
                 imagePreview: null,
+                imageImport: null,
                 listViewImportText: '',
             },
         };

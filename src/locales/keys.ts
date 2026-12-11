@@ -230,6 +230,7 @@ export const i18n = {
             InsertedFromClipboard: () => t('Clipboard.Messages.InsertedFromClipboard'),
             InsertedField: () => t('Clipboard.Messages.InsertedField'),
             ReplacedPages: (count: number) => t('Clipboard.Messages.ReplacedPages', { count }),
+            AddedPages: (count: number) => t('Clipboard.Messages.AddedPages', { count }),
             ReplacedWithField: () => t('Clipboard.Messages.ReplacedWithField'),
         },
         Errors: {
@@ -417,6 +418,7 @@ export const i18n = {
         },
         Sections: {
             Clipboard: () => t('ListViewMenu.Sections.Clipboard'),
+            ImageConfirm: () => t('ListViewMenu.Sections.ImageConfirm'),
             Text: () => t('ListViewMenu.Sections.Text'),
             Image: () => t('ListViewMenu.Sections.Image'),
             Share: () => t('ListViewMenu.Sections.Share'),
@@ -425,6 +427,11 @@ export const i18n = {
         },
         ImportText: {
             Placeholder: () => t('ListViewMenu.ImportText.Placeholder'),
+        },
+        ImportMode: {
+            Label: () => t('ListViewMenu.ImportMode.Label'),
+            Replace: () => t('ListViewMenu.ImportMode.Replace'),
+            Append: () => t('ListViewMenu.ImportMode.Append'),
         },
         Scope: {
             Label: () => t('ListViewMenu.Scope.Label'),
@@ -444,6 +451,12 @@ export const i18n = {
         Buttons: {
             Insert: () => t('ListViewMenu.Buttons.Insert'),
             Import: () => t('ListViewMenu.Buttons.Import'),
+            ImportClipboardReplace: () => t('ListViewMenu.Buttons.ImportClipboardReplace'),
+            ImportClipboardAppend: () => t('ListViewMenu.Buttons.ImportClipboardAppend'),
+            ImportTextReplace: () => t('ListViewMenu.Buttons.ImportTextReplace'),
+            ImportTextAppend: () => t('ListViewMenu.Buttons.ImportTextAppend'),
+            ImportImageClipboard: () => t('ListViewMenu.Buttons.ImportImageClipboard'),
+            ImportImageFile: () => t('ListViewMenu.Buttons.ImportImageFile'),
             Png: () => t('ListViewMenu.Buttons.Png'),
             Gif: () => t('ListViewMenu.Buttons.Gif'),
             Fumen: () => t('ListViewMenu.Buttons.Fumen'),
@@ -482,6 +495,32 @@ export const i18n = {
             Download: () => t('ImagePreview.Buttons.Download'),
             BackToExport: () => t('ImagePreview.Buttons.BackToExport'),
             Close: () => t('ImagePreview.Buttons.Close'),
+        },
+    },
+    ImageImport: {
+        Title: () => t('ImageImport.Title'),
+        StatusAuto: (rows: number) => t('ImageImport.StatusAuto', { rows }),
+        StatusManual: (rows: number) => t('ImageImport.StatusManual', { rows }),
+        DragHint: () => t('ImageImport.DragHint'),
+        PreviewLabel: () => t('ImageImport.PreviewLabel'),
+        RowsLabel: () => t('ImageImport.RowsLabel'),
+        FineTune: () => t('ImageImport.FineTune'),
+        PositionLabel: () => t('ImageImport.PositionLabel'),
+        WidthLabel: () => t('ImageImport.WidthLabel'),
+        HeightLabel: () => t('ImageImport.HeightLabel'),
+        IncludeSmallMarkers: () => t('ImageImport.IncludeSmallMarkers'),
+        NoBlocksWarning: () => t('ImageImport.NoBlocksWarning'),
+        Buttons: {
+            Auto: () => t('ImageImport.Buttons.Auto'),
+            Square: () => t('ImageImport.Buttons.Square'),
+            SelectFile: () => t('ImageImport.Buttons.SelectFile'),
+            Replace: () => t('ImageImport.Buttons.Replace'),
+            Append: () => t('ImageImport.Buttons.Append'),
+            BackToImport: () => t('ImageImport.Buttons.BackToImport'),
+            Close: () => t('ImageImport.Buttons.Close'),
+        },
+        Errors: {
+            NoClipboardImage: () => t('ImageImport.Errors.NoClipboardImage'),
         },
     },
     Navigator: {

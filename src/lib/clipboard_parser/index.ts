@@ -21,11 +21,21 @@ export {
     ClipboardParseResult,
     DetectedGrid,
     ImageDataLike,
+    ImageDecodeOutcome,
     ImageParseError,
     ImageParseOutcome,
+    ManualGridClassificationResult,
 } from './types';
 export { parseFieldText, looksLikeFieldText } from './text_parser';
-export { parseFieldImage, parseFieldImageData, validateImageDimensions } from './image_parser';
+export {
+    clampManualGrid,
+    classifyFieldWithGrid,
+    createDefaultManualGrid,
+    decodeImageBlobToImageData,
+    parseFieldImage,
+    parseFieldImageData,
+    validateImageDimensions,
+} from './image_parser';
 export { detectFieldGrid } from './grid_detector';
 export { classifyGridCells, rgbToHsv, rgbToOklab, oklabDistance } from './color_classifier';
 export { TETRIO_PALETTE, matchColorToPiece, isGrayColor, colorDistance } from './palette';

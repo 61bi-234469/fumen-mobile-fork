@@ -124,6 +124,7 @@ const createState = (overrides: any = {}) => ({
     },
     listView: {
         exportScope: overrides.exportScope || 'all',
+        importMode: overrides.importMode || 'import',
         menuTab: overrides.menuTab || 'export',
         exportImageOptionsOpen: overrides.exportImageOptionsOpen ?? false,
         exportOtherSitesOpen: overrides.exportOtherSitesOpen ?? false,
@@ -175,6 +176,15 @@ describe('setExportScope', () => {
         const state = createState({ exportScope: 'all' });
         const next = listViewActions.setExportScope({ scope: 'left' })(state) as any;
         expect(next.listView.exportScope).toBe('left');
+    });
+});
+
+describe('setImportMode', () => {
+    test('updates listView.importMode and returns undefined when unchanged', () => {
+        const state = createState({ importMode: 'import' });
+        const next = listViewActions.setImportMode({ mode: 'add' })(state) as any;
+        expect(next.listView.importMode).toBe('add');
+        expect(listViewActions.setImportMode({ mode: 'import' })(state)).toBeUndefined();
     });
 });
 

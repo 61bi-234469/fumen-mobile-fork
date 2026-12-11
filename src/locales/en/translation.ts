@@ -205,6 +205,7 @@
             InsertedFromClipboard: 'Inserted from clipboard',
             InsertedField: 'Inserted field from clipboard',
             ReplacedPages: 'Replaced with {{count}} pages',
+            AddedPages: 'Added {{count}} pages',
             ReplacedWithField: 'Replaced with field from clipboard',
         },
         Errors: {
@@ -390,6 +391,7 @@
         },
         Sections: {
             Clipboard: 'From clipboard',
+            ImageConfirm: 'Confirm & adjust image',
             Text: 'From text',
             Share: 'Share',
             Image: 'Image',
@@ -398,6 +400,11 @@
         },
         ImportText: {
             Placeholder: 'Paste fumen, URL, tetgram raw, or 20×10 field',
+        },
+        ImportMode: {
+            Label: 'Import mode',
+            Replace: 'Replace',
+            Append: 'Append',
         },
         Scope: {
             Label: 'Pages to export',
@@ -417,6 +424,12 @@
         Buttons: {
             Insert: 'Append',
             Import: 'Replace',
+            ImportClipboardReplace: 'Replace from clipboard',
+            ImportClipboardAppend: 'Append from clipboard',
+            ImportTextReplace: 'Replace from text',
+            ImportTextAppend: 'Append from text',
+            ImportImageClipboard: 'Clipboard',
+            ImportImageFile: 'Select file',
             Png: 'PNG',
             Gif: 'GIF',
             Fumen: 'Copy fumen',
@@ -455,6 +468,32 @@
             Download: 'Download',
             BackToExport: 'Back to export',
             Close: 'Close',
+        },
+    },
+    ImageImport: {
+        Title: 'Confirm image import',
+        StatusAuto: 'Auto ({{rows}} rows)',
+        StatusManual: 'Manual crop ({{rows}} rows)',
+        DragHint: 'Drag the frame, edges, or corners to align the 10-column grid.',
+        PreviewLabel: 'Preview',
+        RowsLabel: 'Rows',
+        FineTune: 'Fine tune',
+        PositionLabel: 'Move',
+        WidthLabel: 'Width',
+        HeightLabel: 'Height',
+        IncludeSmallMarkers: 'Include small guide markers',
+        NoBlocksWarning: 'No blocks detected in the selected area.',
+        Buttons: {
+            Auto: 'Auto',
+            Square: '1:1',
+            SelectFile: 'Select file',
+            Replace: 'Replace',
+            Append: 'Append',
+            BackToImport: 'Back to import',
+            Close: 'Close',
+        },
+        Errors: {
+            NoClipboardImage: 'No image found in clipboard',
         },
     },
     Navigator: {

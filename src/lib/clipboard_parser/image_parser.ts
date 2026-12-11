@@ -1,6 +1,13 @@
 import { FieldConstants, Piece } from '../enums';
 import { Field } from '../fumen/field';
-import { DetectedGrid, ImageDataLike, ImageParseOptions, ImageParseOutcome } from './types';
+import {
+    DetectedGrid,
+    ImageDataLike,
+    ImageDecodeOutcome,
+    ImageParseOptions,
+    ImageParseOutcome,
+    ManualGridClassificationResult,
+} from './types';
 import { detectFieldGrid } from './grid_detector';
 import { classifyGridCells } from './color_classifier';
 
@@ -12,6 +19,7 @@ declare const OffscreenCanvas: {
 const EXPECTED_COLS = FieldConstants.Width;
 const MIN_ROWS = 1;
 const MAX_ROWS = FieldConstants.Height;
+export const MAX_IMAGE_DECODE_DIMENSION = 2048;
 
 const DEFAULT_OPTIONS: Required<ImageParseOptions> = {
     ratioTolerance: 0.15,
@@ -128,16 +136,7 @@ export const parseFieldImageData = (
         };
     }
 
-    const field = new Field({});
-    for (let row = 0; row < grid.rows; row += 1) {
-        const fieldRow = grid.rows - 1 - row;
-        for (let col = 0; col < EXPECTED_COLS; col += 1) {
-            const piece = classified.pieces[row * EXPECTED_COLS + col];
-            if (piece !== Piece.Empty) {
-                field.setToPlayField(col + fieldRow * EXPECTED_COLS, piece);
-            }
-        }
-    }
+    const field = buildFieldFromPieces(classified.pieces, grid.rows);
 
     const result: ImageParseOutcome = {
         field,
@@ -153,13 +152,114 @@ export const parseFieldImageData = (
     return result;
 };
 
+const buildFieldFromPieces = (pieces: Piece[], rows: number): Field => {
+    const field = new Field({});
+    for (let row = 0; row < rows; row += 1) {
+        const fieldRow = rows - 1 - row;
+        for (let col = 0; col < EXPECTED_COLS; col += 1) {
+            const piece = pieces[row * EXPECTED_COLS + col];
+            if (piece !== Piece.Empty) {
+                field.setToPlayField(col + fieldRow * EXPECTED_COLS, piece);
+            }
+        }
+    }
+    return field;
+};
+
 /**
- * Parse an image blob as a 10-column field with variable rows
+ * Clamp a manual crop grid into safe image bounds while still allowing a partial top row (y0 < 0).
  */
-export const parseFieldImage = async (
+export const clampManualGrid = (
+    grid: DetectedGrid,
+    imageWidth: number,
+    imageHeight: number,
+): DetectedGrid => {
+    const rows = Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.round(grid.rows)));
+    const safeW = Math.max(EXPECTED_COLS * 2, imageWidth);
+    const safeH = Math.max(2, imageHeight);
+    const minCellW = Math.min(4, safeW / EXPECTED_COLS);
+    const minCellH = Math.min(4, safeH / rows);
+
+    const cellWidth = Math.max(minCellW, Math.min(safeW / EXPECTED_COLS, grid.cellWidth));
+    const maxCellH = safeH / Math.max(1, rows - 0.55);
+    const cellHeight = Math.max(minCellH, Math.min(maxCellH, grid.cellHeight));
+
+    const boardW = cellWidth * EXPECTED_COLS;
+    const boardH = cellHeight * rows;
+
+    const x0 = Math.max(0, Math.min(safeW - boardW, grid.x0));
+    const minY0 = -cellHeight * 0.55;
+    const maxY0 = Math.max(minY0, safeH - boardH);
+    const y0 = Math.max(minY0, Math.min(maxY0, grid.y0));
+
+    return {
+        x0,
+        y0,
+        cellWidth,
+        cellHeight,
+        rows,
+        confidence: grid.confidence,
+    };
+};
+
+/**
+ * Create a centered default 10-column square-cell grid when automatic detection fails.
+ */
+export const createDefaultManualGrid = (width: number, height: number): DetectedGrid => {
+    const safeW = Math.max(EXPECTED_COLS * 4, width);
+    const safeH = Math.max(4, height);
+    // Fit an initial centered 10xN square grid (up to 20 rows) inside 80% of the image
+    const targetW = safeW * 0.8;
+    const targetH = safeH * 0.8;
+    const cellFromW = targetW / EXPECTED_COLS;
+    const rowsFromH = Math.max(MIN_ROWS, Math.min(20, Math.round(targetH / Math.max(4, cellFromW))));
+    const cellSize = Math.max(
+        4,
+        Math.min(cellFromW, targetH / rowsFromH),
+    );
+    const boardW = cellSize * EXPECTED_COLS;
+    const boardH = cellSize * rowsFromH;
+    return clampManualGrid({
+        x0: (safeW - boardW) / 2,
+        y0: (safeH - boardH) / 2,
+        cellWidth: cellSize,
+        cellHeight: cellSize,
+        rows: rowsFromH,
+        confidence: 0,
+    }, safeW, safeH);
+};
+
+/**
+ * Classify cells directly using an explicit grid (e.g., from the interactive crop/adjust modal),
+ * bypassing automatic grid confidence rejection so users can always preview and confirm.
+ */
+export const classifyFieldWithGrid = (
+    imageData: ImageDataLike,
+    grid: DetectedGrid,
+    options: Pick<ImageParseOptions, 'alphaThreshold' | 'includeSmallMarkers'> = {},
+): ManualGridClassificationResult => {
+    const alphaThreshold = options.alphaThreshold ?? DEFAULT_OPTIONS.alphaThreshold;
+    const includeSmallMarkers = options.includeSmallMarkers ?? DEFAULT_OPTIONS.includeSmallMarkers;
+    const clamped = clampManualGrid(grid, imageData.width, imageData.height);
+    const classified = classifyGridCells(imageData, clamped, {
+        alphaThreshold,
+        includeSmallMarkers,
+    });
+    const field = buildFieldFromPieces(classified.pieces, clamped.rows);
+    return {
+        field,
+        unknownCellCount: classified.unknownCount,
+        nonEmptyCount: classified.nonEmptyCount,
+        totalCells: clamped.rows * EXPECTED_COLS,
+    };
+};
+
+/**
+ * Decode an image Blob into ImageDataLike for parsing or interactive crop preview.
+ */
+export const decodeImageBlobToImageData = async (
     imageBlob: Blob,
-    options: ImageParseOptions = {},
-): Promise<ImageParseOutcome> => {
+): Promise<ImageDecodeOutcome> => {
     let imageBitmap: ImageBitmap;
     try {
         imageBitmap = await createImageBitmap(imageBlob);
@@ -171,31 +271,58 @@ export const parseFieldImage = async (
         };
     }
 
-    const { width, height } = imageBitmap;
+    try {
+        const { width: srcWidth, height: srcHeight } = imageBitmap;
+        const maxDim = Math.max(srcWidth, srcHeight);
+        let width = srcWidth;
+        let height = srcHeight;
+        if (maxDim > MAX_IMAGE_DECODE_DIMENSION) {
+            const scale = MAX_IMAGE_DECODE_DIMENSION / maxDim;
+            width = Math.max(1, Math.round(srcWidth * scale));
+            height = Math.max(1, Math.round(srcHeight * scale));
+        }
 
-    // Use OffscreenCanvas if available, otherwise fall back to HTMLCanvasElement
-    let canvas: HTMLCanvasElement;
-    if (typeof OffscreenCanvas !== 'undefined') {
-        canvas = new OffscreenCanvas(width, height) as unknown as HTMLCanvasElement;
-    } else {
-        canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
+        // Use OffscreenCanvas if available, otherwise fall back to HTMLCanvasElement
+        let canvas: HTMLCanvasElement;
+        if (typeof OffscreenCanvas !== 'undefined') {
+            canvas = new OffscreenCanvas(width, height) as unknown as HTMLCanvasElement;
+        } else {
+            canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+        }
+
+        const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
+        if (!ctx) {
+            return {
+                success: false,
+                error: 'Failed to create canvas context',
+                errorKey: 'Clipboard.Errors.CanvasError',
+            };
+        }
+
+        ctx.drawImage(imageBitmap, 0, 0, width, height);
+        const imageData = ctx.getImageData(0, 0, width, height);
+        return { imageData, success: true };
+    } finally {
+        if (typeof imageBitmap.close === 'function') {
+            imageBitmap.close();
+        }
     }
+};
 
-    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
-    if (!ctx) {
-        return {
-            success: false,
-            error: 'Failed to create canvas context',
-            errorKey: 'Clipboard.Errors.CanvasError',
-        };
+/**
+ * Parse an image blob as a 10-column field with variable rows
+ */
+export const parseFieldImage = async (
+    imageBlob: Blob,
+    options: ImageParseOptions = {},
+): Promise<ImageParseOutcome> => {
+    const decoded = await decodeImageBlobToImageData(imageBlob);
+    if (!decoded.success) {
+        return decoded;
     }
-
-    ctx.drawImage(imageBitmap, 0, 0);
-    const imageData = ctx.getImageData(0, 0, width, height);
-
-    return parseFieldImageData(imageData, options);
+    return parseFieldImageData(decoded.imageData, options);
 };
 
 /**

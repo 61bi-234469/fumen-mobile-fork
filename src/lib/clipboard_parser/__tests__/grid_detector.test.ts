@@ -225,4 +225,78 @@ describe('grid_detector', () => {
         const tiny = { width: 40, height: 80, data: new Uint8ClampedArray(40 * 80 * 4) };
         expect(detectFieldGrid(tiny)).toBeNull();
     });
+
+    test('detects board with wide 30% margins on all four sides without 2x harmonic or floor drift', () => {
+        const rows10 = [
+            '..........',
+            '....SS....',
+            '...SS.....',
+            '..........',
+            'OO.......I',
+            'OOZ.....LI',
+            '.ZZ...JLLI',
+            '.ZTTTJJJLI',
+            'GG.TGGGGGG',
+            'GGGG.GGGGG',
+        ];
+        // Board is 200x200 inside 500x500 image: exact 30% margin (150px) on every side
+        const img = renderSyntheticBoard(rows10, {
+            cellWidth: 20,
+            gridLineColor: { r: 30, g: 30, b: 30 },
+            marginLeft: 150,
+            marginRight: 150,
+            marginTop: 150,
+            marginBottom: 150,
+            marginColor: { r: 16, g: 18, b: 24 },
+        });
+
+        const grid = detectFieldGrid(img);
+        expect(grid).not.toBeNull();
+        expect(grid!.rows).toBe(10);
+        expect(Math.abs(grid!.x0 - 150)).toBeLessThanOrEqual(2.5);
+        expect(Math.abs(grid!.y0 - 150)).toBeLessThanOrEqual(2.5);
+        expect(Math.abs(grid!.cellWidth - 20)).toBeLessThanOrEqual(0.8);
+        expect(Math.abs(grid!.cellHeight - 20)).toBeLessThanOrEqual(0.8);
+        expect(grid!.confidence).toBeGreaterThan(0.7);
+    });
+
+    test('detects board inside wide crop (~28% horizontal, 20% vertical) with distant HUD and top header', () => {
+        const rows12 = [
+            '..........',
+            '..........',
+            '....T.....',
+            '...TTT....',
+            '..........',
+            '..........',
+            'ZZ..OO..LL',
+            '.ZZ.OO..L.',
+            'TTT.JJ..LI',
+            '.T..J..SSI',
+            'GGGG.GGGGG',
+            'GGGGGG.GGG',
+        ];
+        // Board 200x240 inside 460x400 image (~28% left/right, ~20% top/bottom)
+        const img = renderSyntheticBoard(rows12, {
+            cellWidth: 20,
+            gridLineColor: { r: 32, g: 32, b: 32 },
+            marginLeft: 130,
+            marginRight: 130,
+            marginTop: 80,
+            marginBottom: 80,
+            marginColor: { r: 12, g: 14, b: 20 },
+        });
+        // Add distant HOLD piece on left, NEXT pieces on right, and top header separated by gaps
+        fillRect(img, 16, 100, 48, 22, { r: 240, g: 150, b: 0 });
+        fillRect(img, 392, 100, 48, 22, { r: 0, g: 210, b: 230 });
+        fillRect(img, 392, 144, 48, 22, { r: 180, g: 60, b: 220 });
+        fillRect(img, 150, 12, 160, 16, { r: 200, g: 200, b: 210 });
+
+        const grid = detectFieldGrid(img);
+        expect(grid).not.toBeNull();
+        expect(Math.abs(grid!.x0 - 130)).toBeLessThanOrEqual(2.5);
+        expect(Math.abs(grid!.cellWidth - 20)).toBeLessThanOrEqual(0.8);
+        expect(Math.abs(grid!.cellHeight - 20)).toBeLessThanOrEqual(0.8);
+        expect(Math.abs((grid!.y0 + grid!.rows * grid!.cellHeight) - (80 + 240))).toBeLessThanOrEqual(3.0);
+        expect(grid!.confidence).toBeGreaterThan(0.7);
+    });
 });

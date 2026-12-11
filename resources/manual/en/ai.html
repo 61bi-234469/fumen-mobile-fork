@@ -106,20 +106,21 @@
       </details>
       <section class="doc-section" id="ai-engines">
         <h2>Choosing between Cold Clear and Sold Slear</h2>
-        <p>Open the AI menu from <strong>AI</strong> on the Edit rail or the blue AI button in Tree. Click the engine name in the header (<strong>Cold Clear ⇄</strong>) to switch engines. Your selected engine also powers the INPUT AI Guide and Replay AI analysis.</p>
+        <p>Open the AI menu from <strong>AI</strong> on the Edit rail, or the AI button at the bottom right of Tree or the side panel. Click the engine name in the header (<strong>Cold Clear ⇄</strong>) to switch engines. Your selected engine also powers the INPUT AI Guide and Replay AI analysis.</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Attribute</th><th>Cold Clear</th><th>Sold Slear (Preview build)</th></tr></thead>
             <tbody>
               <tr><td><strong>Assumed rules</strong></td><td>SRS (T-Spin focused)</td><td>SRS+, 180° rotation, All-Spin (TETR.IO S2)</td></tr>
-              <tr><td><strong>Recommended kick table</strong></td><td>SRS / SRS+ (warns in Classic)</td><td>SRS+ (warns outside SRS+)</td></tr>
-              <tr><td><strong>Minimum NEXT pieces</strong></td><td>0+ (2+ if Hold is empty and allowed)</td><td>At least 1 NEXT piece required</td></tr>
+              <tr><td><strong>Recommended kick table</strong></td><td>SRS / SRS+ (warns in Classic)</td><td>SRS+ (elsewhere, warns that suggested moves may be unreachable)</td></tr>
+              <tr><td><strong>Minimum NEXT pieces</strong></td><td>0+</td><td>At least 1 NEXT piece required</td></tr>
               <tr><td><strong>Compute setting</strong></td><td><strong>Think time</strong> (100ms–2s)</td><td><strong>Search budget</strong> (<strong>Standard</strong> = deterministic fixed budget, or 100–2000ms)</td></tr>
-              <tr><td><strong>Engine options</strong></td><td>Hold usage, <strong>Evaluation strategy</strong> (Default / Fast), Speculate</td><td>—</td></tr>
-              <tr><td><strong>Top candidates</strong></td><td>1–20</td><td>1–16</td></tr>
+              <tr><td><strong>Engine options</strong></td><td>Hold usage, <strong>Evaluation strategy</strong> (Default / Fast), Speculate</td><td>— (always uses Hold)</td></tr>
+              <tr><td><strong>Top candidates</strong></td><td>1–20</td><td>1–20</td></tr>
             </tbody>
           </table>
         </div>
+        <p class="note">If the kick table does not match, use <strong>Change kick table</strong> in the warning to open Settings.</p>
           <figure class="shot">
     <div class="shot-frame">
       <img src="../images/en/cold-clear.png" alt="Phone-width AI menu showing the Cold Clear engine switcher, Sequence Search, Branch Search, Get Score, and Queue State." loading="lazy">
@@ -136,15 +137,15 @@
           <div class="card"><h3>Branch Search</h3><p>Adds the top candidate moves as sibling branches in Tree so you can compare alternatives side by side.</p></div>
           <div class="card"><h3>Get Score</h3><p>Evaluates a placed piece matching CURRENT and writes <code>score=...</code> to the page comment. Sold Slear also shows its rank among candidates in a toast.</p></div>
         </div>
-        <p class="note">Running a search enables Tree mode automatically. Use <strong>Stop search</strong> in the menu to abort; progress also shows on the AI button.</p>
+        <p class="note">Searches need a page with Lock on (Mirror and Rise off) and no uncleared complete lines. If something is missing, <strong>Set queue</strong> and <strong>Turn Lock on</strong> buttons appear in the menu. Running a search enables Tree mode automatically. Use <strong>Stop search</strong> in the menu to abort; progress also shows on the AI button.</p>
 
         <h3 id="ai-queue">Editing Queue State</h3>
         <ul>
           <li>Select HOLD, CURRENT, or NEXT and tap the <strong>I O T L J S Z</strong> buttons, or switch to <strong>#Q=</strong> mode to edit the text directly with cursor-aware piece buttons. Changing CURRENT respawns the board piece.</li>
           <li>Use <strong>Paste</strong> and <strong>Copy</strong> to exchange <code>#Q=</code> strings or piece sequences via the clipboard.</li>
-          <li><strong>Clear</strong> clears the active slot (or the whole queue in <strong>#Q=</strong> mode), and <strong>+1bag</strong> appends a random 7-piece bag to NEXT.</li>
+          <li><strong>Clear</strong> clears the active slot (or the whole queue in <strong>#Q=</strong> mode), and <strong>+1bag</strong> appends a random 7-piece bag to NEXT (in slot mode, while the NEXT slot is selected).</li>
           <li>Set <strong>B2B</strong> and <strong>Combo</strong> to match your position. Changes save to the page comment on <strong>Close</strong> or search start and support Undo.</li>
-          <li>On pages with a non-queue comment, choose <strong>Clear comment and edit queue</strong> first.</li>
+          <li>On pages with a non-queue comment, choose <strong>Clear comment and edit queue</strong> or <strong>Paste #Q= to replace comment</strong> first.</li>
         </ul>
       </section>
 
@@ -160,7 +161,7 @@
               <tr><td><strong>Evaluation strategy</strong></td><td><strong>Default</strong> or <strong>Fast</strong> (Cold Clear). Fast favors downstacking and combos over T-Spins</td><td>Default for general use</td></tr>
               <tr><td><strong>Speculate</strong></td><td>Speculate beyond known pieces (Cold Clear)</td><td>Helpful when NEXT is short</td></tr>
               <tr><td><strong>Search budget</strong></td><td><strong>Standard</strong> (2,048 fixed, same move every time) or 100–2000ms (Sold Slear)</td><td>Start with Standard</td></tr>
-              <tr><td><strong>Top candidates</strong></td><td>Number of branches kept in Branch Search (Cold Clear: 1–20, Sold Slear: 1–16)</td><td>Higher values increase runtime and tree size</td></tr>
+              <tr><td><strong>Top candidates</strong></td><td>Number of branches kept in Branch Search (1–20, default 5)</td><td>Higher values increase runtime and tree size</td></tr>
             </tbody>
           </table>
         </div>
@@ -176,8 +177,9 @@
         <ul>
           <li><strong>Tap to place:</strong> Tap or click the displayed guide on the board to place CURRENT there directly. If the move uses Hold, Hold executes automatically before placement, with spin detection intact.</li>
           <li><strong>Recalculation:</strong> Recomputes after every locked piece. Pressing Hold manually keeps the current guide visible until you lock.</li>
-          <li><strong>Status indicators:</strong> The button shows <strong>OFF</strong>, <strong>Waiting</strong>, <strong>Thinking…</strong>, or <strong>Showing</strong>. When unavailable, a red reason appears (<strong>No queue</strong>, <strong>Wrong piece</strong>, <strong>Page flags</strong>, <strong>Need NEXT</strong>, <strong>Clear lines</strong>, <strong>No move</strong>, <strong>Previewing</strong>, or <strong>AI error</strong>).</li>
-          <li><strong>Shared settings:</strong> Uses the AI menu's selected engine, Hold usage, NEXT limit, and think time / budget along with the page's B2B and Combo state.</li>
+          <li><strong>Status indicators:</strong> The switch on the button shows on/off; while on, it reads <strong>Waiting</strong>, <strong>Thinking…</strong>, or <strong>Showing</strong>. When unavailable, a red reason appears (<strong>No queue</strong>, <strong>Wrong piece</strong>, <strong>Page flags</strong>, <strong>Need NEXT</strong>, <strong>Clear lines</strong>, <strong>No move</strong>, <strong>Previewing</strong>, or <strong>AI error</strong>).</li>
+          <li><strong>Engine switch:</strong> Tap the engine name below the button to switch engines (not during a search or replay analysis).</li>
+          <li><strong>Shared settings:</strong> Uses the AI menu's selected engine, Hold usage, NEXT count, and think time / budget along with the page's B2B and Combo state.</li>
         </ul>
       </section>
       <nav class="pager" aria-label="Page navigation">

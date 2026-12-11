@@ -106,20 +106,21 @@
       </details>
       <section class="doc-section" id="ai-engines">
         <h2>2つのAIエンジンの使い分け</h2>
-        <p>Editの操作レールの<strong>AI</strong>、またはTree右下の青いAIボタンから開きます。見出しのエンジン名（<strong>Cold Clear ⇄</strong>）を選ぶとエンジンを切り替えられます。選んだエンジンはINPUTのAIガイドとリプレイのAI解析にも共通で適用されます。</p>
+        <p>Editの操作レールの<strong>AI</strong>、またはTreeやサイドパネル右下のAIボタンから開きます。見出しのエンジン名（<strong>Cold Clear ⇄</strong>）を選ぶとエンジンを切り替えられます。選んだエンジンはINPUTのAIガイドとリプレイのAI解析にも共通で適用されます。</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>項目</th><th>Cold Clear</th><th>Sold Slear（開発版）</th></tr></thead>
             <tbody>
               <tr><td><strong>前提ルール</strong></td><td>SRS（T-Spin中心）</td><td>SRS+・180°回転・All-Spin（TETR.IO S2向け）</td></tr>
-              <tr><td><strong>推奨キックテーブル</strong></td><td>SRS / SRS+（Classicでは警告表示）</td><td>SRS+（SRS+以外では到達不可の警告表示）</td></tr>
-              <tr><td><strong>最低NEXT数</strong></td><td>0個以上（Hold空＋Hold使用時は2個以上）</td><td>NEXTが1個以上必要</td></tr>
+              <tr><td><strong>推奨キックテーブル</strong></td><td>SRS / SRS+（クラシックでは警告）</td><td>SRS+（それ以外では、提案手に到達できない場合がある旨を警告）</td></tr>
+              <tr><td><strong>最低NEXT数</strong></td><td>0個以上</td><td>NEXTが1個以上必要</td></tr>
               <tr><td><strong>計算量の指定</strong></td><td><strong>思考時間</strong>（100ms〜2s）</td><td><strong>探索量</strong>（<strong>標準</strong>＝固定量で毎回同じ手、または100〜2000ms）</td></tr>
-              <tr><td><strong>固有設定</strong></td><td>Hold使用・<strong>評価戦略</strong>（Default / Fast）・Speculate</td><td>—</td></tr>
-              <tr><td><strong>上位候補数</strong></td><td>1〜20</td><td>1〜16</td></tr>
+              <tr><td><strong>固有設定</strong></td><td>Hold使用・<strong>評価戦略</strong>（Default / Fast）・Speculate</td><td>—（Holdは常に使用）</td></tr>
+              <tr><td><strong>上位候補数</strong></td><td>1〜20</td><td>1〜20</td></tr>
             </tbody>
           </table>
         </div>
+        <p class="note">キックテーブルが合わないときは、警告の<strong>キックテーブルを変更</strong>から設定を開けます。</p>
           <figure class="shot">
     <div class="shot-frame">
       <img src="./images/cold-clear.png" alt="スマートフォン幅のAIメニュー上部。見出しのCold Clearと切替アイコン、連続探索、分岐探索、スコア取得、Queue Stateが表示されています。" loading="lazy">
@@ -136,15 +137,15 @@
           <div class="card"><h3>分岐探索</h3><p>上位候補を分岐としてTreeへ追加します。複数の有力な候補手を並べて比較したいときに使います。</p></div>
           <div class="card"><h3>スコア取得</h3><p>キューのCURRENTと同じミノを接地させたページで実行し、その配置を評価します。結果はコメントへ <code>score=…</code> として書き込まれ、Sold Slearでは候補内の順位も通知されます。</p></div>
         </div>
-        <p class="note">探索を実行するとツリーモードが自動で有効になります。探索中は同じメニューの<strong>探索停止</strong>で中断でき、進行状況はAIボタンにも表示されます。</p>
+        <p class="note">探索には、Lockがオン（Mirror・Riseはオフ）で、消去されていない完成ラインがないページが必要です。足りないときはメニューに<strong>キューを設定</strong>・<strong>Lock を ON</strong>ボタンが出ます。探索を実行するとツリーモードが自動で有効になります。探索中は同じメニューの<strong>探索停止</strong>で中断でき、進行状況はAIボタンにも表示されます。</p>
 
         <h3 id="ai-queue">Queue Stateの入力</h3>
         <ul>
           <li>HOLD・CURRENT・NEXTの欄を選び、<strong>I O T L J S Z</strong> ボタンで入力します。<strong>#Q=</strong>ボタンを押すとテキスト形式の直接入力に切り替わり、カーソル位置に合わせてミノボタンで入力・上書きできます。CURRENTを変更すると盤面のミノも出し直されます。</li>
           <li><strong>Paste</strong>・<strong>Copy</strong>で <code>#Q=</code> 形式やピース文字列をクリップボードとやり取りできます。</li>
-          <li><strong>Clear</strong>は選択中の欄（<strong>#Q=</strong>モードではキュー全体）を消去し、<strong>+1bag</strong>はNEXTへランダムな7種1組を追加します。</li>
+          <li><strong>Clear</strong>は選択中の欄（<strong>#Q=</strong>モードではキュー全体）を消去し、<strong>+1bag</strong>はNEXTへランダムな7種1組を追加します（枠入力ではNEXT欄の選択時）。</li>
           <li><strong>B2B</strong>・<strong>Combo</strong>で現在の状態を指定します。入力内容は<strong>閉じる</strong>または探索開始時にページコメントへ保存され、Undoできます。</li>
-          <li>通常コメントがあるページでは、<strong>コメントを削除してキューを編集する</strong>を選んでから入力します。</li>
+          <li>通常コメントがあるページでは、<strong>コメントを削除してキューを編集する</strong>か<strong>クリップボードの #Q= でコメントを置き換える</strong>を選びます。</li>
         </ul>
       </section>
 
@@ -155,12 +156,12 @@
             <thead><tr><th>設定</th><th>意味</th><th>おすすめの目安</th></tr></thead>
             <tbody>
               <tr><td><strong>Hold使用</strong></td><td>探索中にHoldを許可する（Cold Clear）</td><td>実戦に合わせるならオン</td></tr>
-              <tr><td><strong>NEXT制限</strong></td><td>AIへ渡す既知NEXT数を制限する（Cold Clear: 0〜30、Sold Slear: 1〜30）</td><td>見えているNEXTだけで比べたいときに指定</td></tr>
+              <tr><td><strong>NEXT を N 個まで</strong></td><td>AIへ渡す既知NEXT数を制限する（Cold Clear: 0〜30、Sold Slear: 1〜30）</td><td>見えているNEXTだけで比べたいときに指定</td></tr>
               <tr><td><strong>思考時間</strong></td><td>1手あたりの探索時間を100ms〜2sから選ぶ（Cold Clear）</td><td>まず1s。速さ重視なら短く、精度重視なら長く</td></tr>
               <tr><td><strong>評価戦略</strong></td><td><strong>Default</strong>または<strong>Fast</strong>から選ぶ（Cold Clear）。FastはTスピンより掘りやRENを選びやすい</td><td>通常はDefault</td></tr>
               <tr><td><strong>Speculate</strong></td><td>既知キューより先のピースを推測して探索する（Cold Clear）</td><td>NEXTが短い状況で候補を広げる</td></tr>
               <tr><td><strong>探索量</strong></td><td><strong>標準</strong>（2,048固定で毎回同じ手）または100〜2000msを選ぶ（Sold Slear）</td><td>まず標準</td></tr>
-              <tr><td><strong>上位候補数</strong></td><td>分岐探索で残す候補数（Cold Clear: 1〜20、Sold Slear: 1〜16）</td><td>増やすほど処理時間と分岐数が増える</td></tr>
+              <tr><td><strong>上位候補数</strong></td><td>分岐探索で残す候補数（1〜20、初期値5）</td><td>増やすほど処理時間と分岐数が増える</td></tr>
             </tbody>
           </table>
         </div>
@@ -176,8 +177,9 @@
         <ul>
           <li><strong>タップでそのまま配置：</strong>表示されたガイドを盤面上でタップ／クリックすると、その位置にCURRENTを置きます。AIがHoldを使う手の場合は自動でHoldしてから配置し、Spinも判定されます。</li>
           <li><strong>再計算のタイミング：</strong>1手置くたびに自動で再計算します。手動でHoldしても、表示中のガイドは固定するまで同じ位置に残ります。</li>
-          <li><strong>状態表示：</strong>ボタン上に <strong>OFF</strong>・<strong>待機中</strong>・<strong>計算中…</strong>・<strong>表示中</strong> が表示されます。利用できない局面では <strong>キューなし</strong>・<strong>ミノ不一致</strong>・<strong>フラグ非対応</strong>・<strong>NEXT不足</strong>・<strong>消去待ち</strong>・<strong>候補なし</strong>・<strong>プレビュー中</strong>・<strong>AIエラー</strong> などの理由が赤字で出ます。</li>
-          <li><strong>設定の連動：</strong>AIメニューのエンジン・Hold使用・NEXT制限・思考時間／探索量などの設定と、ページコメントのB2B・Comboを使って計算します。</li>
+          <li><strong>状態表示：</strong>ボタンのスイッチでオン／オフを示し、オンの間は <strong>待機中</strong>・<strong>計算中…</strong>・<strong>表示中</strong> を表示します。利用できない局面では <strong>キューなし</strong>・<strong>ミノ不一致</strong>・<strong>フラグ非対応</strong>・<strong>NEXT不足</strong>・<strong>消去待ち</strong>・<strong>候補なし</strong>・<strong>プレビュー中</strong>・<strong>AIエラー</strong> などの理由が赤字で出ます。</li>
+          <li><strong>エンジン切替：</strong>ボタン下段のエンジン名を押すと切り替えられます（探索中・リプレイ解析中を除く）。</li>
+          <li><strong>設定の連動：</strong>AIメニューのエンジン・Hold使用・NEXT数・思考時間／探索量などの設定と、ページコメントのB2B・Comboを使って計算します。</li>
         </ul>
       </section>
       <nav class="pager" aria-label="前後のページ">

@@ -108,7 +108,7 @@
         <ol class="steps">
           <li>Open <strong>Open TETR.IO replay (.ttrm)</strong> from UTILS, or tap the <strong>TETR.IO</strong> button in INPUT.</li>
           <li>Choose a <code>.ttrm</code> file with <strong>Select file</strong> (or drop a <code>.ttrm</code> file onto the app from any screen).</li>
-          <li>Once parsed, round 1 opens at the start frame. Press ▶ to play.</li>
+          <li>Once parsed, the first playable round opens at its start. Press ▶ to play.</li>
         </ol>
           <figure class="shot">
     <div class="shot-frame">
@@ -118,9 +118,9 @@
     <figcaption>Just after loading. Switch rounds and your side from the top menus.</figcaption>
   </figure>
         <ul>
-          <li><strong>Rounds &amp; side:</strong> Switch rounds and <strong>Your side</strong> in the top bar. Win/loss labels reflect your chosen side, and switching pauses at the round start.</li>
-          <li><strong>Layout &amp; close:</strong> Use <strong>Hide opponent</strong> / <strong>Show opponent</strong> and <strong>Swap</strong> to adjust views, or <strong>Clear</strong> to unload the replay.</li>
-          <li><strong>Supported files:</strong> 2-player <code>.ttrm</code> replays (Tetra League and custom rooms) up to 8MB, played one round at a time. Rounds that cannot be reproduced are marked <strong>Not reproducible</strong>.</li>
+          <li><strong>Rounds &amp; side:</strong> Switch rounds and <strong>Your side</strong> in the top bar. Win/loss labels reflect your chosen side. Switching rounds pauses at the round start; switching sides keeps the same moment. Your chosen player is remembered for later replays.</li>
+          <li><strong>Layout &amp; close:</strong> Use <strong>Hide opponent</strong> / <strong>Show opponent</strong> and <strong>Swap</strong> to adjust views, or <strong>Clear</strong> to discard the replay. Leaving with × keeps it loaded; return via <strong>Return to TETR.IO replay</strong> in UTILS or the <strong>Replay</strong> button in INPUT.</li>
+          <li><strong>Supported files:</strong> 2-player <code>.ttrm</code> replays (Tetra League and custom rooms) up to 8MB, played one round at a time. Rounds that cannot be reproduced are marked <strong>Not reproducible</strong> and cannot be selected.</li>
         </ul>
       </section>
 
@@ -137,7 +137,7 @@
           <li><strong>Playback controls:</strong> Step forward/back piece by piece (stopping right before each lock), play/pause, jump to start/end, change speed (x0.25–x4), or scrub the timeline. Turn on the lock icon to disable accidental start/end jumps.</li>
           <li><strong>Keyboard (PC):</strong> <kbd>←</kbd> / <kbd>→</kbd> step pieces; <kbd>Space</kbd> toggles play/pause.</li>
           <li><strong>Stats:</strong> Displays HOLD/NEXT, B2B/Combo, last clear, and pps/apm/app/vs/area for both players.</li>
-          <li><strong>Garbage &amp; cause of loss:</strong> The left gauge shows incoming attacks and the rows beneath the board preview upcoming holes. Timeline markers show tanked garbage in red and cancellations in green. Lost rounds show the <strong>Cause of loss</strong> with a <strong>Go to that moment</strong> link.</li>
+          <li><strong>Garbage &amp; cause of loss:</strong> The left gauge shows incoming attacks and the rows beneath the board preview upcoming holes. Timeline markers show tanked garbage in red and cancellations in green. At the end of a lost round, the <strong>Cause of loss</strong> appears, with <strong>Go to that moment</strong> when the killing attack can be identified.</li>
         </ul>
       </section>
 
@@ -146,10 +146,10 @@
         <ul>
           <li><strong>Analyze the round:</strong> Pick Think time per move (or Search budget for Sold Slear) and press <strong>Analyze this round</strong>. Switch between Cold Clear and Sold Slear from the header engine name.</li>
           <li><strong>Graph &amp; summary:</strong> Taller bars indicate larger loss relative to the AI's best move; click any bar to jump straight to that piece. Match rate, mean/max loss, and <strong>Biggest losses</strong> are summarized below.</li>
-          <li><strong>AI ghost:</strong> Turn on <strong>AI ghost</strong> to overlay the AI's recommended placement directly on your board.</li>
-          <li><strong>Open in Edit:</strong> Press <strong>Open this point in Editor</strong> to insert the current position after the active fumen page and launch INPUT mode. HOLD, CURRENT, NEXT, B2B, Combo, and pending garbage all transfer so you can test alternative lines immediately.</li>
+          <li><strong>AI ghost:</strong> Turn on <strong>AI ghost</strong> to overlay the AI's recommended placement on your board (shared with the INPUT AI Guide setting).</li>
+          <li><strong>Open in Edit:</strong> Press <strong>Open this point in Editor</strong> to insert the current position after the active fumen page and launch INPUT mode. HOLD, CURRENT, NEXT, B2B, Combo, and pending garbage all transfer so you can test alternative lines immediately. Set the kick table to SRS+ to keep TETR.IO's rotation and B2B rules.</li>
         </ul>
-        <p class="note">AI analysis results are not saved and are not included in share URLs.</p>
+        <p class="note">AI analysis results are not saved and are not included in share URLs. Changing the round, side, or analysis settings discards them.</p>
       </section>
       <nav class="pager" aria-label="Page navigation">
         <a class="pager-link prev" href="./io.html"><span class="pager-dir">← Previous</span><span class="pager-title">Import, export &amp; share</span></a>

@@ -121,7 +121,7 @@
     <ol class="pin-legend">
       <li data-pin="1"><span class="pin-num">1</span><span><strong>取り込み・書き出し</strong> — 下向き矢印で取り込み、上向き矢印で書き出しを開く</span></li>
       <li data-pin="2"><span class="pin-num">2</span><span><strong>右側の操作レールとパレット</strong> — ページ操作、UTILS、INPUT・AI、モード切替、色パレット</span></li>
-      <li data-pin="3"><span class="pin-num">3</span><span><strong>モード別操作トレイ</strong> — 選択中のモードに応じたツールが並ぶ（再タップで表示切替）</span></li>
+      <li data-pin="3"><span class="pin-num">3</span><span><strong>モード別操作トレイ</strong> — 選択中のモードに応じたツールが並ぶ（PAINT・SELECTの再タップで表示切替）</span></li>
       <li data-pin="4"><span class="pin-num">4</span><span><strong>下部ページバー</strong> — List/Tree、Undo/Redo、ページ移動・サムネイル、+、設定、メニュー</span></li>
     </ol>
   </figure>
@@ -132,30 +132,32 @@
             <tbody>
               <tr><td><strong>PAINT</strong></td><td>Pen、Erase、Fill、Fill row、COMP、TO PAINT／TO MINOで自由に盤面を描画します。</td></tr>
               <tr><td><strong>PIECE</strong></td><td>パレットからミノを出現させ、Hold、Hard drop、左右移動、Soft drop、左右回転（SRS+では180°回転も）で操作します。<strong>Delete</strong>で消去、<strong>RESPAWN</strong>で出し直します。PIECE中の <strong>+</strong> は次ページ作成時に盤面をグレー化します。</td></tr>
-              <tr><td><strong>INPUT</strong></td><td>キューのCURRENTを実戦のように直接操作します。詳しくは<a href="./input.html">INPUTモード</a>を参照してください。</td></tr>
+              <tr><td><strong>INPUT</strong></td><td>キューのCURRENTを実戦のように直接操作します（統計・せり上がり・AIガイド付き）。詳しくは<a href="./input.html">INPUTモード</a>を参照してください。</td></tr>
               <tr><td><strong>SELECT</strong></td><td>盤面を矩形選択し、コピー・切り取り・回転・反転・パーツスタンプを行います。</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="note">選択中の<strong>PAINT</strong>または<strong>SELECT</strong>をもう一度押すと、盤面下の操作トレイを表示／非表示にできます。非表示の間はせり上がり行を編集できます。トレイが収まらないときはアイコン表示になり、横スクロールできます。</p>
+        <p class="note">選択中の<strong>PAINT</strong>または<strong>SELECT</strong>をもう一度押すと、盤面下の操作トレイを表示／非表示にできます。非表示の間は盤面下のせり上がり行が表示され、PAINTで編集できます。トレイが収まらないときはアイコン表示になり、横スクロールできます。</p>
       </section>
 
       <section class="doc-section" id="paint">
         <h2>PAINTで描く・SPAWNミノと変換する</h2>
         <div class="cards">
-          <div class="card"><h3>Pen</h3><p>7色・黒・灰色から選び、タップまたはドラッグでブロックを置きます。色を長押しすると対応するミノを出現させ、PIECEへ切り替わります。</p></div>
+          <div class="card"><h3>Pen</h3><p>7色・黒・灰色から選び、タップまたはドラッグでブロックを置きます。選択色と同じ色のマスから始めたドラッグは消去になります。</p></div>
           <div class="card"><h3>Erase</h3><p>ブロックを消します。設定の<strong>消しゴムのドラッグでSPAWNミノも削除する</strong>がオンなら、通過したSPAWNミノも削除します。</p></div>
-          <div class="card"><h3>Fill・Fill row</h3><p>連続した範囲または1行を選択色で塗ります。黒（空）を選ぶと同じ範囲を消去します。</p></div>
-          <div class="card"><h3>COMP</h3><p>マスを4つ選び、形からミノを推定して対応色で確定します。長押しすると色付きブロックとSPAWNミノを消し、灰色ブロックだけ残します。</p></div>
+          <div class="card"><h3>Fill・Fill row</h3><p>Fillはつながった同じ色の範囲を、Fill rowはタップした列を穴として残した1行を塗ります（縦ドラッグで複数行）。黒（空）を選ぶと消去になります。</p></div>
+          <div class="card"><h3>COMP</h3><p>マスを4つ選んで別のマスに触れると、形からミノを推定して対応色で確定します。長押しすると色付きブロックとSPAWNミノを消し、灰色ブロックだけ残します。</p></div>
         </div>
         <div class="callout info">
           <span class="callout-title">グレーを保護しながら塗る・消す</span>
           設定の<strong>ドラッグで通過したグレーを変更しない</strong>がオンなら、グレー以外のマスから始めたPen・Eraseのドラッグでは灰色ブロックを塗り替えたり消したりしません。灰色ブロックの上からドラッグを始めると通常どおり変更できます。
         </div>
+        <p class="note">パレットの長押し：色は対応するミノを出現させてPIECEへ切り替え、黒は盤面とSPAWNミノを全消去、灰色は盤面のブロックをすべてグレー化します。</p>
         <h3 id="spawn-convert">SPAWNミノ ⇄ ブロック変換</h3>
         <ul>
-          <li><strong>TO PAINT：</strong>SPAWNミノを同じ位置の4ブロックへ変換します。変換後のブロックはLockによるライン消去の対象になりません。</li>
+          <li><strong>TO PAINT：</strong>SPAWNミノを同じ位置の4ブロックへ変換します。Lockがオフのページでは変換したブロックが以降のページにも残り、<code>#Q=</code>のページではNEXTの消費が変わります（いずれもトーストで通知）。</li>
           <li><strong>TO MINO：</strong>SPAWNミノがないときに押すと、ミノとして変換できる4ブロックの形が強調表示されます。1つ選ぶとSPAWNミノへ戻ります（選択中のボタンは<strong>CANCEL</strong>になり、再押しで中止）。</li>
+          <li>SPAWNミノはPAINTのままドラッグで移動でき、Eraseでタップすると削除できます。</li>
           <li>操作トレイのほか、UTILSの<strong>SPAWNミノ ⇄ ブロック</strong>やキーボードショートカット（既定は <kbd>B</kbd>）からも実行できます。</li>
         </ul>
       </section>
@@ -168,12 +170,12 @@
             <tbody>
               <tr><td>取り込み（↓）</td><td><strong>取り込み</strong>モーダルを開く（クリップボード・画像確認・テキスト）</td><td>—</td></tr>
               <tr><td>書き出し（↑）</td><td><strong>書き出し</strong>モーダルを開く（共有URL・テト譜・画像・他サイト）</td><td>—</td></tr>
-              <tr><td><strong>ADD</strong></td><td>現在ページの直後にページを追加</td><td>—</td></tr>
-              <tr><td><strong>INSERT</strong></td><td>クリップボードのテト譜または盤面画像を次ページへ挿入</td><td>全ページを読み込み内容で置き換え</td></tr>
+              <tr><td><strong>ADD</strong></td><td>現在ページの直後に空白のページを追加（盤面を引き継ぐときは下部の <strong>+</strong>）</td><td>—</td></tr>
+              <tr><td><strong>INSERT</strong></td><td>クリップボードのテト譜・URL・テキスト盤面・盤面画像を次ページへ挿入</td><td>全ページを読み込み内容で置き換え</td></tr>
               <tr><td><strong>COPY</strong></td><td>現在ページをfumen v115形式でコピー</td><td>全ページをコピー</td></tr>
               <tr><td><strong>CUT</strong></td><td>現在ページをコピーして削除</td><td>全ページを切り取り</td></tr>
               <tr><td><strong>UTILS</strong></td><td>反転・グレー化・削除・Slide・Comment・TETR.IO Replayのパネルを開く</td><td>—</td></tr>
-              <tr><td><strong>FLAGS</strong></td><td>Key page／Reference page・Lock・Rise・Mirror flagのパネルを開く（設定の<strong>FLAGSを表示</strong>がオンのとき表示）</td><td>—</td></tr>
+              <tr><td><strong>FLAGS</strong></td><td>Key page／Reference page・Lock・Rise・Mirror flagのパネルを開く（既定では非表示。設定の<strong>FLAGSを表示</strong>で表示）</td><td>—</td></tr>
               <tr><td><strong>INPUT</strong></td><td>INPUTモードへ切り替え</td><td>—</td></tr>
               <tr><td><strong>AI</strong></td><td>AIメニュー（Cold Clear・Sold Slear）を開く</td><td>—</td></tr>
               <tr><td><strong>PIECE・SELECT・PAINT</strong></td><td>編集モードを切り替え</td><td><strong>PIECE</strong>：SPAWNミノを削除（INPUT中は盤面とミノをリセット）</td></tr>
@@ -195,9 +197,10 @@
         <ol class="steps">
           <li><strong>SELECT</strong>を選び、盤面上を始点から終点までドラッグして範囲を選択する。</li>
           <li>操作トレイからコピー、切り取り、左回転、右回転、反転を選ぶ。</li>
-          <li>コピーまたは切り取りした範囲はパレットの空き枠へパーツとして保存されます。枠を選んで盤面をタップするとスタンプできます。</li>
-          <li>パーツ枠を長押しするとピン留めして保護できます。パレット最下段のスイッチで、スタンプ時に空セルを透過するかを切り替えます。</li>
+          <li>コピーまたは切り取りした範囲は、パレットのパーツ枠（9枠）へ保存されます。満杯のときは、ピン留めしていない最も古いパーツから置き換わります。枠を選んで盤面をタップするとスタンプできます。</li>
+          <li>パーツ枠の長押し、または枠内のピンのタップでピン留めして保護できます。パレット最下段のスイッチで、スタンプ時に空セルを透過するかを切り替えます。</li>
           <li>範囲やパーツの移動・回転・反転プレビュー、Slideの移動プレビューは、他のモード・ページ・画面へ切り替えると自動で確定します。取り消すときは <kbd>Esc</kbd> を押します。</li>
+          <li>選択範囲は <kbd>Delete</kbd>／<kbd>Backspace</kbd>、消しゴム、右クリックで丸ごと削除できます。</li>
         </ol>
       </section>
 
@@ -216,7 +219,7 @@
           <li><strong>削除：</strong><strong>このページより前</strong>、<strong>このページより後</strong>、<strong>このページ以外</strong>、<strong>すべてリセット</strong>。</li>
           <li><strong>編集モード：</strong><strong>Slide</strong>は盤面を上下左右へ動かすトレイ（Up + gray、Up、Left、Right、Down、Done）を、<strong>Comment</strong>はBlank・Inheritのトレイを開きます。</li>
           <li><strong>TETR.IO Replay：</strong><strong>TETR.IO Replayを開く (.ttrm)</strong>（読み込み中は<strong>読み込み中のTETR.IO Replayに戻る</strong>）でリプレイ画面へ移動します。</li>
-          <li><strong>FLAGS：</strong><strong>Key page</strong>／<strong>Reference page</strong>、<strong>Lock</strong>、<strong>Rise</strong>、<strong>Mirror flag</strong>を切り替えます。Lockがオンのページでは次ページへ進むときにライン消去を反映します。Treeでは、分岐の始まりのページ（親ノードが直前ページでないページ）はReference pageにできません。</li>
+          <li><strong>FLAGS：</strong><strong>Key page</strong>／<strong>Reference page</strong>、<strong>Lock</strong>、<strong>Rise</strong>、<strong>Mirror flag</strong>を切り替えます。Lockがオンのページでは次ページへ進むときにライン消去を反映します。先頭ページと、Treeで分岐の始まりになるページ（親ノードが直前ページでないページ）はReference pageにできません。</li>
         </ul>
       </section>
 
@@ -228,7 +231,7 @@
           <div class="card"><h3>途中へ追加</h3><p>次ページがある状態でも <strong>+</strong> や <strong>INSERT</strong> を使え、現在ページと次ページの間に挿入されます。</p></div>
           <div class="card"><h3>Undo / Redo</h3><p>下部のUndo/Redoで直前の編集を戻せます。INPUTでキューを操作しているときはミノ1個分の操作がまとまり、画面モードをまたぐ編集でも履歴が維持されます。</p></div>
           <div class="card"><h3>コメント</h3><p>盤面下の欄へ説明や <code>#Q=</code> キューを書けます。Listで全ページを見ながら編集したり、UTILSで一括置換できます。</p></div>
-          <div class="card"><h3>最大ページ数</h3><p>ユーザー設定の<strong>最大ページ数</strong>を設定すると、上限を超えた古いページ番号から自動で削除されます（0は無制限）。</p></div>
+          <div class="card"><h3>最大ページ数</h3><p>ユーザー設定の<strong>最大ページ数</strong>を設定すると、ページ追加で上限を超えたとき先頭側の古いページから自動で削除されます（現在ページ以降は残ります。0は無制限）。</p></div>
         </div>
         <div class="callout warn">
           <span class="callout-title">先頭ページの情報</span>

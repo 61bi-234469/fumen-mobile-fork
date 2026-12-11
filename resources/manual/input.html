@@ -113,7 +113,8 @@
       <button type="button" class="pin" data-pin="2" style="left:31.5%;top:24%;" aria-label="2. HOLD &amp; B2B / COMBO">2</button>
       <button type="button" class="pin" data-pin="3" style="left:36.8%;top:55%;" aria-label="3. せり上がりゲージ">3</button>
       <button type="button" class="pin" data-pin="4" style="left:68.2%;top:20%;" aria-label="4. TETR.IOボタン &amp; NEXT">4</button>
-      <button type="button" class="pin" data-pin="5" style="left:68.2%;top:82%;" aria-label="5. 7bag・保存ピン・RESET">5</button>
+      <button type="button" class="pin" data-pin="5" style="left:67%;top:70.5%;" aria-label="5. ∞ 7bag・7bag gray">5</button>
+      <button type="button" class="pin" data-pin="6" style="left:68.2%;top:88%;" aria-label="6. 保存ピン・RESET">6</button>
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>INPUT画面。番号をクリックまたはホバーすると各エリアの役割を確認できます。</figcaption>
@@ -122,7 +123,8 @@
       <li data-pin="2"><span class="pin-num">2</span><span><strong>HOLD &amp; B2B / COMBO</strong> — クリックでINPUTウィンドウの該当タブを開く</span></li>
       <li data-pin="3"><span class="pin-num">3</span><span><strong>せり上がりゲージ</strong> — 待機中の攻撃段数を表示（クリックで編集）</span></li>
       <li data-pin="4"><span class="pin-num">4</span><span><strong>TETR.IOボタン &amp; NEXT</strong> — リプレイ画面の起動とNEXTキューの確認・編集</span></li>
-      <li data-pin="5"><span class="pin-num">5</span><span><strong>7bag・保存ピン・RESET</strong> — ランダム補充、ステート保存ピン、盤面リセット</span></li>
+      <li data-pin="5"><span class="pin-num">5</span><span><strong>∞ 7bag・7bag gray</strong> — ランダムなキューの自動補充と、7個ごとのグレー化</span></li>
+      <li data-pin="6"><span class="pin-num">6</span><span><strong>保存ピン・RESET</strong> — ステートの一時記憶と、盤面リセット</span></li>
     </ol>
   </figure>
         <ul>
@@ -140,22 +142,22 @@
           <li><strong>消去名・B2B・COMBO：</strong>HOLDの下に、直前のライン消去やSpin（<code>SINGLE</code>〜<code>QUAD</code>、<code>TSS</code> / <code>TSD</code> / <code>TST</code>、<code>MINI</code>、<code>SPIN</code>、<code>ALL CLEAR</code> など）と、現在のB2B・COMBOを表示します。連鎖中は緑色で強調されます。</li>
           <li><strong>キックテーブルによるルールの違い：</strong>
             <ul>
-              <li><strong>SRS+：</strong>B2Bを連鎖数で数え、Surgeがチャージされると⚡が表示されます。All-Mini+ に対応します。</li>
+              <li><strong>SRS+：</strong>B2Bを連鎖数で数え（表示は連鎖数−1）、Surgeがチャージされると⚡が表示されます。All-Mini+ に対応します。</li>
               <li><strong>SRS：</strong>T-Spinを判定し、B2Bは0か1（ON/OFF）で管理されます。</li>
               <li><strong>クラシック：</strong>Spin判定とB2Bはありません。</li>
             </ul>
           </li>
-          <li><strong>せり上がりゲージ：</strong>盤面左端に表示され、これからせり上がる攻撃段数を確認できます。クリックするとINPUTウィンドウの<strong>せり上がり</strong>タブが開きます。</li>
+          <li><strong>せり上がりゲージ：</strong>盤面左端に表示され、これからせり上がる攻撃段数を確認できます。クリックするとINPUTウィンドウの<strong>せり上がり</strong>タブが開きます。攻撃・相殺・せり上がりは、キックテーブルによらずTETR.IOの方式で計算します。</li>
         </ul>
       </section>
 
       <section class="doc-section" id="bag-and-pin">
         <h2>∞ 7bag・7bag gray・ステート保存ピン</h2>
         <div class="cards">
-          <div class="card"><h3>∞ 7bag</h3><p>ランダムな7種1組のキューを自動で補充し続けます。テンプレや堀り練習を延々と繰り返したいときに便利です。</p></div>
-          <div class="card"><h3>7bag gray</h3><p>∞ 7bagがオンのときだけ切り替えられます。7個ごとにページをまとめ、確定したbagの地形を自動でグレー化します。ツリーモードではINPUT用の作業分岐を保護します。</p></div>
-          <div class="card"><h3>RESET</h3><p>盤面・CURRENT・キュー（∞ 7bagオフ時）をリセットします。∞ 7bagオン時は新しいランダムキューで最初から始めます。</p></div>
-          <div class="card"><h3>ステート保存ピン</h3><p>RESET横のピンボタンを押すと、現在の盤面・統計・せり上がりをこのページに保存できます。以後の<strong>RESET</strong>で保存したステートへ戻せます（∞ 7bagオン時は7bagを引き直します）。もう一度押すと上書き、長押しで保存を解除します。</p></div>
+          <div class="card"><h3>∞ 7bag</h3><p>ランダムな7種1組のキューを自動で補充し続けます。テンプレや掘りの反復練習に便利です。通常のコメントがあるページでオンにすると、コメントはランダムキューに置き換わります。</p></div>
+          <div class="card"><h3>7bag gray</h3><p>∞ 7bagがオンのときだけ切り替えられます。7個ごとにページをまとめ、確定したbagの地形を自動でグレー化します。途中のページから置くと、後続ページを残したまま作業用のページ（ツリーモードでは分岐）を作って続けます。せり上がりを設定したページでは、7個ごとのまとめは行いません。</p></div>
+          <div class="card"><h3>RESET</h3><p>現在ページの盤面とCURRENTを消去します。∞ 7bagオフ時はキュー（<code>#Q=</code>コメント）も消え、オン時は新しいランダムキューで始め直します。保存ピンで記憶したステートがあれば、その状態へ戻します。</p></div>
+          <div class="card"><h3>ステート保存ピン</h3><p>RESET横のピンを押すと、現在の盤面・キュー・統計・せり上がりを一時的に記憶します（∞ 7bagオン時、RESETではキューだけ引き直します）。もう一度押すと上書き、長押しで解除します。記憶は再読み込みや別のテト譜の読み込みで消えます。</p></div>
         </div>
       </section>
 
@@ -175,13 +177,13 @@
             <tbody>
               <tr><td><strong>ピースキュー</strong></td><td>HOLD・CURRENT・NEXTを枠ごと、または<strong>#Q=</strong>切替でテキスト形式のまま編集します。<strong>#Q=</strong>モードではカーソル位置に合わせてミノボタンで入力・上書きできます。<strong>Paste</strong>・<strong>Copy</strong>でクリップボードとやり取りでき、タブを離れるか閉じるときにページコメントへ保存されます。閉じるときCURRENTが空ならNEXT先頭がCURRENTへ移ります。</td></tr>
               <tr><td><strong>B2B / COMBO</strong></td><td>B2BとCOMBOの連鎖数（chain）を入力します。SRS+では任意の数、SRSでは0か1を入力でき、クラシックではB2Bを入力できません。変更は1回のUndoで戻せます。</td></tr>
-              <tr><td><strong>せり上がり</strong></td><td>1つの区間が1回分の攻撃です。区間ごとに段数と穴の列（固定またはランダム）を設定し、<strong>区間を追加</strong>・<strong>すべて消去</strong>で増減します。ラインを消さずにミノを置くたびに下の区間から1つずつせり上がり（1回最大8段）、ラインを消すと先に相殺されます。</td></tr>
+              <tr><td><strong>せり上がり</strong></td><td>1つの区間が1回分の攻撃です（最大10区間・各1〜20段）。区間ごとに段数と穴の列（固定またはランダム）を設定し、<strong>区間を追加</strong>・<strong>すべて消去</strong>で増減します。ラインを消さずにミノを置くたびに下の区間から順にせり上がり（既定で1回最大8段）、ラインを消したときはせり上がらず、攻撃量の分だけ相殺します。</td></tr>
             </tbody>
           </table>
         </div>
         <div class="callout ok">
           <span class="callout-title">Share：INPUT状態をそのままURLで共有</span>
-          右上の<strong>Share</strong>を押すと、現在の盤面・キュー・せり上がり・B2B／COMBO・ルールを1ページの共有URLとしてコピーします。受け取った相手がURLを開くと、EditのINPUT画面で同じ状態から続きを操作できます。共有機能対応ブラウザでは隣のアイコンから直接共有でき、キー設定の<strong>INPUT状態の共有URLをコピー</strong>にも割り当て可能です。
+          右上の<strong>Share</strong>を押すと、現在の盤面・キュー・せり上がり・B2B／COMBO・ルールを1ページの共有URLとしてコピーします。受け取った相手がURLを開くと、EditのINPUT画面で同じ状態から続きを操作できます。共有機能対応ブラウザでは隣のアイコンから直接共有でき、キー設定の<strong>INPUT状態の共有URLをコピー</strong>にも割り当て可能です。コメントが長すぎるページは共有できません。
         </div>
         <ul>
           <li><strong>自動保存：</strong>INPUTの状態はブラウザ内の自動保存にも含まれ、再読み込みしても続きから再開できます。</li>

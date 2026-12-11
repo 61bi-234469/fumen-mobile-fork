@@ -113,7 +113,8 @@
       <button type="button" class="pin" data-pin="2" style="left:31.5%;top:24%;" aria-label="2. HOLD &amp; B2B / COMBO">2</button>
       <button type="button" class="pin" data-pin="3" style="left:36.8%;top:55%;" aria-label="3. Garbage gauge">3</button>
       <button type="button" class="pin" data-pin="4" style="left:68.2%;top:20%;" aria-label="4. TETR.IO button &amp; NEXT">4</button>
-      <button type="button" class="pin" data-pin="5" style="left:68.2%;top:82%;" aria-label="5. 7bag, save pin &amp; RESET">5</button>
+      <button type="button" class="pin" data-pin="5" style="left:67%;top:70.5%;" aria-label="5. ∞ 7bag &amp; 7bag gray">5</button>
+      <button type="button" class="pin" data-pin="6" style="left:68.2%;top:88%;" aria-label="6. Save pin &amp; RESET">6</button>
       <span class="shot-zoom-hint">Click to zoom</span>
     </div>
     <figcaption>INPUT screen. Click or hover a numbered pin to see each control area.</figcaption>
@@ -122,7 +123,8 @@
       <li data-pin="2"><span class="pin-num">2</span><span><strong>HOLD &amp; B2B / COMBO</strong> — Click to open the corresponding tab in the INPUT window</span></li>
       <li data-pin="3"><span class="pin-num">3</span><span><strong>Garbage gauge</strong> — Shows queued incoming garbage lines (click to edit)</span></li>
       <li data-pin="4"><span class="pin-num">4</span><span><strong>TETR.IO button &amp; NEXT</strong> — Launch TETR.IO Replay and inspect/edit the NEXT queue</span></li>
-      <li data-pin="5"><span class="pin-num">5</span><span><strong>7bag, save pin &amp; RESET</strong> — Auto-refill 7bag, pin a reset checkpoint, or reset the board</span></li>
+      <li data-pin="5"><span class="pin-num">5</span><span><strong>∞ 7bag &amp; 7bag gray</strong> — Auto-refill random bags and gray out every 7 pieces</span></li>
+      <li data-pin="6"><span class="pin-num">6</span><span><strong>Save pin &amp; RESET</strong> — Remember a state, or reset the board</span></li>
     </ol>
   </figure>
         <ul>
@@ -140,22 +142,22 @@
           <li><strong>Line clears, B2B &amp; COMBO:</strong> Below HOLD, INPUT displays the last clear or spin (<code>SINGLE</code>–<code>QUAD</code>, <code>TSS</code> / <code>TSD</code> / <code>TST</code>, <code>MINI</code>, <code>SPIN</code>, <code>ALL CLEAR</code>) along with B2B and COMBO counts. Active streaks highlight in green.</li>
           <li><strong>Rules by kick table:</strong>
             <ul>
-              <li><strong>SRS+:</strong> Counts B2B as a chain, shows ⚡ when Surge is charged, and supports All-Mini+.</li>
+              <li><strong>SRS+:</strong> Counts B2B as a chain (displayed as chain − 1), shows ⚡ when Surge is charged, and supports All-Mini+.</li>
               <li><strong>SRS:</strong> Detects T-Spins and tracks B2B as 0 or 1 (on/off).</li>
               <li><strong>Classic:</strong> No spin detection or B2B.</li>
             </ul>
           </li>
-          <li><strong>Garbage gauge:</strong> Shown on the left edge of the board to indicate queued incoming garbage lines. Click it to open the <strong>Garbage</strong> tab of the INPUT window.</li>
+          <li><strong>Garbage gauge:</strong> Shown on the left edge of the board to indicate queued incoming garbage lines. Click it to open the <strong>Garbage</strong> tab of the INPUT window. Attack, cancelling, and rising always follow TETR.IO's model, whatever the kick table.</li>
         </ul>
       </section>
 
       <section class="doc-section" id="bag-and-pin">
         <h2>∞ 7bag, 7bag gray, and state save pin</h2>
         <div class="cards">
-          <div class="card"><h3>∞ 7bag</h3><p>Automatically refills the queue with randomized 7-piece bags so you can keep practicing uninterrupted.</p></div>
-          <div class="card"><h3>7bag gray</h3><p>Available while ∞ 7bag is on. Groups pages every 7 pieces and grays out completed bags automatically. In Tree mode, protects the INPUT working branch.</p></div>
-          <div class="card"><h3>RESET</h3><p>Resets the field, CURRENT piece, and queue (when ∞ 7bag is off). With ∞ 7bag on, deals a fresh random queue.</p></div>
-          <div class="card"><h3>State save pin</h3><p>Tap the pin beside RESET to save the current board, stats, and incoming garbage as a checkpoint on this page. Future <strong>RESET</strong> presses restore that state (re-dealing 7bag if ∞ 7bag is on). Tap again to overwrite; long-press to clear.</p></div>
+          <div class="card"><h3>∞ 7bag</h3><p>Automatically refills the queue with randomized 7-piece bags so you can keep practicing uninterrupted. Turning it on over an ordinary comment replaces the comment with a random queue.</p></div>
+          <div class="card"><h3>7bag gray</h3><p>Available while ∞ 7bag is on. Groups pages every 7 pieces and grays out completed bags automatically. Playing from an earlier page continues on a working copy (a branch in Tree mode) and leaves later pages intact. Pages with garbage set are not grouped.</p></div>
+          <div class="card"><h3>RESET</h3><p>Clears the current page's field and CURRENT piece. With ∞ 7bag off, the queue (<code>#Q=</code> comment) is cleared too; with it on, a fresh random queue is dealt. If the save pin holds a state, RESET restores it instead.</p></div>
+          <div class="card"><h3>State save pin</h3><p>Tap the pin beside RESET to remember the current board, queue, stats, and incoming garbage (with ∞ 7bag on, RESET re-deals only the queue). Tap again to overwrite; long-press to clear. The state is lost on reload or when another fumen is loaded.</p></div>
         </div>
       </section>
 
@@ -175,13 +177,13 @@
             <tbody>
               <tr><td><strong>Piece queue</strong></td><td>Edit HOLD, CURRENT, and NEXT slots, or toggle <strong>#Q=</strong> to edit the raw text directly with cursor-aware piece buttons. Use <strong>Paste</strong> and <strong>Copy</strong> for clipboard transfer. Changes write to the page comment when leaving the tab or closing; if CURRENT is empty on close, the first NEXT piece moves into CURRENT.</td></tr>
               <tr><td><strong>B2B / COMBO</strong></td><td>Set B2B and COMBO chain counts. SRS+ accepts any count, SRS accepts 0 or 1, and Classic disables B2B. Changes revert in one Undo.</td></tr>
-              <tr><td><strong>Garbage</strong></td><td>Each segment is one incoming attack. Configure lines and hole column (fixed or Random), then use <strong>Add segment</strong> or <strong>Clear all</strong>. Locking a piece without clearing lines raises the bottom segment (up to 8 lines at once); clearing lines cancels queued garbage first.</td></tr>
+              <tr><td><strong>Garbage</strong></td><td>Each segment is one incoming attack (up to 10 segments, 1–20 lines each). Configure lines and hole column (fixed or Random), then use <strong>Add segment</strong> or <strong>Clear all</strong>. Locking a piece without clearing lines raises segments from the bottom (up to 8 lines at once by default); a piece that clears lines raises nothing and cancels garbage by its attack.</td></tr>
             </tbody>
           </table>
         </div>
         <div class="callout ok">
           <span class="callout-title">Share: copy the complete INPUT state as a URL</span>
-          Press <strong>Share</strong> at the top right to copy a single-page URL containing the board, queue, incoming garbage, B2B/COMBO, and rules. Opening it jumps straight into Edit's INPUT mode with the same state. On supported browsers, use the adjacent icon for native sharing, or bind <strong>Copy INPUT share URL</strong> in Keys settings.
+          Press <strong>Share</strong> at the top right to copy a single-page URL containing the board, queue, incoming garbage, B2B/COMBO, and rules. Opening it jumps straight into Edit's INPUT mode with the same state. On supported browsers, use the adjacent icon for native sharing, or bind <strong>Copy INPUT share URL</strong> in Keys settings. Pages with very long comments cannot be shared.
         </div>
         <ul>
           <li><strong>Autosave:</strong> INPUT state is stored automatically in browser autosave so reloading resumes where you left off.</li>

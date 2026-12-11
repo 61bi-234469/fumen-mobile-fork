@@ -105,7 +105,7 @@
       </details>
       <section class="doc-section" id="settings">
         <h2>ユーザー設定</h2>
-        <p>各画面の右下の歯車、またはメニューの<strong>Settings</strong>から開きます。モーダル上部に<strong>キックテーブル</strong>が常設され、その下に4つのタブが並びます。</p>
+        <p>Reader・Edit・List・Treeの右下の歯車、またはメニューの<strong>Settings</strong>から開き、<strong>保存</strong>で反映します。モーダル上部に<strong>キックテーブル</strong>が常設され、その下に4つのタブが並びます。</p>
         <div class="callout info">
           <span class="callout-title">キックテーブル（クラシック / SRS / SRS+）</span>
           配色・Spin判定・B2Bルール・180°回転の有無がこの設定に従います。<strong>SRS+</strong>はTETR.IO S2ルール（180°回転・All-Mini+・B2B連鎖・Sold Slear）に対応します。
@@ -116,7 +116,7 @@
             <tbody>
               <tr><td><strong>編集</strong></td><td><strong>消しゴムのドラッグでSPAWNミノも削除する</strong>、<strong>ドラッグで通過したグレーを変更しない</strong>、<strong>PAINTパレットをミノ画像で表示</strong>、<strong>FLAGSを表示</strong>、<strong>ブロック表面のマーク</strong>、<strong>+ボタンでグレー化</strong></td></tr>
               <tr><td><strong>INPUT</strong></td><td><strong>ゴースト表示</strong>、<strong>ハンドリング</strong>（DAS・ARR・DCD・SDF）、<strong>同時押しの優先</strong>（左右／ソフトドロップ）、<strong>出現時の先行回転</strong>（OFF／HOLD）</td></tr>
-              <tr><td><strong>キー設定</strong></td><td><strong>パレットショートカット</strong>、<strong>編集用ショートカット</strong>、<strong>ピースショートカット</strong>、<strong>ショートカットラベル表示</strong></td></tr>
+              <tr><td><strong>キー設定</strong></td><td><strong>ショートカットラベル表示</strong>、<strong>ピースコントロール</strong>（180°回転はSRS+のみ）、<strong>パレットショートカット</strong>、<strong>編集用ショートカット</strong></td></tr>
               <tr><td><strong>全般</strong></td><td><strong>ページ移動のループ</strong>、<strong>初期画面</strong>（Reader／Edit／List／Tree、<strong>ツリーデータ(#TREE)を含むテト譜はTree画面で開く</strong>）、<strong>最大ページ数</strong></td></tr>
             </tbody>
           </table>
@@ -150,7 +150,7 @@
             <tbody>
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>前・次ページを長押し</td><td>最初・最後のページへ移動</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>リストアイコンを長押し</td><td>ツリーモードを有効にしてTreeへ移動</td></tr>
-              <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>PIECEボタンを長押し</td><td>盤面上のSPAWNミノを削除（INPUT中は盤面とミノをリセット）</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>PIECEボタンを長押し</td><td>盤面上のSPAWNミノを削除（INPUT中はRESETと同じ）</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>HOLD・NEXTを長押し（Edit）</td><td>クリップボードの <code>#Q=</code> キューをそのまま貼り付け（通常コメント保護）</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>色を長押し（PAINT）</td><td>対応ミノをSPAWNしてPIECEへ切り替え</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>黒を長押し（PAINT）</td><td>盤面全体を空にし、SPAWNミノも消去</td></tr>
@@ -160,14 +160,16 @@
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>INPUTの保存ピンを長押し</td><td>保存したリセット用ステートを解除</td></tr>
               <tr data-cat="mouse"><td><span class="tag mouse">右クリック</span></td><td>盤面を右クリック／右ドラッグ</td><td>PAINT・PIECE・SELECT共通で消しゴムとして動作。Fill／Fill row選択時はその範囲を消去</td></tr>
               <tr data-cat="mouse"><td><span class="tag mouse">右クリック</span></td><td>SPAWNミノを右クリック</td><td>ミノを消去してキューの先頭に戻す</td></tr>
-              <tr data-cat="mouse"><td><span class="tag mouse">右クリック</span></td><td>選択範囲・パーツプレビューを右クリック</td><td>範囲内をまるごと削除して選択も解除</td></tr>
-              <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td><kbd>Ctrl</kbd>+<kbd>V</kbd>（Macは <kbd>⌘</kbd>+<kbd>V</kbd>）</td><td>短押しで次ページへ挿入、500ms以上の長押しで全ページ置き換え</td></tr>
+              <tr data-cat="mouse"><td><span class="tag mouse">右クリック</span></td><td>選択範囲・パーツプレビューを右クリック</td><td>範囲内を削除して選択を解除（パーツプレビューは配置の取り消しのみ）</td></tr>
+              <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td><kbd>Ctrl</kbd>+<kbd>V</kbd>（Macは <kbd>⌘</kbd>+<kbd>V</kbd>）</td><td>短押しで末尾に追加、500ms以上の長押しで全ページ置き換え</td></tr>
               <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td><kbd>B</kbd>（既定）</td><td>SPAWNミノ ⇄ ブロックを相互変換</td></tr>
-              <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td><kbd>Esc</kbd></td><td>SELECT・パーツ・Slideの移動プレビューを取り消し／サムネイル一覧を閉じる</td></tr>
+              <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td><kbd>Esc</kbd></td><td>サムネイル一覧・UTILS・FLAGSを閉じる／SELECT・パーツ・Slideのプレビューを取り消し。それ以外のPIECE・INPUTでは既定でRESET</td></tr>
+              <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td><kbd>Delete</kbd>／<kbd>Backspace</kbd>（SELECT）</td><td>選択範囲を削除</td></tr>
+              <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td>ショートカットキーを500ms長押し</td><td>対応するボタンの長押しと同じ（<kbd>M</kbd>の長押しは新規テト譜）</td></tr>
               <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td><kbd>←</kbd> / <kbd>→</kbd>・<kbd>Space</kbd>（Replay）</td><td>手番送り・再生／一時停止</td></tr>
               <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td><kbd>Ctrl</kbd>+ホイール（List / Tree）</td><td>表示倍率を拡大・縮小</td></tr>
               <tr data-cat="menu"><td><span class="tag menu">トレイ</span></td><td>選択中のPAINT・SELECTを再タップ</td><td>盤面下の操作トレイを表示／非表示（非表示中はせり上がり行を編集可）</td></tr>
-              <tr data-cat="menu"><td><span class="tag menu">メニュー</span></td><td>メニューの<strong>Image</strong>・<strong>Thumbnails</strong></td><td>全画面から画像プレビューを開く／Reader・Editでサムネイル一覧を開く</td></tr>
+              <tr data-cat="menu"><td><span class="tag menu">メニュー</span></td><td>メニューの<strong>Image</strong>・<strong>Thumbnails</strong></td><td>各画面から画像プレビューを開く／Reader・Editでサムネイル一覧を開く（2ページ以上）</td></tr>
               <tr data-cat="menu"><td><span class="tag menu">メニュー</span></td><td>メニューの<strong>Reload</strong></td><td>キャッシュを消去して最新のアセットを読み直す</td></tr>
             </tbody>
           </table>
@@ -182,15 +184,15 @@
         </details>
         <details class="fold">
           <summary>AIを実行できない／AIガイドが表示されない</summary>
-          <div class="fold-body">キュー（<code>#Q=</code>）が設定されているか、盤面に消去されていない完成行が残っていないか確認してください。スコア取得ではCURRENTと同じミノを接地させたページが必要です。AIガイドが出ない場合は、ボタン上に赤字で表示される理由（キューなし・ミノ不一致・NEXT不足・消去待ちなど）を確認してください。また、別の探索やリプレイ解析の実行中は開始できません。</div>
+          <div class="fold-body">キュー（<code>#Q=</code>）が設定されているか、ページのLockがオン（Mirror・Riseはオフ）か、消去されていない完成行が残っていないか確認してください。スコア取得ではCURRENTと同じミノを接地させたページが必要です。AIガイドが出ない場合は、ボタン上に赤字で表示される理由（キューなし・ミノ不一致・NEXT不足・消去待ちなど）を確認してください。また、別の探索やリプレイ解析の実行中は開始できません。</div>
         </details>
         <details class="fold">
           <summary>盤面画像がうまく読み込めない</summary>
-          <div class="fold-body">取り込みモーダルの<strong>画像を確認して取り込む</strong>から<strong>クリップボード</strong>または<strong>ファイルを選択</strong>を開き、10列のグリッド枠と<strong>行数</strong>・<strong>微調整</strong>で盤面に合わせてください。ガイド点など小さい色印を拾いたい場合は<strong>小さい色マーカーもブロックとして取り込む</strong>を試してください。</div>
+          <div class="fold-body">取り込みモーダルの<strong>画像を確認して取り込む</strong>から<strong>クリップボード</strong>または<strong>ファイルを選択</strong>を開き、10列のグリッド枠と<strong>行数</strong>・<strong>微調整</strong>で盤面に合わせてください。ガイド点など小さい印までブロックになる場合は、<strong>小さい色マーカーもブロックとして取り込む</strong>をオフにしてください。</div>
         </details>
         <details class="fold">
           <summary>TETR.IOリプレイ（.ttrm）を読み込めない</summary>
-          <div class="fold-body">2人対戦の.ttrmファイル（8MB以内）か確認してください。再現できないラウンドは画面に理由が表示されます。</div>
+          <div class="fold-body">2人対戦の.ttrmファイル（8MB以内）か確認してください。一部のラウンドだけ再現できない場合は、ラウンドメニューで「再現不可」となり選択できません。すべて読み込めないときは、エラー欄に原因が表示されます。</div>
         </details>
         <details class="fold">
           <summary>ツリー構造が消えてしまった</summary>

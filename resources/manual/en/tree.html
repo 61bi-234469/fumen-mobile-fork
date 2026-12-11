@@ -115,10 +115,10 @@
   </figure>
         <ol class="steps">
           <li>Select a card once to make it active; select the active card again (or click <strong>#page</strong>) to open that page in Edit.</li>
-          <li>Drag cards to reorder pages (disabled while Tree mode is enabled).</li>
+          <li>Drag cards (long-press first on touch) to reorder pages (disabled while Tree mode is enabled).</li>
           <li>Edit comments directly on each card. Consecutive edits on the same card group into one Undo step.</li>
           <li>Use <strong>UTILS</strong> in the bottom bar to mirror, gray out, clear, batch-replace or reset comments, delete pages, or open TETR.IO Replay without leaving List.</li>
-          <li>Open <strong>View settings</strong> (bottom right) to toggle <strong>Trim top blank</strong> and adjust <strong>Zoom</strong> (snaps near 100%; tap the percentage to reset). <kbd>Ctrl</kbd>+wheel also zooms.</li>
+          <li>Open <strong>View settings</strong> (bottom right) to toggle <strong>Trim top blank</strong> and adjust <strong>Zoom</strong> (snaps near 100%; tap the percentage to reset). <kbd>Ctrl</kbd>+wheel or pinching also zooms.</li>
         </ol>
       </section>
 
@@ -126,8 +126,8 @@
         <h2>Manage branches in Tree</h2>
         <ol class="steps">
           <li>Turn on the tree switch in the List bottom bar (or long-press the list icon to enable Tree mode and jump straight to Tree).</li>
-          <li>Switch to the tree view button in the bottom bar.</li>
-          <li>Select a starting node and use the colored action buttons to extend or branch.</li>
+          <li>Use the tree view button in the bottom bar to switch to Tree.</li>
+          <li>Use the colored buttons attached to a node to extend or branch from it.</li>
         </ol>
           <figure class="shot" data-annotated="true">
     <div class="shot-frame">
@@ -143,7 +143,7 @@
     <ol class="pin-legend">
       <li data-pin="1"><span class="pin-num">1</span><span><strong>Node header strip</strong> — Drag handle, #page jump link, and Delete page icon</span></li>
       <li data-pin="2"><span class="pin-num">2</span><span><strong>Continue (green) &amp; Branch (orange)</strong> — Click to add; drop a dragged node to move</span></li>
-      <li data-pin="3"><span class="pin-num">3</span><span><strong>Duplicate (blue)</strong> — Click to duplicate; during drag, turns into a sibling branch target</span></li>
+      <li data-pin="3"><span class="pin-num">3</span><span><strong>Duplicate (blue)</strong> — Click to duplicate the page; during drag, turns into a sibling branch target</span></li>
       <li data-pin="4"><span class="pin-num">4</span><span><strong>Move/Delete scope &amp; Undo/Redo</strong> — Switch Node only, Node &amp; descendants, or Descendants only</span></li>
       <li data-pin="5"><span class="pin-num">5</span><span><strong>AI button &amp; View settings</strong> — Run AI from the active node, or adjust zoom and Gray out with + button</span></li>
     </ol>
@@ -153,25 +153,25 @@
           <table>
             <thead><tr><th>Control</th><th>Click</th><th>Drop a dragged node onto it</th></tr></thead>
             <tbody>
-              <tr><td><span class="dot green"></span>Green +</td><td>Add a continuation after the node</td><td>Move as the next node</td></tr>
-              <tr><td><span class="dot orange"></span>Orange branch button</td><td>Create a new branch from the node</td><td>Move into a new branch</td></tr>
-              <tr><td><span class="dot blue"></span>Blue duplicate (below node)</td><td>Duplicate the node or subtree</td><td>Becomes a blue + to move as a sibling branch under the same parent</td></tr>
+              <tr><td><span class="dot green"></span>Green +</td><td>Add a page right after the node (between it and its first child, if any)</td><td>Move as the next node</td></tr>
+              <tr><td><span class="dot orange"></span>Orange branch button</td><td>Shown on nodes with children; add a new branch from the node</td><td>Move into a new branch</td></tr>
+              <tr><td><span class="dot blue"></span>Blue duplicate (below node)</td><td>Duplicate just that page as the sibling branch below it</td><td>Becomes a blue + to move as a sibling branch under the same parent</td></tr>
               <tr><td><span class="dot red"></span>Delete page (top right of header)</td><td>Delete the selected Move/Delete scope (can <strong>Undo</strong> from the toast)</td><td>—</td></tr>
             </tbody>
           </table>
         </div>
         <h3>Dragging nodes and reordering branches</h3>
         <ul>
-          <li><strong>Start dragging:</strong> Drag the node's top header strip (on touch devices, you can also long-press the card). Clicking the strip selects the node without leaving Tree; clicking <strong>#page</strong> opens that page in Edit.</li>
-          <li><strong>Reorder branch lanes:</strong> Drag a node up or down until a guide line appears between sibling branches from the same fork, then release. Only branch order changes; parent-child links stay intact. With <strong>Node only</strong> or <strong>Node &amp; descendants</strong>, the nearest fork to the left of the grabbed node moves; with <strong>Descendants only</strong>, the first fork after the grabbed node moves while the grabbed node stays put.</li>
+          <li><strong>Start dragging:</strong> Drag the node's top header strip (on touch devices, you can also long-press the card). Clicking the strip selects the node without leaving Tree; clicking <strong>#page</strong>, or clicking the selected node's card again, opens that page in Edit.</li>
+          <li><strong>Reorder branch lanes:</strong> Drag a node up or down until a guide line appears between sibling branches from the same fork, then release. Only branch order changes; parent-child links stay intact. With <strong>Node only</strong> or <strong>Node &amp; descendants</strong>, the grabbed node's branch at the nearest fork to its left moves; with <strong>Descendants only</strong>, the top branch of the first fork at or after the grabbed node moves.</li>
           <li><strong>Move/Delete scope:</strong> Use the bottom-left chip to choose <strong>Node only</strong>, <strong>Node &amp; descendants</strong>, or <strong>Descendants only</strong>. <strong>Descendants only</strong> keeps the selected node in place and moves/deletes only its children (green + works with one direct child, or multiple child subtrees onto a leaf target preserving order).</li>
-          <li><strong>Add root tree:</strong> Use the dashed + card to start an independent root for separate setups or bags in the same fumen.</li>
-          <li><strong>Protection &amp; disabling:</strong> The last remaining page cannot be deleted. Disabling Tree mode shows a confirmation dialog because it removes the tree structure, and can be undone with Undo.</li>
-          <li><strong>View settings:</strong> Bottom-right settings control <strong>Trim top blank</strong>, <strong>Gray out with + button</strong> (grays remaining blocks after line clears when adding via +), and <strong>Zoom</strong>.</li>
+          <li><strong>Add root tree:</strong> Use the dashed + card to start an independent root for separate setups or bags in the same fumen. Drop a node on this card to make it an independent root.</li>
+          <li><strong>Protection &amp; disabling:</strong> A delete that would remove every page is refused (in <strong>Descendants only</strong>, nodes without children cannot be deleted or moved). Disabling Tree mode shows a confirmation dialog because it removes the tree structure, and can be undone with Undo.</li>
+          <li><strong>View settings:</strong> Bottom-right settings control <strong>Trim top blank</strong>, <strong>Gray out with + button</strong> (grays remaining blocks after line clears on pages created with + or INSERT in Tree and Edit), and <strong>Zoom</strong>.</li>
         </ul>
         <div class="callout danger">
           <span class="callout-title">Important: how tree data is stored (#TREE=)</span>
-          Tree metadata is saved at the end of the first page's comment as <code>#TREE=...</code>. Do not delete or alter this token while using Tree mode. Other fumen tools may display it as ordinary comment text. Tree mode state and structure are included in autosave.
+          In exported fumens, the tree is saved at the end of the first page's comment as <code>#TREE=...</code> (it is not shown in the app's comment field). Do not delete or alter this token when editing in other tools. A warning appears when the tree is too large to save completely.
         </div>
       </section>
 
@@ -192,7 +192,7 @@
         </ol>
         <ul>
           <li><strong>Resize:</strong> Drag the divider on the right edge of the panel. Double-click the divider to reset to automatic width.</li>
-          <li><strong>Panel controls:</strong> Bottom left has Undo/Redo (plus Move/Delete scope chips in Tree); bottom right has View settings and the Tree AI button.</li>
+          <li><strong>Panel controls:</strong> Bottom left has Undo/Redo (plus Move/Delete scope chips in Tree); bottom right has View settings (plus the AI button on the Tree tab in Tree mode).</li>
           <li><strong>Responsive behavior:</strong> Automatically hides below 1024px width and reappears when the window widens again.</li>
         </ul>
       </section>

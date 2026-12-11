@@ -108,7 +108,7 @@
         <ol class="steps">
           <li>UTILSの<strong>TETR.IO Replayを開く (.ttrm)</strong>、またはINPUTの<strong>TETR.IO</strong>ボタンを選ぶ。</li>
           <li><strong>ファイルを選択</strong>で.ttrmファイルを選ぶ（どの画面でもアプリ上へ.ttrmファイルをドラッグ＆ドロップすればそのままリプレイ画面で開きます）。</li>
-          <li>読み込みが終わると1ラウンド目の開始地点が表示されるので、▶ で再生します。</li>
+          <li>読み込みが終わると、再生できる最初のラウンドの開始地点が表示されるので、▶ で再生します。</li>
         </ol>
           <figure class="shot">
     <div class="shot-frame">
@@ -118,8 +118,8 @@
     <figcaption>読み込み直後の画面。上部のメニューでラウンドと自陣プレイヤーを切り替えられます。</figcaption>
   </figure>
         <ul>
-          <li><strong>ラウンドと自陣：</strong>上部のメニューでラウンドと自陣プレイヤーを切り替えます。勝敗表示は選んだ自陣から見た結果で、切り替えると開始地点で一時停止します。</li>
-          <li><strong>表示切替と終了：</strong><strong>相手を隠す</strong>／<strong>相手を表示</strong>で相手盤面を切り替え、<strong>入替</strong>で自陣と相手を入れ替えます。<strong>クリア</strong>で読み込み中のリプレイを閉じます。</li>
+          <li><strong>ラウンドと自陣：</strong>上部のメニューでラウンドと自陣プレイヤーを切り替えます。勝敗表示は選んだ自陣から見た結果です。ラウンドを切り替えると開始地点で一時停止し、自陣を切り替えると同じ時点のまま表示します。選んだ自陣プレイヤーは次回も記憶されます。</li>
+          <li><strong>表示切替と終了：</strong><strong>相手を隠す</strong>／<strong>相手を表示</strong>で相手盤面を切り替え、<strong>入替</strong>で自陣と相手を入れ替えます。<strong>クリア</strong>で読み込んだリプレイを破棄します。右上の×で画面を離れてもリプレイは保持され、UTILSの<strong>読み込み中のTETR.IO Replayに戻る</strong>やINPUTの<strong>Replay</strong>ボタンで戻れます。</li>
           <li><strong>対応範囲：</strong>2人対戦の.ttrm（リーグ、プライベートルーム）に対応します。1ファイル8MBまで、1ラウンドずつ再生します。再現できないラウンドは「再現不可」と表示され選択できません。</li>
         </ul>
       </section>
@@ -137,19 +137,19 @@
           <li><strong>再生コントロール：</strong>前後ボタンで自陣の手番ごとに「固定する直前の局面」で止まります。再生／一時停止、先頭・末尾、速度（x0.25〜x4）、タイムラインで任意の時点へ移動できます。錠前ボタンをオンにすると先頭・末尾への誤移動を防げます。</li>
           <li><strong>キーボード操作（PC）：</strong><kbd>←</kbd> / <kbd>→</kbd> で手番送り、<kbd>Space</kbd> で再生／一時停止します。</li>
           <li><strong>対戦スタッツ：</strong>両者のHOLD・NEXT、B2B・Combo、直前の消去、pps・apm・app・vs・areaを表示します。</li>
-          <li><strong>ガベージと死因：</strong>盤面左のゲージに受けた攻撃、盤面下にせり上がる行と穴の位置を表示します。タイムライン上の印は赤が被弾、緑が相殺です。負けたラウンドでは死因と<strong>その地点へ</strong>のリンクが表示されます。</li>
+          <li><strong>ガベージと死因：</strong>盤面左のゲージに受けた攻撃、盤面下にせり上がる行と穴の位置を表示します。タイムライン上の印は赤が被弾、緑が相殺です。負けたラウンドの終了地点では死因が表示され、原因の攻撃を特定できたときは<strong>その地点へ</strong>で攻撃の時点へ移動できます。</li>
         </ul>
       </section>
 
       <section class="doc-section" id="replay-analysis">
         <h2>AI解析・AIゴーストとEditへの取り出し</h2>
         <ul>
-          <li><strong>試合全体のAI解析：</strong>1手あたりの思考時間（Sold Slearでは探索量）を選んで<strong>この試合を解析する</strong>を押すと、自陣の各手をAIが評価します。見出しのエンジン名からCold ClearとSold Slearを切り替えられます。</li>
+          <li><strong>ラウンド全体のAI解析：</strong>1手あたりの思考時間（Sold Slearでは探索量）を選んで<strong>この試合を解析する</strong>を押すと、自陣の各手をAIが評価します。見出しのエンジン名からCold ClearとSold Slearを切り替えられます。</li>
           <li><strong>グラフと集計：</strong>グラフの棒が長いほどAI最善手との損失が大きいことを示し、クリックするとその手番へ即座に移動できます。一致率・平均損失・最大損失・<strong>大きく損した手</strong>一覧も表示されます。</li>
-          <li><strong>AIゴースト：</strong><strong>AIゴースト</strong>をオンにすると、自陣の盤面上にAIの最善手が半透明で表示されます。</li>
-          <li><strong>Editへ取り出す：</strong><strong>この地点をEdit画面で開く</strong>を押すと、現在の局面を現在ページの直後に新しいページとして挿入し、INPUTモードで開きます。HOLD・CURRENT・NEXTはキューコメントへ、B2B・Combo・受けている攻撃は対戦状態として引き継がれ、そのままINPUTで別ルートを試せます。</li>
+          <li><strong>AIゴースト：</strong><strong>AIゴースト</strong>をオンにすると、自陣の盤面上にAIの最善手が半透明で表示されます（INPUTのAIガイドと共通の設定）。</li>
+          <li><strong>Editへ取り出す：</strong><strong>この地点をEdit画面で開く</strong>を押すと、現在の局面を現在ページの直後に新しいページとして挿入し、INPUTモードで開きます。HOLD・CURRENT・NEXTはキューコメントへ、B2B・Combo・受けている攻撃は対戦状態として引き継がれ、そのままINPUTで別ルートを試せます。TETR.IOと同じ回転・B2Bルールで続けるには、キックテーブルをSRS+にしてください。</li>
         </ul>
-        <p class="note">AI解析の結果は保存されず、共有URLにも含まれません。</p>
+        <p class="note">AI解析の結果は保存されず、共有URLにも含まれません。ラウンド・自陣・解析設定を変えると破棄されます。</p>
       </section>
       <nav class="pager" aria-label="前後のページ">
         <a class="pager-link prev" href="./io.html"><span class="pager-dir">← 前のページ</span><span class="pager-title">取り込み・書き出し・共有</span></a>

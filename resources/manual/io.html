@@ -120,7 +120,7 @@
           <li><strong>クリップボードから：</strong>クリップボード内のテト譜・URL・tetgram raw・テキスト盤面・盤面画像を自動判定してすぐ取り込みます。</li>
           <li><strong>画像を確認して取り込む：</strong><strong>クリップボード</strong>または<strong>ファイルを選択</strong>から、<a href="#image-import">画像取り込みの確認</a>モーダルを開いて枠や認識結果を確認しながら取り込めます。</li>
           <li><strong>テキストから：</strong>クリップボード読み取り権限がなくても、入力欄へテト譜・URL・tetgram raw・20×10盤面を直接貼り付けて取り込めます。</li>
-          <li><strong>どこでも貼り付け（PC）：</strong>Edit・Reader・List・Tree画面で <kbd>Ctrl</kbd>+<kbd>V</kbd>（Macは <kbd>⌘</kbd>+<kbd>V</kbd>）を押すと、短押しで次ページへ挿入、500ms以上の長押しで全ページを置き換えます。取り込みモーダルを開いている間に貼り付けると、テキストなら入力欄へ、画像なら画像取り込みの確認モーダルへそのまま入ります。</li>
+          <li><strong>どこでも貼り付け（PC）：</strong>Edit・Reader・List・Tree画面で <kbd>Ctrl</kbd>+<kbd>V</kbd>（Macは <kbd>⌘</kbd>+<kbd>V</kbd>）を押すと、短押しで末尾に追加、500ms以上の長押しで全ページを置き換えます。Edit画面で <code>#Q=</code> キューを貼ると、現在ページのキューに反映します。取り込みモーダルを開いている間に貼り付けると、テキストなら入力欄へ、画像なら画像取り込みの確認モーダルへそのまま入ります。</li>
         </ul>
       </section>
 
@@ -136,9 +136,9 @@
   </figure>
         <ol class="steps">
           <li>取り込みモーダルの<strong>画像を確認して取り込む</strong>から<strong>クリップボード</strong>または<strong>ファイルを選択</strong>を選ぶ（モーダル内で<strong>ファイル選択</strong>から別の画像へ差し替えることも可能）。</li>
-          <li>自動で10列の盤面が検出され、枠と<strong>認識プレビュー</strong>が表示される。</li>
+          <li>10列の盤面が自動で検出され、枠と<strong>認識プレビュー</strong>が表示される（検出できないときは手動調整用の枠になる）。</li>
           <li>ズレがある場合は、画像上の枠・辺・四隅をドラッグするか、下部の<strong>行数</strong>と折りたたみの<strong>微調整</strong>（位置・幅・高さ）で合わせる。</li>
-          <li><strong>自動検出</strong>で初期検出へ戻し、<strong>正方形</strong>で1マスを1:1比率へスナップできる。ガイド点などの小さいマーカーも拾いたいときは、<strong>微調整</strong>内の<strong>小さい色マーカーもブロックとして取り込む</strong>をオンにする。</li>
+          <li><strong>自動検出</strong>で初期検出へ戻し、<strong>正方形</strong>で1マスを1:1比率へスナップできる。ガイド点などの小さい印までブロックになってしまうときは、<strong>微調整</strong>内の<strong>小さい色マーカーもブロックとして取り込む</strong>（初期状態はオン）をオフにする。</li>
           <li>認識プレビューを確認し、<strong>置き換え</strong>または<strong>末尾に追加</strong>で確定する。</li>
         </ol>
         <div class="callout info">
@@ -161,7 +161,7 @@
           <li><strong>共有：</strong><strong>URLをコピー</strong>で共有URLを、<strong>テト譜をコピー</strong>でfumen v115データをコピーします。</li>
           <li><strong>画像：</strong><strong>PNG</strong>または<strong>GIF</strong>を選ぶと<a href="#image-preview">画像プレビュー</a>が開きます。折りたたみの<strong>オプション</strong>で<strong>ページ番号を表示</strong>・<strong>コメントを表示</strong>・<strong>GIFの間隔</strong>（100〜10000ms）を設定できます。</li>
           <li><strong>他のサイトで開く：</strong><strong>共有URL</strong>、<strong>連続テト譜エディタ</strong>、<strong>連続テト譜エディタ (LIST)</strong>、<strong>Fumen for mobile</strong>、<strong>Hard Drop</strong>、<strong>tetgram</strong>で開けます。tetgram行の<strong>rawをコピー</strong>を使うとツリー配置ごとtetgram rawデータをコピーできます（tetgramのURLにはツリー配置は含まれません）。</li>
-          <li><strong>TinyURLで短縮する：</strong>オンにすると、共有URLや外部サイトを開くときにTinyURL作成ページを経由します。</li>
+          <li><strong>TinyURLで短縮する：</strong>オンにすると、「他のサイトで開く」のリンクをTinyURL作成ページ経由で開きます（<strong>URLをコピー</strong>は短縮されません）。</li>
         </ul>
       </section>
 
@@ -172,11 +172,11 @@
       <img src="./images/image-preview.png" alt="画像プレビューモーダル。上部に等倍表示ボタンとプレビュー画像、折りたたみのオプション（PNG・GIF、Tree・List、すべて・選択まで・現在のページ、ページ番号を表示・コメントを表示）、コピーとダウンロードボタン、下部に書き出しに戻る・閉じるがあります。" loading="lazy">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
-    <figcaption>画像プレビュー。書き出しのPNG・GIF、または全画面のメニューにあるImageから開けます。</figcaption>
+    <figcaption>画像プレビュー。書き出しのPNG・GIF、または各画面のメニューにあるImageから開けます。</figcaption>
   </figure>
         <ul>
           <li><strong>ズーム：</strong>右上の<strong>等倍表示</strong>／<strong>画面に収める</strong>ボタン、または画像のタップで表示倍率を切り替えます。</li>
-          <li><strong>リアルタイム調整：</strong>プレビューを開いたまま、<strong>PNG</strong>／<strong>GIF</strong>、レイアウト（ツリー有効でPNG・すべてのとき<strong>Tree</strong>／<strong>List</strong>）、範囲（<strong>すべて</strong>／<strong>選択まで</strong>／<strong>現在のページ</strong>）、<strong>ページ番号を表示</strong>、<strong>コメントを表示</strong>、<strong>GIFの間隔</strong>を変更して即時確認できます。</li>
+          <li><strong>リアルタイム調整：</strong>折りたたみの<strong>オプション</strong>で、<strong>PNG</strong>／<strong>GIF</strong>、レイアウト（ツリー有効でPNG・すべてのとき<strong>Tree</strong>／<strong>List</strong>）、範囲（<strong>すべて</strong>／<strong>選択まで</strong>〔ツリー有効時〕／<strong>現在のページ</strong>）、<strong>ページ番号を表示</strong>、<strong>コメントを表示</strong>、<strong>GIFの間隔</strong>（GIFのとき）を変えて即時確認できます。</li>
           <li><strong>コピーと保存：</strong><strong>コピー</strong>でPNG画像をクリップボードへコピー、<strong>ダウンロード</strong>でPNGまたはGIFファイルを保存します（GIFはクリップボードコピー非対応）。実行後もプレビューは開いたまま保たれ、<strong>書き出しに戻る</strong>で設定を引き継いで戻れます。</li>
         </ul>
       </section>

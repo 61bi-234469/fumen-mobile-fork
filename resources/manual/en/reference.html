@@ -105,7 +105,7 @@
       </details>
       <section class="doc-section" id="settings">
         <h2>User Settings</h2>
-        <p>Open User Settings from the bottom-right gear icon or <strong>Settings</strong> in the menu. <strong>Kick table</strong> stays pinned at the top above four tabs.</p>
+        <p>Open User Settings from the bottom-right gear on Reader, Edit, List, or Tree, or from <strong>Settings</strong> in the menu, and press <strong>Save</strong> to apply. <strong>Kick table</strong> stays pinned at the top above four tabs.</p>
         <div class="callout info">
           <span class="callout-title">Kick table (Classic / SRS / SRS+)</span>
           Controls piece colors, spin detection, B2B rules, and 180° rotation. <strong>SRS+</strong> enables TETR.IO S2 rules (180° rotation, All-Mini+, B2B chains, and Sold Slear support).
@@ -116,7 +116,7 @@
             <tbody>
               <tr><td><strong>Edit</strong></td><td><strong>Delete spawn mino when an eraser drag passes over it</strong>, <strong>Keep gray blocks that a drag passes over</strong>, <strong>Show PAINT palette as mino images</strong>, <strong>Show FLAGS</strong>, <strong>Block surface marker</strong>, <strong>Gray out with + button</strong></td></tr>
               <tr><td><strong>Input</strong></td><td><strong>Show the ghost</strong>, <strong>Handling</strong> (DAS, ARR, DCD, SDF), <strong>Priority on simultaneous press</strong> (Left/Right or Soft drop), <strong>Spawn rotation</strong> (OFF / HOLD)</td></tr>
-              <tr><td><strong>Keys</strong></td><td><strong>Palette shortcuts</strong>, <strong>Edit shortcuts</strong>, <strong>Piece shortcuts</strong>, <strong>Show shortcut labels</strong></td></tr>
+              <tr><td><strong>Keys</strong></td><td><strong>Show shortcut labels</strong>, <strong>Piece controls</strong> (180° rotation only in SRS+), <strong>Palette shortcuts</strong>, <strong>Edit shortcuts</strong></td></tr>
               <tr><td><strong>General</strong></td><td><strong>Loop on page navigation</strong>, <strong>Initial screen</strong> (Reader / Edit / List / Tree, plus <strong>Open fumen with tree data (#TREE) in Tree screen</strong>), <strong>Max pages</strong></td></tr>
             </tbody>
           </table>
@@ -126,7 +126,7 @@
           <div class="fold-body">
             <ul>
               <li><strong>Handling (DAS, ARR, DCD, SDF):</strong> Tunes movement and soft-drop feel in PIECE and INPUT. Setting ARR to 0 snaps instantly to the wall.</li>
-              <li><strong>Spawn rotation:</strong> When set to HOLD, holding a rotate key or button as a piece spawns rotates it on spawn.</li>
+              <li><strong>Spawn rotation:</strong> When set to HOLD, a piece that spawns while a rotate key or button is held spawns already rotated.</li>
               <li><strong>Rebinding keys:</strong> Select a field and press the desired key; click × to clear. Enable <strong>Show shortcut labels</strong> to show bound keys in the corner of buttons.</li>
               <li><strong>AI settings &amp; persistence:</strong> AI engine and search options are configured in the AI menu. All settings are stored locally in your browser and reset if site data is cleared.</li>
             </ul>
@@ -150,7 +150,7 @@
             <tbody>
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press prev / next page</td><td>Jump to the first or last page</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press the list icon</td><td>Enable Tree mode and open Tree view</td></tr>
-              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press PIECE</td><td>Delete the SPAWN mino (in INPUT, reset field and piece)</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press PIECE</td><td>Delete the SPAWN mino (in INPUT, same as RESET)</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press HOLD or NEXT (Edit)</td><td>Apply a clipboard <code>#Q=</code> queue directly (protects normal comments)</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press a color (PAINT)</td><td>Spawn the matching piece and switch to PIECE</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press black (PAINT)</td><td>Clear the entire field and any SPAWN mino</td></tr>
@@ -160,14 +160,16 @@
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press the INPUT save pin</td><td>Clear the saved reset checkpoint</td></tr>
               <tr data-cat="mouse"><td><span class="tag mouse">Right-click</span></td><td>Right-click / drag on the board</td><td>Acts as an eraser across PAINT, PIECE, and SELECT (or clears the Fill / Fill row area)</td></tr>
               <tr data-cat="mouse"><td><span class="tag mouse">Right-click</span></td><td>Right-click a SPAWN mino</td><td>Remove it and return it to the front of the queue</td></tr>
-              <tr data-cat="mouse"><td><span class="tag mouse">Right-click</span></td><td>Right-click a selection or part preview</td><td>Delete the previewed region and clear the selection</td></tr>
-              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>⌘</kbd>+<kbd>V</kbd> on Mac)</td><td>Short press inserts next page; hold 500ms+ replaces all pages</td></tr>
-              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>B</kbd> (default)</td><td>Toggle Spawn mino ⇄ blocks</td></tr>
-              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Esc</kbd></td><td>Cancel SELECT / part / Slide previews, or close Thumbnails</td></tr>
+              <tr data-cat="mouse"><td><span class="tag mouse">Right-click</span></td><td>Right-click a selection or part preview</td><td>Delete the selected region and clear the selection (a part preview is only cancelled)</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>⌘</kbd>+<kbd>V</kbd> on Mac)</td><td>Short press appends to the end; hold 500ms+ replaces all pages</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>B</kbd> (default)</td><td>Toggle Spawn mino / blocks</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Esc</kbd></td><td>Close Thumbnails, UTILS, or FLAGS; cancel SELECT / part / Slide previews. Otherwise RESET in PIECE and INPUT by default</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Delete</kbd> / <kbd>Backspace</kbd> (SELECT)</td><td>Delete the selection</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td>Hold a shortcut key for 500ms</td><td>Same as long-pressing its button (holding <kbd>M</kbd> starts a new fumen)</td></tr>
               <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>←</kbd> / <kbd>→</kbd> &amp; <kbd>Space</kbd> (Replay)</td><td>Step pieces and toggle play/pause</td></tr>
               <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Ctrl</kbd>+wheel (List / Tree)</td><td>Zoom in or out</td></tr>
               <tr data-cat="menu"><td><span class="tag menu">Tray</span></td><td>Tap active PAINT or SELECT again</td><td>Show or hide the context tray (reveals the rise row when hidden)</td></tr>
-              <tr data-cat="menu"><td><span class="tag menu">Menu</span></td><td><strong>Image</strong> &amp; <strong>Thumbnails</strong> in Menu</td><td>Open Image preview from any screen / open Thumbnails in Reader or Edit</td></tr>
+              <tr data-cat="menu"><td><span class="tag menu">Menu</span></td><td><strong>Image</strong> &amp; <strong>Thumbnails</strong> in Menu</td><td>Open Image preview from any screen / open Thumbnails in Reader or Edit (2+ pages)</td></tr>
               <tr data-cat="menu"><td><span class="tag menu">Menu</span></td><td><strong>Reload</strong> in Menu</td><td>Clear cached assets and reload the latest app version</td></tr>
             </tbody>
           </table>
@@ -182,19 +184,19 @@
         </details>
         <details class="fold">
           <summary>Cannot run AI or AI Guide does not appear</summary>
-          <div class="fold-body">Verify that a <code>#Q=</code> queue is set and no uncleared complete lines remain on the field. Get Score requires a grounded piece matching CURRENT. For AI Guide, check the red status message on the button (No queue, Wrong piece, Need NEXT, Clear lines, etc.). Only one search or replay analysis can run at a time.</div>
+          <div class="fold-body">Verify that a <code>#Q=</code> queue is set, the page has Lock on (Mirror and Rise off), and no uncleared complete lines remain on the field. Get Score requires a grounded piece matching CURRENT. For AI Guide, check the red status message on the button (No queue, Wrong piece, Need NEXT, Clear lines, etc.). Only one search or replay analysis can run at a time.</div>
         </details>
         <details class="fold">
           <summary>Field screenshot does not import cleanly</summary>
-          <div class="fold-body">Open <strong>Clipboard</strong> or <strong>Select file</strong> under <strong>Confirm &amp; adjust image</strong> in the Import modal, then adjust the 10-column frame, <strong>Rows</strong>, and <strong>Fine tune</strong> controls while watching the live Preview. Enable <strong>Include small guide markers</strong> if small colored indicators should be imported as blocks.</div>
+          <div class="fold-body">Open <strong>Clipboard</strong> or <strong>Select file</strong> under <strong>Confirm &amp; adjust image</strong> in the Import modal, then adjust the 10-column frame, <strong>Rows</strong>, and <strong>Fine tune</strong> controls while watching the live Preview. If small colored dots are picked up as blocks, turn off <strong>Include small guide markers</strong>.</div>
         </details>
         <details class="fold">
           <summary>Cannot load a TETR.IO replay (.ttrm)</summary>
-          <div class="fold-body">Confirm the file is a 2-player <code>.ttrm</code> replay within 8MB. Unreproducible rounds display the reason on screen.</div>
+          <div class="fold-body">Confirm the file is a 2-player <code>.ttrm</code> replay within 8MB. If only some rounds cannot be reproduced, they are marked Not reproducible in the round menu and cannot be selected. If nothing loads, the error area shows the cause.</div>
         </details>
         <details class="fold">
           <summary>Tree structure disappeared</summary>
-          <div class="fold-body">Check whether <code>#TREE=...</code> is still present in the first page's comment. If it was removed and saved or shared, the tree cannot be reconstructed; immediately after deletion, Undo restores it.</div>
+          <div class="fold-body">Check whether <code>#TREE=...</code> is still present in the first page's comment. If it was removed and saved or shared, the tree may not be recoverable; immediately after deletion, Undo restores it.</div>
         </details>
         <details class="fold">
           <summary>Settings reset or shared view looks different</summary>

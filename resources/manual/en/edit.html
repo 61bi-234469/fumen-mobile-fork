@@ -121,7 +121,7 @@
     <ol class="pin-legend">
       <li data-pin="1"><span class="pin-num">1</span><span><strong>Import &amp; Export</strong> — Down arrow opens Import; up arrow opens Export</span></li>
       <li data-pin="2"><span class="pin-num">2</span><span><strong>Right rail &amp; palette</strong> — Page actions, UTILS, INPUT/AI, editing modes, and color palette</span></li>
-      <li data-pin="3"><span class="pin-num">3</span><span><strong>Context tool tray</strong> — Mode-specific tools below the field (tap active mode again to hide)</span></li>
+      <li data-pin="3"><span class="pin-num">3</span><span><strong>Context tool tray</strong> — Mode-specific tools below the field (tap active PAINT or SELECT again to hide)</span></li>
       <li data-pin="4"><span class="pin-num">4</span><span><strong>Bottom page bar</strong> — List/Tree, Undo/Redo, page indicator &amp; Thumbnails, +, Settings, Menu</span></li>
     </ol>
   </figure>
@@ -137,25 +137,27 @@
             </tbody>
           </table>
         </div>
-        <p class="note">Tap the active <strong>PAINT</strong> or <strong>SELECT</strong> button again to toggle the context tray below the field. While hidden, you can edit the garbage rise row. If the tray does not fit, buttons collapse to icons and scroll horizontally.</p>
+        <p class="note">Tap the active <strong>PAINT</strong> or <strong>SELECT</strong> button again to toggle the context tray below the field. While hidden, the rise row below the field appears and can be edited with PAINT. If the tray does not fit, buttons collapse to icons and scroll horizontally.</p>
       </section>
 
       <section class="doc-section" id="paint">
         <h2>Draw with PAINT &amp; convert SPAWN minos</h2>
         <div class="cards">
-          <div class="card"><h3>Pen</h3><p>Pick from seven piece colors, black, or gray, then tap or drag to place blocks. Long-press a color to spawn that piece and switch to PIECE.</p></div>
+          <div class="card"><h3>Pen</h3><p>Pick from seven piece colors, black, or gray, then tap or drag to place blocks. A drag that starts on a cell of the selected color erases instead.</p></div>
           <div class="card"><h3>Erase</h3><p>Remove blocks. When <strong>Delete spawn mino when an eraser drag passes over it</strong> is on, dragging over a SPAWN piece removes it too.</p></div>
-          <div class="card"><h3>Fill &amp; Fill row</h3><p>Fill a connected area or an entire row with the selected color. Pick black (empty) to clear that area.</p></div>
-          <div class="card"><h3>COMP</h3><p>Select four cells to infer a tetromino and confirm it in its color. Long-press to clear colored blocks and SPAWN pieces while keeping gray blocks.</p></div>
+          <div class="card"><h3>Fill &amp; Fill row</h3><p>Fill paints the connected same-color area; Fill row paints the row but leaves the tapped column as a hole (drag vertically for several rows). Pick black (empty) to clear instead.</p></div>
+          <div class="card"><h3>COMP</h3><p>Mark four cells, then touch another cell to infer the tetromino and confirm it in its color. Long-press to clear colored blocks and SPAWN pieces while keeping gray blocks.</p></div>
         </div>
         <div class="callout info">
           <span class="callout-title">Protect gray blocks while painting or erasing</span>
           When <strong>Keep gray blocks that a drag passes over</strong> is enabled in Settings, drags started on a non-gray cell will not recolor or erase gray blocks. Start on a gray cell to edit it normally.
         </div>
+        <p class="note">Palette long-press: a color spawns that piece and switches to PIECE, black clears the field and SPAWN mino, and gray turns every block gray.</p>
         <h3 id="spawn-convert">Spawn mino ⇄ blocks</h3>
         <ul>
-          <li><strong>TO PAINT:</strong> Converts the current SPAWN mino into four painted blocks at the same cells. Painted blocks do not clear lines via Lock.</li>
-          <li><strong>TO MINO:</strong> Available when no SPAWN mino is active; highlights eligible four-cell shapes on the board so you can tap one to convert it back into a SPAWN mino (the button changes to <strong>CANCEL</strong> while picking).</li>
+          <li><strong>TO PAINT:</strong> Converts the current SPAWN mino into four painted blocks at the same cells. On pages with Lock off, the blocks also remain on later pages, and on <code>#Q=</code> pages NEXT consumption changes (a toast tells you).</li>
+          <li><strong>TO MINO:</strong> Available when no SPAWN mino is active; highlights eligible four-cell shapes on the board so you can tap one to convert it back into a SPAWN mino (the button changes to <strong>CANCEL</strong> while picking; press it again to stop).</li>
+          <li>In PAINT you can drag a SPAWN mino to move it, or tap it with Erase to remove it.</li>
           <li>Also available via <strong>Spawn mino / blocks</strong> in UTILS or the assigned keyboard shortcut (default <kbd>B</kbd>).</li>
         </ul>
       </section>
@@ -168,12 +170,12 @@
             <tbody>
               <tr><td>Import (↓)</td><td>Open the <strong>Import</strong> modal (clipboard, image crop, text)</td><td>—</td></tr>
               <tr><td>Export (↑)</td><td>Open the <strong>Export</strong> modal (share URL, fumen, image, other sites)</td><td>—</td></tr>
-              <tr><td><strong>ADD</strong></td><td>Insert a new page after the current page</td><td>—</td></tr>
-              <tr><td><strong>INSERT</strong></td><td>Insert clipboard fumen or field image as the next page</td><td>Replace all pages with the loaded data</td></tr>
+              <tr><td><strong>ADD</strong></td><td>Insert a blank page after the current page (use the bottom <strong>+</strong> to carry the field over)</td><td>—</td></tr>
+              <tr><td><strong>INSERT</strong></td><td>Insert a clipboard fumen, URL, text field, or field image as the next page</td><td>Replace all pages with the loaded data</td></tr>
               <tr><td><strong>COPY</strong></td><td>Copy the current page in fumen v115 format</td><td>Copy all pages</td></tr>
               <tr><td><strong>CUT</strong></td><td>Copy and delete the current page</td><td>Cut all pages</td></tr>
-              <tr><td><strong>UTILS</strong></td><td>Open Mirror, Convert to gray, page deletions, Slide, Comment, and TETR.IO Replay</td><td>—</td></tr>
-              <tr><td><strong>FLAGS</strong></td><td>Toggle Key page / Reference page, Lock, Rise, and Mirror flag (shown when <strong>Show FLAGS</strong> is on)</td><td>—</td></tr>
+              <tr><td><strong>UTILS</strong></td><td>Open the panel for Mirror, Convert to gray, page deletions, Slide, Comment, and TETR.IO Replay</td><td>—</td></tr>
+              <tr><td><strong>FLAGS</strong></td><td>Toggle Key page / Reference page, Lock, Rise, and Mirror flag (hidden by default; turn on <strong>Show FLAGS</strong> in Settings)</td><td>—</td></tr>
               <tr><td><strong>INPUT</strong></td><td>Switch to INPUT mode</td><td>—</td></tr>
               <tr><td><strong>AI</strong></td><td>Open the AI menu (Cold Clear and Sold Slear)</td><td>—</td></tr>
               <tr><td><strong>PIECE, SELECT, PAINT</strong></td><td>Switch editing mode</td><td><strong>PIECE</strong>: delete SPAWN mino (in INPUT, reset field and piece)</td></tr>
@@ -195,9 +197,10 @@
         <ol class="steps">
           <li>Switch to <strong>SELECT</strong> and drag across the field from start to end.</li>
           <li>Choose Copy, Cut, Rotate left, Rotate right, or Mirror in the context tray.</li>
-          <li>Copied or cut regions are saved into the palette as reusable parts. Select a part slot and tap the board to stamp it.</li>
-          <li>Long-press a part slot to pin it. Use the bottom palette switch to toggle whether empty cells in a part stay transparent when stamped.</li>
+          <li>Copied or cut regions are saved into the palette's 9 part slots. When they are full, the oldest unpinned part is replaced. Select a part slot and tap the board to stamp it.</li>
+          <li>Long-press a part slot, or tap its pin, to pin it. Use the bottom palette switch to toggle whether empty cells in a part stay transparent when stamped.</li>
           <li>Active selection/part/Slide previews commit automatically when you switch modes, pages, or screens. Press <kbd>Esc</kbd> to cancel instead.</li>
+          <li>Delete a selection with <kbd>Delete</kbd> / <kbd>Backspace</kbd>, the eraser, or a right-click.</li>
         </ol>
       </section>
 
@@ -215,8 +218,8 @@
           <li><strong>Apply to all pages:</strong> Mirror, Replace comments, Reset comments (preserves tree data and supports Undo).</li>
           <li><strong>Delete:</strong> <strong>Pages before this</strong>, <strong>Pages after this</strong>, <strong>All other pages</strong>, <strong>Reset all</strong>.</li>
           <li><strong>Editing modes:</strong> <strong>Slide</strong> opens the board shift tray (Up + gray, Up, Left, Right, Down, Done); <strong>Comment</strong> opens Blank / Inherit controls.</li>
-          <li><strong>TETR.IO Replay:</strong> <strong>Open TETR.IO replay (.ttrm)</strong> (or <strong>Return to TETR.IO replay</strong> when one is loaded).</li>
-          <li><strong>FLAGS:</strong> Toggle <strong>Key page</strong> / <strong>Reference page</strong>, <strong>Lock</strong>, <strong>Rise</strong>, and <strong>Mirror flag</strong>. With Lock on, line clears apply when moving to the next page. In Tree mode, a page that starts a branch cannot be set as a Reference page.</li>
+          <li><strong>TETR.IO Replay:</strong> <strong>Open TETR.IO replay (.ttrm)</strong> (or <strong>Return to TETR.IO replay</strong> when one is loaded) opens the Replay screen.</li>
+          <li><strong>FLAGS:</strong> Toggle <strong>Key page</strong> / <strong>Reference page</strong>, <strong>Lock</strong>, <strong>Rise</strong>, and <strong>Mirror flag</strong>. With Lock on, line clears apply when moving to the next page. The first page, and in Tree mode a page that starts a branch (its parent is not the previous page), cannot be a Reference page.</li>
         </ul>
       </section>
 
@@ -224,11 +227,11 @@
         <h2>Pages and comments</h2>
         <div class="cards">
           <div class="card"><h3>Move between pages</h3><p>Use the bottom left/right arrows. Long-press to jump to the first or last page.</p></div>
-          <div class="card"><h3>Page thumbnails</h3><p>Tap the page counter (e.g. <strong>4 / 16</strong>) or <strong>Thumbnails</strong> in the menu to open a visual grid of all pages. In Tree mode, branches align on separate rows. Unavailable on single-page fumens.</p></div>
+          <div class="card"><h3>Page thumbnails</h3><p>In Reader and Edit, tap the page counter (e.g. <strong>4 / 16</strong>) or <strong>Thumbnails</strong> in the menu to open a visual grid of all pages. In Tree mode, branches align on separate rows. Unavailable on single-page fumens.</p></div>
           <div class="card"><h3>Insert in the middle</h3><p><strong>+</strong> and <strong>INSERT</strong> insert between the current and next page even when later pages already exist.</p></div>
           <div class="card"><h3>Undo / Redo</h3><p>Use the bottom Undo/Redo buttons. In INPUT mode, piece placements undo/redo as whole moves, and history persists across screen switches.</p></div>
           <div class="card"><h3>Comments</h3><p>Write notes or <code>#Q=</code> queues in the comment field below the board. Edit inline across pages in List or batch-replace from UTILS.</p></div>
-          <div class="card"><h3>Max pages</h3><p>Set a cap in User Settings to drop the oldest page numbers automatically when adding pages (0 means unlimited).</p></div>
+          <div class="card"><h3>Max pages</h3><p>Set a cap in User Settings; when adding pages exceeds it, the oldest leading pages are removed (the current page and later stay; 0 means unlimited).</p></div>
         </div>
         <div class="callout warn">
           <span class="callout-title">First-page metadata</span>

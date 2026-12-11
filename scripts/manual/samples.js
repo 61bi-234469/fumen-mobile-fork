@@ -1,0 +1,8 @@
+'use strict';
+
+// Verified v115 fumen strings generated via src/lib/fumen/fumen.ts
+module.exports = {
+  basic: 'v115@bhzhPeAgWGARl78Aw9AAANhglIeglIehlLeAgWGASl?78AQCBAAZhRpHeRpJeAgWGATl78AwGBAA1gywHewwBeglg0?DeR4Ceh0BeR4Deg0VeAgWQAUl78AQ+5LCFbsYEFPBRE',
+  tree: 'v115@bhzhPeAgWSBJI8vBFLLwCSIMSAT2J8DJzF7BTPvtCX?PvtCX1bxEBNv3B32bxEFNvtCX4bxEJN/3DXZD7BZz9tEXIF?7BVDw3BXJaxEVNPnElcJSAT2AAANhglIeglIehlLeAgWBAs?AAAAZhRpHeRpJeAgWYAPoo2AFbmzByC5kDooo2AwH2JE0oA?VBJhR4GeR4aeAgWQASHheEloo2AB4CwBFbssCLhBtGeBtYe?AgWQASHheEloo2AB4CwBFbUEDJhwDgWxhEexDAPwhYeAgWY?ASHheEloo2AC4CwBFbc9BB8EvEFbEwC',
+  input: 'v115@0gR4CehlBeR4DeglAeRpzhBeglAeRpG8AeI8AeB8Je?AgWhAFLDmClcJSAVztSAVG88A4N88AZyaPCaNOMCMnPFDzA?AAA',
+};

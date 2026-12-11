@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How to use Cold Clear and Sold Slear in Fumen Mobile Fork: Sequence Search, Branch Search, Get Score, search settings, and INPUT AI Guide.">
+  <title>AI analysis &amp; AI Guide | Fumen Mobile Fork User Manual</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/ai.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="AI analysis &amp; AI Guide | Fumen Mobile Fork User Manual">
+  <meta property="og:description" content="How to use Cold Clear and Sold Slear in Fumen Mobile Fork: Sequence Search, Branch Search, Get Score, search settings, and INPUT AI Guide.">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/ai.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/cold-clear.png">
+  <meta property="og:image:alt" content="Fumen Mobile Fork AI menu">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AI analysis &amp; AI Guide | Fumen Mobile Fork User Manual">
+  <meta name="twitter:description" content="How to use Cold Clear and Sold Slear in Fumen Mobile Fork: Sequence Search, Branch Search, Get Score, search settings, and INPUT AI Guide.">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/cold-clear.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/ai.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/ai.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/ai.html">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../search-en.js" defer></script>
+  <script src="../manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="Search manual">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">Search...</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle light/dark theme" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="../ai.html">日本語</a>
+    <a class="pill-btn primary" href="../../index.html">Open app</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Manual navigation">
+    <nav aria-label="Manual pages">
+      <div class="sidebar-group-title">Overview</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>Home &amp; Quick Start</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Editing &amp; Organization</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>Edit the field</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUT mode</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List, Tree &amp; Side panel</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI, Import/Export &amp; Replay</div>
+      <ul class="nav-list">
+          <li><a class="nav-link active" aria-current="page" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI analysis &amp; guide</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>Import &amp; export</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO Replay</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Reference</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>Settings, Cheat sheet &amp; FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../../index.html">Back to app</a>
+      <a href="../../help.html">Help &amp; licenses</a>
+      <a href="../ai.html">日本語マニュアル</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">Home</a> <span>/</span> <span>AI analysis &amp; AI Guide</span></div>
+      <header class="page-header">
+        <div class="page-kicker">AI Engines</div>
+        <h1>AI analysis &amp; AI Guide</h1>
+        <p class="page-lead">Switch between Cold Clear and Sold Slear to search sequences, compare candidate branches, score placements, or show a live AI Guide in INPUT.</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>On this page</summary>
+        <ul>
+        <li><a href="#ai-engines">Choosing between Cold Clear and Sold Slear</a></li>
+        <li><a href="#ai-searches">Three search modes &amp; Queue State</a></li>
+        <li><a href="#ai-settings">Search settings guide</a></li>
+        <li><a href="#ai-guide">INPUT AI Guide</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="ai-engines">
+        <h2>Choosing between Cold Clear and Sold Slear</h2>
+        <p>Open the AI menu from <strong>AI</strong> on the Edit rail or the blue AI button in Tree. Click the engine name in the header (<strong>Cold Clear ⇄</strong>) to switch engines. Your selected engine also powers the INPUT AI Guide and Replay AI analysis.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Attribute</th><th>Cold Clear</th><th>Sold Slear (Preview build)</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Assumed rules</strong></td><td>SRS (T-Spin focused)</td><td>SRS+, 180° rotation, All-Spin (TETR.IO S2)</td></tr>
+              <tr><td><strong>Recommended kick table</strong></td><td>SRS / SRS+ (warns in Classic)</td><td>SRS+ (warns outside SRS+)</td></tr>
+              <tr><td><strong>Minimum NEXT pieces</strong></td><td>0+ (2+ if Hold is empty and allowed)</td><td>At least 1 NEXT piece required</td></tr>
+              <tr><td><strong>Compute setting</strong></td><td><strong>Think time</strong> (100ms–2s)</td><td><strong>Search budget</strong> (<strong>Standard</strong> = deterministic fixed budget, or 100–2000ms)</td></tr>
+              <tr><td><strong>Engine options</strong></td><td>Hold usage, <strong>Evaluation strategy</strong> (Default / Fast), Speculate</td><td>—</td></tr>
+              <tr><td><strong>Top candidates</strong></td><td>1–20</td><td>1–16</td></tr>
+            </tbody>
+          </table>
+        </div>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/cold-clear.png" alt="Phone-width AI menu showing the Cold Clear engine switcher, Sequence Search, Branch Search, Get Score, and Queue State." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>AI menu. Switch engines in the header, choose a search mode, and scroll down for queue and search settings.</figcaption>
+  </figure>
+      </section>
+
+      <section class="doc-section" id="ai-searches">
+        <h2>Three search modes &amp; Queue State</h2>
+        <div class="cards">
+          <div class="card"><h3>Sequence Search</h3><p>Appends the AI's continuation through the end of the queue and switches to Tree. Best when you want one complete line first.</p></div>
+          <div class="card"><h3>Branch Search</h3><p>Adds the top candidate moves as sibling branches in Tree so you can compare alternatives side by side.</p></div>
+          <div class="card"><h3>Get Score</h3><p>Evaluates a placed piece matching CURRENT and writes <code>score=...</code> to the page comment. Sold Slear also shows its rank among candidates in a toast.</p></div>
+        </div>
+        <p class="note">Running a search enables Tree mode automatically. Use <strong>Stop search</strong> in the menu to abort; progress also shows on the AI button.</p>
+
+        <h3 id="ai-queue">Editing Queue State</h3>
+        <ul>
+          <li>Select HOLD, CURRENT, or NEXT and tap the <strong>I O T L J S Z</strong> buttons, or switch to <strong>#Q=</strong> mode to edit the text directly with cursor-aware piece buttons. Changing CURRENT respawns the board piece.</li>
+          <li>Use <strong>Paste</strong> and <strong>Copy</strong> to exchange <code>#Q=</code> strings or piece sequences via the clipboard.</li>
+          <li><strong>Clear</strong> clears the active slot (or the whole queue in <strong>#Q=</strong> mode), and <strong>+1bag</strong> appends a random 7-piece bag to NEXT.</li>
+          <li>Set <strong>B2B</strong> and <strong>Combo</strong> to match your position. Changes save to the page comment on <strong>Close</strong> or search start and support Undo.</li>
+          <li>On pages with a non-queue comment, choose <strong>Clear comment and edit queue</strong> first.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="ai-settings">
+        <h2>Search settings guide</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Setting</th><th>What it does</th><th>Recommended starting point</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Hold usage</strong></td><td>Allow Hold during search (Cold Clear)</td><td>On to match live play</td></tr>
+              <tr><td><strong>Up to N NEXT pieces</strong></td><td>Cap how many known NEXT pieces the AI sees (Cold Clear: 0–30, Sold Slear: 1–30)</td><td>Match your visible preview count</td></tr>
+              <tr><td><strong>Think time</strong></td><td>Time per move from 100ms to 2s (Cold Clear)</td><td>Start at 1s; shorten for speed or lengthen for depth</td></tr>
+              <tr><td><strong>Evaluation strategy</strong></td><td><strong>Default</strong> or <strong>Fast</strong> (Cold Clear). Fast favors downstacking and combos over T-Spins</td><td>Default for general use</td></tr>
+              <tr><td><strong>Speculate</strong></td><td>Speculate beyond known pieces (Cold Clear)</td><td>Helpful when NEXT is short</td></tr>
+              <tr><td><strong>Search budget</strong></td><td><strong>Standard</strong> (2,048 fixed, same move every time) or 100–2000ms (Sold Slear)</td><td>Start with Standard</td></tr>
+              <tr><td><strong>Top candidates</strong></td><td>Number of branches kept in Branch Search (Cold Clear: 1–20, Sold Slear: 1–16)</td><td>Higher values increase runtime and tree size</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn">
+          <span class="callout-title">If searches take too long</span>
+          Reduce Think time / Search budget, Top candidates, or queue length—especially for Branch Search. First-time AI use requires an internet connection to fetch the WebAssembly engine.
+        </div>
+      </section>
+
+      <section class="doc-section" id="ai-guide">
+        <h2>INPUT AI Guide</h2>
+        <p>Turn on <strong>AI Guide</strong> above HOLD in INPUT mode to display the AI's recommended move as translucent blocks with a dashed outline right on the board.</p>
+        <ul>
+          <li><strong>Tap to place:</strong> Tap or click the displayed guide on the board to place CURRENT there directly. If the move uses Hold, Hold executes automatically before placement, with spin detection intact.</li>
+          <li><strong>Recalculation:</strong> Recomputes after every locked piece. Pressing Hold manually keeps the current guide visible until you lock.</li>
+          <li><strong>Status indicators:</strong> The button shows <strong>OFF</strong>, <strong>Waiting</strong>, <strong>Thinking…</strong>, or <strong>Showing</strong>. When unavailable, a red reason appears (<strong>No queue</strong>, <strong>Wrong piece</strong>, <strong>Page flags</strong>, <strong>Need NEXT</strong>, <strong>Clear lines</strong>, <strong>No move</strong>, <strong>Previewing</strong>, or <strong>AI error</strong>).</li>
+          <li><strong>Shared settings:</strong> Uses the AI menu's selected engine, Hold usage, NEXT limit, and think time / budget along with the page's B2B and Combo state.</li>
+        </ul>
+      </section>
+      <nav class="pager" aria-label="Page navigation">
+        <a class="pager-link prev" href="./tree.html"><span class="pager-dir">← Previous</span><span class="pager-title">List, Tree &amp; PC side panel</span></a>
+        <a class="pager-link next" href="./io.html"><span class="pager-dir">Next →</span><span class="pager-title">Import, export &amp; share</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../../index.html">Back to app</a>
+          <a href="../../help.html">Help &amp; licenses</a>
+          <a href="../ai.html">日本語マニュアル</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="On this page">
+    <div class="toc-title">On this page</div>
+    <ul>
+        <li><a href="#ai-engines">Choosing between Cold Clear and Sold Slear</a></li>
+        <li><a href="#ai-searches">Three search modes &amp; Queue State</a></li>
+        <li><a href="#ai-settings">Search settings guide</a></li>
+        <li><a href="#ai-guide">INPUT AI Guide</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search manual">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
+      <button type="button" id="search-close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="No matching sections found. Try another keyword." data-prompt="Type keywords to search across all manual pages."></div>
+    <div class="search-tips">
+      <span>Shortcut: Ctrl+K or /</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

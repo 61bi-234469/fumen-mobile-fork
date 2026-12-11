@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How to use List view, Tree view (branching, lane reordering, move/delete scopes), and the PC side panel in Fumen Mobile Fork.">
+  <title>List, Tree &amp; PC side panel | Fumen Mobile Fork User Manual</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/tree.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="List, Tree &amp; PC side panel | Fumen Mobile Fork User Manual">
+  <meta property="og:description" content="How to use List view, Tree view (branching, lane reordering, move/delete scopes), and the PC side panel in Fumen Mobile Fork.">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/tree.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/tree-view.png">
+  <meta property="og:image:alt" content="Fumen Mobile Fork Tree view">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="List, Tree &amp; PC side panel | Fumen Mobile Fork User Manual">
+  <meta name="twitter:description" content="How to use List view, Tree view (branching, lane reordering, move/delete scopes), and the PC side panel in Fumen Mobile Fork.">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/tree-view.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/tree.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/tree.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/tree.html">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../search-en.js" defer></script>
+  <script src="../manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="Search manual">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">Search...</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle light/dark theme" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="../tree.html">日本語</a>
+    <a class="pill-btn primary" href="../../index.html">Open app</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Manual navigation">
+    <nav aria-label="Manual pages">
+      <div class="sidebar-group-title">Overview</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>Home &amp; Quick Start</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Editing &amp; Organization</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>Edit the field</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUT mode</span></a></li>
+          <li><a class="nav-link active" aria-current="page" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List, Tree &amp; Side panel</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI, Import/Export &amp; Replay</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI analysis &amp; guide</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>Import &amp; export</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO Replay</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Reference</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>Settings, Cheat sheet &amp; FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../../index.html">Back to app</a>
+      <a href="../../help.html">Help &amp; licenses</a>
+      <a href="../tree.html">日本語マニュアル</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">Home</a> <span>/</span> <span>List, Tree &amp; PC side panel</span></div>
+      <header class="page-header">
+        <div class="page-kicker">Pages &amp; Branching</div>
+        <h1>List, Tree &amp; PC side panel</h1>
+        <p class="page-lead">Review every page in List, build and reorder branches in Tree, and keep List or Tree docked beside Edit in the PC side panel.</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>On this page</summary>
+        <ul>
+        <li><a href="#list-view">Organize all pages in List</a></li>
+        <li><a href="#tree-view">Manage branches in Tree</a></li>
+        <li><a href="#side-panel">Use the PC side panel</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="list-view">
+        <h2>Organize all pages in List</h2>
+        <p>Open List from the list icon at the bottom left of Edit.</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/list-view.png" alt="PC List view showing seven page cards horizontally with comments, and the bottom bar with back to Edit, tree mode switch, List/Tree switch, UTILS, Import, Export, Settings, and Menu." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>List view. Review boards and comments side by side, reorder pages, or run UTILS actions.</figcaption>
+  </figure>
+        <ol class="steps">
+          <li>Select a card once to make it active; select the active card again (or click <strong>#page</strong>) to open that page in Edit.</li>
+          <li>Drag cards to reorder pages (disabled while Tree mode is enabled).</li>
+          <li>Edit comments directly on each card. Consecutive edits on the same card group into one Undo step.</li>
+          <li>Use <strong>UTILS</strong> in the bottom bar to mirror, gray out, clear, batch-replace or reset comments, delete pages, or open TETR.IO Replay without leaving List.</li>
+          <li>Open <strong>View settings</strong> (bottom right) to toggle <strong>Trim top blank</strong> and adjust <strong>Zoom</strong> (snaps near 100%; tap the percentage to reset). <kbd>Ctrl</kbd>+wheel also zooms.</li>
+        </ol>
+      </section>
+
+      <section class="doc-section" id="tree-view">
+        <h2>Manage branches in Tree</h2>
+        <ol class="steps">
+          <li>Turn on the tree switch in the List bottom bar (or long-press the list icon to enable Tree mode and jump straight to Tree).</li>
+          <li>Switch to the tree view button in the bottom bar.</li>
+          <li>Select a starting node and use the colored action buttons to extend or branch.</li>
+        </ol>
+          <figure class="shot" data-annotated="true">
+    <div class="shot-frame">
+      <img src="../images/en/tree-view.png" alt="PC Tree screen with a 7-node main line and an 8th node branching down from node 3. Each node header strip has a drag handle, page number, and delete icon. Bottom left shows Move/Delete scope chips; bottom right shows AI and View settings." loading="lazy">
+      <button type="button" class="pin" data-pin="1" style="left:6.5%;top:4.5%;" aria-label="1. Node header strip">1</button>
+      <button type="button" class="pin" data-pin="2" style="left:12.8%;top:27%;" aria-label="2. Continue (green) &amp; Branch (orange)">2</button>
+      <button type="button" class="pin" data-pin="3" style="left:6.5%;top:47.5%;" aria-label="3. Duplicate (blue)">3</button>
+      <button type="button" class="pin" data-pin="4" style="left:5%;top:79%;" aria-label="4. Move/Delete scope &amp; Undo/Redo">4</button>
+      <button type="button" class="pin" data-pin="5" style="left:96.5%;top:82%;" aria-label="5. AI button &amp; View settings">5</button>
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>Tree view. Click or hover a numbered pin to see each control.</figcaption>
+    <ol class="pin-legend">
+      <li data-pin="1"><span class="pin-num">1</span><span><strong>Node header strip</strong> — Drag handle, #page jump link, and Delete page icon</span></li>
+      <li data-pin="2"><span class="pin-num">2</span><span><strong>Continue (green) &amp; Branch (orange)</strong> — Click to add; drop a dragged node to move</span></li>
+      <li data-pin="3"><span class="pin-num">3</span><span><strong>Duplicate (blue)</strong> — Click to duplicate; during drag, turns into a sibling branch target</span></li>
+      <li data-pin="4"><span class="pin-num">4</span><span><strong>Move/Delete scope &amp; Undo/Redo</strong> — Switch Node only, Node &amp; descendants, or Descendants only</span></li>
+      <li data-pin="5"><span class="pin-num">5</span><span><strong>AI button &amp; View settings</strong> — Run AI from the active node, or adjust zoom and Gray out with + button</span></li>
+    </ol>
+  </figure>
+        <h3>Add, move, and delete controls</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Control</th><th>Click</th><th>Drop a dragged node onto it</th></tr></thead>
+            <tbody>
+              <tr><td><span class="dot green"></span>Green +</td><td>Add a continuation after the node</td><td>Move as the next node</td></tr>
+              <tr><td><span class="dot orange"></span>Orange branch button</td><td>Create a new branch from the node</td><td>Move into a new branch</td></tr>
+              <tr><td><span class="dot blue"></span>Blue duplicate (below node)</td><td>Duplicate the node or subtree</td><td>Becomes a blue + to move as a sibling branch under the same parent</td></tr>
+              <tr><td><span class="dot red"></span>Delete page (top right of header)</td><td>Delete the selected Move/Delete scope (can <strong>Undo</strong> from the toast)</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Dragging nodes and reordering branches</h3>
+        <ul>
+          <li><strong>Start dragging:</strong> Drag the node's top header strip (on touch devices, you can also long-press the card). Clicking the strip selects the node without leaving Tree; clicking <strong>#page</strong> opens that page in Edit.</li>
+          <li><strong>Reorder branch lanes:</strong> Drag a node up or down until a guide line appears between sibling branches from the same fork, then release. Only branch order changes; parent-child links stay intact. With <strong>Node only</strong> or <strong>Node &amp; descendants</strong>, the nearest fork to the left of the grabbed node moves; with <strong>Descendants only</strong>, the first fork after the grabbed node moves while the grabbed node stays put.</li>
+          <li><strong>Move/Delete scope:</strong> Use the bottom-left chip to choose <strong>Node only</strong>, <strong>Node &amp; descendants</strong>, or <strong>Descendants only</strong>. <strong>Descendants only</strong> keeps the selected node in place and moves/deletes only its children (green + works with one direct child, or multiple child subtrees onto a leaf target preserving order).</li>
+          <li><strong>Add root tree:</strong> Use the dashed + card to start an independent root for separate setups or bags in the same fumen.</li>
+          <li><strong>Protection &amp; disabling:</strong> The last remaining page cannot be deleted. Disabling Tree mode shows a confirmation dialog because it removes the tree structure, and can be undone with Undo.</li>
+          <li><strong>View settings:</strong> Bottom-right settings control <strong>Trim top blank</strong>, <strong>Gray out with + button</strong> (grays remaining blocks after line clears when adding via +), and <strong>Zoom</strong>.</li>
+        </ul>
+        <div class="callout danger">
+          <span class="callout-title">Important: how tree data is stored (#TREE=)</span>
+          Tree metadata is saved at the end of the first page's comment as <code>#TREE=...</code>. Do not delete or alter this token while using Tree mode. Other fumen tools may display it as ordinary comment text. Tree mode state and structure are included in autosave.
+        </div>
+      </section>
+
+      <section class="doc-section" id="side-panel">
+        <h2>Use the PC side panel</h2>
+        <p>On desktop screens, keep List or Tree open on the left while editing the board on the right.</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/editor-side-panel.png" alt="PC Edit screen with the Tree tab open in the left side panel, node 8 selected, and page 8 shown in the editor on the right." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>PC side panel (Tree tab). Pick any node on the left and edit it immediately on the right.</figcaption>
+  </figure>
+        <ol class="steps">
+          <li>Click <strong>Show side panel</strong> at the top of Edit.</li>
+          <li>Choose the <strong>List</strong> or <strong>Tree</strong> tab (you can also click <strong>Enable tree mode</strong> directly inside the Tree tab).</li>
+          <li>Select any card or node to sync the right-hand editor and comments in real time.</li>
+        </ol>
+        <ul>
+          <li><strong>Resize:</strong> Drag the divider on the right edge of the panel. Double-click the divider to reset to automatic width.</li>
+          <li><strong>Panel controls:</strong> Bottom left has Undo/Redo (plus Move/Delete scope chips in Tree); bottom right has View settings and the Tree AI button.</li>
+          <li><strong>Responsive behavior:</strong> Automatically hides below 1024px width and reappears when the window widens again.</li>
+        </ul>
+      </section>
+      <nav class="pager" aria-label="Page navigation">
+        <a class="pager-link prev" href="./input.html"><span class="pager-dir">← Previous</span><span class="pager-title">INPUT mode</span></a>
+        <a class="pager-link next" href="./ai.html"><span class="pager-dir">Next →</span><span class="pager-title">AI analysis &amp; AI Guide</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../../index.html">Back to app</a>
+          <a href="../../help.html">Help &amp; licenses</a>
+          <a href="../tree.html">日本語マニュアル</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="On this page">
+    <div class="toc-title">On this page</div>
+    <ul>
+        <li><a href="#list-view">Organize all pages in List</a></li>
+        <li><a href="#tree-view">Manage branches in Tree</a></li>
+        <li><a href="#side-panel">Use the PC side panel</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search manual">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
+      <button type="button" id="search-close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="No matching sections found. Try another keyword." data-prompt="Type keywords to search across all manual pages."></div>
+    <div class="search-tips">
+      <span>Shortcut: Ctrl+K or /</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

@@ -7,13 +7,13 @@ description: Maintain and audit the Fumen Mobile Fork HTML user manual and real-
 
 Use this skill only when the user explicitly requests creating, updating, auditing, or otherwise changing the user manual or its screenshots. Changes to application behavior, controls, localized labels, screen layout, List/Tree workflows, the PC side panel, Cold Clear, Import/Export, Help routing, or other user-facing behavior do not by themselves authorize a manual update.
 
-Maintain `resources/manual/index.html` as a concise, task-oriented description of the current app.
+The user manual is a static multi-page documentation site generated into `resources/manual/` (Japanese) and `resources/manual/en/` (English) from structured sources under `scripts/manual/` using `yarn build-manual` (`node scripts/build-manual.js`).
 
 ## Establish the current behavior
 
 1. Read `AGENTS.md`.
 2. Inspect recent UI commits with `git log` and `git log -p` for affected files.
-3. Inspect the implementation, Japanese locale strings, and relevant unit/Cypress tests.
+3. Inspect the implementation, Japanese/English locale strings (`src/locales/ja/translation.ts`, `src/locales/en/translation.ts`), and relevant unit/Cypress tests.
 4. Run the current build and operate the feature in the live local app.
 5. Treat sources in this order: current implementation and tests, live app, then locale strings.
 6. Audit the whole manual for related stale content instead of editing only the reported sentence.
@@ -23,51 +23,44 @@ Maintain `resources/manual/index.html` as a concise, task-oriented description o
 - Describe only features and constraints that exist now.
 - Do not mention removed behavior, past UI, migration history, or phrases equivalent to "previously", "now", "deprecated", or "no longer exists".
 - Keep a current limitation when it changes what the user can do, such as List reordering being disabled in tree mode or the last page being protected from deletion.
-- Use the visible Japanese UI label from `src/locales/ja/translation.ts`. Do not retain an old English label as a parenthetical alias after the UI is localized.
+- Use the visible Japanese UI label from `src/locales/ja/translation.ts` in `scripts/manual/pages-ja.js` and the visible English UI label from `src/locales/en/translation.ts` in `scripts/manual/pages-en.js`.
 - Put behavior under the screen or setting that currently owns it. For example, document kick-table selection under Settings, not FLAGS.
-- Lead with what the user can accomplish. Prefer short steps, verbs, tables, and visible button labels.
+- Lead with what the user can accomplish. Prefer short steps, verbs, tables, interactive callout pins, and visible button labels.
 - Preserve the warning that tree data is stored as `#TREE=...` in the first-page comment.
-- Maintain both `resources/manual/index.html` (Japanese) and `resources/manual/en/index.html` (English) when the English manual exists. Update both versions together for UI or workflow changes.
-- Use visible labels from `src/locales/ja/translation.ts` in the Japanese manual and from `src/locales/en/translation.ts` in the English manual.
+- Update both `scripts/manual/pages-ja.js` and `scripts/manual/pages-en.js` together, then run `yarn build-manual` to regenerate all HTML files and offline search indexes (`search-ja.js`, `search-en.js`).
 - Keep a short footer disclosure that the manual is created and maintained with generative AI using the implementation and live app as its basis.
 
-## Keep the information architecture stable
+## Information architecture
 
-Order the main sections by the user workflow:
+Maintain the multi-page structure with matching Japanese (`resources/manual/`) and English (`resources/manual/en/`) pages:
 
-1. Introduction
-2. Screen overview
-3. Edit
-4. Pages and comments
-5. List
-6. Tree
-7. PC side panel
-8. Cold Clear (including INPUT mode's AI ghost guide)
-9. Import, export, and sharing (including TETR.IO replay import and the Replay screen)
-10. Settings
-11. Useful operations
-12. Troubleshooting
+1. `index.html` — Home, use-case hub, 5-step quick start, five screens overview, and live sample links
+2. `edit.html` — Field editing (PAINT, PIECE, SELECT, rail, UTILS/FLAGS, pages and comments)
+3. `input.html` — INPUT mode (HOLD/NEXT, queue, B2B/COMBO, garbage gauge, ∞ 7bag, 7bag gray, save pin, INPUT window & share URL)
+4. `tree.html` — List, Tree (branching, lane reordering, Move/Delete scopes, `#TREE=`), and PC side panel
+5. `ai.html` — AI analysis & AI Guide (Cold Clear vs Sold Slear, search modes, queue input, settings, INPUT AI Guide)
+6. `io.html` — Import, export, and sharing (Import modal, Confirm image import crop modal, Export modal, PNG/GIF preview, supported formats)
+7. `replay.html` — TETR.IO Replay (.ttrm loading, playback, timeline, garbage display, AI analysis, AI ghost, sending to Edit)
+8. `reference.html` — User Settings, filterable operation cheat sheet, and Troubleshooting FAQ
 
-Keep the sticky navigation in the same order as the sections. Place the PC side panel after the full-screen Tree explanation because it embeds both List and Tree.
+Shared presentation and interactive logic live in `resources/manual/style.css`, `resources/manual/manual.js`, and `scripts/manual/template.js`.
 
 ## Required UI audit
 
 Before declaring the manual current, compare the live app and Cypress coverage for:
 
-- the editor's split Import/Export and field-settings buttons;
-- the unified Import/Export modal, output scope, GIF delay, and TinyURL setting;
+- the editor's split Import/Export buttons and right-side rail;
+- the Import modal (Replace/Append toggle, clipboard, Confirm & adjust image with file picker, direct text import) and Confirm image import crop modal;
+- the Export modal (scope, share, PNG/GIF preview options, external sites, TinyURL);
 - List/Tree card activation, second-click navigation, comments, and reordering constraints;
-- the tree node's permanent delete icon, subtree scope, last-page protection, and Undo toast;
+- the tree node's header strip, permanent delete icon, subtree scope, lane reordering, last-page protection, and Undo toast;
 - tree-mode disable confirmation and the first-page `#TREE=` data;
 - the PC List/Tree side panel, tabs, resizing, saved width, and responsive auto-hide;
-- localized List/Tree setting labels, read directly from the Japanese locale file;
-- Settings ownership of all kick-table choices, using their current localized labels;
-- Cold Clear queue editing, search types, and every visible setting;
-- the TETR.IO replay screen: .ttrm import, round and side selection, playback and timeline,
-  garbage display, AI analysis, and inserting a point into the editor;
-- INPUT mode: statistics panel, 7bag gray, the AI ghost guide, and the Replay shortcut above NEXT;
-- the SPAWN mino / paint toggle and the unified right-click behavior;
-- image export metadata options and the menu's force-reload entry.
+- Settings ownership of all kick-table choices and four tabs, using current localized labels;
+- Cold Clear and Sold Slear engine switching, queue editing, search types, and every visible setting;
+- the TETR.IO replay screen: .ttrm import, round and side selection, playback and timeline, garbage display, AI analysis, AI ghost, and inserting a point into the editor;
+- INPUT mode: line clear & B2B/COMBO display, garbage gauge, 7bag gray, save pin, INPUT window tabs, share URL, AI Guide, and the Replay shortcut above NEXT;
+- the SPAWN mino / paint toggle, unified right-click behavior, and menu entries (Image, Thumbnails, Reload).
 
 ## Maintain screenshots
 
@@ -78,23 +71,21 @@ Before declaring the manual current, compare the live app and Cypress coverage f
 - Capture corresponding Japanese and English screenshots from the same sample fumen, state, and viewport whenever both versions document the screen.
 - Avoid personal data, browser chrome, debug overlays, and transient toasts unless the toast itself is documented.
 - Replace a screenshot when visible controls, labels, layout, or workflow change.
-- Write concise `alt` text and captions in the language of the manual page: Japanese for the Japanese manual and English for the English manual.
-- If adding arrows or callouts, annotate a real screenshot and retain the unedited source during the task.
+- Write concise `alt` text and captions in the language of the manual page: Japanese for Japanese and English for English.
+- Prefer HTML/CSS numbered overlay pins (`renderShot` `pins`) over baking annotations into PNG files so raw screenshots stay clean and reusable across languages.
 
 ## Preserve navigation
 
-- Preserve the remaining informational content in `resources/help.html` unless the user explicitly requests a removal.
-- Keep the manual link near the bottom of Help rather than redirecting Help itself.
-- Keep README and Help links pointing to both language versions of the manual.
-- Keep the language switch links and the app/Help links valid from both `manual/` and the deeper `manual/en/` path.
+- Preserve the informational, credit, and license content in `resources/help.html` (including `SOLD_SLEAR:BEGIN/END` markers) unless the user explicitly requests a removal.
+- Keep manual links in `resources/help.html` pointing to both `./manual/index.html` and `./manual/en/index.html`.
+- Keep language switch links, sidebar links, pager links, search index links, and app/Help links valid from both `manual/` and `manual/en/`.
 - Keep all manual assets local so the manual works offline.
 
 ## Validate delivery
 
-1. Confirm every local link, section anchor, stylesheet, and image referenced by both manuals exists and resolves from its own directory.
-2. Confirm navigation order matches section order in both manuals.
-3. Search the manual for obsolete and historical wording before finishing.
-4. Run `yarn webpack`; do not edit generated files in `dest/`.
-5. Open the built manual and verify all images load at desktop and mobile widths without page-level horizontal overflow.
-6. Confirm Help still displays its original content and its bottom link opens `manual/index.html`.
-7. Run relevant lint, unit, and Cypress tests when application code or UI flows change.
+1. Run `yarn build-manual` and verify `yarn test seo_resources` passes (checks canonical/OGP/hreflang, sitemap, all local links/assets/images, JP/EN page & anchor parity, and fragment targets).
+2. Search `scripts/manual/` for obsolete and historical wording before finishing.
+3. Run `yarn webpack` (or `yarn webpack-prod` + `yarn check-build-performance`); do not edit generated files in `dest/`.
+4. Open the built manual and verify all pages, search, dark mode, lightbox, and images load at desktop and mobile widths without page-level horizontal overflow.
+5. Confirm `help.html` displays its original content and links properly to both manuals.
+6. Run relevant lint, typecheck, and unit tests when code or tests change.

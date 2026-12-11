@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How to use INPUT mode in Fumen Mobile Fork: HOLD/NEXT queue, B2B/COMBO, incoming garbage, ∞ 7bag, 7bag gray, state save pin, INPUT window, and share URLs.">
+  <title>INPUT mode | Fumen Mobile Fork User Manual</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/input.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="INPUT mode | Fumen Mobile Fork User Manual">
+  <meta property="og:description" content="How to use INPUT mode in Fumen Mobile Fork: HOLD/NEXT queue, B2B/COMBO, incoming garbage, ∞ 7bag, 7bag gray, state save pin, INPUT window, and share URLs.">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/input.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/input.png">
+  <meta property="og:image:alt" content="Fumen Mobile Fork INPUT screen">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="INPUT mode | Fumen Mobile Fork User Manual">
+  <meta name="twitter:description" content="How to use INPUT mode in Fumen Mobile Fork: HOLD/NEXT queue, B2B/COMBO, incoming garbage, ∞ 7bag, 7bag gray, state save pin, INPUT window, and share URLs.">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/input.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/input.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/input.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/input.html">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../search-en.js" defer></script>
+  <script src="../manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="Search manual">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">Search...</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle light/dark theme" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="../input.html">日本語</a>
+    <a class="pill-btn primary" href="../../index.html">Open app</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Manual navigation">
+    <nav aria-label="Manual pages">
+      <div class="sidebar-group-title">Overview</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>Home &amp; Quick Start</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Editing &amp; Organization</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>Edit the field</span></a></li>
+          <li><a class="nav-link active" aria-current="page" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUT mode</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List, Tree &amp; Side panel</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI, Import/Export &amp; Replay</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI analysis &amp; guide</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>Import &amp; export</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO Replay</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Reference</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>Settings, Cheat sheet &amp; FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../../index.html">Back to app</a>
+      <a href="../../help.html">Help &amp; licenses</a>
+      <a href="../input.html">日本語マニュアル</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">Home</a> <span>/</span> <span>INPUT mode</span></div>
+      <header class="page-header">
+        <div class="page-kicker">Live Play &amp; Practice</div>
+        <h1>INPUT mode</h1>
+        <p class="page-lead">Play directly from a HOLD/NEXT queue with B2B/COMBO tracking, incoming garbage, ∞ 7bag, 7bag gray, state save pins, and shareable INPUT URLs.</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>On this page</summary>
+        <ul>
+        <li><a href="#input-overview">INPUT screen layout and basics</a></li>
+        <li><a href="#input-stats-garbage">B2B, COMBO, and the garbage gauge</a></li>
+        <li><a href="#bag-and-pin">∞ 7bag, 7bag gray, and state save pin</a></li>
+        <li><a href="#input-window">INPUT window &amp; state share URL</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="input-overview">
+        <h2>INPUT screen layout and basics</h2>
+  <figure class="shot" data-annotated="true">
+    <div class="shot-frame">
+      <img src="../images/en/input.png" alt="PC INPUT screen showing AI Guide, HOLD, B2B and COMBO on the left, the garbage gauge along the left edge of the field, TETR.IO button, NEXT, ∞ 7bag, 7bag gray, RESET, and save pin on the right, and a dashed AI Guide outline on the field." loading="lazy">
+      <button type="button" class="pin" data-pin="1" style="left:31.5%;top:8.5%;" aria-label="1. AI Guide &amp; engine switch">1</button>
+      <button type="button" class="pin" data-pin="2" style="left:31.5%;top:24%;" aria-label="2. HOLD &amp; B2B / COMBO">2</button>
+      <button type="button" class="pin" data-pin="3" style="left:36.8%;top:55%;" aria-label="3. Garbage gauge">3</button>
+      <button type="button" class="pin" data-pin="4" style="left:68.2%;top:20%;" aria-label="4. TETR.IO button &amp; NEXT">4</button>
+      <button type="button" class="pin" data-pin="5" style="left:68.2%;top:82%;" aria-label="5. 7bag, save pin &amp; RESET">5</button>
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>INPUT screen. Click or hover a numbered pin to see each control area.</figcaption>
+    <ol class="pin-legend">
+      <li data-pin="1"><span class="pin-num">1</span><span><strong>AI Guide &amp; engine switch</strong> — Shows the AI best move on the board (tap to place)</span></li>
+      <li data-pin="2"><span class="pin-num">2</span><span><strong>HOLD &amp; B2B / COMBO</strong> — Click to open the corresponding tab in the INPUT window</span></li>
+      <li data-pin="3"><span class="pin-num">3</span><span><strong>Garbage gauge</strong> — Shows queued incoming garbage lines (click to edit)</span></li>
+      <li data-pin="4"><span class="pin-num">4</span><span><strong>TETR.IO button &amp; NEXT</strong> — Launch TETR.IO Replay and inspect/edit the NEXT queue</span></li>
+      <li data-pin="5"><span class="pin-num">5</span><span><strong>7bag, save pin &amp; RESET</strong> — Auto-refill 7bag, pin a reset checkpoint, or reset the board</span></li>
+    </ol>
+  </figure>
+        <ul>
+          <li><strong>Start INPUT:</strong> Select <strong>INPUT</strong> on the Edit rail. Control the queue's CURRENT piece; hard-dropping advances to the next page and spawns the next piece.</li>
+          <li><strong>Hold:</strong> Swaps CURRENT and HOLD. Once NEXT and CURRENT are exhausted, you can still pull out and place the held piece.</li>
+          <li><strong>HOLD / NEXT shortcuts:</strong> Tap or click to open the <strong>Piece queue</strong> tab of the <a href="#input-window">INPUT window</a>. Long-press to apply a <code>#Q=</code> queue directly from the clipboard without opening the modal (existing non-queue comments are protected).</li>
+          <li><strong>TETR.IO button:</strong> The button above NEXT (<strong>TETR.IO / Open .ttrm</strong>) opens <a href="./replay.html">TETR.IO Replay</a>. While a replay is loaded, it reads <strong>Replay / TETR.IO</strong> to return directly to it.</li>
+          <li><strong>AI Guide:</strong> Toggle from the button above HOLD. See <a href="./ai.html#ai-guide">INPUT AI Guide</a> for details.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="input-stats-garbage">
+        <h2>B2B, COMBO, and the garbage gauge</h2>
+        <ul>
+          <li><strong>Line clears, B2B &amp; COMBO:</strong> Below HOLD, INPUT displays the last clear or spin (<code>SINGLE</code>–<code>QUAD</code>, <code>TSS</code> / <code>TSD</code> / <code>TST</code>, <code>MINI</code>, <code>SPIN</code>, <code>ALL CLEAR</code>) along with B2B and COMBO counts. Active streaks highlight in green.</li>
+          <li><strong>Rules by kick table:</strong>
+            <ul>
+              <li><strong>SRS+:</strong> Counts B2B as a chain, shows ⚡ when Surge is charged, and supports All-Mini+.</li>
+              <li><strong>SRS:</strong> Detects T-Spins and tracks B2B as 0 or 1 (on/off).</li>
+              <li><strong>Classic:</strong> No spin detection or B2B.</li>
+            </ul>
+          </li>
+          <li><strong>Garbage gauge:</strong> Shown on the left edge of the board to indicate queued incoming garbage lines. Click it to open the <strong>Garbage</strong> tab of the INPUT window.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="bag-and-pin">
+        <h2>∞ 7bag, 7bag gray, and state save pin</h2>
+        <div class="cards">
+          <div class="card"><h3>∞ 7bag</h3><p>Automatically refills the queue with randomized 7-piece bags so you can keep practicing uninterrupted.</p></div>
+          <div class="card"><h3>7bag gray</h3><p>Available while ∞ 7bag is on. Groups pages every 7 pieces and grays out completed bags automatically. In Tree mode, protects the INPUT working branch.</p></div>
+          <div class="card"><h3>RESET</h3><p>Resets the field, CURRENT piece, and queue (when ∞ 7bag is off). With ∞ 7bag on, deals a fresh random queue.</p></div>
+          <div class="card"><h3>State save pin</h3><p>Tap the pin beside RESET to save the current board, stats, and incoming garbage as a checkpoint on this page. Future <strong>RESET</strong> presses restore that state (re-dealing 7bag if ∞ 7bag is on). Tap again to overwrite; long-press to clear.</p></div>
+        </div>
+      </section>
+
+      <section class="doc-section" id="input-window">
+        <h2>INPUT window &amp; state share URL</h2>
+        <p>Selecting HOLD/NEXT, B2B/COMBO, or the garbage gauge opens the tabbed INPUT window directly on the matching tab.</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/input-window.png" alt="INPUT window on the Garbage tab with Share at the top right, Piece queue, B2B / COMBO, and Garbage tabs, line count and hole column segments, Add segment, Clear all, and total lines." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>INPUT window (Garbage tab). Switch among the three tabs at the top, or use Share to copy a single-page INPUT URL.</figcaption>
+  </figure>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tab</th><th>What you can do</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Piece queue</strong></td><td>Edit HOLD, CURRENT, and NEXT slots, or toggle <strong>#Q=</strong> to edit the raw text directly with cursor-aware piece buttons. Use <strong>Paste</strong> and <strong>Copy</strong> for clipboard transfer. Changes write to the page comment when leaving the tab or closing; if CURRENT is empty on close, the first NEXT piece moves into CURRENT.</td></tr>
+              <tr><td><strong>B2B / COMBO</strong></td><td>Set B2B and COMBO chain counts. SRS+ accepts any count, SRS accepts 0 or 1, and Classic disables B2B. Changes revert in one Undo.</td></tr>
+              <tr><td><strong>Garbage</strong></td><td>Each segment is one incoming attack. Configure lines and hole column (fixed or Random), then use <strong>Add segment</strong> or <strong>Clear all</strong>. Locking a piece without clearing lines raises the bottom segment (up to 8 lines at once); clearing lines cancels queued garbage first.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout ok">
+          <span class="callout-title">Share: copy the complete INPUT state as a URL</span>
+          Press <strong>Share</strong> at the top right to copy a single-page URL containing the board, queue, incoming garbage, B2B/COMBO, and rules. Opening it jumps straight into Edit's INPUT mode with the same state. On supported browsers, use the adjacent icon for native sharing, or bind <strong>Copy INPUT share URL</strong> in Keys settings.
+        </div>
+        <ul>
+          <li><strong>Autosave:</strong> INPUT state is stored automatically in browser autosave so reloading resumes where you left off.</li>
+          <li>If a shared URL uses a different kick table than yours, a notice is shown without changing your own setting.</li>
+        </ul>
+      </section>
+      <nav class="pager" aria-label="Page navigation">
+        <a class="pager-link prev" href="./edit.html"><span class="pager-dir">← Previous</span><span class="pager-title">Edit the field</span></a>
+        <a class="pager-link next" href="./tree.html"><span class="pager-dir">Next →</span><span class="pager-title">List, Tree &amp; PC side panel</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../../index.html">Back to app</a>
+          <a href="../../help.html">Help &amp; licenses</a>
+          <a href="../input.html">日本語マニュアル</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="On this page">
+    <div class="toc-title">On this page</div>
+    <ul>
+        <li><a href="#input-overview">INPUT screen layout and basics</a></li>
+        <li><a href="#input-stats-garbage">B2B, COMBO, and the garbage gauge</a></li>
+        <li><a href="#bag-and-pin">∞ 7bag, 7bag gray, and state save pin</a></li>
+        <li><a href="#input-window">INPUT window &amp; state share URL</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search manual">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
+      <button type="button" id="search-close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="No matching sections found. Try another keyword." data-prompt="Type keywords to search across all manual pages."></div>
+    <div class="search-tips">
+      <span>Shortcut: Ctrl+K or /</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

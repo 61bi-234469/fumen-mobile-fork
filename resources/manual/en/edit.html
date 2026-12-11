@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How to edit fields in Fumen Mobile Fork using PAINT, PIECE, SELECT, the right-side rail, UTILS, FLAGS, and page management.">
+  <title>Edit the field | Fumen Mobile Fork User Manual</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/edit.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="Edit the field | Fumen Mobile Fork User Manual">
+  <meta property="og:description" content="How to edit fields in Fumen Mobile Fork using PAINT, PIECE, SELECT, the right-side rail, UTILS, FLAGS, and page management.">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/edit.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/editor.png">
+  <meta property="og:image:alt" content="Fumen Mobile Fork editor">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Edit the field | Fumen Mobile Fork User Manual">
+  <meta name="twitter:description" content="How to edit fields in Fumen Mobile Fork using PAINT, PIECE, SELECT, the right-side rail, UTILS, FLAGS, and page management.">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/editor.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/edit.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/edit.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/edit.html">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../search-en.js" defer></script>
+  <script src="../manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="Search manual">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">Search...</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle light/dark theme" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="../edit.html">日本語</a>
+    <a class="pill-btn primary" href="../../index.html">Open app</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Manual navigation">
+    <nav aria-label="Manual pages">
+      <div class="sidebar-group-title">Overview</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>Home &amp; Quick Start</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Editing &amp; Organization</div>
+      <ul class="nav-list">
+          <li><a class="nav-link active" aria-current="page" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>Edit the field</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUT mode</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List, Tree &amp; Side panel</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI, Import/Export &amp; Replay</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI analysis &amp; guide</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>Import &amp; export</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO Replay</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Reference</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>Settings, Cheat sheet &amp; FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../../index.html">Back to app</a>
+      <a href="../../help.html">Help &amp; licenses</a>
+      <a href="../edit.html">日本語マニュアル</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">Home</a> <span>/</span> <span>Edit the field</span></div>
+      <header class="page-header">
+        <div class="page-kicker">Core Editing</div>
+        <h1>Edit the field</h1>
+        <p class="page-lead">Learn how to draw with PAINT, place pieces with PIECE, reuse regions with SELECT, and manage pages with the right rail, UTILS, and FLAGS.</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>On this page</summary>
+        <ul>
+        <li><a href="#edit-overview">Edit screen layout</a></li>
+        <li><a href="#paint">Draw with PAINT &amp; convert SPAWN minos</a></li>
+        <li><a href="#rail">The right-side rail</a></li>
+        <li><a href="#select">Rectangle selection &amp; reusable parts (SELECT)</a></li>
+        <li><a href="#utils-flags">UTILS and FLAGS</a></li>
+        <li><a href="#pages-comments">Pages and comments</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="edit-overview">
+        <h2>Edit screen layout</h2>
+  <figure class="shot" data-annotated="true">
+    <div class="shot-frame">
+      <img src="../images/en/editor.png" alt="Edit screen at phone width. To the right of the field are Import and Export, ADD, INSERT, COPY, CUT, UTILS, INPUT, AI, PIECE, SELECT, PAINT, and the palette; the PAINT context tools are below the field." loading="lazy">
+      <button type="button" class="pin" data-pin="1" style="left:88%;top:7%;" aria-label="1. Import &amp; Export">1</button>
+      <button type="button" class="pin" data-pin="2" style="left:88%;top:42%;" aria-label="2. Right rail &amp; palette">2</button>
+      <button type="button" class="pin" data-pin="3" style="left:42%;top:83%;" aria-label="3. Context tool tray">3</button>
+      <button type="button" class="pin" data-pin="4" style="left:49%;top:97%;" aria-label="4. Bottom page bar">4</button>
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>Edit screen. Click or hover a numbered pin to highlight its role. Click the screenshot to zoom.</figcaption>
+    <ol class="pin-legend">
+      <li data-pin="1"><span class="pin-num">1</span><span><strong>Import &amp; Export</strong> — Down arrow opens Import; up arrow opens Export</span></li>
+      <li data-pin="2"><span class="pin-num">2</span><span><strong>Right rail &amp; palette</strong> — Page actions, UTILS, INPUT/AI, editing modes, and color palette</span></li>
+      <li data-pin="3"><span class="pin-num">3</span><span><strong>Context tool tray</strong> — Mode-specific tools below the field (tap active mode again to hide)</span></li>
+      <li data-pin="4"><span class="pin-num">4</span><span><strong>Bottom page bar</strong> — List/Tree, Undo/Redo, page indicator &amp; Thumbnails, +, Settings, Menu</span></li>
+    </ol>
+  </figure>
+        <h3>Four editing modes</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mode</th><th>Primary actions</th></tr></thead>
+            <tbody>
+              <tr><td><strong>PAINT</strong></td><td>Draw freely with Pen, Erase, Fill, Fill row, COMP, and TO PAINT / TO MINO.</td></tr>
+              <tr><td><strong>PIECE</strong></td><td>Spawn pieces from the palette and move, rotate (including 180° in SRS+), Hold, Soft drop, or Hard drop. Use <strong>Delete</strong> to remove or <strong>RESPAWN</strong> to reset the piece. Pressing <strong>+</strong> in PIECE grays out the field on the next page.</td></tr>
+              <tr><td><strong>INPUT</strong></td><td>Operate the queue's CURRENT piece directly with live stats, garbage, and AI Guide. See <a href="./input.html">INPUT mode</a>.</td></tr>
+              <tr><td><strong>SELECT</strong></td><td>Drag a rectangle on the field to copy, cut, rotate, mirror, and stamp reusable parts.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Tap the active <strong>PAINT</strong> or <strong>SELECT</strong> button again to toggle the context tray below the field. While hidden, you can edit the garbage rise row. If the tray does not fit, buttons collapse to icons and scroll horizontally.</p>
+      </section>
+
+      <section class="doc-section" id="paint">
+        <h2>Draw with PAINT &amp; convert SPAWN minos</h2>
+        <div class="cards">
+          <div class="card"><h3>Pen</h3><p>Pick from seven piece colors, black, or gray, then tap or drag to place blocks. Long-press a color to spawn that piece and switch to PIECE.</p></div>
+          <div class="card"><h3>Erase</h3><p>Remove blocks. When <strong>Delete spawn mino when an eraser drag passes over it</strong> is on, dragging over a SPAWN piece removes it too.</p></div>
+          <div class="card"><h3>Fill &amp; Fill row</h3><p>Fill a connected area or an entire row with the selected color. Pick black (empty) to clear that area.</p></div>
+          <div class="card"><h3>COMP</h3><p>Select four cells to infer a tetromino and confirm it in its color. Long-press to clear colored blocks and SPAWN pieces while keeping gray blocks.</p></div>
+        </div>
+        <div class="callout info">
+          <span class="callout-title">Protect gray blocks while painting or erasing</span>
+          When <strong>Keep gray blocks that a drag passes over</strong> is enabled in Settings, drags started on a non-gray cell will not recolor or erase gray blocks. Start on a gray cell to edit it normally.
+        </div>
+        <h3 id="spawn-convert">Spawn mino ⇄ blocks</h3>
+        <ul>
+          <li><strong>TO PAINT:</strong> Converts the current SPAWN mino into four painted blocks at the same cells. Painted blocks do not clear lines via Lock.</li>
+          <li><strong>TO MINO:</strong> Available when no SPAWN mino is active; highlights eligible four-cell shapes on the board so you can tap one to convert it back into a SPAWN mino (the button changes to <strong>CANCEL</strong> while picking).</li>
+          <li>Also available via <strong>Spawn mino / blocks</strong> in UTILS or the assigned keyboard shortcut (default <kbd>B</kbd>).</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="rail">
+        <h2>The right-side rail</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Button</th><th>Tap / Click</th><th>Long press</th></tr></thead>
+            <tbody>
+              <tr><td>Import (↓)</td><td>Open the <strong>Import</strong> modal (clipboard, image crop, text)</td><td>—</td></tr>
+              <tr><td>Export (↑)</td><td>Open the <strong>Export</strong> modal (share URL, fumen, image, other sites)</td><td>—</td></tr>
+              <tr><td><strong>ADD</strong></td><td>Insert a new page after the current page</td><td>—</td></tr>
+              <tr><td><strong>INSERT</strong></td><td>Insert clipboard fumen or field image as the next page</td><td>Replace all pages with the loaded data</td></tr>
+              <tr><td><strong>COPY</strong></td><td>Copy the current page in fumen v115 format</td><td>Copy all pages</td></tr>
+              <tr><td><strong>CUT</strong></td><td>Copy and delete the current page</td><td>Cut all pages</td></tr>
+              <tr><td><strong>UTILS</strong></td><td>Open Mirror, Convert to gray, page deletions, Slide, Comment, and TETR.IO Replay</td><td>—</td></tr>
+              <tr><td><strong>FLAGS</strong></td><td>Toggle Key page / Reference page, Lock, Rise, and Mirror flag (shown when <strong>Show FLAGS</strong> is on)</td><td>—</td></tr>
+              <tr><td><strong>INPUT</strong></td><td>Switch to INPUT mode</td><td>—</td></tr>
+              <tr><td><strong>AI</strong></td><td>Open the AI menu (Cold Clear and Sold Slear)</td><td>—</td></tr>
+              <tr><td><strong>PIECE, SELECT, PAINT</strong></td><td>Switch editing mode</td><td><strong>PIECE</strong>: delete SPAWN mino (in INPUT, reset field and piece)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">When rail text does not fit on screen, buttons automatically switch to icons only. Long-pressing left/right movement in PIECE repeats according to your DAS/ARR settings.</p>
+      </section>
+
+      <section class="doc-section" id="select">
+        <h2>Rectangle selection &amp; reusable parts (SELECT)</h2>
+  <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/select.png" alt="SELECT mode selecting a 5x4 area at the bottom left of the field, showing dimensions and copy, cut, rotate, and mirror controls." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>SELECT. Inspect the selection size and block count, then copy, cut, rotate, or mirror.</figcaption>
+  </figure>
+        <ol class="steps">
+          <li>Switch to <strong>SELECT</strong> and drag across the field from start to end.</li>
+          <li>Choose Copy, Cut, Rotate left, Rotate right, or Mirror in the context tray.</li>
+          <li>Copied or cut regions are saved into the palette as reusable parts. Select a part slot and tap the board to stamp it.</li>
+          <li>Long-press a part slot to pin it. Use the bottom palette switch to toggle whether empty cells in a part stay transparent when stamped.</li>
+          <li>Active selection/part/Slide previews commit automatically when you switch modes, pages, or screens. Press <kbd>Esc</kbd> to cancel instead.</li>
+        </ol>
+      </section>
+
+      <section class="doc-section" id="utils-flags">
+        <h2>UTILS and FLAGS</h2>
+  <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/utils.png" alt="PC Edit screen with the UTILS panel open, showing Apply to this page, Apply to all pages, Delete, Editing modes, TETR.IO Replay, and the header pin button." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>UTILS panel. Drag the header to reposition it, or pin it to keep applying tools while editing.</figcaption>
+  </figure>
+        <ul>
+          <li><strong>Apply to this page:</strong> Mirror, Convert to gray, Delete non-gray (also removes SPAWN minos), Spawn mino / blocks, Clear.</li>
+          <li><strong>Apply to all pages:</strong> Mirror, Replace comments, Reset comments (preserves tree data and supports Undo).</li>
+          <li><strong>Delete:</strong> <strong>Pages before this</strong>, <strong>Pages after this</strong>, <strong>All other pages</strong>, <strong>Reset all</strong>.</li>
+          <li><strong>Editing modes:</strong> <strong>Slide</strong> opens the board shift tray (Up + gray, Up, Left, Right, Down, Done); <strong>Comment</strong> opens Blank / Inherit controls.</li>
+          <li><strong>TETR.IO Replay:</strong> <strong>Open TETR.IO replay (.ttrm)</strong> (or <strong>Return to TETR.IO replay</strong> when one is loaded).</li>
+          <li><strong>FLAGS:</strong> Toggle <strong>Key page</strong> / <strong>Reference page</strong>, <strong>Lock</strong>, <strong>Rise</strong>, and <strong>Mirror flag</strong>. With Lock on, line clears apply when moving to the next page. In Tree mode, a page that starts a branch cannot be set as a Reference page.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="pages-comments">
+        <h2>Pages and comments</h2>
+        <div class="cards">
+          <div class="card"><h3>Move between pages</h3><p>Use the bottom left/right arrows. Long-press to jump to the first or last page.</p></div>
+          <div class="card"><h3>Page thumbnails</h3><p>Tap the page counter (e.g. <strong>4 / 16</strong>) or <strong>Thumbnails</strong> in the menu to open a visual grid of all pages. In Tree mode, branches align on separate rows. Unavailable on single-page fumens.</p></div>
+          <div class="card"><h3>Insert in the middle</h3><p><strong>+</strong> and <strong>INSERT</strong> insert between the current and next page even when later pages already exist.</p></div>
+          <div class="card"><h3>Undo / Redo</h3><p>Use the bottom Undo/Redo buttons. In INPUT mode, piece placements undo/redo as whole moves, and history persists across screen switches.</p></div>
+          <div class="card"><h3>Comments</h3><p>Write notes or <code>#Q=</code> queues in the comment field below the board. Edit inline across pages in List or batch-replace from UTILS.</p></div>
+          <div class="card"><h3>Max pages</h3><p>Set a cap in User Settings to drop the oldest page numbers automatically when adding pages (0 means unlimited).</p></div>
+        </div>
+        <div class="callout warn">
+          <span class="callout-title">First-page metadata</span>
+          Fumen-wide settings such as color scheme live on the first page. Reordering or deleting pages automatically carries those settings to the new first page.
+        </div>
+      </section>
+      <nav class="pager" aria-label="Page navigation">
+        <a class="pager-link prev" href="./index.html"><span class="pager-dir">← Previous</span><span class="pager-title">Get started</span></a>
+        <a class="pager-link next" href="./input.html"><span class="pager-dir">Next →</span><span class="pager-title">INPUT mode</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../../index.html">Back to app</a>
+          <a href="../../help.html">Help &amp; licenses</a>
+          <a href="../edit.html">日本語マニュアル</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="On this page">
+    <div class="toc-title">On this page</div>
+    <ul>
+        <li><a href="#edit-overview">Edit screen layout</a></li>
+        <li><a href="#paint">Draw with PAINT &amp; convert SPAWN minos</a></li>
+        <li><a href="#rail">The right-side rail</a></li>
+        <li><a href="#select">Rectangle selection &amp; reusable parts (SELECT)</a></li>
+        <li><a href="#utils-flags">UTILS and FLAGS</a></li>
+        <li><a href="#pages-comments">Pages and comments</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search manual">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
+      <button type="button" id="search-close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="No matching sections found. Try another keyword." data-prompt="Type keywords to search across all manual pages."></div>
+    <div class="search-tips">
+      <span>Shortcut: Ctrl+K or /</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Fumen Mobile Forkの取り込み（クリップボード・画像確認クロップ・テキスト直接入力）と書き出し（共有URL・PNG/GIFプレビュー・tetgram・他サイト連携）。">
+  <title>取り込み・書き出し・共有 | Fumen Mobile Fork ユーザーマニュアル</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/io.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="取り込み・書き出し・共有 | Fumen Mobile Fork ユーザーマニュアル">
+  <meta property="og:description" content="Fumen Mobile Forkの取り込み（クリップボード・画像確認クロップ・テキスト直接入力）と書き出し（共有URL・PNG/GIFプレビュー・tetgram・他サイト連携）。">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/io.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/import-export.png">
+  <meta property="og:image:alt" content="Fumen Mobile Forkの書き出しモーダル">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="取り込み・書き出し・共有 | Fumen Mobile Fork ユーザーマニュアル">
+  <meta name="twitter:description" content="Fumen Mobile Forkの取り込み（クリップボード・画像確認クロップ・テキスト直接入力）と書き出し（共有URL・PNG/GIFプレビュー・tetgram・他サイト連携）。">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/import-export.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/io.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/io.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/io.html">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./search-ja.js" defer></script>
+  <script src="./manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">本文へ移動</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="メニューを開く" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="マニュアルを検索">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">検索…</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="テーマを切り替え" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="./en/io.html">English</a>
+    <a class="pill-btn primary" href="../index.html">アプリを開く</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="マニュアル目次">
+    <nav aria-label="ページ一覧">
+      <div class="sidebar-group-title">はじめに</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>はじめに・目的別ガイド</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">基本と実戦編集</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>盤面の編集 (Edit)</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUTモード</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List・Tree・サイドパネル</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI・データ連携・リプレイ</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI分析 &amp; AIガイド</span></a></li>
+          <li><a class="nav-link active" aria-current="page" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>取り込み・書き出し</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO リプレイ</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">リファレンス</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>設定・早見表・FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../index.html">アプリへ戻る</a>
+      <a href="../help.html">Help・ライセンス</a>
+      <a href="./en/io.html">English manual</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">ホーム</a> <span>/</span> <span>取り込み・書き出し・共有</span></div>
+      <header class="page-header">
+        <div class="page-kicker">データ連携・画像出力</div>
+        <h1>取り込み・書き出し・共有</h1>
+        <p class="page-lead">クリップボード・テキスト・画像ファイルからの取り込み（クロップ調整付き）、共有URLやPNG/GIFプレビュー書き出し、他サイト連携を説明します。</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>このページの目次</summary>
+        <ul>
+        <li><a href="#import">データを取り込む（クリップボード・画像・テキスト）</a></li>
+        <li><a href="#image-import">盤面画像を確認・調整して取り込む</a></li>
+        <li><a href="#export">書き出し・共有・他サイト連携</a></li>
+        <li><a href="#image-preview">画像プレビュー（PNG / GIF）</a></li>
+        <li><a href="#supported-formats">読み込める主な形式</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="import">
+        <h2>データを取り込む（クリップボード・画像・テキスト）</h2>
+        <p>Editの操作レールの取り込みボタン（↓）、List・Treeの下部バー、またはメニューから<strong>取り込み</strong>モーダルを開けます。</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/import-modal.png" alt="取り込みモーダル。上部に置き換え・末尾に追加の取り込み方法切替があり、クリップボードから、画像を確認して取り込む（クリップボード・ファイルを選択）、テキストからの各セクションが並んでいます。" loading="lazy">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>取り込みモーダル。上部の切替で「置き換え」か「末尾に追加」を選び、クリップボード・画像・テキストから取り込めます。</figcaption>
+  </figure>
+        <ul>
+          <li><strong>取り込み方法の切替：</strong>モーダル上部で<strong>置き換え</strong>（全ページを置き換え）または<strong>末尾に追加</strong>（現在データの末尾へ追加）を選びます。</li>
+          <li><strong>クリップボードから：</strong>クリップボード内のテト譜・URL・tetgram raw・テキスト盤面・盤面画像を自動判定してすぐ取り込みます。</li>
+          <li><strong>画像を確認して取り込む：</strong><strong>クリップボード</strong>または<strong>ファイルを選択</strong>から、<a href="#image-import">画像取り込みの確認</a>モーダルを開いて枠や認識結果を確認しながら取り込めます。</li>
+          <li><strong>テキストから：</strong>クリップボード読み取り権限がなくても、入力欄へテト譜・URL・tetgram raw・20×10盤面を直接貼り付けて取り込めます。</li>
+          <li><strong>どこでも貼り付け（PC）：</strong>Edit・Reader・List・Tree画面で <kbd>Ctrl</kbd>+<kbd>V</kbd>（Macは <kbd>⌘</kbd>+<kbd>V</kbd>）を押すと、短押しで次ページへ挿入、500ms以上の長押しで全ページを置き換えます。取り込みモーダルを開いている間に貼り付けると、テキストなら入力欄へ、画像なら画像取り込みの確認モーダルへそのまま入ります。</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="image-import">
+        <h2>盤面画像を確認・調整して取り込む</h2>
+        <p>スクリーンショットに余白やUIが写り込んでいる場合でも、<strong>画像取り込みの確認</strong>モーダルで盤面の位置と認識結果をリアルタイムに見ながら取り込めます。</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/image-import.png" alt="画像取り込みの確認モーダル。自動検出（5行）の10列グリッド枠付きの盤面画像、右側に認識プレビュー、下部に行数と自動検出・正方形・ファイル選択、折りたたみの微調整、置き換え・末尾に追加ボタンが並んでいます。" loading="lazy">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>画像取り込みの確認モーダル。10列のグリッド枠と認識プレビューを見比べながら微調整できます。</figcaption>
+  </figure>
+        <ol class="steps">
+          <li>取り込みモーダルの<strong>画像を確認して取り込む</strong>から<strong>クリップボード</strong>または<strong>ファイルを選択</strong>を選ぶ（モーダル内で<strong>ファイル選択</strong>から別の画像へ差し替えることも可能）。</li>
+          <li>自動で10列の盤面が検出され、枠と<strong>認識プレビュー</strong>が表示される。</li>
+          <li>ズレがある場合は、画像上の枠・辺・四隅をドラッグするか、下部の<strong>行数</strong>と折りたたみの<strong>微調整</strong>（位置・幅・高さ）で合わせる。</li>
+          <li><strong>自動検出</strong>で初期検出へ戻し、<strong>正方形</strong>で1マスを1:1比率へスナップできる。ガイド点などの小さいマーカーも拾いたいときは、<strong>微調整</strong>内の<strong>小さい色マーカーもブロックとして取り込む</strong>をオンにする。</li>
+          <li>認識プレビューを確認し、<strong>置き換え</strong>または<strong>末尾に追加</strong>で確定する。</li>
+        </ol>
+        <div class="callout info">
+          <span class="callout-title">うまく認識させるコツ</span>
+          盤面の4隅がはっきり写った画像が最も安定します。20×10全体だけでなく、縦方向が途中までの盤面画像も自動で高さを合わせて読み込めます。
+        </div>
+      </section>
+
+      <section class="doc-section" id="export">
+        <h2>書き出し・共有・他サイト連携</h2>
+  <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/import-export.png" alt="書き出しモーダル。題名の右にすべて・選択までの範囲切替があり、共有（URLをコピー・テト譜をコピー）、画像（PNG・GIFとオプション）、他のサイトで開く（共有URL・連続テト譜エディタ・Fumen for mobile・Hard Drop・tetgram・rawをコピー・TinyURLで短縮する）が並んでいます。" loading="lazy">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>書き出しモーダル。Editの操作レール、List・Treeの下部バー、メニューから開けます。</figcaption>
+  </figure>
+        <ul>
+          <li><strong>書き出すページ：</strong>ツリーモード中は題名の右で<strong>すべて</strong>または<strong>選択まで</strong>（ルートから選択ノードまで）を切り替えられ、モーダル内の全操作に適用されます。</li>
+          <li><strong>共有：</strong><strong>URLをコピー</strong>で共有URLを、<strong>テト譜をコピー</strong>でfumen v115データをコピーします。</li>
+          <li><strong>画像：</strong><strong>PNG</strong>または<strong>GIF</strong>を選ぶと<a href="#image-preview">画像プレビュー</a>が開きます。折りたたみの<strong>オプション</strong>で<strong>ページ番号を表示</strong>・<strong>コメントを表示</strong>・<strong>GIFの間隔</strong>（100〜10000ms）を設定できます。</li>
+          <li><strong>他のサイトで開く：</strong><strong>共有URL</strong>、<strong>連続テト譜エディタ</strong>、<strong>連続テト譜エディタ (LIST)</strong>、<strong>Fumen for mobile</strong>、<strong>Hard Drop</strong>、<strong>tetgram</strong>で開けます。tetgram行の<strong>rawをコピー</strong>を使うとツリー配置ごとtetgram rawデータをコピーできます（tetgramのURLにはツリー配置は含まれません）。</li>
+          <li><strong>TinyURLで短縮する：</strong>オンにすると、共有URLや外部サイトを開くときにTinyURL作成ページを経由します。</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="image-preview">
+        <h2>画像プレビュー（PNG / GIF）</h2>
+  <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/image-preview.png" alt="画像プレビューモーダル。上部に等倍表示ボタンとプレビュー画像、折りたたみのオプション（PNG・GIF、Tree・List、すべて・選択まで・現在のページ、ページ番号を表示・コメントを表示）、コピーとダウンロードボタン、下部に書き出しに戻る・閉じるがあります。" loading="lazy">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>画像プレビュー。書き出しのPNG・GIF、または全画面のメニューにあるImageから開けます。</figcaption>
+  </figure>
+        <ul>
+          <li><strong>ズーム：</strong>右上の<strong>等倍表示</strong>／<strong>画面に収める</strong>ボタン、または画像のタップで表示倍率を切り替えます。</li>
+          <li><strong>リアルタイム調整：</strong>プレビューを開いたまま、<strong>PNG</strong>／<strong>GIF</strong>、レイアウト（ツリー有効でPNG・すべてのとき<strong>Tree</strong>／<strong>List</strong>）、範囲（<strong>すべて</strong>／<strong>選択まで</strong>／<strong>現在のページ</strong>）、<strong>ページ番号を表示</strong>、<strong>コメントを表示</strong>、<strong>GIFの間隔</strong>を変更して即時確認できます。</li>
+          <li><strong>コピーと保存：</strong><strong>コピー</strong>でPNG画像をクリップボードへコピー、<strong>ダウンロード</strong>でPNGまたはGIFファイルを保存します（GIFはクリップボードコピー非対応）。実行後もプレビューは開いたまま保たれ、<strong>書き出しに戻る</strong>で設定を引き継いで戻れます。</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="supported-formats">
+        <h2>読み込める主な形式</h2>
+        <ul>
+          <li>Fumen Mobile Fork、fumen-for-mobile、連続テト譜エディタ、Hard DropのURL</li>
+          <li>fumen v115・v110の文字列</li>
+          <li>tetgram RawData JSON</li>
+          <li><code>#Q=</code> 形式のキュー文字列（Edit画面）</li>
+          <li>盤面画像（クリップボード／画像ファイル）および20×10のテキスト盤面</li>
+        </ul>
+      </section>
+      <nav class="pager" aria-label="前後のページ">
+        <a class="pager-link prev" href="./ai.html"><span class="pager-dir">← 前のページ</span><span class="pager-title">AI分析 &amp; AIガイド</span></a>
+        <a class="pager-link next" href="./replay.html"><span class="pager-dir">次のページ →</span><span class="pager-title">TETR.IO リプレイ解析</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../index.html">アプリへ戻る</a>
+          <a href="../help.html">Help・ライセンス</a>
+          <a href="./en/io.html">English manual</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="このページの目次">
+    <div class="toc-title">このページの目次</div>
+    <ul>
+        <li><a href="#import">データを取り込む（クリップボード・画像・テキスト）</a></li>
+        <li><a href="#image-import">盤面画像を確認・調整して取り込む</a></li>
+        <li><a href="#export">書き出し・共有・他サイト連携</a></li>
+        <li><a href="#image-preview">画像プレビュー（PNG / GIF）</a></li>
+        <li><a href="#supported-formats">読み込める主な形式</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="マニュアルを検索">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
+      <button type="button" id="search-close" class="icon-btn" aria-label="閉じる">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="一致する項目が見つかりませんでした。別のキーワードをお試しください。" data-prompt="キーワードを入力すると全ページから検索します。"></div>
+    <div class="search-tips">
+      <span>ショートカット: Ctrl+K または /</span>
+      <span><kbd>Esc</kbd> 閉じる</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="画像の拡大表示">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="閉じる">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

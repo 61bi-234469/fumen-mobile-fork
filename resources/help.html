@@ -24,9 +24,43 @@
         section {
             margin: 10px;
         }
+
+        .manual-banner {
+            margin: 14px 10px 18px;
+            padding: 16px 18px;
+            border-radius: 10px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-left: 4px solid #2563eb;
+        }
+
+        .manual-banner h4 {
+            margin: 0 0 8px;
+            font-size: 1.35rem;
+            color: #1e3a8a;
+        }
+
+        .manual-banner p {
+            margin: 0 0 12px;
+        }
+
+        .manual-banner-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
     </style>
 </head>
 <body>
+
+<section class="manual-banner">
+    <h4>ユーザーマニュアル</h4>
+    <p>基本操作、INPUTモード、List／Tree分岐管理、AI分析、画像取り込み、TETR.IOリプレイの使い方を目的別に確認できます。</p>
+    <div class="manual-banner-actions">
+        <a class="btn blue darken-2 waves-effect waves-light" href="./manual/index.html">ユーザーマニュアルを開く</a>
+        <a class="btn-flat waves-effect" style="border: 1px solid #93c5fd; color: #1e40af;" href="./manual/en/index.html">English manual</a>
+    </div>
+</section>
 
 <section>
     <h4>このアプリについて</h4>

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Fumen Mobile ForkのINPUTモードの使い方。HOLD/NEXT、キュー編集、B2B/COMBO、せり上がりゲージ、∞ 7bag、7bag gray、INPUTウィンドウと共有URL。">
+  <title>INPUTモード（実戦操作・練習） | Fumen Mobile Fork ユーザーマニュアル</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/input.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="INPUTモード（実戦操作・練習） | Fumen Mobile Fork ユーザーマニュアル">
+  <meta property="og:description" content="Fumen Mobile ForkのINPUTモードの使い方。HOLD/NEXT、キュー編集、B2B/COMBO、せり上がりゲージ、∞ 7bag、7bag gray、INPUTウィンドウと共有URL。">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/input.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/input.png">
+  <meta property="og:image:alt" content="Fumen Mobile ForkのINPUT画面">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="INPUTモード（実戦操作・練習） | Fumen Mobile Fork ユーザーマニュアル">
+  <meta name="twitter:description" content="Fumen Mobile ForkのINPUTモードの使い方。HOLD/NEXT、キュー編集、B2B/COMBO、せり上がりゲージ、∞ 7bag、7bag gray、INPUTウィンドウと共有URL。">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/input.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/input.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/input.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/input.html">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./search-ja.js" defer></script>
+  <script src="./manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">本文へ移動</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="メニューを開く" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="マニュアルを検索">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">検索…</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="テーマを切り替え" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="./en/input.html">English</a>
+    <a class="pill-btn primary" href="../index.html">アプリを開く</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="マニュアル目次">
+    <nav aria-label="ページ一覧">
+      <div class="sidebar-group-title">はじめに</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>はじめに・目的別ガイド</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">基本と実戦編集</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>盤面の編集 (Edit)</span></a></li>
+          <li><a class="nav-link active" aria-current="page" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUTモード</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List・Tree・サイドパネル</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI・データ連携・リプレイ</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI分析 &amp; AIガイド</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>取り込み・書き出し</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO リプレイ</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">リファレンス</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>設定・早見表・FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../index.html">アプリへ戻る</a>
+      <a href="../help.html">Help・ライセンス</a>
+      <a href="./en/input.html">English manual</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">ホーム</a> <span>/</span> <span>INPUTモード（実戦操作・練習）</span></div>
+      <header class="page-header">
+        <div class="page-kicker">実戦シミュレーション</div>
+        <h1>INPUTモード（実戦操作・練習）</h1>
+        <p class="page-lead">HOLD・NEXTキューを実戦と同じ感覚で操作し、B2B/COMBO・せり上がり・∞ 7bag・7bag gray・ステート保存ピンと共有URLを活用できます。</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>このページの目次</summary>
+        <ul>
+        <li><a href="#input-overview">INPUT画面の見方と基本操作</a></li>
+        <li><a href="#input-stats-garbage">B2B・COMBOとせり上がりゲージ</a></li>
+        <li><a href="#bag-and-pin">∞ 7bag・7bag gray・ステート保存ピン</a></li>
+        <li><a href="#input-window">INPUTウィンドウと状態の共有URL</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="input-overview">
+        <h2>INPUT画面の見方と基本操作</h2>
+  <figure class="shot" data-annotated="true">
+    <div class="shot-frame">
+      <img src="./images/input.png" alt="PCのINPUT画面。左にAIガイド、HOLD、B2B・COMBO、盤面の左端にせり上がりゲージ、右にTETR.IOボタン、NEXT、∞ 7bagと7bag gray、RESETと保存ピンボタンがあり、盤面右側にAIガイドの推奨位置が点線枠で表示されています。" loading="lazy">
+      <button type="button" class="pin" data-pin="1" style="left:31.5%;top:8.5%;" aria-label="1. AIガイド &amp; エンジン切替">1</button>
+      <button type="button" class="pin" data-pin="2" style="left:31.5%;top:24%;" aria-label="2. HOLD &amp; B2B / COMBO">2</button>
+      <button type="button" class="pin" data-pin="3" style="left:36.8%;top:55%;" aria-label="3. せり上がりゲージ">3</button>
+      <button type="button" class="pin" data-pin="4" style="left:68.2%;top:20%;" aria-label="4. TETR.IOボタン &amp; NEXT">4</button>
+      <button type="button" class="pin" data-pin="5" style="left:68.2%;top:82%;" aria-label="5. 7bag・保存ピン・RESET">5</button>
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>INPUT画面。番号をクリックまたはホバーすると各エリアの役割を確認できます。</figcaption>
+    <ol class="pin-legend">
+      <li data-pin="1"><span class="pin-num">1</span><span><strong>AIガイド &amp; エンジン切替</strong> — 最善手を盤面に点線表示（タップでそのまま配置）</span></li>
+      <li data-pin="2"><span class="pin-num">2</span><span><strong>HOLD &amp; B2B / COMBO</strong> — クリックでINPUTウィンドウの該当タブを開く</span></li>
+      <li data-pin="3"><span class="pin-num">3</span><span><strong>せり上がりゲージ</strong> — 待機中の攻撃段数を表示（クリックで編集）</span></li>
+      <li data-pin="4"><span class="pin-num">4</span><span><strong>TETR.IOボタン &amp; NEXT</strong> — リプレイ画面の起動とNEXTキューの確認・編集</span></li>
+      <li data-pin="5"><span class="pin-num">5</span><span><strong>7bag・保存ピン・RESET</strong> — ランダム補充、ステート保存ピン、盤面リセット</span></li>
+    </ol>
+  </figure>
+        <ul>
+          <li><strong>開始方法：</strong>Editの操作レールにある<strong>INPUT</strong>を選びます。キューのCURRENTを操作し、ハードドロップすると次のページへ進んで次のCURRENTが出現します。</li>
+          <li><strong>Hold：</strong>CURRENTとHOLDを入れ替えます。NEXTとCURRENTを使い切った後でも、HOLDに残ったミノを取り出して置けます。</li>
+          <li><strong>HOLD / NEXTの操作：</strong>タップ／クリックすると<a href="#input-window">INPUTウィンドウ</a>の<strong>ピースキュー</strong>タブが開きます。長押しすると、クリップボードの <code>#Q=</code> キューをモーダルを開かずそのまま反映できます（通常のコメントがあるページでは既存コメントを保護します）。</li>
+          <li><strong>TETR.IOボタン：</strong>NEXTの上のボタン（<strong>TETR.IO / Open .ttrm</strong>）から<a href="./replay.html">TETR.IO Replay</a>を開けます。リプレイ読み込み中は <strong>Replay / TETR.IO</strong> 表示に変わり、読み込み中のリプレイへ戻れます。</li>
+          <li><strong>AIガイド：</strong>HOLDの上のボタンでオン／オフを切り替えます。詳しくは<a href="./ai.html#ai-guide">INPUTのAIガイド</a>を参照してください。</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="input-stats-garbage">
+        <h2>B2B・COMBOとせり上がりゲージ</h2>
+        <ul>
+          <li><strong>消去名・B2B・COMBO：</strong>HOLDの下に、直前のライン消去やSpin（<code>SINGLE</code>〜<code>QUAD</code>、<code>TSS</code> / <code>TSD</code> / <code>TST</code>、<code>MINI</code>、<code>SPIN</code>、<code>ALL CLEAR</code> など）と、現在のB2B・COMBOを表示します。連鎖中は緑色で強調されます。</li>
+          <li><strong>キックテーブルによるルールの違い：</strong>
+            <ul>
+              <li><strong>SRS+：</strong>B2Bを連鎖数で数え、Surgeがチャージされると⚡が表示されます。All-Mini+ に対応します。</li>
+              <li><strong>SRS：</strong>T-Spinを判定し、B2Bは0か1（ON/OFF）で管理されます。</li>
+              <li><strong>クラシック：</strong>Spin判定とB2Bはありません。</li>
+            </ul>
+          </li>
+          <li><strong>せり上がりゲージ：</strong>盤面左端に表示され、これからせり上がる攻撃段数を確認できます。クリックするとINPUTウィンドウの<strong>せり上がり</strong>タブが開きます。</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="bag-and-pin">
+        <h2>∞ 7bag・7bag gray・ステート保存ピン</h2>
+        <div class="cards">
+          <div class="card"><h3>∞ 7bag</h3><p>ランダムな7種1組のキューを自動で補充し続けます。テンプレや堀り練習を延々と繰り返したいときに便利です。</p></div>
+          <div class="card"><h3>7bag gray</h3><p>∞ 7bagがオンのときだけ切り替えられます。7個ごとにページをまとめ、確定したbagの地形を自動でグレー化します。ツリーモードではINPUT用の作業分岐を保護します。</p></div>
+          <div class="card"><h3>RESET</h3><p>盤面・CURRENT・キュー（∞ 7bagオフ時）をリセットします。∞ 7bagオン時は新しいランダムキューで最初から始めます。</p></div>
+          <div class="card"><h3>ステート保存ピン</h3><p>RESET横のピンボタンを押すと、現在の盤面・統計・せり上がりをこのページに保存できます。以後の<strong>RESET</strong>で保存したステートへ戻せます（∞ 7bagオン時は7bagを引き直します）。もう一度押すと上書き、長押しで保存を解除します。</p></div>
+        </div>
+      </section>
+
+      <section class="doc-section" id="input-window">
+        <h2>INPUTウィンドウと状態の共有URL</h2>
+        <p>HOLD・NEXT、B2B・COMBO、せり上がりゲージのいずれかを選ぶと、対応するタブが開いた状態でINPUTウィンドウが表示されます。</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/input-window.png" alt="INPUTウィンドウのせり上がりタブ。右上にShare、その下にピースキュー、B2B / COMBO、せり上がりのタブがあり、区間ごとの段数と穴の列、区間を追加、すべて消去、合計段数が並んでいます。" loading="lazy">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>INPUTウィンドウ（せり上がりタブ）。上部のタブで3つの設定を切り替え、右上のShareで現在のINPUT状態を共有できます。</figcaption>
+  </figure>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>タブ</th><th>できること</th></tr></thead>
+            <tbody>
+              <tr><td><strong>ピースキュー</strong></td><td>HOLD・CURRENT・NEXTを枠ごと、または<strong>#Q=</strong>切替でテキスト形式のまま編集します。<strong>#Q=</strong>モードではカーソル位置に合わせてミノボタンで入力・上書きできます。<strong>Paste</strong>・<strong>Copy</strong>でクリップボードとやり取りでき、タブを離れるか閉じるときにページコメントへ保存されます。閉じるときCURRENTが空ならNEXT先頭がCURRENTへ移ります。</td></tr>
+              <tr><td><strong>B2B / COMBO</strong></td><td>B2BとCOMBOの連鎖数（chain）を入力します。SRS+では任意の数、SRSでは0か1を入力でき、クラシックではB2Bを入力できません。変更は1回のUndoで戻せます。</td></tr>
+              <tr><td><strong>せり上がり</strong></td><td>1つの区間が1回分の攻撃です。区間ごとに段数と穴の列（固定またはランダム）を設定し、<strong>区間を追加</strong>・<strong>すべて消去</strong>で増減します。ラインを消さずにミノを置くたびに下の区間から1つずつせり上がり（1回最大8段）、ラインを消すと先に相殺されます。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout ok">
+          <span class="callout-title">Share：INPUT状態をそのままURLで共有</span>
+          右上の<strong>Share</strong>を押すと、現在の盤面・キュー・せり上がり・B2B／COMBO・ルールを1ページの共有URLとしてコピーします。受け取った相手がURLを開くと、EditのINPUT画面で同じ状態から続きを操作できます。共有機能対応ブラウザでは隣のアイコンから直接共有でき、キー設定の<strong>INPUT状態の共有URLをコピー</strong>にも割り当て可能です。
+        </div>
+        <ul>
+          <li><strong>自動保存：</strong>INPUTの状態はブラウザ内の自動保存にも含まれ、再読み込みしても続きから再開できます。</li>
+          <li>送信元と自分のキックテーブル設定が違う場合は通知が表示されます（自分の設定は自動で変更されません）。</li>
+        </ul>
+      </section>
+      <nav class="pager" aria-label="前後のページ">
+        <a class="pager-link prev" href="./edit.html"><span class="pager-dir">← 前のページ</span><span class="pager-title">盤面の編集</span></a>
+        <a class="pager-link next" href="./tree.html"><span class="pager-dir">次のページ →</span><span class="pager-title">List・Tree・PCサイドパネル</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../index.html">アプリへ戻る</a>
+          <a href="../help.html">Help・ライセンス</a>
+          <a href="./en/input.html">English manual</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="このページの目次">
+    <div class="toc-title">このページの目次</div>
+    <ul>
+        <li><a href="#input-overview">INPUT画面の見方と基本操作</a></li>
+        <li><a href="#input-stats-garbage">B2B・COMBOとせり上がりゲージ</a></li>
+        <li><a href="#bag-and-pin">∞ 7bag・7bag gray・ステート保存ピン</a></li>
+        <li><a href="#input-window">INPUTウィンドウと状態の共有URL</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="マニュアルを検索">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
+      <button type="button" id="search-close" class="icon-btn" aria-label="閉じる">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="一致する項目が見つかりませんでした。別のキーワードをお試しください。" data-prompt="キーワードを入力すると全ページから検索します。"></div>
+    <div class="search-tips">
+      <span>ショートカット: Ctrl+K または /</span>
+      <span><kbd>Esc</kbd> 閉じる</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="画像の拡大表示">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="閉じる">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

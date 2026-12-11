@@ -9,7 +9,7 @@
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Fumen Mobile Fork">
   <meta property="og:title" content="Fumen Mobile Fork ユーザーマニュアル">
-  <meta property="og:description" content="テト譜の作成、ページ整理、分岐検討、AIによる盤面分析、TETR.IOリプレイの再生など、Fumen Mobile Forkの使い方を説明します。">
+  <meta property="og:description" content="Fumen Mobile Forkの使い方を、実際の操作画面で説明します。">
   <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/">
   <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/editor.png">
   <meta property="og:image:alt" content="Fumen Mobile ForkのEdit画面">
@@ -17,434 +17,240 @@
   <meta property="og:locale:alternate" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Fumen Mobile Fork ユーザーマニュアル">
-  <meta name="twitter:description" content="テト譜の作成、ページ整理、分岐検討、AIによる盤面分析、TETR.IOリプレイの再生など、Fumen Mobile Forkの使い方を説明します。">
+  <meta name="twitter:description" content="Fumen Mobile Forkの使い方を、実際の操作画面で説明します。">
   <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/editor.png">
   <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/">
   <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/">
   <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/">
   <link rel="stylesheet" href="./style.css">
+  <script src="./search-ja.js" defer></script>
+  <script src="./manual.js" defer></script>
 </head>
 <body>
-<header>
-  <div>
-    <h1>Fumen Mobile Fork<br>ユーザーマニュアル</h1>
-    <p>テト譜の作成、ページ整理、分岐検討、AIによる盤面分析、TETR.IOリプレイの再生をスマートフォンとPCで行えます。</p>
-    <p><a href="./en/">English</a></p>
+<a class="skip-link" href="#main-content">本文へ移動</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="メニューを開く" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="マニュアルを検索">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">検索…</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="テーマを切り替え" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="./en/">English</a>
+    <a class="pill-btn primary" href="../index.html">アプリを開く</a>
   </div>
 </header>
-<nav aria-label="目次">
-  <a href="#start">はじめに</a><a href="#screens">画面</a><a href="#edit">編集</a><a href="#pages">ページ</a><a href="#list">リスト</a><a href="#tree">ツリー</a><a href="#side-panel">サイドパネル</a><a href="#ai">AI</a><a href="#share">取り込み・書き出し</a><a href="#settings">設定</a><a href="#tips">便利な操作</a><a href="#trouble">困ったとき</a>
-</nav>
-<main>
-  <section id="start">
-    <h2>まず使ってみる</h2>
-    <p class="note">このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
-    <ol class="steps">
-      <li><a href="../index.html">Fumen Mobile Forkを開く</a>。</li>
-      <li>Edit画面で色を選び、盤面をタップまたはドラッグしてブロックを置く。</li>
-      <li>下部の <strong>+</strong> で次のページを作る。</li>
-      <li>左下のリストアイコンで全ページを確認する。</li>
-      <li>右下の歯車で設定、メニュー（⋮）から取り込み・書き出し、Image、Thumbnails、Reload、Helpを開く。</li>
-    </ol>
-    <div class="tip"><strong>スマートフォン：</strong>ボタンの長押しに追加操作があります。<strong>PC：</strong>ユーザー設定でショートカットキーを設定できます。</div>
-  </section>
 
-  <section id="screens">
-    <h2>5つの画面を使い分ける</h2>
-    <div class="cards">
-      <div class="card"><h3>Reader</h3><p>完成したテト譜を閲覧します。前後ページへの移動、アニメーション再生、コメント確認に向いています。鉛筆アイコンでEditへ移動します。</p></div>
-      <div class="card"><h3>Edit</h3><p>盤面、ミノ、コメント、ページを編集します。通常の作業はこの画面から始めます。</p></div>
-      <div class="card"><h3>List</h3><p>全ページをカード形式で並べて確認します。並べ替え、コメント編集、画像やURLの出力に向いています。</p></div>
-      <div class="card"><h3>Tree</h3><p>同じ局面から複数の手順へ分岐させます。候補手、セットアップ、補完の整理に向いています。</p></div>
-      <div class="card"><h3>TETR.IO リプレイ</h3><p>TETR.IOの対戦リプレイ（.ttrm）を再生し、AIで手を評価して、好きな局面をEditへ取り出します。</p></div>
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="マニュアル目次">
+    <nav aria-label="ページ一覧">
+      <div class="sidebar-group-title">はじめに</div>
+      <ul class="nav-list">
+          <li><a class="nav-link active" aria-current="page" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>はじめに・目的別ガイド</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">基本と実戦編集</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>盤面の編集 (Edit)</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUTモード</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List・Tree・サイドパネル</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI・データ連携・リプレイ</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI分析 &amp; AIガイド</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>取り込み・書き出し</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO リプレイ</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">リファレンス</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>設定・早見表・FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../index.html">アプリへ戻る</a>
+      <a href="../help.html">Help・ライセンス</a>
+      <a href="./en/">English manual</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
     </div>
-    <p class="note">ツリーモードが有効なときは、一覧画面の下部バーにあるリスト／ツリーのボタンでListとTreeを切り替えます。ツリーを有効にすると、ページ順はツリー構造に合わせて管理されます。PCでは、Editの左側にListまたはTreeをサイドパネルとして表示できます。</p>
-  </section>
+  </aside>
 
-  <section id="edit">
-    <h2>盤面を編集する</h2>
-    <figure class="shot"><img src="./images/editor.png" alt="スマートフォン幅のEdit画面。盤面の右に取り込み・書き出し、ADD、INSERT、COPY、CUT、UTILS、INPUT、AI、PIECE、SELECT、PAINT、パレットが並び、盤面下にPAINTの操作トレイがあります。"><figcaption>Edit。右側のレールでページ操作、UTILS、INPUT・AI、編集モード、パレットを選び、盤面下の操作トレイでモードごとの操作を行います。</figcaption></figure>
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <section class="hero">
+        <div class="hero-bar" aria-hidden="true">
+          <span style="background:var(--mino-i)"></span>
+          <span style="background:var(--mino-o)"></span>
+          <span style="background:var(--mino-t)"></span>
+          <span style="background:var(--mino-s)"></span>
+          <span style="background:var(--mino-z)"></span>
+          <span style="background:var(--mino-j)"></span>
+          <span style="background:var(--mino-l)"></span>
+        </div>
+        <h1>Fumen Mobile Fork<br>ユーザーマニュアル</h1>
+        <p>テト譜の作成、ページと分岐の整理、実戦感覚のINPUT操作、AIによる盤面分析、画像取り込み、TETR.IOリプレイ解析までをスマートフォンとPCで行えます。</p>
+        <div class="hero-actions">
+          <a class="hero-btn solid" href="../index.html">アプリを開く</a>
+          <a class="hero-btn ghost" href="#quick-start">まず使ってみる</a>
+          <a class="hero-btn ghost" href="#try-samples">サンプルで試す</a>
+        </div>
+      </section>
+      <button type="button" class="home-search-box" data-open-search>
+        <span aria-hidden="true">⌕</span>
+        <span>知りたい機能を検索（例：画像取り込み、ツリー分岐、7bag、AIガイド、右クリック…）</span>
+        <span class="spacer"></span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <details class="mobile-toc">
+        <summary>このページの目次</summary>
+        <ul>
+        <li><a href="#use-cases">やりたいことから探す</a></li>
+        <li><a href="#quick-start">まず使ってみる（最短5ステップ）</a></li>
+        <li><a href="#screens">5つの画面を使い分ける</a></li>
+        <li><a href="#try-samples">サンプルをアプリで開いて試す</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="use-cases">
+        <h2>やりたいことから探す</h2>
+        <div class="hub-grid">
+          <a class="hub-card" href="./edit.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-i)">✎</span><h3>盤面を描いて編集する</h3></div>
+            <p>PAINT・PIECE・SELECTでの作譜、SPAWNミノとブロックの変換、UTILS・ページ操作をまとめて確認できます。</p>
+            <span class="hub-meta">盤面の編集へ →</span>
+          </a>
+          <a class="hub-card" href="./input.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-t)">▶</span><h3>実戦感覚でINPUT操作する</h3></div>
+            <p>HOLD・NEXT・B2B/COMBO・せり上がり・∞ 7bag・7bag gray・ステート保存ピンと共有URLの使い方。</p>
+            <span class="hub-meta">INPUTモードへ →</span>
+          </a>
+          <a class="hub-card" href="./tree.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-s)">⑂</span><h3>ListとTreeで分岐を整理する</h3></div>
+            <p>全ページ一覧、ツリーでの分岐作成・レーン並べ替え、PCのサイドパネルを使った並べて編集。</p>
+            <span class="hub-meta">List・Tree・サイドパネルへ →</span>
+          </a>
+          <a class="hub-card" href="./ai.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-j)">✦</span><h3>AIに最善手や評価を聞く</h3></div>
+            <p>Cold ClearとSold Slearの使い分け、連続探索・分岐探索・スコア取得、INPUTのAIガイド。</p>
+            <span class="hub-meta">AI分析・AIガイドへ →</span>
+          </a>
+          <a class="hub-card" href="./io.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-l)">⇄</span><h3>画像・URL・GIFを取り込み／書き出す</h3></div>
+            <p>スクショや画像ファイルからのクロップ認識、テキスト直接取り込み、PNG/GIFプレビューと外部サイト連携。</p>
+            <span class="hub-meta">取り込み・書き出しへ →</span>
+          </a>
+          <a class="hub-card" href="./replay.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-z)">◎</span><h3>TETR.IOリプレイを解析する</h3></div>
+            <p>.ttrmの再生、ガベージと死因の確認、AIによる手評価グラフ、好きな局面をEditへ取り出す手順。</p>
+            <span class="hub-meta">TETR.IOリプレイへ →</span>
+          </a>
+        </div>
+      </section>
 
-    <h3>PAINTで描く</h3>
-    <div class="cards">
-      <div class="card"><h3>Pen</h3><p>7色・黒・灰色から選び、タップまたはドラッグでブロックを置きます。色を長押しすると対応するミノを出現させ、PIECEへ切り替わります。設定の<strong>ドラッグで通過したグレーを変更しない</strong>が有効なら、グレー以外のマスから始めたドラッグでは灰色ブロックを塗り替えません。灰色ブロックの上から始めると通常どおり塗れます。</p></div>
-      <div class="card"><h3>Erase</h3><p>ブロックを消します。設定の<strong>消しゴムのドラッグでSPAWNミノも削除する</strong>が有効なら、ドラッグが通過したSPAWNミノも削除します。<strong>ドラッグで通過したグレーを変更しない</strong>が有効なら、グレー以外のマスから始めたドラッグでは灰色ブロックを残します。</p></div>
-      <div class="card"><h3>Fill・Fill row</h3><p>連続した範囲または1行を選択色で塗ります。黒（空）を選ぶと同じ範囲を消去します。</p></div>
-      <div class="card"><h3>COMP</h3><p>マスを4つ選び、形からミノを推定して対応色で確定します。長押しすると色付きブロックとSPAWNミノを消し、灰色ブロックを残します。</p></div>
-      <div class="card"><h3>SPAWNミノ ⇄ ブロック</h3><p>操作トレイの<strong>TO PAINT</strong>でSPAWNミノを同じ位置の4ブロックへ変換します。SPAWNミノがないときは<strong>TO MINO</strong>を押し、強調表示された形から1つ選ぶとミノに戻せます。選択中のボタンは<strong>CANCEL</strong>になり、もう一度押すと中止します。UTILSの<strong>SPAWNミノ ⇄ ブロック</strong>やキー設定（既定はB）からも実行できます。ブロックへ変換した後は、固定によるライン消去は行われません。</p></div>
+      <section class="doc-section" id="quick-start">
+        <h2>まず使ってみる（最短5ステップ）</h2>
+        <ol class="steps">
+          <li><a href="../index.html">Fumen Mobile Forkを開き</a>、最初のReader画面で下部の鉛筆アイコンから<strong>Edit</strong>へ移る。</li>
+          <li>右のパレットから色を選び、盤面をタップまたはドラッグしてブロックを置く。</li>
+          <li>下部の <strong>+</strong> で、盤面を引き継いだ次のページを作る。</li>
+          <li>左下のリストアイコンで全ページを確認する（長押しでTreeへ移動）。</li>
+          <li>右下の歯車で<strong>ユーザー設定</strong>、メニュー（⋮）から<strong>Image</strong>、<strong>Thumbnails</strong>、<strong>Reload</strong>、<strong>Help</strong>を開く。</li>
+        </ol>
+        <div class="callout info">
+          <span class="callout-title">スマートフォンとPCでの操作のコツ</span>
+          <strong>スマートフォン：</strong>ボタンの長押しに多数の追加操作があります。<strong>PC：</strong>右クリックが消しゴムとして機能し、ユーザー設定でショートカットキーも自由に割り当てられます（<a href="./reference.html#cheatsheet">操作チートシート</a>）。
+        </div>
+      </section>
+
+      <section class="doc-section" id="screens">
+        <h2>5つの画面を使い分ける</h2>
+        <div class="cards">
+          <div class="card"><h3>Reader</h3><p>完成したテト譜を閲覧します。前後ページへの移動、アニメーション再生、コメント確認に向いています。鉛筆アイコンでEditへ移動します。</p></div>
+          <div class="card"><h3>Edit</h3><p>盤面、ミノ、キュー、コメント、ページを編集します。PAINT・PIECE・INPUT・SELECTを切り替えて使います。</p></div>
+          <div class="card"><h3>List</h3><p>全ページをカード形式で並べて確認します。並べ替え、コメント編集、画像やURLの出力に向いています。</p></div>
+          <div class="card"><h3>Tree</h3><p>同じ局面から複数の手順へ分岐させます。候補手、セットアップ、補完の整理に向いています。</p></div>
+          <div class="card"><h3>TETR.IO Replay</h3><p>TETR.IOの対戦リプレイ（.ttrm）を再生し、ガベージ確認やAI評価を行って好きな局面をEditへ取り出します。</p></div>
+        </div>
+        <p class="note">ツリーモードが有効なときは、一覧画面の下部バーにあるリスト／ツリーのボタンでListとTreeを切り替えます。ツリーを有効にすると、ページ順はツリー構造に合わせて管理されます。PC（画面幅1024px以上）では、Edit上部の<strong>サイドパネルを表示</strong>で、ListまたはTreeを左側に常時表示できます。</p>
+      </section>
+
+      <section class="doc-section" id="try-samples">
+        <h2>サンプルをアプリで開いて試す</h2>
+        <p>読むだけでなく、実際のサンプルデータを開いて操作感を確かめられます（新しいタブで開きます）。</p>
+        <div class="sample-grid">
+          <div class="sample-card">
+            <h3>基本の4ページ譜面</h3>
+            <p>1ページずつ手順が進むシンプルなセットアップ例です。ページ送り・サムネイル・Edit操作を試せます。</p>
+            <a class="sample-cta" href="../index.html#?d=v115@bhzhPeAgWGARl78Aw9AAANhglIeglIehlLeAgWGASl?78AQCBAAZhRpHeRpJeAgWGATl78AwGBAA1gywHewwBeglg0?DeR4Ceh0BeR4Deg0VeAgWQAUl78AQ+5LCFbsYEFPBRE" target="_blank" rel="noopener">アプリで開く ↗</a>
+          </div>
+          <div class="sample-card">
+            <h3>分岐付きのTreeサンプル</h3>
+            <p>3ページ目から2つの手順に枝分かれする <code>#TREE=</code> 付きデータです。分岐表示やドラッグ移動を試せます。</p>
+            <a class="sample-cta" href="../index.html#?d=v115@bhzhPeAgWSBJI8vBFLLwCSIMSAT2J8DJzF7BTPvtCX?PvtCX1bxEBNv3B32bxEFNvtCX4bxEJN/3DXZD7BZz9tEXIF?7BVDw3BXJaxEVNPnElcJSAT2AAANhglIeglIehlLeAgWBAs?AAAAZhRpHeRpJeAgWYAPoo2AFbmzByC5kDooo2AwH2JE0oA?VBJhR4GeR4aeAgWQASHheEloo2AB4CwBFbssCLhBtGeBtYe?AgWQASHheEloo2AB4CwBFbUEDJhwDgWxhEexDAPwhYeAgWY?ASHheEloo2AC4CwBFbc9BB8EvEFbEwC" target="_blank" rel="noopener">Treeで開く ↗</a>
+          </div>
+          <div class="sample-card">
+            <h3>INPUT &amp; AI練習用盤面</h3>
+            <p><code>#Q=[T](I)LOJZS…</code> キュー付きの盤面です。レールの <strong>INPUT</strong> や <strong>AI</strong> を押してそのまま試せます。</p>
+            <a class="sample-cta" href="../index.html#?d=v115@0gR4CehlBeR4DeglAeRpzhBeglAeRpG8AeI8AeB8Je?AgWhAFLDmClcJSAVztSAVG88A4N88AZyaPCaNOMCMnPFDzA?AAA&amp;screen=edit" target="_blank" rel="noopener">盤面を開く ↗</a>
+          </div>
+        </div>
+      </section>
+      <nav class="pager" aria-label="前後のページ">
+        <a class="pager-link next" href="./edit.html"><span class="pager-dir">次のページ →</span><span class="pager-title">盤面の編集</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../index.html">アプリへ戻る</a>
+          <a href="../help.html">Help・ライセンス</a>
+          <a href="./en/">English manual</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="このページの目次">
+    <div class="toc-title">このページの目次</div>
+    <ul>
+        <li><a href="#use-cases">やりたいことから探す</a></li>
+        <li><a href="#quick-start">まず使ってみる（最短5ステップ）</a></li>
+        <li><a href="#screens">5つの画面を使い分ける</a></li>
+        <li><a href="#try-samples">サンプルをアプリで開いて試す</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="マニュアルを検索">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
+      <button type="button" id="search-close" class="icon-btn" aria-label="閉じる">✕</button>
     </div>
-
-    <h3>右側の操作レール</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>ボタン</th><th>できること</th><th>長押し</th></tr></thead>
-        <tbody>
-          <tr><td>取り込み<br>（下向き矢印）</td><td>クリップボードから置き換え・末尾に追加を行う<strong>取り込み</strong>を開く</td><td>—</td></tr>
-          <tr><td>書き出し<br>（上向き矢印）</td><td>共有URL・テト譜のコピー、画像プレビュー、他のサイトで開く操作を行う<strong>書き出し</strong>を開く</td><td>—</td></tr>
-          <tr><td>ADD</td><td>現在ページの直後にページを追加する</td><td>—</td></tr>
-          <tr><td>INSERT</td><td>クリップボードのテト譜または盤面画像を次ページへ挿入する</td><td>全ページを読み込み内容で置き換える</td></tr>
-          <tr><td>COPY</td><td>現在ページをfumen v115形式でコピーする</td><td>全ページをコピーする</td></tr>
-          <tr><td>CUT</td><td>現在ページをコピーして削除する</td><td>全ページを切り取る</td></tr>
-          <tr><td>UTILS</td><td>反転、グレー化、ページ削除、スライド、コメント、TETR.IO リプレイなどのパネルを開く</td><td>—</td></tr>
-          <tr><td>FLAGS</td><td><strong>Key page</strong>／<strong>Reference page</strong>、<strong>Lock</strong>、<strong>Rise</strong>、<strong>Mirror flag</strong>を切り替えるパネルを開く。設定の<strong>FLAGSを表示</strong>がオンのときだけ表示</td><td>—</td></tr>
-          <tr><td>INPUT</td><td>キューのCURRENTを直接操作するINPUTへ切り替える</td><td>—</td></tr>
-          <tr><td>AI</td><td>AIメニュー（Cold Clear・Sold Slear）を開く</td><td>—</td></tr>
-          <tr><td>PIECE・SELECT・PAINT</td><td>編集モードを切り替える</td><td>PIECE：SPAWNミノを削除（INPUTでは盤面とミノをリセット）</td></tr>
-        </tbody>
-      </table>
+    <div id="search-results" class="search-results" data-empty="一致する項目が見つかりませんでした。別のキーワードをお試しください。" data-prompt="キーワードを入力すると全ページから検索します。"></div>
+    <div class="search-tips">
+      <span>ショートカット: Ctrl+K または /</span>
+      <span><kbd>Esc</kbd> 閉じる</span>
     </div>
-    <p class="note">レールの文字が画面の大きさに収まらない場合は、アイコンだけで表示されます。</p>
+  </div>
+</div>
 
-    <h3>PAINT・PIECE・INPUT・SELECTを切り替える</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>モード</th><th>主な操作</th></tr></thead>
-        <tbody>
-          <tr><td>PAINT</td><td>Pen、Erase、Fill、Fill row、TO PAINT／TO MINO。パレットはブロック色として表示されます。</td></tr>
-          <tr><td>PIECE</td><td>パレットからミノを出現させ、Hold、Hard drop、左右移動、Soft drop、左右回転を操作します。SRS+では180°回転も使えます。左右移動の長押しはDAS・ARRの設定に従って連続移動します。パレットの<strong>Delete</strong>でミノを消し、<strong>RESPAWN</strong>で出し直します。PIECE中の <strong>+</strong> は、次ページを作るときに盤面をグレー化します。</td></tr>
-          <tr><td>INPUT</td><td>キューのCURRENTを直接操作します。HOLD・NEXT、B2B・COMBO、せり上がりゲージ、AIガイド、TETR.IOボタンを表示します。</td></tr>
-          <tr><td>SELECT</td><td>盤面をドラッグして矩形選択し、コピー、切り取り、左回転、右回転、反転を行います。</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="note">選択中のPAINTまたはSELECTをもう一度押すと、盤面下の操作トレイを表示／非表示にできます。非表示の間はせり上がり行を編集できます。トレイが収まらないときは文字をアイコンにまとめ、それでも収まらなければ横スクロールできます。</p>
-
-    <h3>INPUTで実戦のように操作する</h3>
-    <figure class="shot"><img src="./images/input.png" alt="PCのINPUT画面。左にAIガイド、HOLD、B2B・COMBO、盤面の左端にせり上がりゲージ、右にTETR.IOボタン、NEXT、∞ 7bagと7bag gray、RESETと保存ピンボタンがあり、盤面左側にAIガイドの推奨位置が点線枠で表示されています。"><figcaption>INPUT。HOLDの上にAIガイド、下にB2B・COMBO、NEXTの上にTETR.IOボタン、盤面の左にせり上がりゲージ、RESETの横にステート保存ピンがあります。AIガイドを有効にすると、CURRENTの推奨位置が半透明のブロックと点線枠で表示されます。</figcaption></figure>
-    <ul>
-      <li><strong>INPUT：</strong>レールの<strong>INPUT</strong>から開きます。キューのCURRENTを操作し、ハードドロップすると次のページへ進んで次のCURRENTが出現します。NEXTは近いピースから上へ並びます。</li>
-      <li><strong>HOLD / NEXT：</strong>選ぶと<a href="#input-window">INPUTウィンドウ</a>の<strong>ピースキュー</strong>タブが開きます。キューはページコメントへ <code>#Q=[](I)OTLJSZ</code> のような形式で保存されます。閉じるときにCURRENTが空ならNEXTの先頭がCURRENTへ移ります。HOLDまたはNEXTを長押しすると、クリップボードの <code>#Q=</code> キューをモーダルを開かずにそのまま反映できます（通常のコメントがあるページでは既存のコメントを保護します）。</li>
-      <li><strong>Hold：</strong>CURRENTとHOLDを入れ替えます。NEXTとCURRENTを使い切った後は、HOLDのミノを取り出して置けます。</li>
-      <li><strong>B2B・COMBO：</strong>HOLDの下に、直前のライン消去・SpinとB2B・COMBOを表示します。連鎖中は緑色になります。キックテーブルがSRS+のときはB2Bを連鎖数で数え、Surgeがチャージされると⚡が付きます。SRSではB2Bは0か1、クラシックではB2Bなしです。TETR.IO リプレイから取り出したページやせり上がりを設定したページでは、ATTACK・CANCEL・SENTも表示します。選ぶとINPUTウィンドウの<strong>B2B / COMBO</strong>タブが開きます。</li>
-      <li><strong>せり上がりゲージ：</strong>盤面の左に、これからせり上がる段数を表示します。INPUTのときだけ表示され、選ぶとINPUTウィンドウの<strong>せり上がり</strong>タブが開きます。</li>
-      <li><strong>AIガイド：</strong>HOLDの上のボタンでオン／オフします。表示されたガイドを盤面で選ぶと、その位置にCURRENTを置きます。詳しくは<a href="#ai-guide">INPUTのAIガイド</a>を参照してください。</li>
-      <li><strong>TETR.IO：</strong>NEXTの上のボタン（<strong>TETR.IO / Open .ttrm</strong>）で<a href="#replay">TETR.IO リプレイ</a>画面を開きます。リプレイ読み込み中は <strong>Replay / TETR.IO</strong> 表示に変わり、読み込み中のリプレイへ戻れます。</li>
-      <li><strong>∞ 7bag：</strong>ランダムな7種1組のキューを自動補充します。オンの間だけ、直下の<strong>7bag gray</strong>を切り替えられます。</li>
-      <li><strong>7bag gray：</strong>7個ごとにページをまとめ、確定したbagの地形をグレー化します。通常コメントは表示せず、キューと進捗は編集用データとして保持します。ツリーモードではINPUT用の作業分岐を保護します。</li>
-      <li><strong>RESETとステート保存ピン：</strong><strong>RESET</strong>は盤面・CURRENT・キュー（∞ 7bagがオフのとき）をリセットします。∞ 7bagがオンのときは、新しいランダムキューで最初から始めます。横のピンボタンを押すと現在の盤面・統計・せり上がりをこのページに保存でき、以後の<strong>RESET</strong>で保存したステートへ戻せます（∞ 7bagがオンなら7bagは引き直します）。もう一度ピンを押すと上書き、長押しすると保存を解除します。</li>
-    </ul>
-
-    <h3 id="input-window">INPUTウィンドウ</h3>
-    <p>HOLD・NEXT、B2B・COMBO、せり上がりゲージを選ぶと、そのタブを開いた状態でINPUTウィンドウが開きます。上部のタブで切り替えられます。</p>
-    <figure class="shot"><img src="./images/input-window.png" alt="INPUTウィンドウのせり上がりタブ。右上にShare、その下にピースキュー、B2B / COMBO、せり上がりのタブがあり、区間ごとの段数と穴の列、区間を追加、すべて消去、合計段数が並んでいます。"><figcaption>INPUTウィンドウ（せり上がりタブ）。区間ごとに段数と穴の列を設定します。右上のShareでINPUT状態の共有URLをコピーします。</figcaption></figure>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>タブ</th><th>できること</th></tr></thead>
-        <tbody>
-          <tr><td>ピースキュー</td><td>HOLD・CURRENT・NEXTを枠ごと、または<strong>#Q=</strong>切替でテキスト形式のまま編集します。<strong>#Q=</strong>モードではカーソル位置に合わせてミノボタンで入力・上書きできます。<strong>Paste</strong>・<strong>Copy</strong>でクリップボードとやり取りでき、内容はタブを離れるか閉じるときにページコメントへ書き込まれます。</td></tr>
-          <tr><td>B2B / COMBO</td><td>B2BとCOMBOの連鎖数（chain）を入力します。キックテーブルがSRS+なら任意の数、SRSなら0か1を入力でき、クラシックではB2Bを入力できません。変更は1回のUndoで戻せます。</td></tr>
-          <tr><td>せり上がり</td><td>1つの区間が1回分の攻撃です。区間ごとに段数と穴の列（固定またはランダム）を設定し、<strong>区間を追加</strong>・<strong>すべて消去</strong>で増減します。ラインを消さずにミノを置くたびに、下の区間から1つずつせり上がり（1回最大8段）、ラインを消すと先に相殺されます。内容はタブを離れるか閉じるときに反映されます。</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <ul>
-      <li><strong>Share：</strong>右上のボタンで、現在の盤面・キュー・せり上がり・B2B／COMBO・ルールを1ページの共有URLとしてコピーします。開くとEditのINPUTで同じ状態から続けられます。端末の共有機能が使えるブラウザでは、隣の共有アイコンから送れます。キー割り当ての<strong>INPUT状態の共有URLをコピー</strong>にキーを設定すると、キー操作でもコピーできます。</li>
-      <li><strong>自動保存：</strong>INPUTの状態はブラウザ内の自動保存にも含まれ、再読み込みしても続きから操作できます。</li>
-      <li>送信元とキックテーブルが違う場合は通知が表示されます。自分のキックテーブル設定は変更されません。</li>
-    </ul>
-
-    <h3>SELECTで範囲を再利用する</h3>
-    <figure class="shot"><img src="./images/select.png" alt="SELECTモードで盤面左下を5×4の範囲で選択し、範囲サイズとコピー、切り取り、回転、反転のボタンを表示した画面。"><figcaption>SELECT。選択範囲のサイズとブロック数を確認し、コピー・切り取り・回転・反転を行えます。</figcaption></figure>
-    <ol class="steps">
-      <li><strong>SELECT</strong>を選び、盤面上を始点から終点までドラッグする。</li>
-      <li>操作トレイからコピー、切り取り、左回転、右回転、反転を選ぶ。</li>
-      <li>コピーまたは切り取りした範囲はパレットの空き枠へ保存されます。その枠を選び、盤面をタップしてスタンプします。</li>
-      <li>枠を長押しするとパーツをピン留めして保存できます。パレット最下段のスイッチで、スタンプ時に空セルを透過するかを切り替えます。</li>
-      <li>範囲の移動・回転・反転やパーツのドラッグ移動、Slideモードでの移動プレビューは、他のモード・ページ・画面へ切り替えると自動で確定します。取り消したいときは<kbd>Esc</kbd>を押します。</li>
-    </ol>
-
-    <h3>UTILSとFLAGS</h3>
-    <figure class="shot"><img src="./images/utils.png" alt="PCのEdit画面でUTILSパネルを開いた状態。このページに適用、全ページに適用、削除、編集モード、TETR.IO Replayの各項目とヘッダーのピン留めボタンが並んでいます。"><figcaption>UTILS。現在ページへの操作、全ページへの操作、ページ削除、編集モード、TETR.IO Replayをまとめて選べます。</figcaption></figure>
-    <ul>
-      <li><strong>このページに適用：</strong>左右反転、グレー化、グレー以外を削除（SPAWNミノも消去）、SPAWNミノ ⇄ ブロック、フィールドをクリア。</li>
-      <li><strong>全ページに適用：</strong>左右反転、コメントを置換、コメントをリセット。コメントリセットはツリーデータを維持し、Undoできます。</li>
-      <li><strong>削除：</strong><strong>このページより前</strong>、<strong>このページより後</strong>、<strong>このページ以外</strong>、<strong>すべてリセット</strong>を実行できます。</li>
-      <li><strong>編集モード：</strong><strong>Slide</strong>は盤面を上下左右へ動かすトレイ（Up + gray、Up、Left、Right、Down、Done）を、<strong>Comment</strong>はBlank・Inheritのトレイを開きます。</li>
-      <li><strong>TETR.IO Replay：</strong><strong>TETR.IO Replayを開く (.ttrm)</strong>（読み込み中は<strong>読み込み中のTETR.IO Replayに戻る</strong>）でリプレイ画面へ移動します。</li>
-      <li><strong>FLAGS：</strong><strong>Key page</strong>／<strong>Reference page</strong>、<strong>Lock</strong>、<strong>Rise</strong>、<strong>Mirror flag</strong>を切り替えます。Lockがオンのページでは、次ページへ進むときにライン消去を反映します。Treeでは、分岐の始まりのページ（親ノードが直前のページではないページ）はReference pageにできません。</li>
-      <li><strong>パネル：</strong>見出しをドラッグして移動できます。項目を選ぶか、UTILSボタンをもう一度押すと閉じます。見出しの<strong>ピン留め</strong>ボタンを押すと、盤面を操作しながら続けて項目を選べます。</li>
-    </ul>
-  </section>
-
-  <section id="pages">
-    <h2>ページとコメントを管理する</h2>
-    <div class="cards">
-      <div class="card"><h3>前後へ移動</h3><p>下部の左右ボタンで移動します。長押しすると最初または最後のページへジャンプします。</p></div>
-      <div class="card"><h3>サムネイルから選ぶ</h3><p>ReaderとEditでは、下部のページ表示（例: <strong>4 / 16</strong>）またはメニューの<strong>Thumbnails</strong>を押すと全ページのサムネイルが開きます。サムネイルを押すとそのページへ移動して閉じます。ツリーモード中は、Treeと同じ位置関係で分岐ごとに段を分けて並びます。×ボタン、Esc、サムネイルの外側のタップでも閉じます。ページが1枚だけのときは開きません。</p></div>
-      <div class="card"><h3>途中へ追加</h3><p>次ページがある状態でも <strong>+</strong> や <strong>INSERT</strong> を使えます。新しいページは現在ページと次ページの間に入ります。</p></div>
-      <div class="card"><h3>元に戻す</h3><p>下部のUndo/Redoで直前の編集を戻したりやり直したりできます。INPUTでNEXTキューを操作しているときは、ミノ1個分の操作をまとめて戻したりやり直したりできます。画面モードをまたぐ編集でも履歴が維持されます。</p></div>
-      <div class="card"><h3>コメント</h3><p>盤面下の欄へ説明やNEXTキューを書けます。Listでは全ページを見ながら編集でき、UTILSから全ページの文字列を一括置換できます。</p></div>
-      <div class="card"><h3>ページローテーション</h3><p>保持ページ数を設定すると、ページ追加時に上限を超えた古いページ番号から自動で削除します。0は上限なしです。</p></div>
-    </div>
-    <div class="tip warn"><strong>先頭ページの情報：</strong>色の設定など一部の情報はテト譜全体に適用されます。先頭ページが入れ替わる操作でも、これらの情報は自動で引き継がれます。</div>
-  </section>
-
-  <section id="list">
-    <h2>Listで全ページを整理する</h2>
-    <p class="lead">Edit画面左下のリストアイコンから開きます。</p>
-    <figure class="shot"><img src="./images/list-view.png" alt="PCのList画面。7ページの盤面とコメントがカード形式で横に並び、下部バーにEditへ戻る、ツリーモード切替、リスト・ツリー切替、UTILS、取り込み、書き出し、設定、メニューのボタンがあります。"><figcaption>List。盤面とコメントを一覧にして、全体の流れを確認できます。</figcaption></figure>
-    <ol class="steps">
-      <li>1回選ぶとそのカードがアクティブになり、アクティブなカードをもう一度選ぶとそのページのEditへ移動します。</li>
-      <li><strong>#ページ番号</strong>からも対象ページへ移動できます。サイドパネルでは画面を切り替えず、右側のEditだけが更新されます。</li>
-      <li>カードをドラッグするとページを並べ替えられます。ツリーモード中は並べ替えできません。</li>
-      <li>コメント欄はその場で編集できます。同じカードへの続けての入力は、Undoでまとめて戻せます。UTILSの全ページコメント置換で全ページの文字列を一括置換できます（置換もUndoできます）。</li>
-      <li>下部バーには、Editへ戻る、ツリーモードのスイッチ、リスト／ツリー切替（ツリーモード中のみ）、UTILS、取り込み、書き出し、設定、メニューが並びます。Undo/Redoは左下、表示設定は右下のフローティングボタンです。</li>
-      <li><strong>UTILS：</strong>Listを離れずに、現在ページの反転・グレー化・クリア、全ページ反転、全ページコメント置換・リセット、ページ削除、TETR.IO リプレイを実行できます。</li>
-      <li><strong>表示設定</strong>（右下のボタン）には<strong>上部の空白行を省略</strong>、<strong>ズーム</strong>のスライダー、<strong>すべての設定</strong>があります。スライダーは100%付近で自動的にスナップし、%表示をタップすると100%に戻ります。<kbd>Ctrl</kbd>+ホイールでも拡大縮小できます。</li>
-    </ol>
-  </section>
-
-  <section id="tree">
-    <h2>Treeで手順を分岐管理する</h2>
-    <ol class="steps">
-      <li>Listの下部バーにあるツリーアイコン横のスイッチをオンにする。</li>
-      <li>下部バーのツリービューのボタンを選び、Treeへ切り替える。</li>
-      <li>起点にしたいノードを選び、色付きボタンで続きを作る。</li>
-    </ol>
-    <figure class="shot"><img src="./images/tree-view.png" alt="PCのTree画面。7ノードの本線と、3番目のノードから下へ伸びる8番目のノードがあります。各ノードの上端の帯には、つまみ、ページ番号、削除アイコンが並びます。左下に移動・削除範囲のチップ、右下にAIボタンと表示設定ボタンがあります。"><figcaption>Tree。緑の+で続きを、オレンジのボタンで分岐を作り、ノード上端の帯をドラッグして移動します。</figcaption></figure>
-
-    <h3>追加・移動・削除</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>操作</th><th>クリック</th><th>ノードをドラッグして重ねる</th></tr></thead>
-        <tbody>
-          <tr><td><span class="dot green"></span>緑の+</td><td>選択ノードの続きとしてページを追加</td><td>そのノードの次へ移動</td></tr>
-          <tr><td><span class="dot orange"></span>オレンジの分岐ボタン（緑の+の下）</td><td>選択ノードから新しい分岐を追加</td><td>分岐先へ移動</td></tr>
-          <tr><td><span class="dot blue"></span>青の複製（ノードの下）</td><td>ノードや分岐を複製</td><td>ドラッグ中は青い+になり、そのノードと同じ親からの分岐として移動</td></tr>
-          <tr><td><span class="dot red"></span>「ページを削除」（上端の帯の右）</td><td>「移動/削除」で選んだ範囲を削除。直後の通知からUndo可能</td><td>—</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <ul>
-      <li><strong>ドラッグ：</strong>ノード上端の帯をドラッグします。タッチ操作ではカードの長押しからも始められます。帯をクリックするとノードを選ぶだけで、Editへは移動しません。帯の<strong>#ページ番号</strong>を押すとそのページへ移動します。</li>
-      <li><strong>分岐の順番を入れ替える：</strong>ノードを上下にドラッグすると、同じ分岐点から出ている分岐の間に線が表示されます。線の上で離すと、その位置へ分岐を移します。親子関係は変わらず、分岐の順番だけが変わります。「ノードのみ」と「ノードと配下」では、つかんだノードから左へたどって最も近い分岐点の分岐を動かします。「配下のみ」では、つかんだノード以降で最初の分岐点の一番上の分岐を動かし、つかんだノード自体は動きません。</li>
-      <li><strong>移動/削除：</strong>左下のチップで「ノードのみ」「ノードと配下」「配下のみ」を選びます。移動と削除に同じ範囲が適用されます。</li>
-      <li><strong>配下のみ：</strong>ノードを残して子孫だけを移動・削除します。緑ボタンは直下の子が1つのときに使えます。移動先が葉ノードの場合に限り、複数の子サブツリーも順序を保ったまま移動できます。</li>
-      <li><strong>削除：</strong>各ノード右上の「ページを削除」アイコンを選びます。削除後に表示される通知の<strong>元に戻す</strong>で復元できます。最後の1ページは削除できません。</li>
-      <li><strong>ノード選択：</strong>1回選ぶとアクティブになり、アクティブなノードをもう一度選ぶとそのページのEditへ移動します。</li>
-      <li><strong>ツリーモードの解除：</strong>ツリー構造が削除されるため、確認ダイアログが表示されます。解除はUndoで元に戻せます。</li>
-      <li><strong>保存：</strong>ツリーモードのオン／オフとツリーは自動保存され、再読み込みしても保たれます。ツリー付きのデータを開くと、設定に応じてTreeが表示されます。</li>
-      <li><strong>親ツリー追加：</strong>点線の+カードで、既存の枝につながらない独立したルートを作ります。別セットや別巡目を同じテト譜で管理するときに使います。</li>
-      <li><strong>表示設定：</strong>右下のボタンから、上部の空白行の省略、<strong>+ボタンでグレー化</strong>、ズームを切り替えます。+ボタンでグレー化は、+でページを作るときにライン消去後のブロックをグレーにします。</li>
-      <li><strong>AI：</strong>右下の青いAIボタンから、選択ノードを起点にAIメニューを開けます。</li>
-      <li><strong>ルートから選択ページまで：</strong>書き出し時に、ルートから選択中ノードまでのページだけを対象にできます。</li>
-    </ul>
-    <div class="tip warn"><strong>重要：</strong>ツリーデータは1ページ目のコメントへ <code>#TREE=...</code> として保存されます。ツリー利用中はこの文字列を削除・書き換えないでください。他のテト譜ツールで開くと、この文字列が通常コメントとして見える場合があります。</div>
-  </section>
-
-  <section id="side-panel">
-    <h2>PCのサイドパネルを使う</h2>
-    <p class="lead">PCではEditを開いたまま、左側にListまたはTreeを表示できます。盤面を編集しながらページ全体や分岐を確認したいときに便利です。</p>
-    <figure class="shot"><img src="./images/editor-side-panel.png" alt="PCのEdit画面。左側にTreeタブのサイドパネルがあり、8番目のノードが選ばれています。右側に8ページ目の盤面とPAINTの操作レールがあります。"><figcaption>Treeサイドパネル。分岐を確認しながら、右側のEditで盤面を編集できます。</figcaption></figure>
-    <ol class="steps">
-      <li>画面最上部の <strong>サイドパネルを表示</strong> を選ぶ。</li>
-      <li><strong>List</strong>または<strong>Tree</strong>タブを選ぶ。</li>
-      <li>カードやノードを選び、右側の盤面を編集する。コメントと現在ページも相互に同期します。</li>
-    </ol>
-    <ul>
-      <li><strong>Listタブ：</strong>ページ移動、コメント編集、ドラッグ並べ替えができます。ツリーモード中は並べ替えできません。</li>
-      <li><strong>Treeタブ：</strong><strong>ツリーモードを有効にする</strong>でツリーを有効化し、ノード追加・分岐・複製・削除、ドラッグでの移動と分岐の入れ替え、移動・削除範囲の選択、ページ移動ができます。</li>
-      <li><strong>パネル内のボタン：</strong>左下にUndo/Redo（Treeタブでは移動・削除範囲のチップも）、右下に表示設定、Treeタブでは表示設定の上にAIボタンがあります。表示設定にはフル画面と同じズームスライダーがあります。</li>
-      <li><strong>幅の変更：</strong>パネル右端の区切り線をドラッグします。区切り線をダブルクリックすると自動幅へ戻ります。</li>
-      <li><strong>表示条件：</strong>PC用機能です。画面幅が1024px未満になると自動的に隠れ、幅を戻すと再表示されます。</li>
-    </ul>
-  </section>
-
-  <section id="ai">
-    <h2>AIで盤面を分析する</h2>
-    <p class="lead">AIメニューでは、Cold Clearと、TETR.IO Season 2のルール向けに開発中のSold Slearの2つのエンジンを使えます。</p>
-    <ol class="steps">
-      <li>Editのレールの<strong>AI</strong>、またはTreeの青いAIボタンを選ぶ。</li>
-      <li>Hold、Current、Next、B2B、Comboを現在の状況に合わせる。</li>
-      <li>探索条件を確認し、目的に合う探索を実行する。</li>
-    </ol>
-    <figure class="shot"><img src="./images/cold-clear.png" alt="スマートフォン幅のAIメニュー上部。見出しのCold Clearと切替アイコン、連続探索、分岐探索、スコア取得、Queue Stateが表示されています。"><figcaption>AIメニュー。見出しのエンジン名でエンジンを切り替え、目的の探索を選びます。下へスクロールするとキューと探索条件を調整できます。</figcaption></figure>
-
-    <h3>3つの探索</h3>
-    <div class="cards">
-      <div class="card"><h3>連続探索</h3><p>設定したキューの最後までAIの手順を続きのページとして追加し、Treeへ切り替えます。まず結果を1本見たい場合に向いています。</p></div>
-      <div class="card"><h3>分岐探索</h3><p>上位候補を分岐としてTreeへ追加します。複数の候補手を比較したい場合に使います。</p></div>
-      <div class="card"><h3>スコア取得</h3><p>キューのCURRENTと同じミノを接地させたページで実行し、その配置をAIに評価させます。結果はコメントへ <code>score=…</code> として書き込まれ、終了後はPAINTに戻ります。</p></div>
-    </div>
-    <p class="note">探索を実行すると、ツリーモードが自動で有効になります。</p>
-
-    <h3>キューの入力</h3>
-    <ul>
-      <li>HOLD、CURRENT、NEXTの欄を選び、<strong>I O T L J S Z</strong> ボタンで入力できます。<strong>#Q=</strong>ボタンを押すとテキスト形式での直接入力に切り替わり、カーソル位置に合わせてミノボタンで入力・上書きできます。CURRENTを変えると盤面のミノも出し直されます。</li>
-      <li><strong>Paste</strong>・<strong>Copy</strong>で <code>#Q=</code> 形式やピース文字列をクリップボードとやり取りできます。</li>
-      <li><strong>クリア</strong>は現在選択中の欄（<strong>#Q=</strong>モードではキュー全体）を消します。</li>
-      <li><strong>+1bag</strong>はNextへ7種1組を追加します。</li>
-      <li><strong>B2B：</strong>現在のBack-to-Back状態を指定します。<strong>Combo：</strong>現在のCombo（REN）数を指定します。</li>
-      <li>入力内容は<strong>閉じる</strong>または探索開始時にページコメントへ書き込まれ、Undoできます。コメントがキュー形式でないページでは、<strong>コメントを削除してキューを編集する</strong>を選んでから入力します。</li>
-    </ul>
-
-    <h3>探索設定</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>設定</th><th>意味</th><th>目安</th></tr></thead>
-        <tbody>
-          <tr><td>Hold使用</td><td>探索中にHoldを許可する（Cold Clear）</td><td>実戦に合わせるならオン</td></tr>
-          <tr><td>NEXT制限</td><td>AIへ渡す既知NEXT数を制限する（Cold Clearは0〜30、Sold Slearは1〜30）</td><td>見えているNEXTだけで比較したいときに使用</td></tr>
-          <tr><td>思考時間</td><td>1手あたりの探索時間を100ms・200ms・500ms・1s・2sから選ぶ（Cold Clear）</td><td>まず1s。速度優先なら短く、精度優先なら長く</td></tr>
-          <tr><td>重み</td><td>評価戦略をDefaultまたはFastから選ぶ（Cold Clear）。FastはTスピンより掘りやRENを選びやすい</td><td>通常はDefault</td></tr>
-          <tr><td>Speculate</td><td>既知キューより先のピースを推測して探索する（Cold Clear）</td><td>NEXTが短い状況で候補を広げる</td></tr>
-          <tr><td>探索量</td><td>標準（固定量で毎回同じ手を返す）または100〜2000msから選ぶ（Sold Slear）</td><td>まず標準</td></tr>
-          <tr><td>上位候補数</td><td>分岐探索で残す候補数（Cold Clearは1〜20、Sold Slearは1〜16）</td><td>候補を増やすほど処理と結果量が増える</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="note">探索中は同じメニューの<strong>探索停止</strong>で中断できます。進行状況はAIボタンにも表示されます。探索中は設定を変更できません。</p>
-
-    <h3>Sold Slear</h3>
-    <ul>
-      <li>メニュー見出しのエンジン名（<strong>Cold Clear ⇄</strong>）を選ぶとSold Slearに切り替わります。選んだエンジンは、INPUTのAIガイドとリプレイのAI解析でも使われます。</li>
-      <li>SRS+・180°回転・all-spinを前提にした開発中のボットです。キックテーブルがSRS+以外のときは、提案手に到達できない場合があることが表示されます。</li>
-      <li>NEXTが1個以上必要です。スコア取得では、候補の中での順位を通知で表示します。</li>
-    </ul>
-
-    <h3 id="ai-guide">INPUTのAIガイド</h3>
-    <ul>
-      <li>INPUTでHOLDの上の<strong>AIガイド</strong>を選ぶとオン／オフが切り替わります。オンにすると、CURRENTの最善手を半透明のブロックと点線枠で盤面に表示します。</li>
-      <li>ボタンには<strong>OFF</strong>、<strong>待機中</strong>、<strong>計算中…</strong>、<strong>表示中</strong>の状態が表示されます。1手置くたびに再計算し、Holdしても表示中のガイドは固定するまで同じ位置に残ります。</li>
-      <li>表示中のガイドを盤面で選ぶと、その位置にCURRENTを置きます。AIがHoldを使う手では、先にHoldしてから置きます。Spinも判定されます。</li>
-      <li>使用できない局面では、<strong>キューなし</strong>、<strong>ミノ不一致</strong>、<strong>フラグ非対応</strong>、<strong>NEXT不足</strong>、<strong>消去待ち</strong>、<strong>候補なし</strong>、<strong>プレビュー中</strong>、<strong>AIエラー</strong>などの理由が赤字で表示されます。</li>
-      <li>AIメニューのエンジン、Hold使用、NEXT制限、思考時間などの設定と、コメントのB2B・Comboを使って計算します。</li>
-    </ul>
-    <div class="tip warn"><strong>探索が長いとき：</strong>思考時間、上位候補数、キュー長を小さくしてください。特に分岐探索は設定の組み合わせで探索数が大きく増えます。</div>
-  </section>
-
-  <section id="share">
-    <h2>取り込み・書き出しと共有</h2>
-    <div class="cards">
-      <div class="card"><h3>取り込み</h3><p>クリップボードの内容で全ページを<strong>置き換え</strong>、または<strong>末尾に追加</strong>します。</p></div>
-      <div class="card"><h3>共有</h3><p>共有URL（<strong>URLをコピー</strong>）やテト譜データ（<strong>テト譜をコピー</strong>）をコピーします。</p></div>
-      <div class="card"><h3>画像プレビュー（PNG / GIF）</h3><p>プレビューで確認しながら、形式・範囲（すべて／選択まで／現在のページ）・表示オプションを調整してコピーまたはダウンロードします。</p></div>
-      <div class="card"><h3>他のサイトで開く</h3><p>共有URL、連続テト譜エディタ、Fumen for mobile、Hard Drop、tetgramで現在の内容を開きます。</p></div>
-      <div class="card"><h3>TETR.IO リプレイ</h3><p>.ttrmファイルを読み込んで対戦を再生し、任意の局面をEditへ取り出します。</p></div>
-    </div>
-
-    <h3>取り込み・書き出し</h3>
-    <figure class="shot"><img src="./images/import-export.png" alt="書き出しモーダル。題名の右にすべて・選択までの範囲切替があり、共有（URLをコピー・テト譜をコピー）、画像（PNG・GIFとオプション）、他のサイトで開く（共有URL・連続テト譜エディタ・Fumen for mobile・Hard Drop・tetgram・rawをコピー・TinyURLで短縮する）が並んでいます。"><figcaption>書き出し。Editのレールの取り込み・書き出し、List・Treeの下部バー、メニューから開けます。</figcaption></figure>
-    <ul>
-      <li><strong>取り込み：</strong><strong>置き換え</strong>は全体を置き換え、<strong>末尾に追加</strong>は現在データの末尾へ追加します。tetgram RawData JSON、Editでの <code>#Q=</code> キュー文字列、盤面画像も自動判定します。PCでは<kbd>Ctrl</kbd>+<kbd>V</kbd>（Macは<kbd>⌘</kbd>+<kbd>V</kbd>）の短押しが現在ページ次への挿入、500ms以上の長押しが置き換えになります。</li>
-      <li><strong>書き出すページ：</strong>ツリーモード中は題名の右で<strong>すべて</strong>または<strong>選択まで</strong>を選べます。選んだ範囲は、書き出し内のすべての操作に適用されます。</li>
-      <li><strong>共有：</strong><strong>URLをコピー</strong>で共有URLを、<strong>テト譜をコピー</strong>でfumen v115データをコピーします。</li>
-      <li><strong>画像：</strong><strong>PNG</strong>または<strong>GIF</strong>を選ぶと画像プレビューが開きます。折りたたみの<strong>オプション</strong>では、<strong>ページ番号を表示</strong>、<strong>コメントを表示</strong>、<strong>GIFの間隔</strong>（100〜10000ms）を設定できます。</li>
-      <li><strong>他のサイトで開く：</strong><strong>共有URL</strong>、<strong>連続テト譜エディタ</strong>、<strong>連続テト譜エディタ (LIST)</strong>、<strong>Fumen for mobile</strong>、<strong>Hard Drop</strong>、<strong>tetgram</strong>で開きます。tetgramの行にある<strong>rawをコピー</strong>で、ツリー構造のリスト配置ごとtetgram rawデータをコピーできます（tetgramのURLにはツリー配置は含まれません）。</li>
-      <li><strong>TinyURLで短縮する：</strong>オンにすると、共有URLや外部サイトを開くときにTinyURL作成ページを使用します。</li>
-    </ul>
-
-    <h3>画像プレビュー</h3>
-    <figure class="shot"><img src="./images/image-preview.png" alt="画像プレビューモーダル。上部に等倍表示ボタンとプレビュー画像、折りたたみのオプション（PNG・GIF、Tree・List、すべて・選択まで・現在のページ、ページ番号を表示・コメントを表示）、コピーとダウンロードボタン、下部に書き出しに戻る・閉じるがあります。"><figcaption>画像プレビュー。書き出しのPNG・GIF、または全画面のメニューにある<strong>Image</strong>から開けます。</figcaption></figure>
-    <ul>
-      <li><strong>ズーム：</strong>右上の<strong>等倍表示</strong>／<strong>画面に収める</strong>ボタン、または画像のタップで表示倍率を切り替えます。</li>
-      <li><strong>オプション：</strong>プレビューを開いたまま、<strong>PNG</strong>／<strong>GIF</strong>、レイアウト（ツリー有効でPNG・すべてのとき<strong>Tree</strong>／<strong>List</strong>）、範囲（<strong>すべて</strong>／<strong>選択まで</strong>（ツリー有効時）／<strong>現在のページ</strong>）、<strong>ページ番号を表示</strong>、<strong>コメントを表示</strong>、<strong>GIFの間隔</strong>（GIF時）を変更して即時反映できます。</li>
-      <li><strong>保存とコピー：</strong><strong>コピー</strong>でPNG画像をクリップボードへコピーし、<strong>ダウンロード</strong>でPNGまたはGIFファイルを保存します（GIFはコピー非対応）。実行後もプレビューは開いたまま保たれます。<strong>書き出しに戻る</strong>で設定を引き継いで書き出し画面へ戻れます。</li>
-    </ul>
-
-    <h3>読み込める主な形式</h3>
-    <ul>
-      <li>Fumen Mobile Fork、fumen-for-mobile、連続テト譜エディタ、Hard DropのURL</li>
-      <li>fumen v115・v110の文字列</li>
-      <li>tetgram RawData JSON</li>
-      <li><code>#Q=</code> 形式のキュー文字列（Edit画面）</li>
-      <li>クリップボードにコピーした盤面画像・テキスト盤面</li>
-    </ul>
-    <div class="tip"><strong>画像読み込みのコツ：</strong>マス目に沿って盤面を範囲選択し、画像としてクリップボードへコピーしてから挿入します。20×10の盤面全体が最も安定しますが、縦方向を省略した画像も読み込めます。</div>
-    <p class="note">共有URLにはページやツリーデータが含まれます。URLが長い場合は、書き出しの<strong>TinyURLで短縮する</strong>を利用できます。</p>
-
-    <h3 id="replay">TETR.IO リプレイを再生する</h3>
-    <ol class="steps">
-      <li>UTILSの<strong>TETR.IO Replayを開く (.ttrm)</strong>、またはINPUTの<strong>TETR.IO</strong>ボタンを選ぶ。</li>
-      <li><strong>ファイルを選択</strong>で.ttrmファイルを選ぶ。.ttrmファイルは、どの画面でもアプリ上にドロップすればリプレイ画面で開きます。</li>
-      <li>読み込みが終わると、1ラウンド目の開始地点が表示されます。▶ で再生します。</li>
-    </ol>
-    <figure class="shot"><img src="./images/replay-select.png" alt="スマートフォン幅のTETR.IO Replay画面。上部にファイルを選択ボタン、R1 敗北 · 78手 / 42.9sのラウンドメニュー、自陣: player-aのメニュー、入替、相手を表示、クリアが並び、その下に開始地点の盤面があります。"><figcaption>読み込み直後の画面。ラウンドと自陣は上部のメニューで切り替えます。</figcaption></figure>
-    <figure class="shot"><img src="./images/replay.png" alt="PCのリプレイ再生画面。上部のファイル選択・ラウンド・自陣のメニュー、自陣と相手の盤面、HOLD・NEXT、左端のガベージゲージ、手番とタイムライン、再生ボタン、AI解析のグラフと集計、この地点をEdit画面で開くボタンがあります。"><figcaption>リプレイの再生。盤面の左にガベージゲージ、下にせり上がり予告行があり、AI解析のグラフで損失の大きい手を確認できます。</figcaption></figure>
-    <ul>
-      <li><strong>再生：</strong>前後ボタンで自陣の手番ごとに、固定する直前の局面で止まります。再生／一時停止、先頭・末尾、速度（x0.25〜x4）、タイムラインで任意の時点へ移動できます。PCでは<kbd>←</kbd>/<kbd>→</kbd>で手番送り、<kbd>Space</kbd>で再生／一時停止します。錠前ボタンをオンにすると先頭・末尾への移動を無効にします。</li>
-      <li><strong>ラウンドと自陣：</strong>上部のメニューでラウンドと自陣プレイヤーを切り替えます。ラウンドの勝敗は選んだ自陣から見た結果で、切り替えると開始地点で一時停止します。<strong>クリア</strong>で読み込んだリプレイを閉じます。</li>
-      <li><strong>表示：</strong>両者のHOLD・NEXT、B2B・Combo、直前の消去、pps・apm・app・vs・areaを表示します。<strong>相手を隠す</strong>で相手の盤面を隠し、<strong>⇄ 入替</strong>で自陣と相手を入れ替えます。</li>
-      <li><strong>ガベージ：</strong>盤面左のゲージに受けた攻撃、盤面下にせり上がる行と穴の位置を表示します。タイムラインの印は赤が被弾、緑が相殺です。負けたラウンドでは死因と<strong>その地点へ</strong>のリンクを表示します。</li>
-      <li><strong>AI解析・AIゴースト：</strong>思考時間（Sold Slearでは探索量）を選んで<strong>この試合を解析する</strong>を押すと、自陣の各手をAIが評価します。グラフは棒が長いほど最善手との差が大きく、クリックするとその手へ移動します。一致率、平均損失、最大損失と<strong>大きく損した手</strong>も表示します。見出しのエンジン名でCold ClearとSold Slearを切り替えられます。<strong>AIゴースト</strong>をオンにすると、自陣の盤面にAIの最善手を表示します。</li>
-      <li><strong>Editへ取り出す：</strong><strong>この地点をEdit画面で開く</strong>を押すと、現在の局面を現在ページの直後に新しいページとして挿入し、INPUTで開きます。HOLD・CURRENT・NEXTはコメントのキューへ、B2B・Combo・受けている攻撃は対戦状態として引き継がれ、INPUTで続きを操作できます。</li>
-      <li><strong>対応範囲：</strong>2人対戦の.ttrm（リーグ、プライベートルーム）に対応します。1ファイル8MBまでで、1ラウンドずつ再生します。再現できないラウンドは「再現不可」と表示され、選択できません。</li>
-    </ul>
-    <p class="note">AI解析の結果と引き継いだ対戦状態は保存されず、共有URLにも含まれません。</p>
-  </section>
-
-  <section id="settings">
-    <h2>ユーザー設定を調整する</h2>
-    <p class="lead">各画面の右下の歯車、またはメニューの<strong>Settings</strong>から開きます。画面上部に<strong>キックテーブル</strong>が常設され、その下に4つのタブが並びます。</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>タブ</th><th>主な設定</th></tr></thead>
-        <tbody>
-          <tr><td>編集</td><td><strong>消しゴムのドラッグでSPAWNミノも削除する</strong>、<strong>ドラッグで通過したグレーを変更しない</strong>、<strong>PAINTパレットをミノ画像で表示</strong>、<strong>FLAGSを表示</strong>、<strong>ブロック表面のマーク</strong>、<strong>+ボタンでグレー化</strong></td></tr>
-          <tr><td>INPUT</td><td><strong>ゴースト表示</strong>、<strong>ハンドリング</strong>（ARR・DAS・DCD・SDF）、<strong>同時押しの優先</strong>、<strong>出現時の先行回転</strong></td></tr>
-          <tr><td>キー設定</td><td><strong>パレットショートカット</strong>、<strong>編集用ショートカット</strong>、<strong>ピースショートカット</strong>、<strong>ショートカットラベル表示</strong></td></tr>
-          <tr><td>全般</td><td><strong>ページ移動のループ</strong>、<strong>初期画面</strong>（<strong>ツリーデータ(#TREE)を含むテト譜はTree画面で開く</strong>）、<strong>最大ページ数</strong></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <ul>
-      <li><strong>キックテーブル：</strong>モーダル上部で「クラシック」「SRS」「SRS+」から選びます。配色・Spin判定・B2Bルール・180°回転の有無がこの設定に従います。</li>
-      <li><strong>ショートカットラベル表示：</strong>各ボタンの右下に割り当てキーを表示します。</li>
-      <li><strong>キーの変更：</strong>対象欄を選んでキーを押します。×ボタンで割り当てをクリアできます。</li>
-      <li><strong>ハンドリング（ARR・DAS・DCD・SDF）：</strong>PIECEとINPUTの左右移動とソフトドロップの速さを調整します。ARRを0にすると端まで即移動します。</li>
-      <li><strong>同時押しの優先・出現時の先行回転：</strong>左右とソフトドロップを同時に押したときの優先側と、回転キーを押したまま出現したミノを先行回転させるか（OFF／HOLD）を設定します。</li>
-      <li><strong>ドラッグで通過したグレーを変更しない：</strong>オンにすると、グレー以外のマスから始めたペン・消しゴムのドラッグで、灰色ブロックを塗り替えたり消したりしません。灰色ブロックの上から始めたドラッグは通常どおり変更します。初期設定はオフです。</li>
-      <li><strong>FLAGSを表示：</strong>オンにすると、レールのUTILSの隣にFLAGSが表示されます。</li>
-      <li><strong>PAINTパレットをミノ画像で表示：</strong>オンにすると、PAINTの色見本を対応するミノ画像で表示します。PIECEのパレット表示には影響しません。</li>
-      <li><strong>初期画面：</strong>起動時に開くReader・Edit・List・Tree画面を選びます。<strong>ツリーデータ(#TREE)を含むテト譜はTree画面で開く</strong>がオンなら、ツリー付きのテト譜はTreeで開きます。</li>
-      <li><strong>最大ページ数：</strong>ページ追加時に保持する上限を設定します（0は無制限）。</li>
-      <li><strong>AIの設定：</strong>エンジンや思考時間などはAIメニューで設定し、ブラウザ内に保存されます。</li>
-      <li><strong>設定の保存：</strong>ブラウザ内に保存されます。ブラウザデータを削除すると初期化されます。</li>
-    </ul>
-  </section>
-
-  <section id="tips">
-    <h2>覚えておくと便利な操作</h2>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>操作</th><th>結果</th></tr></thead>
-        <tbody>
-          <tr><td>前・次ページを長押し</td><td>最初・最後のページへ移動</td></tr>
-          <tr><td>リストアイコンを長押し</td><td>ツリーモードを有効にしてTreeへ移動</td></tr>
-          <tr><td>PIECEを長押し</td><td>盤面上のSPAWNミノを削除（INPUTでは盤面とミノをリセット）</td></tr>
-          <tr><td>HOLD・NEXTを長押し（Edit）</td><td>クリップボードの <code>#Q=</code> キューをそのまま貼り付け（通常コメントは保護）</td></tr>
-          <tr><td>選択中のPAINT・SELECTをもう一度押す</td><td>盤面下の操作トレイを表示／非表示</td></tr>
-          <tr><td>色を長押し</td><td>対応ミノをSPAWN</td></tr>
-          <tr><td>黒を長押し</td><td>盤面全体を空にし、SPAWNミノも消去</td></tr>
-          <tr><td>灰を長押し</td><td>色付きブロックをすべて灰色にする（空マスはそのまま）</td></tr>
-          <tr><td>COMPを長押し</td><td>色付きブロックだけを空マスにし、灰色ブロックを残す。SPAWNミノも消去</td></tr>
-          <tr><td>盤面を右クリック</td><td>PAINT・PIECE・SELECTのどれでも消しゴムとして働き、右ドラッグで続けて消せる。Fill・Fill rowを選んでいるときはその範囲を消去。SPAWNミノを右クリックするとキューの先頭に戻す。選択やパーツのプレビューを右クリックすると、まるごと削除して選択も解除</td></tr>
-          <tr><td>PIECEのHold</td><td>HOLDとカレントを入れ替え、ページコメントのキューも更新</td></tr>
-          <tr><td>SPAWNミノ ⇄ ブロック</td><td>操作トレイ、UTILS、または割り当てたキー（既定はB）で相互変換</td></tr>
-          <tr><td>メニューの<strong>Image</strong>・<strong>Thumbnails</strong></td><td>全画面から画像プレビューを開く／Reader・Editでサムネイル一覧を開く</td></tr>
-          <tr><td>メニューの<strong>Reload</strong></td><td>キャッシュを消去して、更新されたアプリ資産を読み直す</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section id="trouble">
-    <h2>困ったとき</h2>
-    <div class="cards">
-      <div class="card"><h3>ページを並べ替えられない</h3><p>ツリーモード中はListのドラッグ並べ替えが無効です。ツリー構造を維持したままTreeでノードを移動するか、ツリーモードを解除してください。</p></div>
-      <div class="card"><h3>AIを実行できない</h3><p>Queueが空でないか確認してください。スコア取得では、CURRENTと同じミノを接地させたページが必要です。探索中やリプレイのAI解析中は、別の探索を開始できません。</p></div>
-      <div class="card"><h3>AIガイドが出ない</h3><p>AIガイドのボタンに表示される理由を確認します。キューのコメントがない、CURRENTと盤面のミノが違う、消去されていない完成行がある、といった局面では表示されません。</p></div>
-      <div class="card"><h3>リプレイを読み込めない</h3><p>2人対戦の.ttrmファイルか確認してください。読み込めない場合は、画面に失敗の理由が表示されます。</p></div>
-      <div class="card"><h3>画像を読み込めない</h3><p>画像がクリップボードにコピーされていること、盤面のマス目に沿っていることを確認します。余白や文字を減らして再度範囲選択してください。</p></div>
-      <div class="card"><h3>ツリーが消えた</h3><p>1ページ目コメントの <code>#TREE=...</code> が残っているか確認します。削除後に保存や共有を行った場合、元のツリーデータは復元できないことがあります。</p></div>
-      <div class="card"><h3>設定が戻った</h3><p>設定はブラウザ内に保存されます。キャッシュやサイトデータの削除、別ブラウザ・別端末では引き継がれません。</p></div>
-      <div class="card"><h3>共有相手と見え方が違う</h3><p>共有URLを開き直し、キックテーブル、「上部の空白行を省略」、ツリーモードなどが意図どおりか確認してください。</p></div>
-    </div>
-  </section>
-</main>
-<footer>
-  <p><a href="../index.html">アプリへ戻る</a> · <a href="../help.html">Helpへ戻る</a> · <a href="./en/">English manual</a> · <a href="https://github.com/61bi-234469/fumen-mobile-fork">GitHub</a></p>
-  <p>実装と実画面を基に、生成AIを利用して作成・メンテナンスしています。</p>
-</footer>
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="画像の拡大表示">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="閉じる">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
 </body>
 </html>

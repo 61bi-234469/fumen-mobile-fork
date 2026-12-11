@@ -23,428 +23,234 @@
   <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/">
   <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/">
   <link rel="stylesheet" href="../style.css">
+  <script src="../search-en.js" defer></script>
+  <script src="../manual.js" defer></script>
 </head>
 <body>
-<header>
-  <div>
-    <h1>Fumen Mobile Fork<br>User Manual</h1>
-    <p>Create and view fumen data, organize pages and branches, analyze fields with AI, and play back TETR.IO replays on mobile or desktop.</p>
-    <p><a href="../">日本語</a></p>
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="Search manual">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">Search...</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle light/dark theme" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="../">日本語</a>
+    <a class="pill-btn primary" href="../../index.html">Open app</a>
   </div>
 </header>
-<nav aria-label="Table of contents">
-  <a href="#start">Get started</a><a href="#screens">Screens</a><a href="#edit">Edit</a><a href="#pages">Pages</a><a href="#list">List</a><a href="#tree">Tree</a><a href="#side-panel">Side panel</a><a href="#ai">AI</a><a href="#share">Import/Export</a><a href="#settings">Settings</a><a href="#tips">Useful operations</a><a href="#trouble">Troubleshooting</a>
-</nav>
-<main>
-  <section id="start">
-    <h2>Get started</h2>
-    <p class="note">This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
-    <ol class="steps">
-      <li><a href="../../index.html">Open Fumen Mobile Fork</a>.</li>
-      <li>Choose a color in the editor, then tap or drag across the field to place blocks.</li>
-      <li>Press <strong>+</strong> at the bottom to create the next page.</li>
-      <li>Use the list icon at the bottom left to inspect all pages.</li>
-      <li>Open Settings with the gear at the bottom right, and Import, Export, Image, Thumbnails, Reload, or Help from the menu (⋮).</li>
-    </ol>
-    <div class="tip"><strong>Mobile:</strong> long-pressing buttons provides additional actions. <strong>PC:</strong> configure keyboard shortcuts in User Settings.</div>
-  </section>
 
-  <section id="screens">
-    <h2>The five screens</h2>
-    <div class="cards">
-      <div class="card"><h3>Reader</h3><p>View completed fumen data. It is useful for moving between pages, playing the animation, and checking comments. Select the pencil icon to move to Edit.</p></div>
-      <div class="card"><h3>Edit</h3><p>Edit the field, pieces, comments, and pages. Most work starts on this screen.</p></div>
-      <div class="card"><h3>List</h3><p>Review every page as a card. It is useful for reordering pages, editing comments, and exporting images or URLs.</p></div>
-      <div class="card"><h3>Tree</h3><p>Branch from the same position into multiple sequences. It is useful for organizing candidate moves, setups, and completions.</p></div>
-      <div class="card"><h3>TETR.IO Replay</h3><p>Play back a TETR.IO multiplayer replay (.ttrm), evaluate moves with AI, and take any position into Edit.</p></div>
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Manual navigation">
+    <nav aria-label="Manual pages">
+      <div class="sidebar-group-title">Overview</div>
+      <ul class="nav-list">
+          <li><a class="nav-link active" aria-current="page" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>Home &amp; Quick Start</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Editing &amp; Organization</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>Edit the field</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUT mode</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List, Tree &amp; Side panel</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI, Import/Export &amp; Replay</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI analysis &amp; guide</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>Import &amp; export</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO Replay</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Reference</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>Settings, Cheat sheet &amp; FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../../index.html">Back to app</a>
+      <a href="../../help.html">Help &amp; licenses</a>
+      <a href="../">日本語マニュアル</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
     </div>
-    <p class="note">While Tree mode is enabled, switch between List and Tree with the list and tree buttons in the overview's bottom bar. When Tree mode is enabled, page order follows the tree structure. On PC, List or Tree can also appear in a side panel beside Edit.</p>
-  </section>
+  </aside>
 
-  <section id="edit">
-    <h2>Edit the field</h2>
-    <figure class="shot"><img src="../images/en/editor.png" alt="Edit screen at phone width. To the right of the field are Import and Export, ADD, INSERT, COPY, CUT, UTILS, INPUT, AI, PIECE, SELECT, PAINT, and the palette; the PAINT context tools are below the field."><figcaption>Edit. Use the rail on the right for page actions, UTILS, INPUT and AI, editing modes, and the palette. The context tools below the field change with the selected mode.</figcaption></figure>
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <section class="hero">
+        <div class="hero-bar" aria-hidden="true">
+          <span style="background:var(--mino-i)"></span>
+          <span style="background:var(--mino-o)"></span>
+          <span style="background:var(--mino-t)"></span>
+          <span style="background:var(--mino-s)"></span>
+          <span style="background:var(--mino-z)"></span>
+          <span style="background:var(--mino-j)"></span>
+          <span style="background:var(--mino-l)"></span>
+        </div>
+        <h1>Fumen Mobile Fork<br>User Manual</h1>
+        <p>Create and edit fumen data, organize pages and branches, practice in INPUT mode, analyze boards with AI, import screenshots, and review TETR.IO replays on mobile or desktop.</p>
+        <div class="hero-actions">
+          <a class="hero-btn solid" href="../../index.html">Open app</a>
+          <a class="hero-btn ghost" href="#quick-start">Quick start</a>
+          <a class="hero-btn ghost" href="#try-samples">Try live samples</a>
+        </div>
+      </section>
+      <button type="button" class="home-search-box" data-open-search>
+        <span aria-hidden="true">⌕</span>
+        <span>Search features (e.g. image crop, tree branch, 7bag, AI guide, right-click...)</span>
+        <span class="spacer"></span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <details class="mobile-toc">
+        <summary>On this page</summary>
+        <ul>
+        <li><a href="#use-cases">Choose what you want to do</a></li>
+        <li><a href="#quick-start">Quick start (5 steps)</a></li>
+        <li><a href="#screens">The five screens</a></li>
+        <li><a href="#try-samples">Try live samples in the app</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="use-cases">
+        <h2>Choose what you want to do</h2>
+        <div class="hub-grid">
+          <a class="hub-card" href="./edit.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-i)">✎</span><h3>Draw and edit fields</h3></div>
+            <p>Use PAINT, PIECE, and SELECT, convert between SPAWN minos and paint blocks, and manage pages and comments.</p>
+            <span class="hub-meta">Edit the field →</span>
+          </a>
+          <a class="hub-card" href="./input.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-t)">▶</span><h3>Play and practice in INPUT</h3></div>
+            <p>Play directly from a HOLD/NEXT queue with B2B/COMBO, incoming garbage, ∞ 7bag, 7bag gray, save pins, and share URLs.</p>
+            <span class="hub-meta">INPUT mode →</span>
+          </a>
+          <a class="hub-card" href="./tree.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-s)">⑂</span><h3>Organize with List &amp; Tree</h3></div>
+            <p>Inspect all pages in List, manage branches and lane order in Tree, and edit side by side with the PC side panel.</p>
+            <span class="hub-meta">List, Tree &amp; Side panel →</span>
+          </a>
+          <a class="hub-card" href="./ai.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-j)">✦</span><h3>Analyze moves with AI</h3></div>
+            <p>Compare Cold Clear and Sold Slear, run sequence/branch searches or placement scoring, and use the live AI Guide.</p>
+            <span class="hub-meta">AI analysis &amp; guide →</span>
+          </a>
+          <a class="hub-card" href="./io.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-l)">⇄</span><h3>Import, export &amp; share</h3></div>
+            <p>Crop and recognize field screenshots, paste text directly, preview PNG/GIF exports, and open in external tools.</p>
+            <span class="hub-meta">Import &amp; export →</span>
+          </a>
+          <a class="hub-card" href="./replay.html">
+            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-z)">◎</span><h3>Review TETR.IO replays</h3></div>
+            <p>Play back .ttrm matches, inspect garbage and cause of loss, run AI move analysis, and send any frame to Edit.</p>
+            <span class="hub-meta">TETR.IO Replay →</span>
+          </a>
+        </div>
+      </section>
 
-    <h3>Draw with PAINT</h3>
-    <div class="cards">
-      <div class="card"><h3>Pen</h3><p>Choose from seven colors, black, or gray, then tap or drag to place blocks. Long-press a color to spawn its corresponding piece and switch to PIECE. When <strong>Keep gray blocks that a drag passes over</strong> is enabled, a drag that starts on a non-gray cell does not recolor gray blocks; start on a gray block to change it as usual.</p></div>
-      <div class="card"><h3>Erase</h3><p>Remove blocks. When <strong>Delete spawn mino when an eraser drag passes over it</strong> is enabled, the drag also removes SPAWN pieces it passes over. When <strong>Keep gray blocks that a drag passes over</strong> is enabled, a drag that starts on a non-gray cell leaves gray blocks in place.</p></div>
-      <div class="card"><h3>Fill and Fill row</h3><p>Fill a connected area or one row with the selected color. Choose black (empty) to erase the same area.</p></div>
-      <div class="card"><h3>COMP</h3><p>Select four cells to infer a piece from its shape and confirm it with the matching color. Long-press to clear colored blocks and SPAWN pieces while leaving gray blocks.</p></div>
-      <div class="card"><h3>Mino ⇄ blocks</h3><p>Use <strong>TO PAINT</strong> in the context tray to turn a SPAWN mino into four blocks at the same position. Without a SPAWN mino, press <strong>TO MINO</strong> and pick one of the highlighted shapes to turn it back into a mino. While picking, the button reads <strong>CANCEL</strong>; press it again to stop. The action is also available as <strong>Spawn mino / blocks</strong> in UTILS and as a key assignment (B by default). Paint blocks do not line-clear through Lock.</p></div>
+      <section class="doc-section" id="quick-start">
+        <h2>Quick start (5 steps)</h2>
+        <ol class="steps">
+          <li><a href="../../index.html">Open Fumen Mobile Fork</a>; it starts in Reader. Tap the pencil icon in the bottom bar to switch to <strong>Edit</strong>.</li>
+          <li>Pick a color from the right palette, then tap or drag across the field to place blocks.</li>
+          <li>Press <strong>+</strong> in the bottom bar to create the next page, carrying the field over.</li>
+          <li>Use the list icon at the bottom left to review all pages (long-press it to open Tree).</li>
+          <li>Open <strong>User Settings</strong> from the gear at the bottom right, and <strong>Image</strong>, <strong>Thumbnails</strong>, <strong>Reload</strong>, or <strong>Help</strong> from the menu (⋮).</li>
+        </ol>
+        <div class="callout info">
+          <span class="callout-title">Mobile and desktop tips</span>
+          <strong>Mobile:</strong> long-pressing buttons unlocks many extra actions. <strong>PC:</strong> right-clicking acts as an eraser across modes, and you can bind keyboard shortcuts in User Settings (<a href="./reference.html#cheatsheet">Operation cheat sheet</a>).
+        </div>
+      </section>
+
+      <section class="doc-section" id="screens">
+        <h2>The five screens</h2>
+        <div class="cards">
+          <div class="card"><h3>Reader</h3><p>View finished fumen sequences, play animations, and read comments. Tap the pencil icon to switch to Edit.</p></div>
+          <div class="card"><h3>Edit</h3><p>Edit the field, pieces, queues, comments, and pages across PAINT, PIECE, INPUT, and SELECT modes.</p></div>
+          <div class="card"><h3>List</h3><p>Inspect every page as a card. Reorder pages, edit comments inline, and export images or URLs.</p></div>
+          <div class="card"><h3>Tree</h3><p>Branch from any position into multiple continuations. Ideal for comparing candidate moves and openers.</p></div>
+          <div class="card"><h3>TETR.IO Replay</h3><p>Play back TETR.IO multiplayer replays (.ttrm), inspect incoming garbage, evaluate moves with AI, and open any point in Edit.</p></div>
+        </div>
+        <p class="note">While Tree mode is enabled, switch between List and Tree using the buttons in the List/Tree bottom bar. Page order follows the tree structure while Tree mode is on. On PC (1024px wide or more), <strong>Show side panel</strong> at the top of Edit keeps List or Tree open on the left.</p>
+      </section>
+
+      <section class="doc-section" id="try-samples">
+        <h2>Try live samples in the app</h2>
+        <p>Open real sample data in a new tab to test the controls right away.</p>
+        <div class="sample-grid">
+          <div class="sample-card">
+            <h3>Basic 4-page sequence</h3>
+            <p>A clean step-by-step opener setup. Try navigating pages, opening Thumbnails, and editing blocks.</p>
+            <a class="sample-cta" href="../../index.html#?d=v115@bhzhPeAgWGARl78Aw9AAANhglIeglIehlLeAgWGASl?78AQCBAAZhRpHeRpJeAgWGATl78AwGBAA1gywHewwBeglg0?DeR4Ceh0BeR4Deg0VeAgWQAUl78AQ+5LCFbsYEFPBRE" target="_blank" rel="noopener">Open in app ↗</a>
+          </div>
+          <div class="sample-card">
+            <h3>Branching Tree sample</h3>
+            <p>A <code>#TREE=</code> fumen that branches into two routes from page 3. Try Tree view and drag operations.</p>
+            <a class="sample-cta" href="../../index.html#?d=v115@bhzhPeAgWSBJI8vBFLLwCSIMSAT2J8DJzF7BTPvtCX?PvtCX1bxEBNv3B32bxEFNvtCX4bxEJN/3DXZD7BZz9tEXIF?7BVDw3BXJaxEVNPnElcJSAT2AAANhglIeglIehlLeAgWBAs?AAAAZhRpHeRpJeAgWYAPoo2AFbmzByC5kDooo2AwH2JE0oA?VBJhR4GeR4aeAgWQASHheEloo2AB4CwBFbssCLhBtGeBtYe?AgWQASHheEloo2AB4CwBFbUEDJhwDgWxhEexDAPwhYeAgWY?ASHheEloo2AC4CwBFbc9BB8EvEFbEwC" target="_blank" rel="noopener">Open in Tree ↗</a>
+          </div>
+          <div class="sample-card">
+            <h3>INPUT &amp; AI practice board</h3>
+            <p>Includes a <code>#Q=[T](I)LOJZS...</code> queue. Tap <strong>INPUT</strong> or <strong>AI</strong> on the rail to start immediately.</p>
+            <a class="sample-cta" href="../../index.html#?d=v115@0gR4CehlBeR4DeglAeRpzhBeglAeRpG8AeI8AeB8Je?AgWhAFLDmClcJSAVztSAVG88A4N88AZyaPCaNOMCMnPFDzA?AAA&amp;screen=edit" target="_blank" rel="noopener">Open board ↗</a>
+          </div>
+        </div>
+      </section>
+      <nav class="pager" aria-label="Page navigation">
+        <a class="pager-link next" href="./edit.html"><span class="pager-dir">Next →</span><span class="pager-title">Edit the field</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../../index.html">Back to app</a>
+          <a href="../../help.html">Help &amp; licenses</a>
+          <a href="../">日本語マニュアル</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="On this page">
+    <div class="toc-title">On this page</div>
+    <ul>
+        <li><a href="#use-cases">Choose what you want to do</a></li>
+        <li><a href="#quick-start">Quick start (5 steps)</a></li>
+        <li><a href="#screens">The five screens</a></li>
+        <li><a href="#try-samples">Try live samples in the app</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search manual">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
+      <button type="button" id="search-close" class="icon-btn" aria-label="Close">✕</button>
     </div>
-
-    <h3>The right-side rail</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Button</th><th>What it does</th><th>Long press</th></tr></thead>
-        <tbody>
-          <tr><td>Import<br>(down arrow)</td><td>Open <strong>Import</strong> to replace or append data from the clipboard</td><td>—</td></tr>
-          <tr><td>Export<br>(up arrow)</td><td>Open <strong>Export</strong> to copy share URLs or fumen data, preview images, or open in other sites</td><td>—</td></tr>
-          <tr><td>ADD</td><td>Add a page after the current page</td><td>—</td></tr>
-          <tr><td>INSERT</td><td>Insert clipboard fumen data or a field image as the next page</td><td>Replace all pages with the loaded content</td></tr>
-          <tr><td>COPY</td><td>Copy the current page in fumen v115 format</td><td>Copy all pages</td></tr>
-          <tr><td>CUT</td><td>Copy and delete the current page</td><td>Cut all pages</td></tr>
-          <tr><td>UTILS</td><td>Open the panel for mirroring, gray conversion, page deletion, Slide, Comment, TETR.IO Replay, and more</td><td>—</td></tr>
-          <tr><td>FLAGS</td><td>Open the panel for Key page / Reference page, Lock, Rise, and Mirror flag. Shown only when <strong>Show FLAGS</strong> is on</td><td>—</td></tr>
-          <tr><td>INPUT</td><td>Switch to INPUT and operate the queue's CURRENT piece directly</td><td>—</td></tr>
-          <tr><td>AI</td><td>Open the AI menu (Cold Clear and Sold Slear)</td><td>—</td></tr>
-          <tr><td>PIECE, SELECT, PAINT</td><td>Switch the editing mode</td><td>PIECE: delete the SPAWN piece (in INPUT, reset the field and piece)</td></tr>
-        </tbody>
-      </table>
+    <div id="search-results" class="search-results" data-empty="No matching sections found. Try another keyword." data-prompt="Type keywords to search across all manual pages."></div>
+    <div class="search-tips">
+      <span>Shortcut: Ctrl+K or /</span>
+      <span><kbd>Esc</kbd> Close</span>
     </div>
-    <p class="note">When the rail labels do not fit, the buttons show icons only.</p>
+  </div>
+</div>
 
-    <h3>Switch between PAINT, PIECE, INPUT, and SELECT</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Mode</th><th>Main actions</th></tr></thead>
-        <tbody>
-          <tr><td>PAINT</td><td>Use Pen, Erase, Fill, Fill row, and TO PAINT / TO MINO. The palette shows block colors.</td></tr>
-          <tr><td>PIECE</td><td>Spawn pieces from the palette, then use Hold, hard drop, horizontal movement, soft drop, and rotation. SRS+ also offers 180° rotation. Holding a horizontal move repeats according to the DAS and ARR settings. Use <strong>Delete</strong> in the palette to remove the piece and <strong>RESPAWN</strong> to spawn it again. In PIECE, <strong>+</strong> grays out the field when it creates the next page.</td></tr>
-          <tr><td>INPUT</td><td>Directly operate the queue's CURRENT piece. It shows HOLD/NEXT, B2B and COMBO, the garbage gauge, the AI Guide, and the TETR.IO button.</td></tr>
-          <tr><td>SELECT</td><td>Drag across the field to select a rectangle, then copy, cut, rotate left, rotate right, or mirror it.</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="note">Press the selected PAINT or SELECT button again to show or hide the context tools below the field. While they are hidden, you can edit the garbage (rise) row. When the tray is too narrow, labels collapse into icons first, and the tray scrolls horizontally if it still does not fit.</p>
-
-    <h3>Play pieces in INPUT</h3>
-    <figure class="shot"><img src="../images/en/input.png" alt="INPUT on PC with the AI Guide, HOLD, and B2B and COMBO on the left, the garbage gauge along the left edge of the field, the TETR.IO button, NEXT, infinite 7-bag, 7bag gray, and RESET with its save-state pin button on the right, and the AI Guide's suggested placement drawn with a dashed outline on the left of the field."><figcaption>INPUT. The AI Guide sits above HOLD with B2B and COMBO below it, the TETR.IO button above NEXT, the garbage gauge left of the field, and the save-state pin beside RESET. With the AI Guide on, the suggested placement for CURRENT appears as translucent blocks with a dashed outline.</figcaption></figure>
-    <ul>
-      <li><strong>INPUT:</strong> Open it from <strong>INPUT</strong> on the rail. Operate the queue's CURRENT piece; a hard drop moves to the next page and spawns the next CURRENT. NEXT is listed upward from the nearest piece.</li>
-      <li><strong>HOLD / NEXT:</strong> Select them to open the <strong>Piece queue</strong> tab of the <a href="#input-window">INPUT window</a>. The queue is stored in the page comment as data such as <code>#Q=[](I)OTLJSZ</code>. Closing the window promotes the first NEXT piece when CURRENT is empty. Long-pressing HOLD or NEXT pastes a <code>#Q=</code> queue directly from the clipboard without opening the window (existing non-queue comments are protected).</li>
-      <li><strong>Hold:</strong> Swaps CURRENT and HOLD. Once NEXT and CURRENT are used up, Hold takes the HOLD piece out so you can place it.</li>
-      <li><strong>B2B and COMBO:</strong> Below HOLD, INPUT shows the latest line clear or spin plus B2B and COMBO, in green while a chain is active. With the SRS+ kick table, B2B counts as a chain and shows ⚡ once Surge is charged; with SRS, B2B is 0 or 1, and Classic has no B2B. Pages taken from a TETR.IO replay or with garbage set also show ATTACK, CANCEL, and SENT. Select the counters to open the <strong>B2B / COMBO</strong> tab of the INPUT window.</li>
-      <li><strong>Garbage gauge:</strong> Left of the field, the gauge shows the rows about to rise. It appears only in INPUT; select it to open the <strong>Garbage</strong> tab of the INPUT window.</li>
-      <li><strong>AI Guide:</strong> Turn it on or off with the button above HOLD. Select the shown guide on the field to place CURRENT there. See <a href="#ai-guide">The AI Guide in INPUT</a>.</li>
-      <li><strong>TETR.IO:</strong> The button above NEXT (<strong>TETR.IO / Open .ttrm</strong>) opens the <a href="#replay">TETR.IO Replay</a> screen. While a replay is loaded, it switches to <strong>Replay / TETR.IO</strong> so you can return to it.</li>
-      <li><strong>∞ 7bag:</strong> Automatically refills the queue with randomized seven-piece bags. <strong>7bag gray</strong> directly below it is available only while infinite 7-bag is on.</li>
-      <li><strong>7bag gray:</strong> Groups every seven placements into one page and grays the completed bag's field. It hides ordinary comments while keeping queue and progress as editor data. INPUT workspace branches are protected in Tree mode.</li>
-      <li><strong>RESET and the save-state pin:</strong> <strong>RESET</strong> resets the field, CURRENT, and (when infinite 7-bag is off) the piece queue. With infinite 7-bag on, it starts over with a new random queue. Tap the pin button beside <strong>RESET</strong> to save the current field, stats, and garbage on this page so later <strong>RESET</strong> presses restore that saved state (refreshing 7-bag when infinite 7-bag is on). Tap the pin again to overwrite, or long-press it to clear.</li>
-    </ul>
-
-    <h3 id="input-window">The INPUT window</h3>
-    <p>Selecting HOLD/NEXT, the B2B and COMBO counters, or the garbage gauge opens the INPUT window on the matching tab. Switch tabs at the top.</p>
-    <figure class="shot"><img src="../images/en/input-window.png" alt="The Garbage tab of the INPUT window. Share is at the top right, above the Piece queue, B2B / COMBO, and Garbage tabs, followed by segments with their lines and hole column, Add segment, Clear all, and the total."><figcaption>The INPUT window (Garbage tab). Set the lines and hole column for each segment. Share at the top right copies a share URL for the INPUT state.</figcaption></figure>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Tab</th><th>What you can do</th></tr></thead>
-        <tbody>
-          <tr><td>Piece queue</td><td>Edit HOLD, CURRENT, and NEXT slot by slot, or toggle <strong>#Q=</strong> to edit the quiz string directly. In <strong>#Q=</strong> mode, the piece buttons insert or overwrite at the cursor position. Use <strong>Paste</strong> and <strong>Copy</strong> to exchange queues via the clipboard; changes are written to the page comment when you leave the tab or close the window.</td></tr>
-          <tr><td>B2B / COMBO</td><td>Type the B2B and COMBO chain counts. With SRS+ any count is accepted, with SRS B2B is 0 or 1, and Classic has no B2B input. One Undo takes the change back.</td></tr>
-          <tr><td>Garbage</td><td>Each segment is one incoming attack. Set the lines and the hole column (fixed or random) for each segment, and use <strong>Add segment</strong> or <strong>Clear all</strong>. Every lock that clears no line raises the next segment from the bottom of the list (up to 8 rows at a time); line clears cancel garbage first. Changes apply when you leave the tab or close the window.</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <ul>
-      <li><strong>Share:</strong> The button at the top right copies a one-page share URL with the current field, queue, garbage, B2B and COMBO, and rules. Opening it continues from the same state in INPUT. Browsers with a system share sheet also show a share icon next to it. Assign a key to <strong>Copy INPUT share URL</strong> in the key settings to copy it from the keyboard.</li>
-      <li><strong>Autosave:</strong> The INPUT state is also kept in the browser's autosave, so a reload continues where you left off.</li>
-      <li>When the sender used a different kick table, a notice says so. Your own kick-table setting is not changed.</li>
-    </ul>
-
-    <h3>Reuse a region with SELECT</h3>
-    <figure class="shot"><img src="../images/en/select.png" alt="SELECT mode with a 5×4 region selected at the bottom left of the field, showing the region size and the Copy, Cut, Rotate, and Mirror buttons."><figcaption>SELECT. Check the selected region size and block count, then copy, cut, rotate, or mirror the region.</figcaption></figure>
-    <ol class="steps">
-      <li>Choose <strong>SELECT</strong> and drag from the start point to the end point on the field.</li>
-      <li>Choose Copy, Cut, Rotate left, Rotate right, or Mirror from the context tools.</li>
-      <li>Copied or cut regions are saved in an empty palette slot. Select that slot, then tap the field to stamp it.</li>
-      <li>Long-press a slot to pin the part and keep it saved. The switch at the bottom of the palette controls whether empty cells pass through when stamping.</li>
-      <li>Moving, rotating, or mirroring a selection, dragging a stamped part, or dragging in Slide mode commits the preview automatically when you switch modes, pages, or screens. Press <kbd>Esc</kbd> to cancel explicitly.</li>
-    </ol>
-
-    <h3>UTILS and FLAGS</h3>
-    <figure class="shot"><img src="../images/en/utils.png" alt="Edit on PC with the UTILS panel open, listing Apply to this page, Apply to all pages, Delete, Editing modes, TETR.IO Replay, and the pin button in the header."><figcaption>UTILS. Choose actions for the current page or all pages, delete pages, open an editing mode, or open TETR.IO Replay.</figcaption></figure>
-    <ul>
-      <li><strong>Apply to this page:</strong> Mirror, Convert to gray, Delete non-gray (also removes the SPAWN piece), Spawn mino / blocks, and Clear.</li>
-      <li><strong>Apply to all pages:</strong> Mirror, Replace comments, and Reset comments. Reset comments preserves tree data and can be undone.</li>
-      <li><strong>Delete:</strong> <strong>Pages before this</strong>, <strong>Pages after this</strong>, <strong>All other pages</strong>, and <strong>Reset all</strong>.</li>
-      <li><strong>Editing modes:</strong> <strong>Slide</strong> opens a tray for moving the field (Up + gray, Up, Left, Right, Down, Done). <strong>Comment</strong> opens a tray with Blank and Inherit.</li>
-      <li><strong>TETR.IO Replay:</strong> <strong>Open TETR.IO replay (.ttrm)</strong> (or <strong>Return to TETR.IO replay</strong> while a replay is loaded) moves to the replay screen.</li>
-      <li><strong>FLAGS:</strong> Toggle Key page / Reference page, Lock, Rise, and Mirror flag. On a page with Lock on, line clears are applied when moving to the next page. In Tree, a page that starts a branch (its parent node is not the page just before it) cannot be a Reference page.</li>
-      <li><strong>Panels:</strong> Drag the header to move a panel. An item or another press of the UTILS button closes UTILS. Press the <strong>Pin</strong> button in the UTILS header to keep the panel open while working on the field.</li>
-    </ul>
-  </section>
-
-  <section id="pages">
-    <h2>Pages and comments</h2>
-    <div class="cards">
-      <div class="card"><h3>Move between pages</h3><p>Use the left and right buttons at the bottom. Long-press to jump to the first or last page.</p></div>
-      <div class="card"><h3>Pick from thumbnails</h3><p>In Reader and Edit, press the page counter at the bottom (for example <strong>4 / 16</strong>) or <strong>Thumbnails</strong> in the menu to open thumbnails of every page. Press a thumbnail to jump to that page and close the strip. In tree mode, the thumbnails follow the same positions as Tree, with each branch on its own row. The × button, Esc, or a tap outside the thumbnails also closes it. It does not open when there is only one page.</p></div>
-      <div class="card"><h3>Insert in the middle</h3><p>Use <strong>+</strong> or <strong>INSERT</strong> even when a next page already exists. The new page is inserted between the current and next pages.</p></div>
-      <div class="card"><h3>Undo and redo</h3><p>Undo or redo the latest edit with the buttons at the bottom. While operating a NEXT queue in INPUT, Undo and Redo move across one consumed piece at a time. History is preserved when editing across screen modes.</p></div>
-      <div class="card"><h3>Comments</h3><p>Write explanations or NEXT queue data in the field below the board. In List, edit comments while viewing all pages; replace text across all pages from UTILS.</p></div>
-      <div class="card"><h3>Page rotation</h3><p>Set a retained page count to drop the oldest page numbers when additions exceed the limit. Set 0 for no limit.</p></div>
-    </div>
-    <div class="tip warn"><strong>First-page information:</strong> Some information, such as the color setting, applies to the entire fumen. It carries forward automatically even when the first page is replaced.</div>
-  </section>
-
-  <section id="list">
-    <h2>Organize pages in List</h2>
-    <p class="lead">Open it with the list icon at the bottom left of the editor.</p>
-    <figure class="shot"><img src="../images/en/list-view.png" alt="List on PC with seven page cards showing fields and comments, and a bottom bar with Back to Edit, the Tree mode switch, the List and Tree buttons, UTILS, Import, Export, Settings, and Menu."><figcaption>List. Review fields and comments together to understand the flow of the whole fumen.</figcaption></figure>
-    <ol class="steps">
-      <li>Select a card once to make it active, then select the active card again to move to its Edit screen.</li>
-      <li>Use <strong>#page number</strong> links to move to a page. In the side panel, only the Edit field on the right updates.</li>
-      <li>Drag a card to reorder pages. Reordering is disabled while Tree mode is enabled.</li>
-      <li>Edit a comment directly in its text area. Undo reverts consecutive typing in one card as a single step. Use Replace comments in UTILS to replace text across all pages; the replacement can be undone too.</li>
-      <li>The bottom bar holds Back to Edit, the Tree mode switch, the List and Tree buttons (only in Tree mode), UTILS, Import, Export, Settings, and Menu. Undo/Redo is at the bottom left, and View settings is the floating button at the bottom right.</li>
-      <li><strong>UTILS:</strong> Without leaving List, mirror, gray out, or clear the current page, mirror all pages, replace or reset comments, delete pages, or open TETR.IO Replay.</li>
-      <li><strong>View settings</strong> (the bottom-right button) includes the <strong>Trim top blank</strong> switch, a <strong>Zoom</strong> slider, and <strong>All settings</strong>. The slider snaps near 100%, and tapping the percentage returns to 100%. Use <kbd>Ctrl</kbd> + the mouse wheel to zoom on PC.</li>
-    </ol>
-  </section>
-
-  <section id="tree">
-    <h2>Branch with Tree</h2>
-    <ol class="steps">
-      <li>Turn on the switch next to the tree icon in the List bottom bar.</li>
-      <li>Select the tree view button in the bottom bar to switch to Tree.</li>
-      <li>Select the node to branch from, then use the colored buttons to create the next sequence.</li>
-    </ol>
-    <figure class="shot"><img src="../images/en/tree-view.png" alt="Tree on PC with a main line of seven nodes and an eighth node branching below the third node. Each node has a header strip with a grip, the page number, and a delete icon. The Move/Delete chip is at the bottom left, and the AI and view settings buttons are at the bottom right."><figcaption>Tree. Use the green plus for a continuation and the orange button for a branch, and drag a node by its header strip to move it.</figcaption></figure>
-
-    <h3>Add, move, and delete</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Action</th><th>Click</th><th>Drag a node over another node</th></tr></thead>
-        <tbody>
-          <tr><td><span class="dot green"></span>Green plus</td><td>Add a page as a continuation of the selected node</td><td>Move it after that node</td></tr>
-          <tr><td><span class="dot orange"></span>Orange branch button (below the green plus)</td><td>Add a new branch from the selected node</td><td>Move it to the branch</td></tr>
-          <tr><td><span class="dot blue"></span>Blue duplicate (below the node)</td><td>Duplicate a node or branch</td><td>Becomes a blue plus while dragging; move as a branch from that node's parent</td></tr>
-          <tr><td><span class="dot red"></span>Delete page (right end of the header strip)</td><td>Delete the pages in the selected Move/Delete scope. Undo from the notification immediately afterward.</td><td>—</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <ul>
-      <li><strong>Dragging:</strong> Drag the header strip at the top of a node. On touch screens, you can also start by long-pressing the card. Clicking the strip only selects the node and does not open Edit. The <strong>#page number</strong> in the strip opens that page.</li>
-      <li><strong>Reorder branches:</strong> Drag a node up or down to show lines between the branches that leave the same fork. Release on a line to move the branch there. Only the order of the branches changes; no node gets a new parent. With <strong>Node only</strong> and <strong>Node &amp; descendants</strong>, the branch at the nearest fork to the left of the grabbed node moves. With <strong>Descendants only</strong>, the top branch of the first fork at or after the grabbed node moves, and the grabbed node itself stays.</li>
-      <li><strong>Move/Delete:</strong> Choose <strong>Node only</strong>, <strong>Node &amp; descendants</strong>, or <strong>Descendants only</strong> from the bottom-left chip. The same scope applies to moving and deleting.</li>
-      <li><strong>Descendants only:</strong> Keep the node and move or delete only its descendants. The green button is available when there is one direct child. Only when the destination is a leaf node can multiple child subtrees be moved while keeping their original order.</li>
-      <li><strong>Delete:</strong> Select the <strong>Delete page</strong> icon at the top right of a node. Restore it with <strong>Undo</strong> in the notification after deletion. The last page cannot be deleted.</li>
-      <li><strong>Select a node:</strong> Select a node once to make it active, then select the active node again to move to its Edit screen.</li>
-      <li><strong>Disable Tree mode:</strong> A confirmation dialog appears because the tree structure will be deleted. You can undo the change.</li>
-      <li><strong>Saving:</strong> Tree mode and the tree are saved automatically and remain after a reload. Opening data with a tree shows Tree, depending on your settings.</li>
-      <li><strong>Add a parent tree:</strong> The dashed plus card creates an independent root that is not connected to the existing branches. Use it to manage another set or loop in the same fumen.</li>
-      <li><strong>View settings:</strong> The bottom-right button toggles Trim top blank and <strong>Gray out with + button</strong>, and sets the zoom. Gray out with + button grays out the blocks left after line clears when + creates a page.</li>
-      <li><strong>AI:</strong> The blue AI button at the bottom right opens the AI menu from the selected node.</li>
-      <li><strong>From root to selected page:</strong> When exporting, you can limit the output to the pages from the root through the selected node.</li>
-    </ul>
-    <div class="tip warn"><strong>Important:</strong> Tree data is stored in the first page comment as <code>#TREE=...</code>. Do not delete or rewrite this string while using Tree. Other fumen tools may display it as an ordinary comment.</div>
-  </section>
-
-  <section id="side-panel">
-    <h2>The PC side panel</h2>
-    <p class="lead">On PC, show List or Tree on the left while keeping Edit open. This is useful for checking all pages or branches while editing the field.</p>
-    <figure class="shot"><img src="../images/en/editor-side-panel.png" alt="Edit on PC with the Tree tab of the side panel on the left, the eighth node selected, and the field of page 8 with the PAINT rail on the right."><figcaption>Tree side panel. Edit the field on the right while checking the branches on the left.</figcaption></figure>
-    <ol class="steps">
-      <li>Select <strong>Show side panel</strong> at the top of the screen.</li>
-      <li>Choose the <strong>List</strong> or <strong>Tree</strong> tab.</li>
-      <li>Select a card or node and edit the field on the right. Comments and the current page stay synchronized.</li>
-    </ol>
-    <ul>
-      <li><strong>List tab:</strong> Move between pages, edit comments, and drag to reorder. Reordering is disabled in Tree mode.</li>
-      <li><strong>Tree tab:</strong> Turn on Tree mode with <strong>Enable tree mode</strong>, add continuations and branches, duplicate or delete nodes, move nodes and reorder branches by dragging, choose the Move/Delete scope, and move between pages.</li>
-      <li><strong>Panel buttons:</strong> Undo/Redo is at the bottom left (with the Move/Delete chip in the Tree tab), view settings at the bottom right, and in the Tree tab the AI button sits above view settings. View settings has the same zoom slider as full-screen mode.</li>
-      <li><strong>Resize:</strong> Drag the divider at the right edge of the panel. Double-click the divider to return to the automatic width.</li>
-      <li><strong>Availability:</strong> This is a PC feature. The panel hides automatically below 1024px and reappears when the viewport is wide enough.</li>
-    </ul>
-  </section>
-
-  <section id="ai">
-    <h2>Analyze with AI</h2>
-    <p class="lead">The AI menu offers two engines: Cold Clear, and Sold Slear, a bot in development for TETR.IO Season 2 rules.</p>
-    <ol class="steps">
-      <li>Select <strong>AI</strong> on the Edit rail, or the blue AI button in Tree.</li>
-      <li>Set Hold, Current, Next, B2B, and Combo to match the current situation.</li>
-      <li>Review the search settings and run the search that matches your goal.</li>
-    </ol>
-    <figure class="shot"><img src="../images/en/cold-clear.png" alt="The top of the AI menu at phone width, showing the Cold Clear heading with its switch icon, Sequence Search, Branch Search, Get Score, and Queue State."><figcaption>AI menu. Switch engines with the engine name in the heading, then choose a search. Scroll down to edit the queue and search settings.</figcaption></figure>
-
-    <h3>Three searches</h3>
-    <div class="cards">
-      <div class="card"><h3>Sequence Search</h3><p>Add AI moves through the end of the configured queue as a chain of pages, then switch to Tree. Use it when you first want to see one complete line.</p></div>
-      <div class="card"><h3>Branch Search</h3><p>Add the top candidates to Tree as branches. Use it to compare several possible moves.</p></div>
-      <div class="card"><h3>Get Score</h3><p>Run it on a page where the queue's CURRENT piece has been placed on the ground, and the AI evaluates that placement. The result is written to the comment as <code>score=…</code>, and the editor returns to PAINT afterward.</p></div>
-    </div>
-    <p class="note">Running a search turns on Tree mode automatically.</p>
-
-    <h3>Enter a queue</h3>
-    <ul>
-      <li>Select the HOLD, CURRENT, or NEXT field, then enter pieces with the <strong>I O T L J S Z</strong> buttons. Toggle <strong>#Q=</strong> to edit the quiz string directly, where the piece buttons insert or overwrite at the cursor position. Changing CURRENT respawns the piece on the field.</li>
-      <li>Use <strong>Paste</strong> and <strong>Copy</strong> to exchange <code>#Q=</code> queues or piece strings via the clipboard.</li>
-      <li><strong>Clear</strong> removes the currently selected field (or the entire queue in <strong>#Q=</strong> mode).</li>
-      <li><strong>+1bag</strong> appends one bag of all seven pieces to Next.</li>
-      <li><strong>B2B:</strong> Set the current Back-to-Back state. <strong>Combo:</strong> Set the current Combo (REN) count.</li>
-      <li>Edits are written to the page comment when you press <strong>Close</strong> or start a search, and they can be undone. On a page whose comment is not a queue, choose <strong>Clear comment and edit queue</strong> first.</li>
-    </ul>
-
-    <h3>Search settings</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Setting</th><th>Meaning</th><th>Guideline</th></tr></thead>
-        <tbody>
-          <tr><td>Hold usage</td><td>Allow Hold during search (Cold Clear)</td><td>Turn it on to match a real game</td></tr>
-          <tr><td>NEXT limit</td><td>Limit known NEXT pieces passed to the AI (0–30 for Cold Clear, 1–30 for Sold Slear)</td><td>Use it when comparing only the visible NEXT pieces</td></tr>
-          <tr><td>Think time</td><td>Search time per move: 100ms, 200ms, 500ms, 1s, or 2s (Cold Clear)</td><td>Start with 1s; use less for speed and more for accuracy</td></tr>
-          <tr><td>Weights</td><td>Evaluation strategy, Default or Fast (Cold Clear). Fast more readily favors digging and REN over T-spins</td><td>Use Default in most cases</td></tr>
-          <tr><td>Speculate</td><td>Predict and search pieces beyond the known queue (Cold Clear)</td><td>Expand candidates when NEXT is short</td></tr>
-          <tr><td>Search budget</td><td>Standard (a fixed search that always returns the same move) or 100–2000ms (Sold Slear)</td><td>Start with Standard</td></tr>
-          <tr><td>Top candidates</td><td>Number of candidates kept by Branch Search (1–20 for Cold Clear, 1–16 for Sold Slear)</td><td>More candidates increase processing time and output size</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="note">While a search is running, use <strong>Stop search</strong> from the same menu. Progress is also shown on the AI button. Settings cannot be changed during a search.</p>
-
-    <h3>Sold Slear</h3>
-    <ul>
-      <li>Select the engine name in the menu heading (<strong>Cold Clear ⇄</strong>) to switch to Sold Slear. The chosen engine is also used by the INPUT AI Guide and the replay AI analysis.</li>
-      <li>It is a development bot that assumes SRS+, 180° rotation, and all-spin. When the kick table is not SRS+, the menu warns that some suggested moves may not be reachable.</li>
-      <li>It needs at least one NEXT piece. Get Score shows the placement's rank among the candidates in a notification.</li>
-    </ul>
-
-    <h3 id="ai-guide">The AI Guide in INPUT</h3>
-    <ul>
-      <li>In INPUT, select <strong>AI Guide</strong> above HOLD to turn it on or off. When it is on, the best move for CURRENT appears on the field as translucent blocks with a dashed outline.</li>
-      <li>The button shows its state: <strong>OFF</strong>, <strong>Waiting</strong>, <strong>Thinking…</strong>, or <strong>Showing</strong>. It recalculates after every placement, and a guide that is already showing stays in place when you Hold until the piece locks.</li>
-      <li>Select the shown guide on the field to place CURRENT there. When the AI's move uses Hold, it holds first. Spins are scored.</li>
-      <li>When the guide cannot be used, a reason such as <strong>No queue</strong>, <strong>Wrong piece</strong>, <strong>Page flags</strong>, <strong>Need NEXT</strong>, <strong>Clear lines</strong>, <strong>No move</strong>, <strong>Previewing</strong>, or <strong>AI error</strong> appears in red.</li>
-      <li>It uses the AI menu's engine, Hold usage, NEXT limit, think time, and other settings, together with B2B and Combo from the comment.</li>
-    </ul>
-    <div class="tip warn"><strong>When a search takes too long:</strong> reduce Think time, Top candidates, and queue length. Branch Search can grow rapidly as these settings are combined.</div>
-  </section>
-
-  <section id="share">
-    <h2>Import, export, and sharing</h2>
-    <div class="cards">
-      <div class="card"><h3>Import</h3><p><strong>Replace</strong> all current pages or <strong>Append</strong> clipboard content to the end of the fumen.</p></div>
-      <div class="card"><h3>Share</h3><p>Copy a share URL (<strong>Copy URL</strong>) or raw fumen v115 data (<strong>Copy fumen</strong>).</p></div>
-      <div class="card"><h3>Image preview (PNG / GIF)</h3><p>Inspect a live preview while choosing format, scope (All, To selected, or Current page), and display options, then copy or download.</p></div>
-      <div class="card"><h3>Open in other sites</h3><p>Open the current content via Share URL, Fumen Editor, Fumen for mobile, Hard Drop, or tetgram.</p></div>
-      <div class="card"><h3>TETR.IO Replay</h3><p>Load a .ttrm file, play the match back, and take any position into Edit.</p></div>
-    </div>
-
-    <h3>Import and Export</h3>
-    <figure class="shot"><img src="../images/en/import-export.png" alt="The Export modal showing the All and To selected scope toggle beside the title, Share (Copy URL and Copy fumen), Image (PNG, GIF, and Options), and Open in other sites (Share URL, Fumen Editor, Fumen for mobile, Hard Drop, tetgram with Copy raw, and Shorten with TinyURL)."><figcaption>Export. Open Import or Export from the Edit rail, the List and Tree bottom bars, or the menu.</figcaption></figure>
-    <ul>
-      <li><strong>Import:</strong> <strong>Replace</strong> replaces the whole fumen, while <strong>Append</strong> adds to the end. tetgram RawData JSON, <code>#Q=</code> quiz queues (in Edit), and clipboard field images are detected automatically. On PC, a short <kbd>Ctrl</kbd> + <kbd>V</kbd> press inserts after the current page, while holding it for at least 500ms replaces all pages.</li>
-      <li><strong>Pages to export:</strong> In Tree mode, choose <strong>All</strong> or <strong>To selected</strong> beside the title. The choice applies to every export action in the window.</li>
-      <li><strong>Share:</strong> Use <strong>Copy URL</strong> for a share URL or <strong>Copy fumen</strong> for fumen v115 data.</li>
-      <li><strong>Image:</strong> Choose <strong>PNG</strong> or <strong>GIF</strong> to open the image preview. Expand <strong>Options</strong> to configure <strong>Show page numbers</strong>, <strong>Show comments</strong>, and <strong>GIF delay</strong> (100–10000 ms).</li>
-      <li><strong>Open in other sites:</strong> Open in <strong>Share URL</strong>, <strong>Fumen Editor</strong>, <strong>Fumen Editor (LIST)</strong>, <strong>Fumen for mobile</strong>, <strong>Hard Drop</strong>, or <strong>tetgram</strong>. Use <strong>Copy raw</strong> on the tetgram row to copy tetgram raw data with the tree layout included (URLs opened in tetgram do not include the tree layout).</li>
-      <li><strong>Shorten with TinyURL:</strong> When checked, the TinyURL creation page is used when opening share and external URLs.</li>
-    </ul>
-
-    <h3>Image preview</h3>
-    <figure class="shot"><img src="../images/en/image-preview.png" alt="The Image preview modal with the 100% zoom button and preview image, collapsible Options (PNG/GIF, Tree/List, All/To selected/Current page, Show page numbers, Show comments), Copy and Download buttons, and Back to export and Close in the footer."><figcaption>Image preview. Open it from Export's PNG or GIF buttons, or from <strong>Image</strong> in the menu on any screen.</figcaption></figure>
-    <ul>
-      <li><strong>Zoom:</strong> Switch between <strong>100%</strong> and <strong>Fit</strong> using the button at the top right or by tapping the preview image.</li>
-      <li><strong>Options:</strong> While the preview stays open, switch <strong>PNG</strong> / <strong>GIF</strong>, layout (<strong>Tree</strong> / <strong>List</strong> when Tree mode is on with PNG and All), scope (<strong>All</strong>, <strong>To selected</strong> in Tree mode, or <strong>Current page</strong>), <strong>Show page numbers</strong>, <strong>Show comments</strong>, and <strong>GIF delay</strong> (for GIF) with immediate updates.</li>
-      <li><strong>Copy and download:</strong> <strong>Copy</strong> places a PNG image on the clipboard, and <strong>Download</strong> saves the PNG or GIF file (GIF is download-only). The preview stays open afterward. <strong>Back to export</strong> returns to Export with your settings preserved.</li>
-    </ul>
-
-    <h3>Common import formats</h3>
-    <ul>
-      <li>Fumen Mobile Fork, fumen-for-mobile, Fumen Editor, and Hard Drop URLs</li>
-      <li>fumen v115 and v110 strings</li>
-      <li>tetgram RawData JSON</li>
-      <li><code>#Q=</code> quiz queue strings (in Edit)</li>
-      <li>Field images and text fields copied to the clipboard</li>
-    </ul>
-    <div class="tip"><strong>Tips for importing images:</strong> Select the field along its grid lines and copy it to the clipboard as an image before inserting it. A complete 20×10 field is most reliable, but images with fewer rows can also be loaded.</div>
-    <p class="note">Share URLs include pages and tree data. When a URL is too long, enable <strong>Shorten with TinyURL</strong> in Export.</p>
-
-    <h3 id="replay">Play back a TETR.IO replay</h3>
-    <ol class="steps">
-      <li>Select <strong>Open TETR.IO replay (.ttrm)</strong> in UTILS, or the <strong>TETR.IO</strong> button in INPUT.</li>
-      <li>Choose a .ttrm file with <strong>Select file</strong>. You can also drop a .ttrm file on the app from any screen to open it in the Replay screen.</li>
-      <li>When loading finishes, the start of the first round is shown. Press ▶ to play.</li>
-    </ol>
-    <figure class="shot"><img src="../images/en/replay-select.png" alt="The TETR.IO Replay screen at phone width. The top row has the Select file button, the R1 Loss · 78 pieces / 42.9s round menu, the You: player-a menu, Swap, Show opponent, and Clear, with the board at the round start below."><figcaption>Right after loading. Switch the round and your side with the menus at the top.</figcaption></figure>
-    <figure class="shot"><img src="../images/en/replay.png" alt="Replay playback on PC with the file, round, and side menus at the top, both boards, HOLD and NEXT, garbage gauges at the left of each board, the piece counter and timeline, playback buttons, the AI analysis graph and summary, and the Open this point in Editor button."><figcaption>Replay playback. Garbage gauges sit to the left of each board and the upcoming rise row below it. The AI analysis graph highlights costly moves.</figcaption></figure>
-    <ul>
-      <li><strong>Playback:</strong> The previous and next buttons step through your pieces and stop just before each one locks. Play/pause, jump to the start or end, change the speed (x0.25–x4), or move to any time on the timeline. On PC, <kbd>←</kbd>/<kbd>→</kbd> step through pieces and <kbd>Space</kbd> plays or pauses. Turn on the lock button to disable jumping to the start or end.</li>
-      <li><strong>Round and side:</strong> Switch the round and your side with the menus at the top. Win or loss is shown from the side you choose, and switching rounds pauses at the start of that round. <strong>Clear</strong> closes the loaded replay.</li>
-      <li><strong>Display:</strong> Both players' HOLD and NEXT, B2B and Combo, the latest clear, and pps, apm, app, vs, and area are shown. <strong>Hide opponent</strong> hides the opponent's board, and <strong>⇄ Swap</strong> swaps your side and the opponent.</li>
-      <li><strong>Garbage:</strong> The gauge left of each board shows incoming attacks, and the row below the board shows the rows that will rise and their holes. Timeline marks are red for tanked and green for cancelled garbage. In a lost round, the cause of loss and a <strong>Go to that moment</strong> link appear.</li>
-      <li><strong>AI analysis and AI ghost:</strong> Choose a think time (or search budget for Sold Slear) and press <strong>Analyze this round</strong> to have the AI evaluate each of your moves. Longer bars in the graph mean a bigger gap from the best move; click the graph to jump to that move. Match rate, mean loss, max loss, and <strong>Biggest losses</strong> are also shown. Switch between Cold Clear and Sold Slear with the engine name in the heading. Turn on <strong>AI ghost</strong> to show the AI's best move on your board.</li>
-      <li><strong>Take a position into Edit:</strong> <strong>Open this point in Editor</strong> inserts the current position as a new page after the current page and opens it in INPUT. HOLD, CURRENT, and NEXT go into the comment's queue, and B2B, Combo, and incoming garbage carry over as battle state, so you can keep playing in INPUT.</li>
-      <li><strong>Supported files:</strong> Two-player .ttrm replays (League and private rooms) up to 8 MB per file, played one round at a time. Rounds that cannot be reproduced are marked <strong>Not reproducible</strong> and cannot be selected.</li>
-    </ul>
-    <p class="note">AI analysis results and the carried-over battle state are not saved and are not included in share URLs.</p>
-  </section>
-
-  <section id="settings">
-    <h2>User settings</h2>
-    <p class="lead">Open them with the gear at the bottom right of any screen, or <strong>Settings</strong> in the menu. <strong>Kick table</strong> is pinned at the top of the modal, with four tabs below.</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Tab</th><th>Main settings</th></tr></thead>
-        <tbody>
-          <tr><td>Edit</td><td><strong>Delete spawn mino when an eraser drag passes over it</strong>, <strong>Keep gray blocks that a drag passes over</strong>, <strong>Show PAINT palette as mino images</strong>, <strong>Show FLAGS</strong>, <strong>Block surface marker</strong>, and <strong>Gray out with + button</strong></td></tr>
-          <tr><td>Input</td><td><strong>Show the ghost</strong>, <strong>Handling</strong> (ARR, DAS, DCD, SDF), <strong>Priority on simultaneous press</strong>, and <strong>Spawn rotation</strong></td></tr>
-          <tr><td>Keys</td><td><strong>Palette shortcuts</strong>, <strong>Edit shortcuts</strong>, <strong>Piece shortcuts</strong>, and <strong>Show shortcut labels</strong></td></tr>
-          <tr><td>General</td><td><strong>Loop on page navigation</strong>, <strong>Initial screen</strong> (<strong>Open fumen with tree data (#TREE) in Tree screen</strong>), and <strong>Max pages</strong></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <ul>
-      <li><strong>Kick table:</strong> Choose <strong>Classic</strong>, <strong>SRS</strong>, or <strong>SRS+</strong> at the top of the modal. Colors, spin detection, B2B rules, and 180° rotation follow this setting.</li>
-      <li><strong>Show shortcut labels:</strong> Display the assigned key at the bottom right of each button.</li>
-      <li><strong>Change a key:</strong> Select a field and press a key. Press the × button to clear the assignment.</li>
-      <li><strong>Handling (ARR, DAS, DCD, and SDF):</strong> Tune horizontal movement and soft drop speed in PIECE and INPUT. Set ARR to 0 to move to the edge instantly.</li>
-      <li><strong>Priority on simultaneous press and Spawn rotation:</strong> Choose whether Left/Right or Soft drop wins when pressed together, and whether holding a rotate key or button spawns the next piece already rotated (OFF or HOLD).</li>
-      <li><strong>Keep gray blocks that a drag passes over:</strong> When on, a Pen or Erase drag that starts on a non-gray cell neither recolors nor erases gray blocks. A drag that starts on a gray block changes it as usual. Off by default.</li>
-      <li><strong>Show FLAGS:</strong> When on, FLAGS appears next to UTILS on the rail.</li>
-      <li><strong>Show PAINT palette as mino images:</strong> Show PAINT color swatches as their corresponding mino images. It does not change the PIECE palette.</li>
-      <li><strong>Initial screen:</strong> Choose Reader, Edit, List, or Tree as the screen opened at startup. When <strong>Open fumen with tree data (#TREE) in Tree screen</strong> is on, fumen data with a tree opens in Tree.</li>
-      <li><strong>Max pages:</strong> Set the maximum retained page count when adding pages (0 for unlimited).</li>
-      <li><strong>AI settings:</strong> The engine, think time, and other AI options are set in the AI menu and saved in the browser.</li>
-      <li><strong>Saving settings:</strong> Settings are saved in the browser. Clearing browser data resets them.</li>
-    </ul>
-  </section>
-
-  <section id="tips">
-    <h2>Useful operations</h2>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Action</th><th>Result</th></tr></thead>
-        <tbody>
-          <tr><td>Long-press previous or next page</td><td>Move to the first or last page</td></tr>
-          <tr><td>Long-press the list icon</td><td>Enable Tree mode and open Tree</td></tr>
-          <tr><td>Long-press PIECE</td><td>Delete the SPAWN piece from the field (in INPUT, reset the field and piece)</td></tr>
-          <tr><td>Long-press HOLD or NEXT (Edit)</td><td>Paste a <code>#Q=</code> queue directly from the clipboard (protects non-queue comments)</td></tr>
-          <tr><td>Press the selected PAINT or SELECT button again</td><td>Show or hide the context tools below the field</td></tr>
-          <tr><td>Long-press a color</td><td>Spawn its corresponding piece</td></tr>
-          <tr><td>Long-press black</td><td>Clear the whole field and remove SPAWN pieces</td></tr>
-          <tr><td>Long-press gray</td><td>Turn all colored blocks gray while leaving empty cells unchanged</td></tr>
-          <tr><td>Long-press COMP</td><td>Clear colored blocks while leaving gray blocks, and remove SPAWN pieces</td></tr>
-          <tr><td>Right-click the field</td><td>Acts as an eraser in PAINT, PIECE, and SELECT, and right-dragging keeps erasing. With Fill or Fill row selected, it erases that whole area. Right-clicking a SPAWN piece returns it to the head of the queue. Right-clicking a selection or a part preview deletes the whole thing and clears the selection</td></tr>
-          <tr><td>HOLD in PIECE</td><td>Swap HOLD and the current piece, and update the page comment queue</td></tr>
-          <tr><td>Spawn mino / blocks</td><td>Convert through the context tray, UTILS, or an assigned shortcut (B by default)</td></tr>
-          <tr><td><strong>Image</strong> and <strong>Thumbnails</strong> in Menu</td><td>Open the image preview from any screen, or open page thumbnails in Reader and Edit</td></tr>
-          <tr><td><strong>Reload</strong> in Menu</td><td>Clear the cache and reload updated application assets</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section id="trouble">
-    <h2>Troubleshooting</h2>
-    <div class="cards">
-      <div class="card"><h3>Pages cannot be reordered</h3><p>List drag-reordering is disabled in Tree mode. Move nodes in Tree while preserving the tree structure, or disable Tree mode.</p></div>
-      <div class="card"><h3>The AI cannot run</h3><p>Check that the Queue is not empty. Get Score requires a page where the CURRENT piece has been placed on the ground. Another search cannot start while a search or the replay AI analysis is running.</p></div>
-      <div class="card"><h3>The AI Guide does not appear</h3><p>Check the reason shown on the AI Guide button. The guide is not shown when there is no queue comment, when the piece on the field differs from CURRENT, or when a completed line has not been cleared.</p></div>
-      <div class="card"><h3>A replay cannot be loaded</h3><p>Check that the file is a two-player .ttrm replay. When loading fails, the reason is shown on the screen.</p></div>
-      <div class="card"><h3>An image cannot be imported</h3><p>Confirm that the image is on the clipboard and follows the field grid. Reduce margins and text, then select the field again.</p></div>
-      <div class="card"><h3>The tree disappeared</h3><p>Check that <code>#TREE=...</code> remains in the first page comment. If you saved or shared after deleting it, the original tree data may not be recoverable.</p></div>
-      <div class="card"><h3>Settings were reset</h3><p>Settings are saved in the browser. Clearing cache or site data, using another browser, or using another device does not carry them over.</p></div>
-      <div class="card"><h3>The shared result looks different</h3><p>Open the share URL again and check the kick table, <strong>Trim top blank</strong>, and Tree mode settings.</p></div>
-    </div>
-  </section>
-</main>
-<footer>
-  <p><a href="../../index.html">Back to app</a> · <a href="../../help.html">Help</a> · <a href="../">日本語マニュアル</a> · <a href="https://github.com/61bi-234469/fumen-mobile-fork">GitHub</a></p>
-  <p>Created and maintained with generative AI using the implementation and the live app as its basis.</p>
-</footer>
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
 </body>
 </html>

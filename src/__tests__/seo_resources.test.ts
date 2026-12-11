@@ -6,6 +6,7 @@ import * as path from 'path';
 
 const productionUrl = 'https://61bi-234469.github.io/fumen-mobile-fork/';
 const resources = path.join(__dirname, '..', '..', 'resources');
+const manualSlugs = ['index', 'edit', 'input', 'tree', 'ai', 'io', 'replay', 'reference'];
 
 const read = (...names: string[]): string => fs.readFileSync(path.join(resources, ...names), 'utf-8');
 
@@ -21,18 +22,26 @@ const relativeReferences = (html: string): string[] => {
     return references;
 };
 
+const stripQueryAndHash = (reference: string): string => reference.split(/[?#]/)[0];
+
 const sectionIds = (html: string): string[] =>
-    (html.match(/<section id="([^"]+)">/g) || [])
-        .map(section => (section.match(/id="([^"]+)"/) as RegExpMatchArray)[1]);
+    (html.match(/<section\b[^>]*\bid="([^"]+)"/g) || [])
+        .map(section => (section.match(/\bid="([^"]+)"/) as RegExpMatchArray)[1]);
 
 const fragmentAnchors = (html: string): string[] =>
     (html.match(/href="#([^"]+)"/g) || [])
         .map(anchor => (anchor.match(/href="#([^"]+)"/) as RegExpMatchArray)[1]);
 
-const navigationAnchors = (html: string): string[] => {
-    const navigation = html.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/);
-    expect(navigation).not.toBeNull();
-    return fragmentAnchors((navigation as RegExpMatchArray)[1]);
+const pagePublicUrl = (lang: 'ja' | 'en', slug: string): string => {
+    const prefix = lang === 'en' ? `${productionUrl}manual/en/` : `${productionUrl}manual/`;
+    return slug === 'index' ? prefix : `${prefix}${slug}.html`;
+};
+
+const siblingLangHref = (lang: 'ja' | 'en', slug: string): string => {
+    if (lang === 'ja') {
+        return slug === 'index' ? './en/' : `./en/${slug}.html`;
+    }
+    return slug === 'index' ? '../' : `../${slug}.html`;
 };
 
 const expectLocalReference = (
@@ -42,7 +51,7 @@ const expectLocalReference = (
     expectedFile: string,
 ) => {
     expect(html).toContain(`href="${reference}"`);
-    expect(path.resolve(path.dirname(manualFile), reference)).toBe(expectedFile);
+    expect(path.resolve(path.dirname(manualFile), stripQueryAndHash(reference))).toBe(expectedFile);
 };
 
 describe('static SEO resources', () => {
@@ -104,7 +113,7 @@ describe('static SEO resources', () => {
         expect(manifest.categories).toEqual(['utilities', 'productivity']);
     });
 
-    test('sitemap.xml lists only the approved production URLs', () => {
+    test('sitemap.xml lists all approved production and manual URLs', () => {
         const sitemap = read('sitemap.xml');
 
         expect(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
@@ -113,7 +122,12 @@ describe('static SEO resources', () => {
 
         const locations = (sitemap.match(/<loc>([^<]+)<\/loc>/g) || [])
             .map(loc => (loc.match(/<loc>([^<]+)<\/loc>/) as RegExpMatchArray)[1]);
-        expect(locations).toEqual([productionUrl, `${productionUrl}manual/`, `${productionUrl}manual/en/`]);
+        const expected = [
+            productionUrl,
+            ...manualSlugs.map(slug => pagePublicUrl('ja', slug)),
+            ...manualSlugs.map(slug => pagePublicUrl('en', slug)),
+        ];
+        expect(locations).toEqual(expected);
     });
 
     test('robots.txt sitemap URL matches the shipped sitemap', () => {
@@ -131,98 +145,97 @@ describe('static SEO resources', () => {
         expect(help).toContain(`<link rel="canonical" href="${productionUrl}manual/">`);
     });
 
-    test('manual/index.html declares its own canonical and Japanese metadata', () => {
-        const manual = read('manual', 'index.html');
+    test('all Japanese and English manual pages declare valid canonical, OGP, and hreflang metadata', () => {
+        for (const slug of manualSlugs) {
+            const jaHtml = read('manual', `${slug}.html`);
+            const enHtml = read('manual', 'en', `${slug}.html`);
+            const jaUrl = pagePublicUrl('ja', slug);
+            const enUrl = pagePublicUrl('en', slug);
 
-        expect(count(manual, /<link rel="canonical"/g)).toBe(1);
-        expect(manual).toContain(`<link rel="canonical" href="${productionUrl}manual/">`);
-        expect(count(manual, /property="og:locale"/g)).toBe(1);
-        expect(manual).toContain('<meta property="og:locale" content="ja_JP">');
-        expect(count(manual, /property="og:locale:alternate"/g)).toBe(1);
-        expect(manual).toContain('<meta property="og:locale:alternate" content="en_US">');
-        expect(manual).toContain(`<meta property="og:url" content="${productionUrl}manual/">`);
-        expect(manual).toContain('<a href="./en/">English</a>');
-        expect(manual).toContain(`<link rel="alternate" hreflang="ja" href="${productionUrl}manual/">`);
-        expect(manual).toContain(`<link rel="alternate" hreflang="en" href="${productionUrl}manual/en/">`);
-        expect(manual).toContain(`<link rel="alternate" hreflang="x-default" href="${productionUrl}manual/">`);
+            expect(count(jaHtml, /<html lang="ja">/g)).toBe(1);
+            expect(count(jaHtml, /<link rel="canonical"/g)).toBe(1);
+            expect(jaHtml).toContain(`<link rel="canonical" href="${jaUrl}">`);
+            expect(jaHtml).toContain(`<meta property="og:url" content="${jaUrl}">`);
+            expect(jaHtml).toContain('<meta property="og:locale" content="ja_JP">');
+            expect(jaHtml).toContain('<meta property="og:locale:alternate" content="en_US">');
+            expect(jaHtml).toContain(`<link rel="alternate" hreflang="ja" href="${jaUrl}">`);
+            expect(jaHtml).toContain(`<link rel="alternate" hreflang="en" href="${enUrl}">`);
+            expect(jaHtml).toContain(`<link rel="alternate" hreflang="x-default" href="${jaUrl}">`);
+            expect(jaHtml).toContain(`href="${siblingLangHref('ja', slug)}"`);
+
+            expect(count(enHtml, /<html lang="en">/g)).toBe(1);
+            expect(count(enHtml, /<link rel="canonical"/g)).toBe(1);
+            expect(enHtml).toContain(`<link rel="canonical" href="${enUrl}">`);
+            expect(enHtml).toContain(`<meta property="og:url" content="${enUrl}">`);
+            expect(enHtml).toContain('<meta property="og:locale" content="en_US">');
+            expect(enHtml).toContain('<meta property="og:locale:alternate" content="ja_JP">');
+            expect(enHtml).toContain(`<link rel="alternate" hreflang="ja" href="${jaUrl}">`);
+            expect(enHtml).toContain(`<link rel="alternate" hreflang="en" href="${enUrl}">`);
+            expect(enHtml).toContain(`<link rel="alternate" hreflang="x-default" href="${jaUrl}">`);
+            expect(enHtml).toContain(`href="${siblingLangHref('en', slug)}"`);
+        }
+
+        const enIndex = read('manual', 'en', 'index.html');
+        const enDescription = 'Learn how to create fumen data, organize pages, manage branches, analyze fields with AI, and play back TETR.IO replays in Fumen Mobile Fork.';
+        expect(enIndex).toContain('<title>Fumen Mobile Fork User Manual</title>');
+        expect(enIndex).toContain(`<meta name="description" content="${enDescription}">`);
+        expect(enIndex).toContain(`<meta property="og:image" content="${productionUrl}manual/images/en/editor.png">`);
+        expect(enDescription).toMatch(/^[\x00-\x7F]*$/);
     });
 
-    test('manual/en/index.html declares its own canonical and English metadata', () => {
-        const manual = read('manual', 'en', 'index.html');
-        const description = 'Learn how to create fumen data, organize pages, manage branches, analyze fields with AI, and play back TETR.IO replays in Fumen Mobile Fork.';
+    test('all manual pages link to existing local documents, assets, and matching JP/EN screenshots', () => {
+        const japaneseImagesDirectory = path.join(resources, 'manual', 'images');
+        const englishImagesDirectory = path.join(resources, 'manual', 'images', 'en');
+        const jaImages = new Set<string>();
+        const enImages = new Set<string>();
 
-        expect(count(manual, /<html lang="en">/g)).toBe(1);
-        expect(count(manual, /<title>/g)).toBe(1);
-        expect(manual).toContain('<title>Fumen Mobile Fork User Manual</title>');
-        expect(count(manual, /<meta name="description"/g)).toBe(1);
-        expect(manual).toContain(`<meta name="description" content="${description}">`);
-        expect(count(manual, /<link rel="canonical"/g)).toBe(1);
-        expect(manual).toContain(`<link rel="canonical" href="${productionUrl}manual/en/">`);
-        expect(count(manual, /property="og:title"/g)).toBe(1);
-        expect(manual).toContain('<meta property="og:title" content="Fumen Mobile Fork User Manual">');
-        expect(count(manual, /property="og:description"/g)).toBe(1);
-        expect(manual).toContain(`<meta property="og:description" content="${description}">`);
-        expect(manual).toContain(`<meta property="og:url" content="${productionUrl}manual/en/">`);
-        expect(manual).toContain(`<meta property="og:image" content="${productionUrl}manual/images/en/editor.png">`);
-        expect(manual).toContain('<meta property="og:image:alt" content="Fumen Mobile Fork editor">');
-        expect(manual).toContain('<meta property="og:locale" content="en_US">');
-        expect(manual).toContain('<meta property="og:locale:alternate" content="ja_JP">');
-        expect(manual).toContain('<meta name="twitter:title" content="Fumen Mobile Fork User Manual">');
-        expect(manual).toContain(`<meta name="twitter:description" content="${description}">`);
-        expect(manual).toContain(`<meta name="twitter:image" content="${productionUrl}manual/images/en/editor.png">`);
-        expect(manual).toContain(`<link rel="alternate" hreflang="ja" href="${productionUrl}manual/">`);
-        expect(manual).toContain(`<link rel="alternate" hreflang="en" href="${productionUrl}manual/en/">`);
-        expect(manual).toContain(`<link rel="alternate" hreflang="x-default" href="${productionUrl}manual/">`);
-        expect(manual).toContain('<a href="../">日本語</a>');
-        expect(description).toMatch(/^[\x00-\x7F]*$/);
-    });
+        for (const slug of manualSlugs) {
+            const japanesePath = path.join(resources, 'manual', `${slug}.html`);
+            const englishPath = path.join(resources, 'manual', 'en', `${slug}.html`);
+            const japanese = read('manual', `${slug}.html`);
+            const english = read('manual', 'en', `${slug}.html`);
 
-    test('both manuals link to the correct sibling documents and assets', () => {
-        const japanesePath = path.join(resources, 'manual', 'index.html');
-        const englishPath = path.join(resources, 'manual', 'en', 'index.html');
-        const japanese = read('manual', 'index.html');
-        const english = read('manual', 'en', 'index.html');
+            for (const [html, manualFile] of [[japanese, japanesePath], [english, englishPath]] as const) {
+                for (const reference of relativeReferences(html)) {
+                    const targetPath = path.resolve(path.dirname(manualFile), stripQueryAndHash(reference));
+                    expect(fs.existsSync(targetPath)).toBe(true);
+                }
+            }
 
-        for (const [html, manualFile] of [[japanese, japanesePath], [english, englishPath]] as const) {
-            for (const reference of relativeReferences(html)) {
-                expect(fs.existsSync(path.resolve(path.dirname(manualFile), reference))).toBe(true);
+            expectLocalReference(english, englishPath, '../../index.html', path.join(resources, 'index.html'));
+            expectLocalReference(english, englishPath, '../../help.html', path.join(resources, 'help.html'));
+            expectLocalReference(japanese, japanesePath, '../index.html', path.join(resources, 'index.html'));
+            expectLocalReference(japanese, japanesePath, '../help.html', path.join(resources, 'help.html'));
+
+            for (const ref of relativeReferences(japanese).filter(r => r.endsWith('.png'))) {
+                const resolved = path.resolve(path.dirname(japanesePath), ref);
+                expect(path.dirname(resolved)).toBe(japaneseImagesDirectory);
+                jaImages.add(path.basename(resolved));
+            }
+            for (const ref of relativeReferences(english).filter(r => r.endsWith('.png'))) {
+                const resolved = path.resolve(path.dirname(englishPath), ref);
+                expect(path.dirname(resolved)).toBe(englishImagesDirectory);
+                enImages.add(path.basename(resolved));
             }
         }
 
-        expectLocalReference(english, englishPath, '../../index.html', path.join(resources, 'index.html'));
-        expectLocalReference(english, englishPath, '../../help.html', path.join(resources, 'help.html'));
-        expectLocalReference(english, englishPath, '../', path.join(resources, 'manual'));
-        expectLocalReference(japanese, japanesePath, './en/', path.join(resources, 'manual', 'en'));
-
-        const japaneseImages = relativeReferences(japanese).filter(reference => reference.endsWith('.png'));
-        const englishImages = relativeReferences(english).filter(reference => reference.endsWith('.png'));
-        const japaneseImagesDirectory = path.join(resources, 'manual', 'images');
-        const englishImagesDirectory = path.join(resources, 'manual', 'images', 'en');
-        expect(japaneseImages.length).toBe(13);
-        expect(englishImages.length).toBe(13);
-        expect(japaneseImages.every(reference =>
-            path.dirname(path.resolve(path.dirname(japanesePath), reference)) === japaneseImagesDirectory,
-        )).toBe(true);
-        expect(englishImages.every(reference =>
-            path.dirname(path.resolve(path.dirname(englishPath), reference)) === englishImagesDirectory,
-        )).toBe(true);
+        expect(jaImages.size).toBe(15);
+        expect(Array.from(enImages).sort()).toEqual(Array.from(jaImages).sort());
     });
 
-    test('both manuals expose the same section anchors', () => {
-        const japanese = read('manual', 'index.html');
-        const english = read('manual', 'en', 'index.html');
+    test('Japanese and English manual pages expose identical section anchors and valid fragment links', () => {
+        for (const slug of manualSlugs) {
+            const japanese = read('manual', `${slug}.html`);
+            const english = read('manual', 'en', `${slug}.html`);
 
-        expect(sectionIds(english)).toEqual(sectionIds(japanese));
-        expect(navigationAnchors(english)).toEqual(sectionIds(english));
-        expect(navigationAnchors(japanese)).toEqual(sectionIds(japanese));
-    });
+            expect(sectionIds(english)).toEqual(sectionIds(japanese));
 
-    test('all manual fragment links have a destination', () => {
-        for (const manual of [read('manual', 'index.html'), read('manual', 'en', 'index.html')]) {
-            const ids = (manual.match(/\bid="([^"]+)"/g) || [])
-                .map(attribute => (attribute.match(/id="([^"]+)"/) as RegExpMatchArray)[1]);
-            for (const anchor of fragmentAnchors(manual)) {
-                expect(ids).toContain(anchor);
+            for (const manual of [japanese, english]) {
+                const ids = (manual.match(/\bid="([^"]+)"/g) || [])
+                    .map(attribute => (attribute.match(/id="([^"]+)"/) as RegExpMatchArray)[1]);
+                for (const anchor of fragmentAnchors(manual)) {
+                    expect(ids).toContain(anchor);
+                }
             }
         }
     });

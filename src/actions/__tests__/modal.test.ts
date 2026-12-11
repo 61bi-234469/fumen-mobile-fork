@@ -16,11 +16,12 @@ jest.mock('../view_settings', () => ({
 import { modalActions } from '../modal';
 import { State } from '../../states';
 import { setImagePreviewBlobResource } from '../../lib/image_preview_resources';
+import { setImageImportResources } from '../../lib/image_import_resources';
 
 const baseModal = {
     menu: false, userSettings: false,
     listViewReplace: false, listViewMenu: false, treeDisableConfirm: false,
-    coldClearMenu: false, inputWindow: false, imagePreview: false,
+    coldClearMenu: false, inputWindow: false, imagePreview: false, imageImport: false,
 };
 
 const createState = (overrides: {
@@ -136,12 +137,13 @@ describe('modalActions characterization tests', () => {
             const revokeSpy = jest.fn();
             (URL as any).revokeObjectURL = revokeSpy;
             setImagePreviewBlobResource(new Blob(['gif'], { type: 'image/gif' }), 'blob:preview-close-all');
+            setImageImportResources({ width: 10, height: 10, data: new Uint8ClampedArray(400) }, 'blob:import-close');
 
             const state = createState({
                 modal: {
                     menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
-                    coldClearMenu: true, inputWindow: true, imagePreview: true,
+                    coldClearMenu: true, inputWindow: true, imagePreview: true, imageImport: true,
                 },
                 coldClearRunning: false,
             });
@@ -149,7 +151,9 @@ describe('modalActions characterization tests', () => {
 
             expect(result.modal).toEqual(baseModal);
             expect(result.temporary.imagePreview).toBeNull();
+            expect(result.temporary.imageImport).toBeNull();
             expect(revokeSpy).toHaveBeenCalledWith('blob:preview-close-all');
+            expect(revokeSpy).toHaveBeenCalledWith('blob:import-close');
         });
 
         test('keeps coldClearMenu true when Cold Clear is running', () => {
@@ -157,7 +161,7 @@ describe('modalActions characterization tests', () => {
                 modal: {
                     menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
-                    coldClearMenu: true, inputWindow: true, imagePreview: true,
+                    coldClearMenu: true, inputWindow: true, imagePreview: true, imageImport: true,
                 },
                 coldClearRunning: true,
             });

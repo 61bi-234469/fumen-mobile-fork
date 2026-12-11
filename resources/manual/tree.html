@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Fumen Mobile ForkのList画面、Tree画面（分岐・レーン並べ替え・移動削除範囲）、PCサイドパネルの使い方。">
+  <title>List・Tree・PCサイドパネル | Fumen Mobile Fork ユーザーマニュアル</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/tree.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="List・Tree・PCサイドパネル | Fumen Mobile Fork ユーザーマニュアル">
+  <meta property="og:description" content="Fumen Mobile ForkのList画面、Tree画面（分岐・レーン並べ替え・移動削除範囲）、PCサイドパネルの使い方。">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/tree.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/tree-view.png">
+  <meta property="og:image:alt" content="Fumen Mobile ForkのTree画面">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="List・Tree・PCサイドパネル | Fumen Mobile Fork ユーザーマニュアル">
+  <meta name="twitter:description" content="Fumen Mobile ForkのList画面、Tree画面（分岐・レーン並べ替え・移動削除範囲）、PCサイドパネルの使い方。">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/tree-view.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/tree.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/tree.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/tree.html">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./search-ja.js" defer></script>
+  <script src="./manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">本文へ移動</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="メニューを開く" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="マニュアルを検索">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">検索…</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="テーマを切り替え" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="./en/tree.html">English</a>
+    <a class="pill-btn primary" href="../index.html">アプリを開く</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="マニュアル目次">
+    <nav aria-label="ページ一覧">
+      <div class="sidebar-group-title">はじめに</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>はじめに・目的別ガイド</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">基本と実戦編集</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>盤面の編集 (Edit)</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUTモード</span></a></li>
+          <li><a class="nav-link active" aria-current="page" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List・Tree・サイドパネル</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI・データ連携・リプレイ</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI分析 &amp; AIガイド</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>取り込み・書き出し</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO リプレイ</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">リファレンス</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>設定・早見表・FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../index.html">アプリへ戻る</a>
+      <a href="../help.html">Help・ライセンス</a>
+      <a href="./en/tree.html">English manual</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">ホーム</a> <span>/</span> <span>List・Tree・PCサイドパネル</span></div>
+      <header class="page-header">
+        <div class="page-kicker">ページと分岐の整理</div>
+        <h1>List・Tree・PCサイドパネル</h1>
+        <p class="page-lead">全ページを一覧で見渡すList、手順を分岐管理するTree、Editの横に並べて使えるPCサイドパネルの操作方法を解説します。</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>このページの目次</summary>
+        <ul>
+        <li><a href="#list-view">Listで全ページを整理する</a></li>
+        <li><a href="#tree-view">Treeで手順を分岐管理する</a></li>
+        <li><a href="#side-panel">PCのサイドパネルを使う</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="list-view">
+        <h2>Listで全ページを整理する</h2>
+        <p>Edit画面左下のリストアイコンから開きます。</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/list-view.png" alt="PCのList画面。7ページの盤面とコメントがカード形式で横に並び、下部バーにEditへ戻る、ツリーモード切替、リスト・ツリー切替、UTILS、取り込み、書き出し、設定、メニューのボタンがあります。" loading="lazy">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>List画面。盤面とコメントを一覧で見渡し、並べ替えや一括操作を行えます。</figcaption>
+  </figure>
+        <ol class="steps">
+          <li>カードを1回選ぶとアクティブになり、アクティブなカードをもう一度選ぶとそのページのEditへ移動します（<strong>#ページ番号</strong>からも移動可能）。</li>
+          <li>カードをドラッグ（タッチでは長押しから）してページ順を並べ替えます（ツリーモード中は並べ替え無効）。</li>
+          <li>コメント欄はその場で直接編集でき、同じカードへの連続入力はUndoでまとめて戻せます。</li>
+          <li>下部バーの<strong>UTILS</strong>から、Listを離れずに反転・グレー化・クリア・全ページコメント置換／リセット・ページ削除・TETR.IO Replayを実行できます。</li>
+          <li>右下の<strong>表示設定</strong>で、<strong>上部の空白行を省略</strong>と<strong>ズーム</strong>（100%付近でスナップ、%表示タップで100%に戻す）を調整できます。<kbd>Ctrl</kbd>+ホイールやピンチ操作でも拡大縮小できます。</li>
+        </ol>
+      </section>
+
+      <section class="doc-section" id="tree-view">
+        <h2>Treeで手順を分岐管理する</h2>
+        <ol class="steps">
+          <li>List下部バーのツリーアイコン横のスイッチをオンにする（リストアイコンの長押しでもツリーを有効にしてTreeへ移動できます）。</li>
+          <li>下部バーのツリー表示ボタンを選び、Treeへ切り替える。</li>
+          <li>起点にしたいノードに付いている色付きボタンで、続きや分岐を作る。</li>
+        </ol>
+          <figure class="shot" data-annotated="true">
+    <div class="shot-frame">
+      <img src="./images/tree-view.png" alt="PCのTree画面。7ノードの本線と、3番目のノードから下へ伸びる8番目のノードがあります。各ノードの上端の帯には、つまみ、ページ番号、削除アイコンが並びます。左下に移動・削除範囲のチップ、右下にAIボタンと表示設定ボタンがあります。" loading="lazy">
+      <button type="button" class="pin" data-pin="1" style="left:6.5%;top:4.5%;" aria-label="1. ノード上端の帯">1</button>
+      <button type="button" class="pin" data-pin="2" style="left:12.8%;top:27%;" aria-label="2. 続き追加（緑）・分岐（オレンジ）">2</button>
+      <button type="button" class="pin" data-pin="3" style="left:6.5%;top:47.5%;" aria-label="3. 複製（青）">3</button>
+      <button type="button" class="pin" data-pin="4" style="left:5%;top:79%;" aria-label="4. 移動/削除スコープ &amp; Undo/Redo">4</button>
+      <button type="button" class="pin" data-pin="5" style="left:96.5%;top:82%;" aria-label="5. AIボタン &amp; 表示設定">5</button>
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>Tree画面。番号をクリックまたはホバーすると各操作ボタンの位置と役割を確認できます。</figcaption>
+    <ol class="pin-legend">
+      <li data-pin="1"><span class="pin-num">1</span><span><strong>ノード上端の帯</strong> — ドラッグつまみ・#ページ番号・ページを削除アイコン</span></li>
+      <li data-pin="2"><span class="pin-num">2</span><span><strong>続き追加（緑）・分岐（オレンジ）</strong> — クリックで追加、ノードをドラッグして重ねると移動</span></li>
+      <li data-pin="3"><span class="pin-num">3</span><span><strong>複製（青）</strong> — そのページを複製。ドラッグ中は同じ親からの分岐へ移動</span></li>
+      <li data-pin="4"><span class="pin-num">4</span><span><strong>移動/削除スコープ &amp; Undo/Redo</strong> — 「ノードのみ」「ノードと配下」「配下のみ」を切り替え</span></li>
+      <li data-pin="5"><span class="pin-num">5</span><span><strong>AIボタン &amp; 表示設定</strong> — 選択ノードを起点にAI起動／表示設定・+ボタンでグレー化</span></li>
+    </ol>
+  </figure>
+        <h3>追加・移動・削除ボタン</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>操作</th><th>クリック</th><th>ノードをドラッグして重ねる</th></tr></thead>
+            <tbody>
+              <tr><td><span class="dot green"></span>緑の+</td><td>そのノードの直後にページを追加（子があれば最初の子との間に挿入）</td><td>そのノードの次へ移動</td></tr>
+              <tr><td><span class="dot orange"></span>オレンジの分岐ボタン</td><td>子を持つノードに表示。そのノードから新しい分岐を追加</td><td>分岐先へ移動</td></tr>
+              <tr><td><span class="dot blue"></span>青の複製（ノード下）</td><td>そのページだけを複製し、すぐ下に分岐として追加</td><td>ドラッグ中は青い+になり、同じ親からの分岐として移動</td></tr>
+              <tr><td><span class="dot red"></span>「ページを削除」（上端の帯の右）</td><td>「移動/削除」で選んだ範囲を削除（直後の通知から<strong>元に戻す</strong>可能）</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>ドラッグ移動と分岐の順番入れ替え</h3>
+        <ul>
+          <li><strong>ドラッグの開始：</strong>ノード上端の帯をドラッグします（タッチ操作ではカードの長押しからも開始可能）。帯のクリックはノード選択だけでEditへ移動せず、<strong>#ページ番号</strong>、または選択中のノードの本体をもう一度押すとEditへ移動します。</li>
+          <li><strong>分岐の順番を入れ替える：</strong>ノードを上下にドラッグすると、同じ分岐点から出ている分岐の間にガイド線が表示されます。線の上で離すと、親子関係を保ったまま分岐の順番だけを入れ替えられます。「ノードのみ」「ノードと配下」では左へたどって最も近い分岐点の分岐を、「配下のみ」ではつかんだノード以降で最初の分岐点の一番上の分岐を動かします。</li>
+          <li><strong>移動/削除スコープ：</strong>左下のチップで<strong>ノードのみ</strong>・<strong>ノードと配下</strong>・<strong>配下のみ</strong>を選びます。「配下のみ」ではノードを残して子孫だけを移動・削除します（緑ボタンは直下の子が1つのとき、または移動先が葉ノードのときに複数サブツリーを順序保持のまま移動可能）。</li>
+          <li><strong>親ツリー追加：</strong>点線の+カードで独立した別ルートを作成できます。別セットや別巡目を同じテト譜で整理したいときに使います。ノードをこのカードへドラッグすると、独立したルートにできます。</li>
+          <li><strong>削除の保護と解除：</strong>すべてのページが消える削除はできません（「配下のみ」では子のないノードを削除・移動できません）。ツリーモードの解除時は確認ダイアログが表示され、解除後もUndoで復元できます。</li>
+          <li><strong>表示設定：</strong>右下のボタンで、上部の空白行の省略、<strong>+ボタンでグレー化</strong>（TreeやEditの+・INSERTで作るページの、ライン消去後のブロックをグレー化）、ズームを切り替えられます。</li>
+        </ul>
+        <div class="callout danger">
+          <span class="callout-title">重要：ツリーデータの保存形式（#TREE=）</span>
+          書き出したテト譜では、ツリー構造が1ページ目のコメント末尾に <code>#TREE=...</code> として保存されます（アプリ内のコメント欄には表示されません）。他のツールで編集するときは、この文字列を削除・変更しないでください。ツリーが大きすぎて保存しきれないときは警告が表示されます。
+        </div>
+      </section>
+
+      <section class="doc-section" id="side-panel">
+        <h2>PCのサイドパネルを使う</h2>
+        <p>PCではEditを開いたまま左側にListまたはTreeを表示でき、分岐や全体を見ながら盤面を編集できます。</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/editor-side-panel.png" alt="PCのEdit画面。左側にTreeタブのサイドパネルがあり、8番目のノードが選ばれています。右側に8ページ目の盤面とPAINTの操作レールがあります。" loading="lazy">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>PCサイドパネル（Treeタブ）。左でノードを選び、右のEditでそのまま編集できます。</figcaption>
+  </figure>
+        <ol class="steps">
+          <li>画面最上部の <strong>サイドパネルを表示</strong> を選ぶ。</li>
+          <li><strong>List</strong> または <strong>Tree</strong> タブを選ぶ（Treeタブ内から<strong>ツリーモードを有効にする</strong>ことも可能）。</li>
+          <li>カードやノードを選ぶと右側のEditへ即座に同期し、コメントも相互に反映されます。</li>
+        </ol>
+        <ul>
+          <li><strong>幅の変更：</strong>パネル右端の区切り線をドラッグします。区切り線をダブルクリックすると自動幅へ戻ります。</li>
+          <li><strong>パネル内コントロール：</strong>左下にUndo/Redo（Treeタブでは移動/削除チップも）、右下に表示設定（Treeタブのツリーモード中はAIボタンも）があります。</li>
+          <li><strong>表示条件：</strong>画面幅が1024px未満になると自動で隠れ、幅を戻すと再表示されます。</li>
+        </ul>
+      </section>
+      <nav class="pager" aria-label="前後のページ">
+        <a class="pager-link prev" href="./input.html"><span class="pager-dir">← 前のページ</span><span class="pager-title">INPUTモード（実戦操作・練習）</span></a>
+        <a class="pager-link next" href="./ai.html"><span class="pager-dir">次のページ →</span><span class="pager-title">AI分析 &amp; AIガイド</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../index.html">アプリへ戻る</a>
+          <a href="../help.html">Help・ライセンス</a>
+          <a href="./en/tree.html">English manual</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="このページの目次">
+    <div class="toc-title">このページの目次</div>
+    <ul>
+        <li><a href="#list-view">Listで全ページを整理する</a></li>
+        <li><a href="#tree-view">Treeで手順を分岐管理する</a></li>
+        <li><a href="#side-panel">PCのサイドパネルを使う</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="マニュアルを検索">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
+      <button type="button" id="search-close" class="icon-btn" aria-label="閉じる">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="一致する項目が見つかりませんでした。別のキーワードをお試しください。" data-prompt="キーワードを入力すると全ページから検索します。"></div>
+    <div class="search-tips">
+      <span>ショートカット: Ctrl+K または /</span>
+      <span><kbd>Esc</kbd> 閉じる</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="画像の拡大表示">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="閉じる">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

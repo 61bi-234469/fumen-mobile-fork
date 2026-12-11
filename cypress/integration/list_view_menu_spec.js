@@ -264,15 +264,29 @@ describe('Unified import/export menu', () => {
         cy.get(datatest('list-view-menu-title')).should('have.text', '取り込み');
         cy.get(datatest('btn-export-image')).should('not.exist');
         cy.get(datatest('scope-summary-all')).should('not.exist');
+        cy.get(datatest('import-mode')).should('be.visible');
+        cy.get(datatest('btn-import-mode-replace'))
+            .should('contain.text', '置き換え')
+            .and('have.attr', 'aria-checked', 'true');
+        cy.get(datatest('btn-import-mode-add'))
+            .should('contain.text', '末尾に追加')
+            .and('have.attr', 'aria-checked', 'false');
         cy.get(datatest('section-read')).should('contain.text', 'クリップボードから');
         cy.get(datatest('btn-import'))
-            .should('contain.text', '置き換え')
+            .should('contain.text', 'クリップボードから置き換え')
             .and('have.class', 'btn')
             .find('.material-icons').should('contain.text', 'move_to_inbox');
-        cy.get(datatest('btn-add'))
-            .should('contain.text', '末尾に追加')
-            .and('not.have.class', 'btn')
-            .find('.material-icons').should('contain.text', 'add');
+        cy.get(datatest('section-import-image')).should('contain.text', '画像を確認して取り込む');
+        cy.get(datatest('btn-import-image-confirm')).should('be.visible');
+        cy.get(datatest('btn-import-image-file')).should('be.visible');
+        cy.get(datatest('section-import-text')).should('contain.text', 'テキストから');
+        cy.get(datatest('input-import-text')).should('be.visible').and('have.value', '');
+        cy.get(datatest('btn-import-text'))
+            .should('contain.text', 'テキストで置き換え')
+            .and('have.class', 'disabled');
+        cy.get(datatest('btn-import-mode-add')).click();
+        cy.get(datatest('btn-import')).should('contain.text', 'クリップボードから末尾に追加');
+        cy.get(datatest('btn-import-text')).should('contain.text', 'テキストを末尾に追加');
     });
 
     it('persists image metadata visibility and exposes it in tree export', () => {
@@ -421,6 +435,88 @@ describe('Unified import/export menu', () => {
         operations.mode.block.click(0, 0);
         cy.get(datatest('btn-list-view')).click();
         cy.get(datatest('btn-list-view-export')).should('be.visible');
+    });
+
+    it('imports and appends directly from pasted text even when clipboard read is blocked', () => {
+        const twoPageUrl = 'https://example.com/fumen/#?d=v115%40vhBzKJCsB';
+        const onePageFumen = 'v115@vhAAgH';
+
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
+        cy.window().then((win) => {
+            Object.defineProperty(win.navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    readText: () => Promise.reject(new Error('Permission denied')),
+                },
+            });
+        });
+
+        operations.menu.import();
+        cy.get(datatest('btn-import-mode-replace')).click();
+        cy.get(datatest('btn-import-text')).should('have.class', 'disabled');
+
+        cy.get(datatest('input-import-text')).type(twoPageUrl, { delay: 0 });
+        cy.get(datatest('btn-import-text')).should('not.have.class', 'disabled').click();
+        cy.get(datatest('mdl-list-view-menu')).should('not.exist');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 2');
+
+        // Reopening starts with a clean textarea and allows appending without clipboard access.
+        operations.menu.import();
+        cy.get(datatest('input-import-text')).should('have.value', '');
+        cy.get(datatest('btn-import-mode-add')).click();
+        cy.get(datatest('input-import-text')).type(onePageFumen, { delay: 0 });
+        cy.get(datatest('btn-import-text')).should('not.have.class', 'disabled').click();
+        cy.get(datatest('mdl-list-view-menu')).should('not.exist');
+        cy.get(datatest('text-pages')).should('have.text', '3 / 3');
+    });
+
+    it('handles global paste on editor and populates the import textarea when the import modal is open', () => {
+        const dispatchPaste = (win, text) => {
+            const event = new win.Event('paste', { bubbles: true, cancelable: true });
+            Object.defineProperty(event, 'clipboardData', {
+                value: {
+                    files: [],
+                    items: [],
+                    getData: format => (format === 'text' ? text : ''),
+                },
+            });
+            win.document.dispatchEvent(event);
+        };
+
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH' });
+        cy.window().then((win) => {
+            Object.defineProperty(win.navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    readText: () => Promise.reject(new Error('Permission denied')),
+                },
+            });
+        });
+
+        // Real browser Ctrl+V fires keydown -> paste -> keyup; short press appends, long press replaces.
+        cy.get('body').trigger('keydown', { code: 'KeyV', ctrlKey: true, key: 'v' });
+        cy.window().then((win) => {
+            dispatchPaste(win, 'https://example.com/fumen/#?d=v115%40vhBzKJCsB');
+        });
+        cy.get('body').trigger('keyup', { code: 'KeyV', ctrlKey: true, key: 'v' });
+        cy.get(datatest('text-pages')).should('have.text', '2 / 3');
+
+        cy.get('body').trigger('keydown', { code: 'KeyV', ctrlKey: true, key: 'v' });
+        cy.window().then((win) => {
+            dispatchPaste(win, 'v115@vhAAgH');
+        });
+        cy.wait(550);
+        cy.get('body').trigger('keyup', { code: 'KeyV', ctrlKey: true, key: 'v' });
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+
+        operations.menu.import();
+        cy.window().then((win) => {
+            dispatchPaste(win, 'https://example.com/fumen/#?d=v115%40vhBzKJCsB');
+        });
+        cy.get(datatest('input-import-text')).should('have.value', 'https://example.com/fumen/#?d=v115%40vhBzKJCsB');
+        cy.get(datatest('btn-import-text')).should('not.have.class', 'disabled').click();
+        cy.get(datatest('mdl-list-view-menu')).should('not.exist');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 2');
     });
 
     it('previews PNG/GIF exports, adjusts options live, copies PNG, and downloads without closing', () => {
@@ -614,6 +710,47 @@ describe('Unified import/export menu', () => {
         cy.get(datatest('btn-image-preview-close')).click();
         cy.get(datatest('mdl-image-preview')).should('not.exist');
         cy.get('.modal-overlay').should('not.exist');
+    });
+
+    it('imports a field image via file selection through the confirm/crop modal (append and replace)', () => {
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
+
+        operations.menu.import();
+        cy.get(datatest('mdl-list-view-menu')).should('be.visible');
+        cy.get(datatest('input-import-image-file')).selectFile('cypress/fixtures/sample_field.png', { force: true });
+
+        cy.get(datatest('mdl-image-import')).should('be.visible');
+        cy.get(datatest('mdl-list-view-menu')).should('not.exist');
+        cy.get(datatest('image-import-status')).should('contain.text', '自動検出（5行）');
+        cy.get(datatest('canvas-image-import-crop')).should('be.visible');
+        cy.get(datatest('canvas-image-import-preview'))
+            .should('be.visible')
+            .and('have.attr', 'data-rows', '5')
+            .invoke('attr', 'data-non-empty')
+            .then((val) => {
+                expect(Number(val)).to.be.greaterThan(15);
+            });
+
+        // Adjust row count down and reset back to Auto
+        cy.get(datatest('btn-image-import-rows-dec')).click();
+        cy.get(datatest('image-import-rows-value')).should('have.text', '4');
+        cy.get(datatest('btn-image-import-auto')).click();
+        cy.get(datatest('image-import-rows-value')).should('have.text', '5');
+
+        // Confirm Append -> page count grows from 1 / 1 to 2 / 2
+        cy.get(datatest('btn-image-import-append')).click();
+        cy.get(datatest('mdl-image-import')).should('not.exist');
+        cy.get('.modal-overlay').should('not.exist');
+        cy.get(datatest('text-pages')).should('have.text', '2 / 2');
+
+        // Reopen via file selection and confirm Replace -> page count becomes 1 / 1
+        operations.menu.import();
+        cy.get(datatest('input-import-image-file')).selectFile('cypress/fixtures/sample_field.png', { force: true });
+        cy.get(datatest('mdl-image-import')).should('be.visible');
+        cy.get(datatest('btn-image-import-replace')).click();
+        cy.get(datatest('mdl-image-import')).should('not.exist');
+        cy.get('.modal-overlay').should('not.exist');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
     });
 });
 

@@ -3,6 +3,7 @@ import { action } from '../actions';
 import { State, UserSettingsTab } from '../states';
 import { coldClearActions } from './cold_clear';
 import { revokeImagePreviewResources } from '../lib/image_preview_resources';
+import { revokeImageImportResources } from '../lib/image_import_resources';
 
 export interface ModalActions {
     openMenuModal: () => action;
@@ -51,12 +52,23 @@ export const modalActions: Readonly<ModalActions> = {
     openListViewReplaceModal: () => setModal('listViewReplace', true),
     closeListViewReplaceModal: () => setModal('listViewReplace', false),
     openListViewMenuModal: (data = {}) => (state): NextState => {
+        const temporary = state.temporary && state.temporary.listViewImportText !== ''
+            ? { ...state.temporary, listViewImportText: '' }
+            : state.temporary;
         if (data.initialTab === undefined || state.listView.menuTab === data.initialTab) {
-            return setModal('listViewMenu', true)(state);
+            return {
+                temporary,
+                ...closePageStripState(state),
+                modal: {
+                    ...state.modal,
+                    listViewMenu: true,
+                },
+            };
         }
 
         // 取り込み・書き出しのどちらを出すかは入口で決まるので、保存はしない
         return {
+            temporary,
             ...closePageStripState(state),
             modal: {
                 ...state.modal,
@@ -82,7 +94,15 @@ export const modalActions: Readonly<ModalActions> = {
             }),
         ]);
     },
-    closeListViewMenuModal: () => setModal('listViewMenu', false),
+    closeListViewMenuModal: () => (state): NextState => ({
+        modal: {
+            ...state.modal,
+            listViewMenu: false,
+        },
+        ...(state.temporary && state.temporary.listViewImportText !== '' ? {
+            temporary: { ...state.temporary, listViewImportText: '' },
+        } : {}),
+    }),
     closeTreeDisableConfirmModal: () => setModal('treeDisableConfirm', false),
     closeColdClearMenuModal: () => (state): NextState => {
         if (state.coldClear.isRunning) {
@@ -97,6 +117,7 @@ export const modalActions: Readonly<ModalActions> = {
     },
     closeAllModals: () => (state): NextState => {
         revokeImagePreviewResources();
+        revokeImageImportResources();
         return {
             ...closePageStripState(state),
             modal: {
@@ -108,10 +129,13 @@ export const modalActions: Readonly<ModalActions> = {
                 coldClearMenu: state.coldClear.isRunning ? true : false,
                 inputWindow: false,
                 imagePreview: false,
+                imageImport: false,
             },
             temporary: {
                 ...state.temporary,
                 imagePreview: null,
+                imageImport: null,
+                listViewImportText: '',
             },
         };
     },

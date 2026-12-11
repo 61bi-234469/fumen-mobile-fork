@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Fumen Mobile ForkのAI機能（Cold Clear・Sold Slear）の使い方。連続探索・分岐探索・スコア取得、探索設定、INPUTのAIガイド。">
+  <title>AI分析 &amp; AIガイド | Fumen Mobile Fork ユーザーマニュアル</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/ai.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="AI分析 &amp; AIガイド | Fumen Mobile Fork ユーザーマニュアル">
+  <meta property="og:description" content="Fumen Mobile ForkのAI機能（Cold Clear・Sold Slear）の使い方。連続探索・分岐探索・スコア取得、探索設定、INPUTのAIガイド。">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/ai.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/cold-clear.png">
+  <meta property="og:image:alt" content="Fumen Mobile ForkのAIメニュー">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AI分析 &amp; AIガイド | Fumen Mobile Fork ユーザーマニュアル">
+  <meta name="twitter:description" content="Fumen Mobile ForkのAI機能（Cold Clear・Sold Slear）の使い方。連続探索・分岐探索・スコア取得、探索設定、INPUTのAIガイド。">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/cold-clear.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/ai.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/ai.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/ai.html">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./search-ja.js" defer></script>
+  <script src="./manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">本文へ移動</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="メニューを開く" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="マニュアルを検索">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">検索…</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="テーマを切り替え" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="./en/ai.html">English</a>
+    <a class="pill-btn primary" href="../index.html">アプリを開く</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="マニュアル目次">
+    <nav aria-label="ページ一覧">
+      <div class="sidebar-group-title">はじめに</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>はじめに・目的別ガイド</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">基本と実戦編集</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>盤面の編集 (Edit)</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUTモード</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List・Tree・サイドパネル</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI・データ連携・リプレイ</div>
+      <ul class="nav-list">
+          <li><a class="nav-link active" aria-current="page" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI分析 &amp; AIガイド</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>取り込み・書き出し</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO リプレイ</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">リファレンス</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>設定・早見表・FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../index.html">アプリへ戻る</a>
+      <a href="../help.html">Help・ライセンス</a>
+      <a href="./en/ai.html">English manual</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">ホーム</a> <span>/</span> <span>AI分析 &amp; AIガイド</span></div>
+      <header class="page-header">
+        <div class="page-kicker">AIエンジン</div>
+        <h1>AI分析 &amp; AIガイド</h1>
+        <p class="page-lead">Cold ClearとSold Slearの2つのAIエンジンを使い分け、手順探索・分岐比較・配置評価・INPUTのリアルタイムAIガイドを活用します。</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>このページの目次</summary>
+        <ul>
+        <li><a href="#ai-engines">2つのAIエンジンの使い分け</a></li>
+        <li><a href="#ai-searches">3つの探索とキュー入力</a></li>
+        <li><a href="#ai-settings">探索設定の目安</a></li>
+        <li><a href="#ai-guide">INPUTのAIガイド</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="ai-engines">
+        <h2>2つのAIエンジンの使い分け</h2>
+        <p>Editの操作レールの<strong>AI</strong>、またはTreeやサイドパネル右下のAIボタンから開きます。見出しのエンジン名（<strong>Cold Clear ⇄</strong>）を選ぶとエンジンを切り替えられます。選んだエンジンはINPUTのAIガイドとリプレイのAI解析にも共通で適用されます。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>項目</th><th>Cold Clear</th><th>Sold Slear（開発版）</th></tr></thead>
+            <tbody>
+              <tr><td><strong>前提ルール</strong></td><td>SRS（T-Spin中心）</td><td>SRS+・180°回転・All-Spin（TETR.IO S2向け）</td></tr>
+              <tr><td><strong>推奨キックテーブル</strong></td><td>SRS / SRS+（クラシックでは警告）</td><td>SRS+（それ以外では、提案手に到達できない場合がある旨を警告）</td></tr>
+              <tr><td><strong>最低NEXT数</strong></td><td>0個以上</td><td>NEXTが1個以上必要</td></tr>
+              <tr><td><strong>計算量の指定</strong></td><td><strong>思考時間</strong>（100ms〜2s）</td><td><strong>探索量</strong>（<strong>標準</strong>＝固定量で毎回同じ手、または100〜2000ms）</td></tr>
+              <tr><td><strong>固有設定</strong></td><td>Hold使用・<strong>評価戦略</strong>（Default / Fast）・Speculate</td><td>—（Holdは常に使用）</td></tr>
+              <tr><td><strong>上位候補数</strong></td><td>1〜20</td><td>1〜20</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">キックテーブルが合わないときは、警告の<strong>キックテーブルを変更</strong>から設定を開けます。</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/cold-clear.png" alt="スマートフォン幅のAIメニュー上部。見出しのCold Clearと切替アイコン、連続探索、分岐探索、スコア取得、Queue Stateが表示されています。" loading="lazy">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>AIメニュー。見出しでエンジンを切り替え、目的の探索を選びます。下へスクロールするとキューと探索設定を調整できます。</figcaption>
+  </figure>
+      </section>
+
+      <section class="doc-section" id="ai-searches">
+        <h2>3つの探索とキュー入力</h2>
+        <div class="cards">
+          <div class="card"><h3>連続探索</h3><p>設定したキューの最後までAIの手順を続きのページとして追加し、Treeへ切り替えます。まず1本の解答例を見たいときに使います。</p></div>
+          <div class="card"><h3>分岐探索</h3><p>上位候補を分岐としてTreeへ追加します。複数の有力な候補手を並べて比較したいときに使います。</p></div>
+          <div class="card"><h3>スコア取得</h3><p>キューのCURRENTと同じミノを接地させたページで実行し、その配置を評価します。結果はコメントへ <code>score=…</code> として書き込まれ、Sold Slearでは候補内の順位も通知されます。</p></div>
+        </div>
+        <p class="note">探索には、Lockがオン（Mirror・Riseはオフ）で、消去されていない完成ラインがないページが必要です。足りないときはメニューに<strong>キューを設定</strong>・<strong>Lock を ON</strong>ボタンが出ます。探索を実行するとツリーモードが自動で有効になります。探索中は同じメニューの<strong>探索停止</strong>で中断でき、進行状況はAIボタンにも表示されます。</p>
+
+        <h3 id="ai-queue">Queue Stateの入力</h3>
+        <ul>
+          <li>HOLD・CURRENT・NEXTの欄を選び、<strong>I O T L J S Z</strong> ボタンで入力します。<strong>#Q=</strong>ボタンを押すとテキスト形式の直接入力に切り替わり、カーソル位置に合わせてミノボタンで入力・上書きできます。CURRENTを変更すると盤面のミノも出し直されます。</li>
+          <li><strong>Paste</strong>・<strong>Copy</strong>で <code>#Q=</code> 形式やピース文字列をクリップボードとやり取りできます。</li>
+          <li><strong>Clear</strong>は選択中の欄（<strong>#Q=</strong>モードではキュー全体）を消去し、<strong>+1bag</strong>はNEXTへランダムな7種1組を追加します（枠入力ではNEXT欄の選択時）。</li>
+          <li><strong>B2B</strong>・<strong>Combo</strong>で現在の状態を指定します。入力内容は<strong>閉じる</strong>または探索開始時にページコメントへ保存され、Undoできます。</li>
+          <li>通常コメントがあるページでは、<strong>コメントを削除してキューを編集する</strong>か<strong>クリップボードの #Q= でコメントを置き換える</strong>を選びます。</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="ai-settings">
+        <h2>探索設定の目安</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>設定</th><th>意味</th><th>おすすめの目安</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Hold使用</strong></td><td>探索中にHoldを許可する（Cold Clear）</td><td>実戦に合わせるならオン</td></tr>
+              <tr><td><strong>NEXT を N 個まで</strong></td><td>AIへ渡す既知NEXT数を制限する（Cold Clear: 0〜30、Sold Slear: 1〜30）</td><td>見えているNEXTだけで比べたいときに指定</td></tr>
+              <tr><td><strong>思考時間</strong></td><td>1手あたりの探索時間を100ms〜2sから選ぶ（Cold Clear）</td><td>まず1s。速さ重視なら短く、精度重視なら長く</td></tr>
+              <tr><td><strong>評価戦略</strong></td><td><strong>Default</strong>または<strong>Fast</strong>から選ぶ（Cold Clear）。FastはTスピンより掘りやRENを選びやすい</td><td>通常はDefault</td></tr>
+              <tr><td><strong>Speculate</strong></td><td>既知キューより先のピースを推測して探索する（Cold Clear）</td><td>NEXTが短い状況で候補を広げる</td></tr>
+              <tr><td><strong>探索量</strong></td><td><strong>標準</strong>（2,048固定で毎回同じ手）または100〜2000msを選ぶ（Sold Slear）</td><td>まず標準</td></tr>
+              <tr><td><strong>上位候補数</strong></td><td>分岐探索で残す候補数（1〜20、初期値5）</td><td>増やすほど処理時間と分岐数が増える</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn">
+          <span class="callout-title">探索が長いとき</span>
+          思考時間・探索量、上位候補数、キュー長を小さくしてください。特に分岐探索は設定の組み合わせで探索数が大きく増えます。なお、初回利用時はWASM読込のためオンライン環境が必要です。
+        </div>
+      </section>
+
+      <section class="doc-section" id="ai-guide">
+        <h2>INPUTのAIガイド</h2>
+        <p>INPUT画面でHOLDの上にある<strong>AIガイド</strong>をオンにすると、CURRENTの最善手を半透明のブロックと点線枠で盤面にリアルタイム表示します。</p>
+        <ul>
+          <li><strong>タップでそのまま配置：</strong>表示されたガイドを盤面上でタップ／クリックすると、その位置にCURRENTを置きます。AIがHoldを使う手の場合は自動でHoldしてから配置し、Spinも判定されます。</li>
+          <li><strong>再計算のタイミング：</strong>1手置くたびに自動で再計算します。手動でHoldしても、表示中のガイドは固定するまで同じ位置に残ります。</li>
+          <li><strong>状態表示：</strong>ボタンのスイッチでオン／オフを示し、オンの間は <strong>待機中</strong>・<strong>計算中…</strong>・<strong>表示中</strong> を表示します。利用できない局面では <strong>キューなし</strong>・<strong>ミノ不一致</strong>・<strong>フラグ非対応</strong>・<strong>NEXT不足</strong>・<strong>消去待ち</strong>・<strong>候補なし</strong>・<strong>プレビュー中</strong>・<strong>AIエラー</strong> などの理由が赤字で出ます。</li>
+          <li><strong>エンジン切替：</strong>ボタン下段のエンジン名を押すと切り替えられます（探索中・リプレイ解析中を除く）。</li>
+          <li><strong>設定の連動：</strong>AIメニューのエンジン・Hold使用・NEXT数・思考時間／探索量などの設定と、ページコメントのB2B・Comboを使って計算します。</li>
+        </ul>
+      </section>
+      <nav class="pager" aria-label="前後のページ">
+        <a class="pager-link prev" href="./tree.html"><span class="pager-dir">← 前のページ</span><span class="pager-title">List・Tree・PCサイドパネル</span></a>
+        <a class="pager-link next" href="./io.html"><span class="pager-dir">次のページ →</span><span class="pager-title">取り込み・書き出し・共有</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../index.html">アプリへ戻る</a>
+          <a href="../help.html">Help・ライセンス</a>
+          <a href="./en/ai.html">English manual</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="このページの目次">
+    <div class="toc-title">このページの目次</div>
+    <ul>
+        <li><a href="#ai-engines">2つのAIエンジンの使い分け</a></li>
+        <li><a href="#ai-searches">3つの探索とキュー入力</a></li>
+        <li><a href="#ai-settings">探索設定の目安</a></li>
+        <li><a href="#ai-guide">INPUTのAIガイド</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="マニュアルを検索">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
+      <button type="button" id="search-close" class="icon-btn" aria-label="閉じる">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="一致する項目が見つかりませんでした。別のキーワードをお試しください。" data-prompt="キーワードを入力すると全ページから検索します。"></div>
+    <div class="search-tips">
+      <span>ショートカット: Ctrl+K または /</span>
+      <span><kbd>Esc</kbd> 閉じる</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="画像の拡大表示">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="閉じる">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

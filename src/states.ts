@@ -9,6 +9,7 @@ import {
 } from './lib/enums';
 import type { AiEngineId } from './lib/ai_engine';
 import type { SoldSlearBudgetId } from './lib/sold_slear/budget';
+import type { DetectedGrid } from './lib/clipboard_parser/types';
 import { DEFAULT_SPAWN_ROTATION, SpawnRotationMode } from './lib/spawn_rotation';
 
 export type PaletteShortcuts = {
@@ -83,6 +84,20 @@ export interface ImagePreviewState {
     filenamePrefix: string;
     mimeType: 'image/png' | 'image/gif';
     error: string | null;
+    revision: number;
+}
+
+export interface ImageImportState {
+    imageUrl: string;
+    imageWidth: number;
+    imageHeight: number;
+    grid: DetectedGrid;
+    autoGrid: DetectedGrid | null;
+    autoDetected: boolean;
+    includeSmallMarkers: boolean;
+    field: Field;
+    unknownCellCount: number;
+    nonEmptyCount: number;
     revision: number;
 }
 // PIECE状態の右列レイアウト。'select'＝カレントミノ選択重視（パレット表示）、
@@ -388,6 +403,7 @@ export interface State {
         coldClearMenu: boolean;
         inputWindow: boolean;
         imagePreview: boolean;
+        imageImport: boolean;
     };
     temporary: {
         userSettings: {
@@ -424,6 +440,8 @@ export interface State {
         // INPUTウィンドウのせり上がりタブで編集中の区間（タブを離れるか閉じるまでページには反映しない）
         inputGarbageSegments: InputGarbageSegment[];
         imagePreview: ImagePreviewState | null;
+        imageImport: ImageImportState | null;
+        listViewImportText: string;
         reloading: boolean;
     };
     handlers: {
@@ -498,6 +516,7 @@ export interface State {
         exportShowPageNumbers: boolean;
         exportShowComments: boolean;
         exportScope: 'all' | 'left';
+        importMode: 'import' | 'add';
         menuTab: 'export' | 'import';
         exportImageOptionsOpen: boolean;
         exportOtherSitesOpen: boolean;
@@ -621,6 +640,7 @@ export const initState: Readonly<State> = {
         coldClearMenu: false,
         inputWindow: false,
         imagePreview: false,
+        imageImport: false,
     },
     temporary: {
         userSettings: {
@@ -655,6 +675,8 @@ export const initState: Readonly<State> = {
         pieceQueueFocus: 'next',
         inputGarbageSegments: [],
         imagePreview: null,
+        imageImport: null,
+        listViewImportText: '',
         reloading: false,
     },
     handlers: {
@@ -717,6 +739,7 @@ export const initState: Readonly<State> = {
         exportShowPageNumbers: true,
         exportShowComments: true,
         exportScope: 'all',
+        importMode: 'import',
         menuTab: 'export',
         exportImageOptionsOpen: false,
         exportOtherSitesOpen: false,
@@ -794,6 +817,7 @@ export const resources = {
         coldClearMenu: undefined as any,
         inputWindow: undefined as any,
         imagePreview: undefined as any,
+        imageImport: undefined as any,
     },
     konva: createKonvaObjects(),
     comment: undefined as ({ text: string, pageIndex: number } | undefined),

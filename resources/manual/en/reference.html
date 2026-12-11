@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Fumen Mobile Fork User Settings (kick table, handling, shortcuts), filterable operation cheat sheet, and troubleshooting FAQ.">
+  <title>Settings, cheat sheet &amp; FAQ | Fumen Mobile Fork User Manual</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/reference.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="Settings, cheat sheet &amp; FAQ | Fumen Mobile Fork User Manual">
+  <meta property="og:description" content="Fumen Mobile Fork User Settings (kick table, handling, shortcuts), filterable operation cheat sheet, and troubleshooting FAQ.">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/reference.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/editor.png">
+  <meta property="og:image:alt" content="Fumen Mobile Fork reference">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Settings, cheat sheet &amp; FAQ | Fumen Mobile Fork User Manual">
+  <meta name="twitter:description" content="Fumen Mobile Fork User Settings (kick table, handling, shortcuts), filterable operation cheat sheet, and troubleshooting FAQ.">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/editor.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/reference.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/reference.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/reference.html">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../search-en.js" defer></script>
+  <script src="../manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="Search manual">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">Search...</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle light/dark theme" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="../reference.html">日本語</a>
+    <a class="pill-btn primary" href="../../index.html">Open app</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Manual navigation">
+    <nav aria-label="Manual pages">
+      <div class="sidebar-group-title">Overview</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>Home &amp; Quick Start</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Editing &amp; Organization</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>Edit the field</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUT mode</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List, Tree &amp; Side panel</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI, Import/Export &amp; Replay</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI analysis &amp; guide</span></a></li>
+          <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>Import &amp; export</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO Replay</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Reference</div>
+      <ul class="nav-list">
+          <li><a class="nav-link active" aria-current="page" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>Settings, Cheat sheet &amp; FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../../index.html">Back to app</a>
+      <a href="../../help.html">Help &amp; licenses</a>
+      <a href="../reference.html">日本語マニュアル</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">Home</a> <span>/</span> <span>Settings, cheat sheet &amp; FAQ</span></div>
+      <header class="page-header">
+        <div class="page-kicker">Reference</div>
+        <h1>Settings, cheat sheet &amp; FAQ</h1>
+        <p class="page-lead">Complete overview of User Settings, a filterable cheat sheet of long-presses, right-clicks, and shortcuts, plus answers to common issues.</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>On this page</summary>
+        <ul>
+        <li><a href="#settings">User Settings</a></li>
+        <li><a href="#cheatsheet">Operation cheat sheet</a></li>
+        <li><a href="#trouble">Troubleshooting (FAQ)</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="settings">
+        <h2>User Settings</h2>
+        <p>Open User Settings from the bottom-right gear on Reader, Edit, List, or Tree, or from <strong>Settings</strong> in the menu, and press <strong>Save</strong> to apply. <strong>Kick table</strong> stays pinned at the top above four tabs.</p>
+        <div class="callout info">
+          <span class="callout-title">Kick table (Classic / SRS / SRS+)</span>
+          Controls piece colors, spin detection, B2B rules, and 180° rotation. <strong>SRS+</strong> enables TETR.IO S2 rules (180° rotation, All-Mini+, B2B chains, and Sold Slear support).
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tab</th><th>Settings</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Edit</strong></td><td><strong>Delete spawn mino when an eraser drag passes over it</strong>, <strong>Keep gray blocks that a drag passes over</strong>, <strong>Show PAINT palette as mino images</strong>, <strong>Show FLAGS</strong>, <strong>Block surface marker</strong>, <strong>Gray out with + button</strong></td></tr>
+              <tr><td><strong>Input</strong></td><td><strong>Show the ghost</strong>, <strong>Handling</strong> (DAS, ARR, DCD, SDF), <strong>Priority on simultaneous press</strong> (Left/Right or Soft drop), <strong>Spawn rotation</strong> (OFF / HOLD)</td></tr>
+              <tr><td><strong>Keys</strong></td><td><strong>Show shortcut labels</strong>, <strong>Piece controls</strong> (180° rotation only in SRS+), <strong>Palette shortcuts</strong>, <strong>Edit shortcuts</strong></td></tr>
+              <tr><td><strong>General</strong></td><td><strong>Loop on page navigation</strong>, <strong>Initial screen</strong> (Reader / Edit / List / Tree, plus <strong>Open fumen with tree data (#TREE) in Tree screen</strong>), <strong>Max pages</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <details class="fold">
+          <summary>More details on settings &amp; storage</summary>
+          <div class="fold-body">
+            <ul>
+              <li><strong>Handling (DAS, ARR, DCD, SDF):</strong> Tunes movement and soft-drop feel in PIECE and INPUT. Setting ARR to 0 snaps instantly to the wall.</li>
+              <li><strong>Spawn rotation:</strong> When set to HOLD, a piece that spawns while a rotate key or button is held spawns already rotated.</li>
+              <li><strong>Rebinding keys:</strong> Select a field and press the desired key; click × to clear. Enable <strong>Show shortcut labels</strong> to show bound keys in the corner of buttons.</li>
+              <li><strong>AI settings &amp; persistence:</strong> AI engine and search options are configured in the AI menu. All settings are stored locally in your browser and reset if site data is cleared.</li>
+            </ul>
+          </div>
+        </details>
+      </section>
+
+      <section class="doc-section" id="cheatsheet">
+        <h2>Operation cheat sheet</h2>
+        <p>Filter by category to quickly look up gestures, right-click actions, and keyboard shortcuts.</p>
+        <div class="filter-bar" data-filter-group="cheat-table" role="group" aria-label="Filter operations by category">
+          <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="filter-chip" data-filter="touch" aria-pressed="false">Long press</button>
+          <button type="button" class="filter-chip" data-filter="mouse" aria-pressed="false">Right-click</button>
+          <button type="button" class="filter-chip" data-filter="key" aria-pressed="false">Keyboard</button>
+          <button type="button" class="filter-chip" data-filter="menu" aria-pressed="false">Menu &amp; tray</button>
+        </div>
+        <div class="table-wrap">
+          <table id="cheat-table">
+            <thead><tr><th>Type</th><th>Action</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press prev / next page</td><td>Jump to the first or last page</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press the list icon</td><td>Enable Tree mode and open Tree view</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press PIECE</td><td>Delete the SPAWN mino (in INPUT, same as RESET)</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press HOLD or NEXT (Edit)</td><td>Apply a clipboard <code>#Q=</code> queue directly (protects normal comments)</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press a color (PAINT)</td><td>Spawn the matching piece and switch to PIECE</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press black (PAINT)</td><td>Clear the entire field and any SPAWN mino</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press gray (PAINT)</td><td>Convert all colored blocks to gray (empty cells stay empty)</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press COMP (PAINT)</td><td>Clear colored blocks and SPAWN minos while keeping gray blocks</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press INSERT, COPY, or CUT</td><td>INSERT replaces all pages; COPY / CUT target all pages</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press the INPUT save pin</td><td>Clear the saved reset checkpoint</td></tr>
+              <tr data-cat="mouse"><td><span class="tag mouse">Right-click</span></td><td>Right-click / drag on the board</td><td>Acts as an eraser across PAINT, PIECE, and SELECT (or clears the Fill / Fill row area)</td></tr>
+              <tr data-cat="mouse"><td><span class="tag mouse">Right-click</span></td><td>Right-click a SPAWN mino</td><td>Remove it and return it to the front of the queue</td></tr>
+              <tr data-cat="mouse"><td><span class="tag mouse">Right-click</span></td><td>Right-click a selection or part preview</td><td>Delete the selected region and clear the selection (a part preview is only cancelled)</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>⌘</kbd>+<kbd>V</kbd> on Mac)</td><td>Short press appends to the end; hold 500ms+ replaces all pages</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>B</kbd> (default)</td><td>Toggle Spawn mino / blocks</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Esc</kbd></td><td>Close Thumbnails, UTILS, or FLAGS; cancel SELECT / part / Slide previews. Otherwise RESET in PIECE and INPUT by default</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Delete</kbd> / <kbd>Backspace</kbd> (SELECT)</td><td>Delete the selection</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td>Hold a shortcut key for 500ms</td><td>Same as long-pressing its button (holding <kbd>M</kbd> starts a new fumen)</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>←</kbd> / <kbd>→</kbd> &amp; <kbd>Space</kbd> (Replay)</td><td>Step pieces and toggle play/pause</td></tr>
+              <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Ctrl</kbd>+wheel (List / Tree)</td><td>Zoom in or out</td></tr>
+              <tr data-cat="menu"><td><span class="tag menu">Tray</span></td><td>Tap active PAINT or SELECT again</td><td>Show or hide the context tray (reveals the rise row when hidden)</td></tr>
+              <tr data-cat="menu"><td><span class="tag menu">Menu</span></td><td><strong>Image</strong> &amp; <strong>Thumbnails</strong> in Menu</td><td>Open Image preview from any screen / open Thumbnails in Reader or Edit (2+ pages)</td></tr>
+              <tr data-cat="menu"><td><span class="tag menu">Menu</span></td><td><strong>Reload</strong> in Menu</td><td>Clear cached assets and reload the latest app version</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-section" id="trouble">
+        <h2>Troubleshooting (FAQ)</h2>
+        <details class="fold" open>
+          <summary>Cannot reorder pages in List</summary>
+          <div class="fold-body">Drag reordering in List is disabled while Tree mode is on. Move nodes in Tree to keep the tree structure, or disable Tree mode first.</div>
+        </details>
+        <details class="fold">
+          <summary>Cannot run AI or AI Guide does not appear</summary>
+          <div class="fold-body">Verify that a <code>#Q=</code> queue is set, the page has Lock on (Mirror and Rise off), and no uncleared complete lines remain on the field. Get Score requires a grounded piece matching CURRENT. For AI Guide, check the red status message on the button (No queue, Wrong piece, Need NEXT, Clear lines, etc.). Only one search or replay analysis can run at a time.</div>
+        </details>
+        <details class="fold">
+          <summary>Field screenshot does not import cleanly</summary>
+          <div class="fold-body">Open <strong>Clipboard</strong> or <strong>Select file</strong> under <strong>Confirm &amp; adjust image</strong> in the Import modal, then adjust the 10-column frame, <strong>Rows</strong>, and <strong>Fine tune</strong> controls while watching the live Preview. If small colored dots are picked up as blocks, turn off <strong>Include small guide markers</strong>.</div>
+        </details>
+        <details class="fold">
+          <summary>Cannot load a TETR.IO replay (.ttrm)</summary>
+          <div class="fold-body">Confirm the file is a 2-player <code>.ttrm</code> replay within 8MB. If only some rounds cannot be reproduced, they are marked Not reproducible in the round menu and cannot be selected. If nothing loads, the error area shows the cause.</div>
+        </details>
+        <details class="fold">
+          <summary>Tree structure disappeared</summary>
+          <div class="fold-body">Check whether <code>#TREE=...</code> is still present in the first page's comment. If it was removed and saved or shared, the tree may not be recoverable; immediately after deletion, Undo restores it.</div>
+        </details>
+        <details class="fold">
+          <summary>Settings reset or shared view looks different</summary>
+          <div class="fold-body">Settings are stored locally in your browser and do not sync across devices or survive clearing site data. If a shared link looks different, check Kick table, Trim top blank, and Tree mode settings.</div>
+        </details>
+      </section>
+      <nav class="pager" aria-label="Page navigation">
+        <a class="pager-link prev" href="./replay.html"><span class="pager-dir">← Previous</span><span class="pager-title">TETR.IO Replay</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../../index.html">Back to app</a>
+          <a href="../../help.html">Help &amp; licenses</a>
+          <a href="../reference.html">日本語マニュアル</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="On this page">
+    <div class="toc-title">On this page</div>
+    <ul>
+        <li><a href="#settings">User Settings</a></li>
+        <li><a href="#cheatsheet">Operation cheat sheet</a></li>
+        <li><a href="#trouble">Troubleshooting (FAQ)</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search manual">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
+      <button type="button" id="search-close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="No matching sections found. Try another keyword." data-prompt="Type keywords to search across all manual pages."></div>
+    <div class="search-tips">
+      <span>Shortcut: Ctrl+K or /</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

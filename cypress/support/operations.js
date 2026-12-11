@@ -800,7 +800,8 @@ export const operations = {
                 });
             });
             operations.menu.import();
-            cy.get(datatest(mode === 'add' ? 'btn-add' : 'btn-import')).click();
+            cy.get(datatest(mode === 'add' ? 'btn-import-mode-add' : 'btn-import-mode-replace')).click();
+            cy.get(datatest('btn-import')).click();
             cy.get(datatest('mdl-list-view-menu')).should('not.exist');
         },
         copyToClipboard: () => {

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How to import (clipboard, image crop confirmation, direct text) and export (share URL, PNG/GIF preview, tetgram, external sites) in Fumen Mobile Fork.">
+  <title>Import, export &amp; share | Fumen Mobile Fork User Manual</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/io.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Fumen Mobile Fork">
+  <meta property="og:title" content="Import, export &amp; share | Fumen Mobile Fork User Manual">
+  <meta property="og:description" content="How to import (clipboard, image crop confirmation, direct text) and export (share URL, PNG/GIF preview, tetgram, external sites) in Fumen Mobile Fork.">
+  <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/io.html">
+  <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/import-export.png">
+  <meta property="og:image:alt" content="Fumen Mobile Fork export modal">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Import, export &amp; share | Fumen Mobile Fork User Manual">
+  <meta name="twitter:description" content="How to import (clipboard, image crop confirmation, direct text) and export (share URL, PNG/GIF preview, tetgram, external sites) in Fumen Mobile Fork.">
+  <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/import-export.png">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/io.html">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/io.html">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/io.html">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../search-en.js" defer></script>
+  <script src="../manual.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button type="button" id="menu-toggle" class="icon-btn menu-toggle" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <a class="brand-link" href="./index.html">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="m-empty"></span><span class="m-t"></span><span class="m-empty"></span>
+        <span class="m-i"></span><span class="m-t"></span><span class="m-s"></span>
+      </span>
+      <span>Fumen Mobile Fork</span>
+      <span class="brand-badge">Manual</span>
+    </a>
+  </div>
+  <div class="topbar-spacer"></div>
+  <div class="topbar-actions">
+    <button type="button" class="pill-btn search-trigger" data-open-search aria-label="Search manual">
+      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">Search...</span></span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle light/dark theme" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
+    <a class="pill-btn" href="../io.html">日本語</a>
+    <a class="pill-btn primary" href="../../index.html">Open app</a>
+  </div>
+</header>
+
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Manual navigation">
+    <nav aria-label="Manual pages">
+      <div class="sidebar-group-title">Overview</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./index.html"><span class="nav-dot" style="background:#2563eb"></span><span>Home &amp; Quick Start</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Editing &amp; Organization</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./edit.html"><span class="nav-dot" style="background:#06b6d4"></span><span>Edit the field</span></a></li>
+          <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUT mode</span></a></li>
+          <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List, Tree &amp; Side panel</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">AI, Import/Export &amp; Replay</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI analysis &amp; guide</span></a></li>
+          <li><a class="nav-link active" aria-current="page" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>Import &amp; export</span></a></li>
+          <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO Replay</span></a></li>
+      </ul>
+      <div class="sidebar-group-title">Reference</div>
+      <ul class="nav-list">
+          <li><a class="nav-link" href="./reference.html"><span class="nav-dot" style="background:#64748b"></span><span>Settings, Cheat sheet &amp; FAQ</span></a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="../../index.html">Back to app</a>
+      <a href="../../help.html">Help &amp; licenses</a>
+      <a href="../io.html">日本語マニュアル</a>
+      <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </aside>
+
+  <main id="main-content" class="content-wrap">
+    <article class="content">
+      <div class="breadcrumbs"><a href="./index.html">Home</a> <span>/</span> <span>Import, export &amp; share</span></div>
+      <header class="page-header">
+        <div class="page-kicker">Data &amp; Images</div>
+        <h1>Import, export &amp; share</h1>
+        <p class="page-lead">Import from clipboard, direct text, or cropped field screenshots; export share URLs, live PNG/GIF previews, tetgram raw data, and external links.</p>
+      </header>
+      <details class="mobile-toc">
+        <summary>On this page</summary>
+        <ul>
+        <li><a href="#import">Import data (clipboard, image &amp; text)</a></li>
+        <li><a href="#image-import">Confirm &amp; crop field images</a></li>
+        <li><a href="#export">Export, share &amp; open in other sites</a></li>
+        <li><a href="#image-preview">Image preview (PNG / GIF)</a></li>
+        <li><a href="#supported-formats">Supported input formats</a></li>
+        </ul>
+      </details>
+      <section class="doc-section" id="import">
+        <h2>Import data (clipboard, image &amp; text)</h2>
+        <p>Open the <strong>Import</strong> modal from the down-arrow button on the Edit rail, the List/Tree bottom bar, or the menu.</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/import-modal.png" alt="Import modal showing the Replace/Append mode toggle at the top, followed by From clipboard, Confirm &amp; adjust image (Clipboard and Select file), and From text sections." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>Import modal. Choose Replace or Append at the top, then import from clipboard, an image, or pasted text.</figcaption>
+  </figure>
+        <ul>
+          <li><strong>Import mode:</strong> Toggle between <strong>Replace</strong> (replace all pages) and <strong>Append</strong> (append to the end) in the header.</li>
+          <li><strong>From clipboard:</strong> Automatically detects fumen strings, URLs, tetgram raw JSON, text fields, or field images in the clipboard.</li>
+          <li><strong>Confirm &amp; adjust image:</strong> Pick <strong>Clipboard</strong> or <strong>Select file</strong> to open the <a href="#image-import">Confirm image import</a> modal and verify the crop and preview before applying.</li>
+          <li><strong>From text:</strong> Paste a fumen, URL, tetgram raw JSON, or 20×10 text board directly—no clipboard read permission required.</li>
+          <li><strong>Global paste (PC):</strong> Press <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>⌘</kbd>+<kbd>V</kbd> on Mac) on Edit, Reader, List, or Tree: a short press appends to the end, while holding 500ms+ replaces all pages. On Edit, pasting a <code>#Q=</code> queue applies it to the current page. Pasting while the Import modal is open populates the text box (for text) or opens Confirm image import (for images).</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="image-import">
+        <h2>Confirm &amp; crop field images</h2>
+        <p>Even when a screenshot includes margins or HUD elements, the <strong>Confirm image import</strong> modal lets you align the 10-column grid while watching a live recognition preview.</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/image-import.png" alt="Confirm image import modal showing an Auto (5 rows) 10-column grid overlay on a board image, live Preview on the right, Rows controls, Auto, 1:1, and Select file buttons, collapsible Fine tune section, and Replace/Append actions." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>Confirm image import. Adjust the 10-column grid while checking the live Preview.</figcaption>
+  </figure>
+        <ol class="steps">
+          <li>Open <strong>Clipboard</strong> or <strong>Select file</strong> under <strong>Confirm &amp; adjust image</strong> (you can also switch files inside the modal with <strong>Select file</strong>).</li>
+          <li>The app auto-detects the 10-column grid and shows the live <strong>Preview</strong> (if detection fails, it starts from a manual crop frame).</li>
+          <li>If the frame needs adjustment, drag the box, edges, or corners—or use <strong>Rows</strong> and the collapsible <strong>Fine tune</strong> section (Move, Width, Height).</li>
+          <li>Use <strong>Auto</strong> to reset to auto-detection, <strong>1:1</strong> to snap cells to squares, and turn off <strong>Include small guide markers</strong> (on by default) inside <strong>Fine tune</strong> if small colored dots are picked up as blocks.</li>
+          <li>Confirm with <strong>Replace</strong> or <strong>Append</strong>.</li>
+        </ol>
+        <div class="callout info">
+          <span class="callout-title">Tips for accurate recognition</span>
+          Screenshots with all four board corners clearly visible work best. Partial-height boards are fitted automatically, as well as full 20×10 boards.
+        </div>
+      </section>
+
+      <section class="doc-section" id="export">
+        <h2>Export, share &amp; open in other sites</h2>
+  <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/import-export.png" alt="Export modal with All and To selected scope toggle, Share (Copy URL, Copy fumen), Image (PNG, GIF, Options), and Open in other sites (Share URL, Fumen Editor, Fumen for mobile, Hard Drop, tetgram, Copy raw, Shorten with TinyURL)." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>Export modal. Available from the Edit rail, List/Tree bottom bar, and Menu.</figcaption>
+  </figure>
+        <ul>
+          <li><strong>Pages to export:</strong> In Tree mode, switch between <strong>All</strong> and <strong>To selected</strong> (root to active node) in the header; every action in the modal respects this scope.</li>
+          <li><strong>Share:</strong> <strong>Copy URL</strong> copies the shareable link; <strong>Copy fumen</strong> copies the v115 data string.</li>
+          <li><strong>Image:</strong> Choose <strong>PNG</strong> or <strong>GIF</strong> to open <a href="#image-preview">Image preview</a>. Expand <strong>Options</strong> to configure <strong>Show page numbers</strong>, <strong>Show comments</strong>, and <strong>GIF delay</strong> (100–10000ms).</li>
+          <li><strong>Open in other sites:</strong> Launch in <strong>Share URL</strong>, <strong>Fumen Editor</strong>, <strong>Fumen Editor (LIST)</strong>, <strong>Fumen for mobile</strong>, <strong>Hard Drop</strong>, or <strong>tetgram</strong>. Use <strong>Copy raw</strong> on the tetgram row to copy raw JSON including tree layout (the tetgram URL itself omits tree layout).</li>
+          <li><strong>Shorten with TinyURL:</strong> When enabled, the links under Open in other sites go through TinyURL's shortening page (<strong>Copy URL</strong> is not shortened).</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="image-preview">
+        <h2>Image preview (PNG / GIF)</h2>
+  <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/image-preview.png" alt="Image preview modal showing the 100% zoom toggle, rendered board image, collapsible options (PNG/GIF, Tree/List, All/To selected/Current page, Show page numbers, Show comments), Copy, Download, Back to export, and Close." loading="lazy">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>Image preview. Open from Export (PNG/GIF) or Image in the menu from any screen.</figcaption>
+  </figure>
+        <ul>
+          <li><strong>Zoom:</strong> Toggle <strong>100%</strong> / <strong>Fit</strong> at the top right or tap the preview image.</li>
+          <li><strong>Live options:</strong> In the collapsible options, adjust <strong>PNG</strong> / <strong>GIF</strong>, layout (<strong>Tree</strong> / <strong>List</strong> for full-tree PNGs), scope (<strong>All</strong> / <strong>To selected</strong> in Tree mode / <strong>Current page</strong>), <strong>Show page numbers</strong>, <strong>Show comments</strong>, and <strong>GIF delay</strong> (GIF only) with instant preview updates.</li>
+          <li><strong>Copy &amp; download:</strong> <strong>Copy</strong> copies PNG images to the clipboard; <strong>Download</strong> saves PNG or GIF files (clipboard copy is not supported for GIF). The modal stays open after saving, and <strong>Back to export</strong> returns with your options preserved.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="supported-formats">
+        <h2>Supported input formats</h2>
+        <ul>
+          <li>URLs from Fumen Mobile Fork, fumen-for-mobile, Fumen Editor, and Hard Drop</li>
+          <li>fumen v115 and v110 strings</li>
+          <li>tetgram RawData JSON</li>
+          <li><code>#Q=</code> piece queue strings (in Edit)</li>
+          <li>Field screenshots (clipboard or image file) and 20×10 text boards</li>
+        </ul>
+      </section>
+      <nav class="pager" aria-label="Page navigation">
+        <a class="pager-link prev" href="./ai.html"><span class="pager-dir">← Previous</span><span class="pager-title">AI analysis &amp; AI Guide</span></a>
+        <a class="pager-link next" href="./replay.html"><span class="pager-dir">Next →</span><span class="pager-title">TETR.IO Replay</span></a>
+      </nav>
+      <footer class="doc-footer">
+        <div class="doc-footer-links">
+          <a href="../../index.html">Back to app</a>
+          <a href="../../help.html">Help &amp; licenses</a>
+          <a href="../io.html">日本語マニュアル</a>
+          <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p>This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
+      </footer>
+    </article>
+  </main>
+
+  <aside class="toc" aria-label="On this page">
+    <div class="toc-title">On this page</div>
+    <ul>
+        <li><a href="#import">Import data (clipboard, image &amp; text)</a></li>
+        <li><a href="#image-import">Confirm &amp; crop field images</a></li>
+        <li><a href="#export">Export, share &amp; open in other sites</a></li>
+        <li><a href="#image-preview">Image preview (PNG / GIF)</a></li>
+        <li><a href="#supported-formats">Supported input formats</a></li>
+    </ul>
+  </aside>
+</div>
+
+<div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search manual">
+  <div class="search-dialog">
+    <div class="search-input-row">
+      <span aria-hidden="true">⌕</span>
+      <input id="search-input" type="search" autocomplete="off" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
+      <button type="button" id="search-close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div id="search-results" class="search-results" data-empty="No matching sections found. Try another keyword." data-prompt="Type keywords to search across all manual pages."></div>
+    <div class="search-tips">
+      <span>Shortcut: Ctrl+K or /</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+  <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <div id="lightbox-caption" class="lightbox-caption"></div>
+</div>
+</body>
+</html>

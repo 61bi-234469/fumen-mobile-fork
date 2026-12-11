@@ -57,10 +57,11 @@ jest.mock('../../lib/cold_clear/ColdClearWrapper', () => ({
     ColdClearWrapper: jest.fn().mockImplementation(() => ({})),
 }));
 
+const decodeMock = jest.fn();
 const encodeMock = jest.fn();
 jest.mock('../../lib/fumen/fumen', () => ({
     encode: (...args: any[]) => encodeMock(...args),
-    decode: jest.fn(),
+    decode: (...args: any[]) => decodeMock(...args),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -123,6 +124,7 @@ const createState = (overrides: any = {}) => ({
     },
     listView: {
         exportScope: overrides.exportScope || 'all',
+        importMode: overrides.importMode || 'import',
         menuTab: overrides.menuTab || 'export',
         exportImageOptionsOpen: overrides.exportImageOptionsOpen ?? false,
         exportOtherSitesOpen: overrides.exportOtherSitesOpen ?? false,
@@ -133,6 +135,12 @@ const createState = (overrides: any = {}) => ({
         exportShowComments: overrides.exportShowComments ?? true,
         scale: 1.0,
         dragState: { draggingIndex: null, dropTargetIndex: null },
+    },
+    modal: {
+        listViewMenu: overrides.listViewMenuOpen ?? false,
+    },
+    temporary: {
+        listViewImportText: overrides.listViewImportText ?? '',
     },
     tree: treeState(overrides.treeEnabled ?? false),
     editorPanel: {
@@ -154,8 +162,11 @@ const createState = (overrides: any = {}) => ({
 }) as any;
 
 beforeEach(() => {
+    decodeMock.mockReset();
     encodeMock.mockReset();
     encodeMock.mockResolvedValue('ENC');
+    require('../../actions').main.loadPages.mockClear();
+    require('../../actions').main.addPagesFromClipboard.mockClear();
     require('../../memento').localStorageWrapper.saveViewSettings.mockClear();
     (global as any).M = { toast: jest.fn() };
 });
@@ -165,6 +176,15 @@ describe('setExportScope', () => {
         const state = createState({ exportScope: 'all' });
         const next = listViewActions.setExportScope({ scope: 'left' })(state) as any;
         expect(next.listView.exportScope).toBe('left');
+    });
+});
+
+describe('setImportMode', () => {
+    test('updates listView.importMode and returns undefined when unchanged', () => {
+        const state = createState({ importMode: 'import' });
+        const next = listViewActions.setImportMode({ mode: 'add' })(state) as any;
+        expect(next.listView.importMode).toBe('add');
+        expect(listViewActions.setImportMode({ mode: 'import' })(state)).toBeUndefined();
     });
 });
 
@@ -575,58 +595,243 @@ describe('openListViewInTetgram', () => {
     });
 });
 
+const withMockClipboard = async (clipboard: any, run: () => Promise<void>) => {
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: clipboard,
+    });
+    try {
+        await run();
+    } finally {
+        if (originalClipboard) {
+            Object.defineProperty(navigator, 'clipboard', originalClipboard);
+        } else {
+            delete (navigator as any).clipboard;
+        }
+    }
+};
+
 describe('importPagesFromClipboard with tetgram RawData', () => {
     test('routes RawData through the existing replace flow', async () => {
         const actionsModule = require('../../actions');
-        const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
         const rawData = JSON.stringify({
             pages: [[[8]]],
             comments: ['imported'],
             actions: [null],
             listLayout: { perPage: {}, cols: 5 },
         });
-        Object.defineProperty(navigator, 'clipboard', {
-            configurable: true,
-            value: { readText: jest.fn().mockResolvedValue(rawData) },
+        await withMockClipboard({ readText: jest.fn().mockResolvedValue(rawData) }, async () => {
+            listViewActions.importPagesFromClipboard({ mode: 'import' })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect(actionsModule.main.loadPages).toHaveBeenCalledWith(expect.objectContaining({
+                loadedFumen: 'v115@ENC',
+                pages: expect.any(Array),
+            }));
         });
-
-        listViewActions.importPagesFromClipboard({ mode: 'import' })(createState());
-        await flushPromises();
-        await flushPromises();
-
-        expect(actionsModule.main.loadPages).toHaveBeenCalledWith(expect.objectContaining({
-            loadedFumen: 'v115@ENC',
-            pages: expect.any(Array),
-        }));
-
-        if (originalClipboard) {
-            Object.defineProperty(navigator, 'clipboard', originalClipboard);
-        } else {
-            delete (navigator as any).clipboard;
-        }
     });
 
     test('keeps field text support when using the shared add flow', async () => {
         const actionsModule = require('../../actions');
-        const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
         const fieldText = Array(20).fill('..........').join('\n');
-        Object.defineProperty(navigator, 'clipboard', {
-            configurable: true,
-            value: { readText: jest.fn().mockResolvedValue(fieldText) },
-        });
+        await withMockClipboard({ readText: jest.fn().mockResolvedValue(fieldText) }, async () => {
+            listViewActions.importPagesFromClipboard({ mode: 'add' })(createState());
+            await flushPromises();
+            await flushPromises();
 
-        listViewActions.importPagesFromClipboard({ mode: 'add' })(createState());
+            expect(actionsModule.main.addPagesFromClipboard).toHaveBeenCalledWith(expect.objectContaining({
+                pages: [expect.objectContaining({ field: { obj: expect.any(Field) } })],
+            }));
+        });
+    });
+});
+
+describe('setListViewImportText and importPagesFromText', () => {
+    test('setListViewImportText updates temporary text and skips no-op updates', () => {
+        const state = createState({ listViewImportText: '' });
+        const next = listViewActions.setListViewImportText({ text: 'v115@vhAAgH' })(state) as any;
+
+        expect(next.temporary.listViewImportText).toBe('v115@vhAAgH');
+        expect(listViewActions.setListViewImportText({ text: '' })(state)).toBeUndefined();
+    });
+
+    test('imports fumen URL directly from text without calling navigator.clipboard', async () => {
+        const actionsModule = require('../../actions');
+        const readText = jest.fn();
+        const decoded = [segmentPages()[0]];
+        decodeMock.mockResolvedValue(decoded);
+
+        await withMockClipboard({ readText }, async () => {
+            listViewActions.importPagesFromText({
+                mode: 'import',
+                text: 'https://example.com/#?d=v115%40vhAAgH',
+            })(createState({ listViewMenuOpen: true }));
+            await flushPromises();
+            await flushPromises();
+
+            expect(readText).not.toHaveBeenCalled();
+            expect(decodeMock).toHaveBeenCalledWith('v115@vhAAgH');
+            expect(actionsModule.main.loadPages).toHaveBeenCalledWith(expect.objectContaining({
+                loadedFumen: 'v115@vhAAgH',
+                pages: decoded,
+            }));
+        });
+    });
+
+    test('appends 20x10 field text directly from text input', async () => {
+        const actionsModule = require('../../actions');
+        const fieldText = Array(20).fill('..........').join('\n');
+
+        listViewActions.importPagesFromText({
+            mode: 'add',
+            text: fieldText,
+        })(createState());
         await flushPromises();
         await flushPromises();
 
         expect(actionsModule.main.addPagesFromClipboard).toHaveBeenCalledWith(expect.objectContaining({
             pages: [expect.objectContaining({ field: { obj: expect.any(Field) } })],
         }));
+    });
 
-        if (originalClipboard) {
-            Object.defineProperty(navigator, 'clipboard', originalClipboard);
-        } else {
-            delete (navigator as any).clipboard;
+    test('shows a text-specific toast when text is not importable', async () => {
+        const actionsModule = require('../../actions');
+
+        listViewActions.importPagesFromText({
+            mode: 'import',
+            text: 'not valid fumen',
+        })(createState());
+        await flushPromises();
+        await flushPromises();
+
+        expect(actionsModule.main.loadPages).not.toHaveBeenCalled();
+        expect((global as any).M.toast).toHaveBeenCalledWith(
+            expect.objectContaining({ html: 'No fumen / tetgram / field data found in text' }),
+        );
+    });
+
+    test('shows the clipboard toast when a paste or image import is not importable', async () => {
+        const read = jest.fn();
+        await withMockClipboard({ read }, async () => {
+            listViewActions.importPagesFromText({
+                mode: 'add',
+                text: 'not valid fumen',
+                source: 'clipboard',
+            })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect(read).not.toHaveBeenCalled();
+            expect((global as any).M.toast).toHaveBeenCalledWith(
+                expect.objectContaining({ html: 'No fumen / tetgram / field data in clipboard' }),
+            );
+        });
+    });
+
+    test('imports image-only clipboard via a single clipboard.read() call without readText()', async () => {
+        const actionsModule = require('../../actions');
+        const imageParser = require('../../lib/clipboard_parser/image_parser');
+        const blob = new Blob(['img'], { type: 'image/png' });
+        const read = jest.fn().mockResolvedValue([{
+            types: ['image/png'],
+            getType: jest.fn().mockResolvedValue(blob),
+        }]);
+        const readText = jest.fn();
+        const parseSpy = jest.spyOn(imageParser, 'parseFieldImage').mockResolvedValue({
+            success: true,
+            field: new Field({}),
+            unknownCellCount: 0,
+        });
+
+        try {
+            await withMockClipboard({ read, readText }, async () => {
+                listViewActions.importPagesFromClipboard({ mode: 'add' })(createState());
+                await flushPromises();
+                await flushPromises();
+
+                expect(read).toHaveBeenCalledTimes(1);
+                expect(readText).not.toHaveBeenCalled();
+                expect(parseSpy).toHaveBeenCalledWith(blob);
+                expect(actionsModule.main.addPagesFromClipboard).toHaveBeenCalledWith(expect.objectContaining({
+                    pages: [expect.objectContaining({ field: { obj: expect.any(Field) } })],
+                }));
+            });
+        } finally {
+            parseSpy.mockRestore();
+        }
+    });
+
+    test('shows PermissionDenied toast when clipboard.read() throws NotAllowedError', async () => {
+        const err = new Error('not allowed');
+        err.name = 'NotAllowedError';
+        const read = jest.fn().mockRejectedValue(err);
+
+        await withMockClipboard({ read }, async () => {
+            listViewActions.importPagesFromClipboard({ mode: 'import' })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect((global as any).M.toast).toHaveBeenCalledWith(
+                expect.objectContaining({ html: 'Clipboard access was denied' }),
+            );
+        });
+    });
+
+    test('shows specific image error toast instead of NoImportableTextData when pasted image fails', async () => {
+        const imageParser = require('../../lib/clipboard_parser/image_parser');
+        const blob = new Blob(['not-a-board'], { type: 'image/png' });
+        const parseSpy = jest.spyOn(imageParser, 'parseFieldImage').mockResolvedValue({
+            success: false,
+            error: 'grid not detected',
+            errorKey: 'Clipboard.Errors.FieldNotDetected',
+        });
+
+        try {
+            listViewActions.importPagesFromText({
+                mode: 'add',
+                text: '',
+                imageBlob: blob,
+            })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect((global as any).M.toast).toHaveBeenCalledWith(
+                expect.objectContaining({ html: 'Could not detect a Tetris field in the image' }),
+            );
+        } finally {
+            parseSpy.mockRestore();
+        }
+    });
+
+    test('includes translated unknown-cell warning toast when pasted image succeeds with unknown cells', async () => {
+        const actionsModule = require('../../actions');
+        const imageParser = require('../../lib/clipboard_parser/image_parser');
+        const blob = new Blob(['board'], { type: 'image/png' });
+        const parseSpy = jest.spyOn(imageParser, 'parseFieldImage').mockResolvedValue({
+            success: true,
+            field: new Field({}),
+            unknownCellCount: 3,
+        });
+
+        try {
+            listViewActions.importPagesFromText({
+                mode: 'add',
+                text: '',
+                imageBlob: blob,
+            })(createState());
+            await flushPromises();
+            await flushPromises();
+
+            expect(actionsModule.main.addPagesFromClipboard).toHaveBeenCalled();
+            expect((global as any).M.toast).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    html: expect.stringContaining('3 cell(s) had unknown colors (treated as empty)'),
+                }),
+            );
+        } finally {
+            parseSpy.mockRestore();
         }
     });
 });

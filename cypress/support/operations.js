@@ -1098,6 +1098,20 @@ export const operations = {
             abort: () => cy.get(datatest('btn-replay-analysis-abort')).click(),
             progress: (options = {}) => cy.get(datatest('replay-analysis-progress'), options),
             graph: () => cy.get(datatest('replay-analysis-graph')),
+            // グラフ上を横にドラッグする。from / to はグラフ幅に対する割合
+            dragGraph: (from, to) => {
+                cy.get(datatest('replay-analysis-graph')).then(($graph) => {
+                    const rect = $graph[0].getBoundingClientRect();
+                    const y = rect.top + rect.height / 2;
+                    const pointer = { pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true };
+                    const at = ratio => ({ ...pointer, clientX: rect.left + rect.width * ratio, clientY: y });
+                    cy.wrap($graph)
+                        .trigger('pointerdown', at(from))
+                        .trigger('pointermove', at((from + to) / 2))
+                        .trigger('pointermove', at(to))
+                        .trigger('pointerup', at(to));
+                });
+            },
             summary: () => cy.get(datatest('replay-analysis-summary')),
             current: () => cy.get(datatest('replay-analysis-current')),
             worst: (order = 0) => cy.get(datatest(`replay-analysis-worst-${order}`)),

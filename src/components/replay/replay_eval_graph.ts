@@ -1,5 +1,6 @@
 import { ReplayMoveEval } from '../../states';
-import { frameToX, gradeOf, lossScaleOf } from '../../lib/cold_clear/replay_analysis';
+import { gradeOf, lossScaleOf } from '../../lib/cold_clear/replay_analysis';
+import { timelineAxisFrame, timelineAxisX } from './timeline_axis';
 
 // 手評価グラフ。タイムライン・ガベージマーカー帯と同じフレーム軸で敷くので、
 // 3 つの帯が縦に揃う。再生中は 16ms ごとに再描画が走るため、
@@ -91,13 +92,13 @@ const drawGraph = (moves: ReplayMoveEval[], width: number, endFrame: number): st
         ctx.lineWidth = 1;
         ctx.beginPath();
         let cumulative = 0;
-        ctx.moveTo(0, 1);
+        ctx.moveTo(timelineAxisX(0, endFrame, width), 1);
         for (const move of moves) {
             if (move.status === 'pending') {
                 continue;
             }
             cumulative += move.loss ?? 0;
-            const x = frameToX(move.frame, endFrame, width);
+            const x = timelineAxisX(move.frame, endFrame, width);
             ctx.lineTo(x, 1 + cumulative / totalLoss * (height - 2));
         }
         ctx.stroke();
@@ -108,7 +109,9 @@ const drawGraph = (moves: ReplayMoveEval[], width: number, endFrame: number): st
         if (move.status === 'pending') {
             continue;
         }
-        const x = Math.min(width - BAR_WIDTH, Math.max(0, frameToX(move.frame, endFrame, width)));
+        // 棒の中心をタイムラインのつまみの中心に合わせる
+        const center = timelineAxisX(move.frame, endFrame, width);
+        const x = Math.min(width - BAR_WIDTH, Math.max(0, center - BAR_WIDTH / 2));
 
         if (move.status === 'unmatched') {
             // 圏外は損失が測れない。損失棒と区別して下端に固定の欠測マーカーを出す
@@ -137,14 +140,14 @@ const drawGraph = (moves: ReplayMoveEval[], width: number, endFrame: number): st
     return canvas.toDataURL('image/png');
 };
 
-// クリック位置 → 最寄りの解析済み手。無ければ undefined。
+// タップ位置 → 最寄りの解析済み手。無ければ undefined。
 export const moveAtGraphX = (
     moves: ReplayMoveEval[], x: number, width: number, endFrame: number,
 ): ReplayMoveEval | undefined => {
     if (moves.length === 0 || width <= 0) {
         return undefined;
     }
-    const frame = Math.max(0, Math.min(endFrame, x / width * Math.max(1, endFrame)));
+    const frame = Math.min(endFrame, timelineAxisFrame(x, endFrame, width));
     let nearest: ReplayMoveEval | undefined;
     let nearestDistance = Number.POSITIVE_INFINITY;
     for (const move of moves) {

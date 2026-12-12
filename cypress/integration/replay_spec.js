@@ -1016,6 +1016,30 @@ describe('TETR.IO Replay', () => {
             cy.get(datatest('btn-replay-analysis-start')).should('exist');
             cy.get(datatest('btn-replay-analysis-toggle')).click();
             operations.replay.analysis.graph().should('be.visible');
+
+            // グラフ上のドラッグはタイムラインと同じく自由にシークし、
+            // グラフのカーソルはタイムラインのつまみの中心と重なる
+            operations.replay.analysis.graph().then(($graph) => {
+                const width = $graph[0].getBoundingClientRect().width;
+                cy.get(datatest('replay-timeline')).then(($range) => {
+                    const max = Number($range.attr('max'));
+                    // 軸は両端からつまみ半分（7px）内側
+                    const expected = Math.round((width * 0.75 - 7) / (width - 14) * max);
+                    operations.replay.analysis.dragGraph(0.25, 0.75);
+                    cy.get(datatest('replay-timeline')).should(($after) => {
+                        expect(Math.abs(Number($after.val()) - expected), 'dragged frame').to.be.at.most(2);
+                    });
+                    cy.get(datatest('replay-timeline')).then(($after) => {
+                        const rect = $after[0].getBoundingClientRect();
+                        const thumb = rect.left + 7 + Number($after.val()) / max * (rect.width - 14);
+                        cy.get(datatest('replay-analysis-cursor')).then(($cursor) => {
+                            const cursorRect = $cursor[0].getBoundingClientRect();
+                            expect(cursorRect.left + cursorRect.width / 2, 'cursor on the thumb')
+                                .to.be.closeTo(thumb, 1);
+                        });
+                    });
+                });
+            });
         });
 
         it('keeps partial results when stopped and drops them when the side changes', () => {

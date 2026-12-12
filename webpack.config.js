@@ -8,21 +8,33 @@ const { execFileSync } = require('child_process');
 const buildNumber = process.env.GITHUB_RUN_NUMBER
     ? parseInt(process.env.GITHUB_RUN_NUMBER) + 1000
     : undefined
-// CI builds are stamped with the checked-out commit rather than the workflow run number.
+// CI builds are stamped from the checked-out commit rather than the workflow run number.
 // deploy.yml rebuilds main on every develop push; a per-run stamp would change the main bundle
 // hash and sw.js, so production clients would re-download the bundle and see the update toast
-// although the production source is unchanged. The run number stays as the fallback.
-const resolveCommitVersion = () => {
+// although the production source is unchanged. The commit count keeps the number increasing
+// across builds; it needs the full history (fetch-depth: 0 in deploy.yml). The run number stays
+// as the fallback.
+const runGit = (args) => {
     try {
-        const commit = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], {
+        const output = execFileSync('git', args, {
             cwd: __dirname,
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'ignore'],
         }).trim();
-        return commit !== '' ? commit : undefined;
+        return output !== '' ? output : undefined;
     } catch (e) {
         return undefined;
     }
+};
+const resolveCommitVersion = () => {
+    const commit = runGit(['rev-parse', '--short=8', 'HEAD']);
+    if (commit === undefined) {
+        return undefined;
+    }
+    // A shallow clone would report a misleading count such as 1, so show the commit alone.
+    const isShallow = runGit(['rev-parse', '--is-shallow-repository']) === 'true';
+    const count = isShallow ? undefined : runGit(['rev-list', '--count', 'HEAD']);
+    return count !== undefined ? `${count} (${commit})` : commit;
 };
 const version = buildNumber
     ? (resolveCommitVersion() || `${buildNumber}`)

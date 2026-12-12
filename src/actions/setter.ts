@@ -108,6 +108,30 @@ export const setterActions: Readonly<SetterActions> = {
             }
         }
 
+        let piece = undefined;
+        const inferredResult = inferPiece(inferences);
+        if (inferredResult) {
+            if (inferredResult.coordinate) {
+                // 完全なミノ
+                piece = inferredResult.piece;
+            } else if (!inferredResult.coordinate && allowSplit) {
+                // 分離したミノとして解釈できる かつ 完全な予測でなくても良い
+                piece = inferredResult.piece;
+            }
+        }
+
+        // ミノとして解釈できたCOMPの推論セルは確定前でもラインの揃い判定に含める
+        if (piece) {
+            for (const inference of inferences) {
+                drawnField[inference] = {
+                    ...field[inference],
+                    piece,
+                    highlight: HighlightType.Highlight2,
+                    markable: isMarkablePiece(piece),
+                };
+            }
+        }
+
         if (filledHighlight) {
             // 列が揃っているか確認
             for (let y = 0; y < FieldConstants.Height + FieldConstants.SentLine; y += 1) {
@@ -145,30 +169,7 @@ export const setterActions: Readonly<SetterActions> = {
             }
         }
 
-        let piece = undefined;
-        const inferredResult = inferPiece(inferences);
-        if (inferredResult) {
-            if (inferredResult.coordinate) {
-                // 完全なミノ
-                piece = inferredResult.piece;
-            } else if (!inferredResult.coordinate && allowSplit) {
-                // 分離したミノとして解釈できる かつ 完全な予測でなくても良い
-                piece = inferredResult.piece;
-            }
-        }
-
-        if (piece) {
-            // InferencePieceが揃っているとき
-            for (const inference of inferences) {
-                drawnField[inference] = {
-                    ...field[inference],
-                    piece,
-                    highlight: HighlightType.Highlight2,
-                    markable: isMarkablePiece(piece),
-                };
-            }
-
-        } else {
+        if (!piece) {
             // InferencePieceが揃っていないとき
             for (const inference of inferences) {
                 drawnField[inference] = {

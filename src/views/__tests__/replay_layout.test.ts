@@ -133,7 +133,7 @@ describe('getReplayLayout', () => {
             const short = getReplayLayout(createState({ width: 1920, height: 560 }), true);
             const tall = getReplayLayout(createState({ width: 1920, height: 1080 }), true);
 
-            // 縦の予約は盤面上のプレイヤー名と相手の手番表示を含む実測値（335px）
+            // 縦の予約は盤面上のプレイヤー名・相手の手番表示・結果行を含む実測値（339px）
             expect(short.blockSize).toEqual(9);
             // 高さが十分なら上限 22px まで伸びる
             expect(tall.blockSize).toEqual(22);

@@ -359,6 +359,8 @@ export const i18n = {
             KillerGarbage: (time: string, rows: number, column: number) =>
                 t('Replay.Playing.KillerGarbage', { time, rows, column }),
             KillerSeek: () => t('Replay.Playing.KillerSeek'),
+            OpponentEnded: (reason: string) => t('Replay.Playing.OpponentEnded', { reason }),
+            NextRound: () => t('Replay.Playing.NextRound'),
         },
         Analysis: {
             Title: (engine: string) => t('Replay.Analysis.Title', { engine }),

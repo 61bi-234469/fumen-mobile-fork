@@ -103,7 +103,10 @@ describe('TETR.IO Replay', () => {
 
         operations.replay.last();
         cy.get(datatest('replay-lock-counter')).should('contain', 'End');
-        cy.get(datatest('replay-lock-counter')).should('contain', 'garbagesmash');
+        // 終了理由は手番欄ではなく結果行に出す（手番欄が折り返して画面が跳ねないように）
+        operations.replay.outcome()
+            .should('have.attr', 'data-outcome', 'lose')
+            .and('have.attr', 'title', 'garbagesmash');
 
         // 6. この地点は 25 行スタックなので切り捨てチップが出る（FR-56）
         cy.get(datatest('replay-clip-notice')).should('be.visible');
@@ -731,7 +734,7 @@ describe('TETR.IO Replay', () => {
         operations.replay.killer().should('not.exist');
 
         operations.replay.last();
-        cy.get(datatest('replay-lock-counter')).should('contain', 'garbagesmash');
+        operations.replay.outcome().should('have.attr', 'data-outcome', 'lose');
         operations.replay.killer().should('be.visible');
         // 死因になった攻撃の行数と穴列が読める
         operations.replay.killer().should('contain', '5');
@@ -740,6 +743,50 @@ describe('TETR.IO Replay', () => {
         // 共通フレーム軸なので、相手が撃った瞬間へそのまま跳べる
         operations.replay.killerSeek();
         cy.get(datatest('replay-time-label')).should('contain', KILLER_SENDER_TIME);
+    });
+
+    it('keeps the layout still when the round ends and offers the next round', () => {
+        cy.clearLocalStorage();
+        visit({ mode: 'edit' });
+        operations.replay.open();
+        // 2 ラウンド構成にするため、同じラウンドを複製して取り込む
+        cy.readFile(FIXTURE).then((json) => {
+            const rounds = [json.replay.rounds[0], json.replay.rounds[0]];
+            operations.replay.importFile({
+                contents: Cypress.Buffer.from(JSON.stringify({ ...json, replay: { ...json.replay, rounds } })),
+                fileName: 'two_rounds.ttrm',
+            });
+        });
+        operations.replay.waitForPlayback();
+        operations.replay.selectSelfPlayer('player-a-id');
+
+        // 決着前は結果行が空のまま場所だけ取っている
+        operations.replay.resultRow().should('exist');
+        cy.get(datatest('btn-replay-next-round')).should('not.exist');
+
+        const tops = () => {
+            const names = ['replay-info-row', 'replay-result-row', 'replay-analysis-panel', 'replay-transport'];
+            return cy.document().then(doc => names.map((name) => {
+                const el = doc.querySelector(`[datatest="${name}"]`);
+                return `${name}:${Math.round(el.getBoundingClientRect().top)}`;
+            }));
+        };
+        tops().then((before) => {
+            // 決着で切り捨て・結果・死因が一度に出ても、下の要素は動かない
+            operations.replay.last();
+            operations.replay.outcome().should('have.attr', 'data-outcome', 'lose');
+            cy.get(datatest('replay-clip-notice')).should('be.visible');
+            tops().then(after => expect(after).to.deep.equal(before));
+        });
+
+        operations.replay.nextRound();
+        cy.get(datatest('replay-round-select')).should('have.value', '1');
+        cy.get(datatest('replay-lock-counter')).should('contain', 'Start');
+
+        // 最後のラウンドには次の試合が無い
+        operations.replay.last();
+        operations.replay.outcome().should('exist');
+        cy.get(datatest('btn-replay-next-round')).should('not.exist');
     });
 
     it('always shows garbage information and ignores the former saved visibility setting', () => {

@@ -1076,6 +1076,10 @@ export const operations = {
         // 死因バッジ（FR-45）とその地点へのジャンプ
         killer: () => cy.get(datatest('replay-killer')),
         killerSeek: () => cy.get(datatest('btn-replay-killer-seek')).click(),
+        // 決着の結果行（勝敗・死因・次の試合）。決着前も空のまま高さを確保している
+        resultRow: () => cy.get(datatest('replay-result-row')),
+        outcome: () => cy.get(datatest('replay-result-outcome')),
+        nextRound: () => cy.get(datatest('btn-replay-next-round')).click(),
         // Cold Clear による手評価解析
         analysis: {
             panel: () => cy.get(datatest('replay-analysis-panel')),

@@ -3,6 +3,7 @@ import { Actions } from '../actions';
 import { State } from '../states';
 import { i18n } from '../locales/keys';
 import { FieldConstants, Piece } from '../lib/enums';
+import { CSSProperties } from 'typestyle/lib/types';
 import { px, style } from '../lib/types';
 import {
     getOpponentPlayerRound,
@@ -712,7 +713,8 @@ const emptyStage = (state: State) => {
     );
 };
 
-// ポイントの表示ラベル。「開始」→「手番 1..L」→「終了 (reason)」（§7-4）。
+// ポイントの表示ラベル。「開始」→「手番 1..L」→「終了」（§7-4）。
+// 終了理由は長く、手番欄が折り返して下の要素を押し下げるので、結果行（resultRow）に出す。
 // 手番は「これから確定する手番」を指す。手番送りで止めた側は停止 index をそのまま、
 // フリーカーソル側は確定済み + 1（＝いま落ちているミノ）を出すので、停止と再生で数字が連続する。
 const pointCounterText = (
@@ -720,7 +722,7 @@ const pointCounterText = (
 ): string => {
     const total = player.locks.length;
     if (point.kind === 'terminal') {
-        return `${i18n.Replay.Playing.Terminal()} (${player.terminal.reason})`;
+        return i18n.Replay.Playing.Terminal();
     }
     // 開始地点そのもの（手番送りで止めた、または先頭へシークした）は「開始」のまま
     if (point.kind === 'initial' && (parked || total === 0 || frame <= 0)) {
@@ -744,6 +746,161 @@ const recentGarbageText = (event: GarbageEvent): string => {
     return i18n.Replay.Playing.GarbageReceive(event.amount);
 };
 
+// 決着の結果行。中身は自陣の終端でだけ出すが、高さは常に確保しておく。
+// 決着の瞬間に行が差し込まれると、解析パネル以下が押し下げられて画面が跳ねる。
+const RESULT_ROW_HEIGHT = 24;
+
+// 再現不可のラウンドは選べないので飛ばす
+const nextPlayableRoundIndex = (ir: ReplayIR, currentIndex: number): number | undefined => {
+    const index = ir.rounds.findIndex((round, i) => currentIndex < i
+        && round.status === 'ok' && 0 < round.players.length);
+    return index >= 0 ? index : undefined;
+};
+
+interface ResultRowProps {
+    state: State;
+    actions: Actions;
+    round: RoundIR;
+    player: PlayerRoundIR;
+    opponent: PlayerRoundIR | undefined;
+    terminal: boolean;
+    // wide では情報行の右に並べる（左寄せ・余白なし）
+    inline: boolean;
+}
+
+const resultRow = ({ state, actions, round, player, opponent, terminal, inline }: ResultRowProps) => {
+    const content = (() => {
+        if (!terminal) {
+            return undefined;
+        }
+        const { winnerId } = round.result;
+        const outcome = winnerId === null ? undefined : winnerId === player.id ? 'win' : 'lose';
+        const killer = outcome === 'lose' ? getReplayKiller(state) : undefined;
+        const nextRoundIndex = nextPlayableRoundIndex(state.replay.ir!, state.replay.selection.roundIndex);
+        const ellipsis: CSSProperties = {
+            minWidth: px(0), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+        };
+
+        const chip = outcome !== undefined ? (
+            <span
+                key="replay-result-outcome"
+                datatest="replay-result-outcome"
+                data-outcome={outcome}
+                title={player.terminal.reason}
+                style={style({
+                    background: outcome === 'win' ? ACCENT : '#b3261e',
+                    borderRadius: px(3),
+                    color: '#fff',
+                    flex: 'none',
+                    fontWeight: 'bold',
+                    padding: '0 6px',
+                })}
+            >
+                {outcome === 'win' ? i18n.Replay.Select.Win() : i18n.Replay.Select.Lose()}
+            </span>
+        ) : undefined;
+
+        // 負け: 死因の攻撃（押すとその地点へ跳ぶ）か、特定できなければ理由（§7-4 / FR-45）。
+        // 勝ち: 相手の終了理由。どちらも長いので 1 行に省略し、全文は title に残す。
+        let detail;
+        if (outcome === 'lose' && killer !== undefined) {
+            const killerFrame = killer.senderFrame ?? killer.frame;
+            const text = i18n.Replay.Playing.KillerGarbage(formatFrameTime(killerFrame), killer.amount,
+                                                           killer.column + 1);
+            detail = (
+                <a
+                    href="#"
+                    key="btn-replay-killer-seek"
+                    datatest="btn-replay-killer-seek"
+                    title={`${i18n.Replay.Playing.Killer()}: ${text} — ${i18n.Replay.Playing.KillerSeek()}`}
+                    style={style({ ...ellipsis, color: '#b3261e', textDecoration: 'underline dotted' })}
+                    onclick={(e: MouseEvent) => {
+                        e.preventDefault();
+                        // V-01 の共通フレーム軸により、相手の攻撃フレームへそのまま跳べる
+                        actions.seekReplayFrame({ frame: killerFrame });
+                    }}
+                >
+                    ▸ {text}
+                </a>
+            );
+        } else {
+            const text = outcome === 'lose' ? `${i18n.Replay.Playing.Killer()}: ${player.terminal.reason}`
+                : outcome === 'win' && opponent !== undefined && opponent.terminal.reason !== 'winner'
+                    ? i18n.Replay.Playing.OpponentEnded(opponent.terminal.reason)
+                    : outcome === undefined ? player.terminal.reason : '';
+            detail = text !== '' ? (
+                <span
+                    key="replay-result-reason"
+                    title={text}
+                    style={style({ ...ellipsis, color: outcome === 'lose' ? '#b3261e' : '#555' })}
+                >
+                    {text}
+                </span>
+            ) : undefined;
+        }
+
+        return [
+            <span
+                key="replay-result-summary"
+                datatest={outcome === 'lose' ? 'replay-killer' : 'replay-result-summary'}
+                style={style({
+                    alignItems: 'center', display: 'flex', flex: '0 1 auto', gap: px(6), minWidth: px(0),
+                })}
+            >
+                {chip}
+                {detail}
+            </span>,
+            nextRoundIndex !== undefined ? (
+                <a
+                    href="#"
+                    key="btn-replay-next-round"
+                    datatest="btn-replay-next-round"
+                    className="btn-flat"
+                    style={style({
+                        alignItems: 'center',
+                        border: `1px solid ${ACCENT}`,
+                        borderRadius: px(4),
+                        color: ACCENT,
+                        display: 'inline-flex',
+                        flex: 'none',
+                        fontSize: px(12),
+                        gap: px(2),
+                        height: px(22),
+                        lineHeight: px(22),
+                        padding: '0 4px 0 8px',
+                        textTransform: 'none',
+                    })}
+                    onclick={(e: MouseEvent) => {
+                        e.preventDefault();
+                        actions.selectReplayRound({ roundIndex: nextRoundIndex });
+                    }}
+                >
+                    {i18n.Replay.Playing.NextRound()}
+                    <i className="material-icons" style={style({ fontSize: px(18) })}>skip_next</i>
+                </a>
+            ) : undefined,
+        ];
+    })();
+
+    return (
+        <div
+            key="replay-result-row"
+            datatest="replay-result-row"
+            style={style({
+                alignItems: 'center',
+                display: 'flex',
+                fontSize: px(12),
+                gap: px(10),
+                height: px(RESULT_ROW_HEIGHT),
+                justifyContent: inline ? 'flex-start' : 'center',
+                minWidth: px(0),
+            })}
+        >
+            {content}
+        </div>
+    );
+};
+
 const playingPhase = (state: State, actions: Actions) => {
     const ir = state.replay.ir!;
     const player = getSelfPlayerRound(state)!;
@@ -755,7 +912,6 @@ const playingPhase = (state: State, actions: Actions) => {
     const opponentVisual = getReplayOpponentVisual(state);
     const stats = getReplayStats(state)!;
     const opponentStats = getReplayOpponentStats(state);
-    const clipped = selfVisual.clippedRowCount;
     const lock = selfPoint.kind === 'lock' ? player.locks[selfPoint.index - 1] : undefined;
     const opponentLock = opponent !== undefined && opponentPoint !== undefined
         && opponentPoint.kind === 'lock'
@@ -765,11 +921,6 @@ const playingPhase = (state: State, actions: Actions) => {
     // ガベージ情報は常時表示する。Replay→INPUT切り出しの内容とも独立している。
     const selfGarbage = getReplaySelfGarbage(state);
     const opponentGarbage = getReplayOpponentGarbage(state);
-    const killer = getReplayKiller(state);
-    // 終端で死因の攻撃が特定できないとき（topout など）は理由の文字列だけを出す（§7-4）
-    const terminalReason = selfPoint.kind === 'terminal'
-        && player.terminal.reason !== 'winner'
-        ? player.terminal.reason : undefined;
 
     // レイアウトは state に持たず毎描画で導出する。幅が足りなければ相手は描かれない（§3-6）。
     const layout = getReplayLayout(
@@ -786,6 +937,74 @@ const playingPhase = (state: State, actions: Actions) => {
     // 手番停止（接地直前）は常に自陣側だけに適用する。
     const selfParked = state.replay.cursor.turnStop;
     const opponentParked = false;
+
+    const terminal = selfPoint.kind === 'terminal';
+    // 手番・攻撃/ゲージ・直近のガベージ・手の評価を 1 行にまとめる。
+    // 時刻はタイムラインの両端に出すので、ここには置かない
+    const infoRow = (
+        <div
+            key="replay-info-row"
+            datatest="replay-info-row"
+            style={style({
+                alignItems: 'baseline',
+                color: '#555',
+                columnGap: px(10),
+                display: 'flex',
+                flexWrap: 'wrap',
+                fontSize: px(12),
+                justifyContent: 'center',
+                margin: isWide ? '0' : '6px 0 4px',
+                rowGap: px(2),
+            })}
+        >
+            <span key="replay-lock-counter" datatest="replay-lock-counter">
+                <span key="lock-label" style={style({ color: '#777' })}>
+                    {i18n.Replay.Playing.LockLabel()}
+                </span>
+                {' '}
+                <span key="lock-value" style={style({ color: '#222', fontSize: px(13), fontWeight: 'bold' })}>
+                    {pointCounterText(player, selfPoint, selfParked, state.replay.cursor.frame)}
+                </span>
+            </span>
+            <span
+                key="replay-stats"
+                datatest="replay-stats"
+                style={style({ display: 'inline-flex', gap: px(8) })}
+            >
+                <span key="stat-attack">↑ {stats.attack}</span>
+                {/* ☢ は TETR.IO の集計ではなくエンジン基準であることを示す印（§3-8） */}
+                <span key="stat-gauge" datatest="replay-stat-gauge">☢ {stats.gauge}</span>
+                <span key="stat-tanked" datatest="replay-stat-tanked">☢↓ {stats.tanked}</span>
+            </span>
+            {selfGarbage !== undefined && selfGarbage.recent !== undefined ? (
+                <span
+                    key="replay-garbage-recent"
+                    datatest="replay-garbage-recent"
+                    style={style({ color: '#b3261e' })}
+                >
+                    {recentGarbageText(selfGarbage.recent)}
+                </span>
+            ) : undefined}
+            {evalBadge !== undefined ? (
+                <span
+                    key="replay-current-eval"
+                    datatest="replay-current-eval"
+                    data-tone={evalBadge.tone}
+                    title={evalBadge.title}
+                    style={style({
+                        background: evalBadge.tone === 'best' ? '#e0f2f1'
+                            : evalBadge.tone === 'loss' ? '#fdecea' : '#eeeeee',
+                        borderRadius: px(4),
+                        color: evalBadge.tone === 'best' ? '#00695c'
+                            : evalBadge.tone === 'loss' ? '#b3261e' : '#616161',
+                        padding: '0 5px',
+                    })}
+                >
+                    {evalBadge.text}
+                </span>
+            ) : undefined}
+        </div>
+    );
 
     return (
         <div
@@ -849,137 +1068,27 @@ const playingPhase = (state: State, actions: Actions) => {
                     }) : undefined}
             </div>
 
-            {clipped > 0 ? (
+            {/* 結果行は高さを常に確保する。wide は横幅に余裕があるので情報行の右に並べ、
+                縦の予約を増やさない。中央の情報行が左右へずれないよう 3 列のグリッドに置く */}
+            {isWide ? (
                 <div
-                    key="replay-clip-notice"
-                    datatest="replay-clip-notice"
-                    style={style({
-                        border: '1px solid #ef6c00',
-                        borderRadius: px(3),
-                        color: '#e65100',
-                        display: 'inline-block',
-                        fontSize: px(11),
-                        margin: '6px 0 0',
-                        padding: '1px 8px',
-                    })}
-                >
-                    {i18n.Replay.Playing.ClipNotice(clipped)}
-                </div>
-            ) : undefined}
-
-            {/* 手番・攻撃/ゲージ・直近のガベージ・手の評価を 1 行にまとめる。
-                時刻はタイムラインの両端に出すので、ここには置かない */}
-            <div
-                key="replay-info-row"
-                datatest="replay-info-row"
-                style={style({
-                    alignItems: 'baseline',
-                    color: '#555',
-                    columnGap: px(10),
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    fontSize: px(12),
-                    justifyContent: 'center',
-                    margin: '6px 0 4px',
-                    rowGap: px(2),
-                })}
-            >
-                <span key="replay-lock-counter" datatest="replay-lock-counter">
-                    <span key="lock-label" style={style({ color: '#777' })}>
-                        {i18n.Replay.Playing.LockLabel()}
-                    </span>
-                    {' '}
-                    <span key="lock-value" style={style({ color: '#222', fontSize: px(13), fontWeight: 'bold' })}>
-                        {pointCounterText(player, selfPoint, selfParked, state.replay.cursor.frame)}
-                    </span>
-                </span>
-                <span
-                    key="replay-stats"
-                    datatest="replay-stats"
-                    style={style({ display: 'inline-flex', gap: px(8) })}
-                >
-                    <span key="stat-attack">↑ {stats.attack}</span>
-                    {/* ☢ は TETR.IO の集計ではなくエンジン基準であることを示す印（§3-8） */}
-                    <span key="stat-gauge" datatest="replay-stat-gauge">☢ {stats.gauge}</span>
-                    <span key="stat-tanked" datatest="replay-stat-tanked">☢↓ {stats.tanked}</span>
-                </span>
-                {selfGarbage !== undefined && selfGarbage.recent !== undefined ? (
-                    <span
-                        key="replay-garbage-recent"
-                        datatest="replay-garbage-recent"
-                        style={style({ color: '#b3261e' })}
-                    >
-                        {recentGarbageText(selfGarbage.recent)}
-                    </span>
-                ) : undefined}
-                {evalBadge !== undefined ? (
-                    <span
-                        key="replay-current-eval"
-                        datatest="replay-current-eval"
-                        data-tone={evalBadge.tone}
-                        title={evalBadge.title}
-                        style={style({
-                            background: evalBadge.tone === 'best' ? '#e0f2f1'
-                                : evalBadge.tone === 'loss' ? '#fdecea' : '#eeeeee',
-                            borderRadius: px(4),
-                            color: evalBadge.tone === 'best' ? '#00695c'
-                                : evalBadge.tone === 'loss' ? '#b3261e' : '#616161',
-                            padding: '0 5px',
-                        })}
-                    >
-                        {evalBadge.text}
-                    </span>
-                ) : undefined}
-            </div>
-
-            {/* FR-45。自陣の終端でだけ出す。相手側に出すと画面が死因だらけになる（§7-4） */}
-            {terminalReason !== undefined ? (
-                <div
-                    key="replay-killer"
-                    datatest="replay-killer"
+                    key="replay-info-line"
                     style={style({
                         alignItems: 'center',
-                        border: '1px solid #b3261e',
-                        borderRadius: px(4),
-                        color: '#b3261e',
-                        display: 'flex',
-                        fontSize: px(12),
-                        gap: px(8),
-                        justifyContent: 'center',
-                        margin: '0 0 6px',
-                        padding: '3px 8px',
+                        columnGap: px(16),
+                        display: 'grid',
+                        gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+                        margin: '6px 0 4px',
                     })}
                 >
-                    <span key="replay-killer-text">
-                        {i18n.Replay.Playing.Killer()}: {killer !== undefined
-                            ? i18n.Replay.Playing.KillerGarbage(
-                                formatFrameTime(killer.senderFrame ?? killer.frame),
-                                killer.amount, killer.column + 1)
-                            : terminalReason}
-                    </span>
-                    {killer !== undefined ? (
-                        <a
-                            href="#"
-                            key="btn-replay-killer-seek"
-                            datatest="btn-replay-killer-seek"
-                            className="btn-flat"
-                            style={style({
-                                color: '#b3261e', fontSize: px(11), padding: '0 6px',
-                                textTransform: 'none',
-                            })}
-                            onclick={(e: MouseEvent) => {
-                                e.preventDefault();
-                                // V-01 の共通フレーム軸により、相手の攻撃フレームへそのまま跳べる
-                                actions.seekReplayFrame({
-                                    frame: killer.senderFrame ?? killer.frame,
-                                });
-                            }}
-                        >
-                            ▸ {i18n.Replay.Playing.KillerSeek()}
-                        </a>
-                    ) : undefined}
+                    <span key="replay-info-line-spacer" />
+                    {infoRow}
+                    {resultRow({ state, actions, round, player, opponent, terminal, inline: true })}
                 </div>
-            ) : undefined}
+            ) : [
+                infoRow,
+                resultRow({ state, actions, round, player, opponent, terminal, inline: false }),
+            ]}
 
             {/* 手評価グラフはタイムラインと同じ横幅・同じフレーム軸で敷く */}
             {replayAnalysisPanel({

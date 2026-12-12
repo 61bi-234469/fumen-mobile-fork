@@ -328,6 +328,8 @@ export const resources = {
             Killer: '死因',
             KillerGarbage: '相手 {{time}} の攻撃 {{rows}} 行（列 {{column}}）',
             KillerSeek: 'その地点へ',
+            OpponentEnded: '相手: {{reason}}',
+            NextRound: '次の試合',
         },
         Analysis: {
             Title: 'AI 解析 ({{engine}})',

@@ -43,11 +43,13 @@ const CONTAINER_PADDING = CONTAINER_SIDE_PADDING * 2;
 // wide で 2 面の間に置く間隔
 export const WIDE_BOARD_GAP = 24;
 // 盤面以外が使う縦幅の実測（375x667 のスマホ）。ヘッダー 40 + ツールバー 42 + 上余白 8、
-// 盤面下のゲージ目盛り 16、情報行 33、解析の見出しと進み具合 72、下端の操作バー 77。
+// 盤面下のゲージ目盛り 16、情報行 33、決着の結果行 24、解析の見出しと進み具合 72、下端の操作バー 77。
+// 結果行は決着前も空で確保している（決着の瞬間に下の要素を押し下げないため）。
 // 解析結果を開いたぶんは含めない（操作バーの下へスクロールして見る）。
-const VERTICAL_RESERVE_NARROW = 290;
-// wide は盤面上のプレイヤー名 21 と、相手盤面下の手番表示ぶん（盤面行が 24 伸びる）が加わる
-const VERTICAL_RESERVE_WIDE = 335;
+const VERTICAL_RESERVE_NARROW = 314;
+// wide は盤面上のプレイヤー名 21 と、相手盤面下の手番表示ぶん（盤面行が 24 伸びる）が加わる。
+// 結果行は情報行の右に並ぶので、増えるのは行の高さの差（20 → 24）の 4 だけ
+const VERTICAL_RESERVE_WIDE = 339;
 
 export type ReplayLayoutMode = 'wide' | 'narrow';
 

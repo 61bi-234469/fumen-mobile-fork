@@ -336,6 +336,8 @@
             Killer: 'Cause of loss',
             KillerGarbage: 'attack at {{time}}, {{rows}} row(s), column {{column}}',
             KillerSeek: 'Go to that moment',
+            OpponentEnded: 'Opponent: {{reason}}',
+            NextRound: 'Next round',
         },
         Analysis: {
             Title: 'AI analysis ({{engine}})',

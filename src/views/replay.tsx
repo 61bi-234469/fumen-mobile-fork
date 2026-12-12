@@ -27,7 +27,7 @@ import { aiEngineDisplayName } from '../lib/ai_engine_label';
 import { analysisMoveCount } from '../lib/cold_clear/replay_analysis';
 import { currentEvalBadge, replayAnalysisPanel } from '../components/replay/replay_analysis_panel';
 import { replaySide } from '../components/replay/replay_side';
-import { replayTransport, TIMELINE_SIDE_RESERVE } from '../components/replay/replay_transport';
+import { replayTransport } from '../components/replay/replay_transport';
 import { CONTAINER_SIDE_PADDING, getReplayLayout, REPLAY_WIDE_MAX_WIDTH } from './replay_layout';
 import { formatFrameTime, lastPointIndex, ReplayPoint, ReplayStats } from '../lib/ttrm/timeline';
 import {
@@ -775,7 +775,7 @@ const resultRow = ({ state, actions, round, player, opponent, terminal, inline }
         }
         const { winnerId } = round.result;
         const outcome = winnerId === null ? undefined : winnerId === player.id ? 'win' : 'lose';
-        const killer = outcome === 'lose' ? getReplayKiller(state) : undefined;
+        const killer = player.terminal.reason !== 'winner' ? getReplayKiller(state) : undefined;
         const nextRoundIndex = nextPlayableRoundIndex(state.replay.ir!, state.replay.selection.roundIndex);
         const ellipsis: CSSProperties = {
             minWidth: px(0), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
@@ -803,7 +803,7 @@ const resultRow = ({ state, actions, round, player, opponent, terminal, inline }
         // 負け: 死因の攻撃（押すとその地点へ跳ぶ）か、特定できなければ理由（§7-4 / FR-45）。
         // 勝ち: 相手の終了理由。どちらも長いので 1 行に省略し、全文は title に残す。
         let detail;
-        if (outcome === 'lose' && killer !== undefined) {
+        if (killer !== undefined) {
             const killerFrame = killer.senderFrame ?? killer.frame;
             const text = i18n.Replay.Playing.KillerGarbage(formatFrameTime(killerFrame), killer.amount,
                                                            killer.column + 1);
@@ -842,7 +842,7 @@ const resultRow = ({ state, actions, round, player, opponent, terminal, inline }
         return [
             <span
                 key="replay-result-summary"
-                datatest={outcome === 'lose' ? 'replay-killer' : 'replay-result-summary'}
+                datatest={outcome === 'lose' || killer !== undefined ? 'replay-killer' : 'replay-result-summary'}
                 style={style({
                     alignItems: 'center', display: 'flex', flex: '0 1 auto', gap: px(6), minWidth: px(0),
                 })}
@@ -932,8 +932,6 @@ const playingPhase = (state: State, actions: Actions) => {
     const analysis = getReplayAnalysis(state);
     const evalBadge = analysis !== undefined
         ? currentEvalBadge(analysis.moves, state.replay.cursor.selfIndex) : undefined;
-    // タイムラインは左右に時刻を置くぶん狭い。評価グラフもこの幅に揃える
-    const timelineWidth = layout.containerMaxWidth - CONTAINER_SIDE_PADDING * 2 - TIMELINE_SIDE_RESERVE * 2;
     // 手番停止（接地直前）は常に自陣側だけに適用する。
     const selfParked = state.replay.cursor.turnStop;
     const opponentParked = false;
@@ -1099,7 +1097,6 @@ const playingPhase = (state: State, actions: Actions) => {
                 thinkMs: state.replay.analysis.thinkMs,
                 totalMoves: analysisMoveCount(player),
                 endFrame: getReplayEndFrame(state),
-                width: timelineWidth,
                 canStart: canStartReplayAnalysis(state),
             })}
 
@@ -1110,7 +1107,6 @@ const playingPhase = (state: State, actions: Actions) => {
                 canStepBack: 0 < basisPointIndex,
                 canStepForward: basisPointIndex < lastPointIndex(player),
                 garbagePlayer: player,
-                markerWidth: timelineWidth,
             })}
         </div>
     );

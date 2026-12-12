@@ -745,6 +745,27 @@ describe('TETR.IO Replay', () => {
         cy.get(datatest('replay-time-label')).should('contain', KILLER_SENDER_TIME);
     });
 
+    it('keeps the killer seek link when the round has no recorded winner', () => {
+        cy.clearLocalStorage();
+        visit({ mode: 'edit' });
+        operations.replay.open();
+        cy.readFile(FIXTURE).then((json) => {
+            const winner = json.replay.rounds[0].find(player => player.replay.results.gameoverreason === 'winner');
+            winner.replay.results.gameoverreason = 'topout';
+            operations.replay.importFile({
+                contents: Cypress.Buffer.from(JSON.stringify(json)),
+                fileName: 'no_winner.ttrm',
+            });
+        });
+        operations.replay.waitForPlayback();
+        operations.replay.selectSelfPlayer('player-a-id');
+        operations.replay.last();
+        operations.replay.killer().should('contain', KILLER_SENDER_TIME);
+        operations.replay.outcome().should('not.exist');
+        operations.replay.killerSeek();
+        cy.get(datatest('replay-time-label')).should('contain', KILLER_SENDER_TIME);
+    });
+
     it('keeps the layout still when the round ends and offers the next round', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit' });
@@ -1019,6 +1040,18 @@ describe('TETR.IO Replay', () => {
 
             // グラフ上のドラッグはタイムラインと同じく自由にシークし、
             // グラフのカーソルはタイムラインのつまみの中心と重なる
+            // PNG の縮小で軸端の 7px が変わらないよう、描画時の幅も確認する。
+            cy.viewport(375, 667);
+            cy.get(`${datatest('replay-analysis-graph')}, ${datatest('replay-garbage-markers')}`).should(($images) => {
+                expect($images).to.have.length(2);
+                const range = $images[0].ownerDocument.querySelector(datatest('replay-timeline'));
+                const width = range.getBoundingClientRect().width;
+                expect(width).to.be.within(200, 247);
+                for (const image of $images.toArray()) {
+                    expect(image.getBoundingClientRect().width).to.equal(width);
+                    expect(image.naturalWidth).to.equal(Math.round(width * 2));
+                }
+            });
             operations.replay.analysis.graph().then(($graph) => {
                 const width = $graph[0].getBoundingClientRect().width;
                 cy.get(datatest('replay-timeline')).then(($range) => {

@@ -237,6 +237,7 @@ export const replayActions: Readonly<ReplayActions> = {
     importTtrmFile: ({ file }) => (state): NextState => {
         const requestId = nextReplayRequestId;
         nextReplayRequestId += 1;
+        const view = { ...state.replay.view, menu: undefined };
 
         // 取り込み直しは解析対象そのものが変わる。実行中なら Worker ごと捨てる。
         stopReplayAnalysisSession();
@@ -246,7 +247,7 @@ export const replayActions: Readonly<ReplayActions> = {
                 replay: {
                     ...initialReplayState,
                     requestId,
-                    view: state.replay.view,
+                    view,
                     analysis: clearedReplayAnalysisState(state),
                     phase: 'failed',
                     fileName: file.name,
@@ -277,7 +278,7 @@ export const replayActions: Readonly<ReplayActions> = {
             replay: {
                 ...initialReplayState,
                 requestId,
-                view: state.replay.view,
+                view,
                 analysis: clearedReplayAnalysisState(state),
                 phase: 'parsing',
                 fileName: file.name,

@@ -24,6 +24,7 @@ import {
 import { engineDisplayName } from '../modals/cold_clear_menu';
 import { TIMELINE_SIDE_RESERVE } from './replay_transport';
 import { timelineAxisFrame, timelineAxisLeft } from './timeline_axis';
+import { timelineImage } from './timeline_image';
 
 const ACCENT = '#00796b';
 const MUTED = '#777';
@@ -102,14 +103,13 @@ interface ReplayAnalysisPanelProps {
     thinkMs: number;
     totalMoves: number;
     endFrame: number;
-    width: number;
     canStart: boolean;
 }
 
 // 解析の起動・進捗・手評価グラフ・サマリ。グラフはフレーム軸なので、
 // 直上のタイムラインおよびガベージマーカー帯と横位置が一致する。
 export const replayAnalysisPanel = (
-    { state, actions, analysis, open, thinkMs, totalMoves, endFrame, width, canStart }: ReplayAnalysisPanelProps,
+    { state, actions, analysis, open, thinkMs, totalMoves, endFrame, canStart }: ReplayAnalysisPanelProps,
 ) => {
     const running = analysis !== undefined && analysis.status === 'running';
     const engine: AiEngineId = resolveAiEngine(state.coldClear.engine);
@@ -370,7 +370,7 @@ export const replayAnalysisPanel = (
                             return;
                         }
                         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                        const move = moveAtGraphX(moves, e.clientX - rect.left, rect.width || width, endFrame);
+                        const move = moveAtGraphX(moves, e.clientX - rect.left, rect.width, endFrame);
                         if (move !== undefined) {
                             actions.showReplayMove({ index: move.index });
                         }
@@ -382,7 +382,7 @@ export const replayAnalysisPanel = (
                     <img
                         key="replay-analysis-graph"
                         datatest="replay-analysis-graph"
-                        src={renderReplayEvalGraph(moves, width, endFrame)}
+                        {...timelineImage(width => renderReplayEvalGraph(moves, width, endFrame))}
                         alt={i18n.Replay.Analysis.Graph()}
                         style={style({
                             display: 'block',

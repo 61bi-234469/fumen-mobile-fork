@@ -1092,6 +1092,14 @@ describe('replayActions', () => {
             expect(closed.replay!.view.showOpponent).toBe(true);
         });
 
+        test.each([10, 9 * 1024 * 1024])('import clears the previous reset confirmation (size %i)', (size) => {
+            const view = { showOpponent: false, analysisOpen: true };
+            const state = playingState(3, 1, {}, { view: { ...view, menu: 'confirmReset' } });
+            const file = { size, name: 'new.ttrm', text: async () => '{}' } as unknown as File;
+            const result = replayActions.importTtrmFile({ file })(state)!;
+            expect(result.replay!.view).toStrictEqual({ ...view, menu: undefined });
+        });
+
         test('closing an already closed menu changes nothing', () => {
             expect(replayActions.closeReplayMenu()(playingState(3, 1))).toBeUndefined();
         });

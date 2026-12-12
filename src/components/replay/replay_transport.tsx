@@ -7,6 +7,7 @@ import { ReplaySpeed, REPLAY_SPEEDS, State } from '../../states';
 import { formatFrameTime } from '../../lib/ttrm/timeline';
 import { PlayerRoundIR } from '../../lib/ttrm/types';
 import { MARKER_BAND_HEIGHT, renderReplayTimelineMarkers } from './replay_timeline_markers';
+import { timelineImage } from './timeline_image';
 
 // タイムラインの当たり判定の高さ。トラックは range の縦中央に描かれるので、
 // マーカー帯はその直下に重ねる。
@@ -59,8 +60,6 @@ interface ReplayTransportProps {
     canStepForward: boolean;
     // マーカー帯（被弾・相殺）を描くプレイヤー
     garbagePlayer: PlayerRoundIR;
-    // タイムラインの実幅は取れないので、レイアウトから求めた幅を使う
-    markerWidth: number;
 }
 
 const timeLabelStyle = (align: 'left' | 'right') => style({
@@ -76,7 +75,7 @@ const timeLabelStyle = (align: 'left' | 'right') => style({
 export const replayTransport = (
     {
         state, actions, endFrame, canStepBack, canStepForward,
-        garbagePlayer, markerWidth,
+        garbagePlayer,
     }: ReplayTransportProps,
 ) => {
     const { cursor, playback } = state.replay;
@@ -120,7 +119,7 @@ export const replayTransport = (
                     <img
                         key="replay-garbage-markers"
                         datatest="replay-garbage-markers"
-                        src={renderReplayTimelineMarkers(garbagePlayer, markerWidth, endFrame)}
+                        {...timelineImage(width => renderReplayTimelineMarkers(garbagePlayer, width, endFrame))}
                         alt=""
                         draggable={false}
                         style={style({

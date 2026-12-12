@@ -1,5 +1,6 @@
 import { getGarbageTimeline } from '../../lib/ttrm/garbage';
 import { PlayerRoundIR } from '../../lib/ttrm/types';
+import { timelineAxisX } from './timeline_axis';
 
 // P3 §3-5 / §4-4。タイムライン直下に敷くガベージマーカーの帯。
 // 被弾（tank）を赤、相殺（cancel）を緑で描く。受信は描かない ―― 受信は必ず
@@ -49,12 +50,13 @@ const drawMarkers = (player: PlayerRoundIR, width: number, endFrame: number): st
     }
     ctx.scale(RENDER_SCALE, RENDER_SCALE);
 
-    const span = Math.max(1, endFrame);
     for (const event of getGarbageTimeline(player).events) {
         if (event.kind === 'receive') {
             continue;
         }
-        const x = Math.min(width - MARKER_WIDTH, Math.max(0, event.frame / span * width));
+        // 印の中心をつまみの中心に合わせる
+        const center = timelineAxisX(event.frame, endFrame, width);
+        const x = Math.min(width - MARKER_WIDTH, Math.max(0, center - MARKER_WIDTH / 2));
         ctx.fillStyle = event.kind === 'tank' ? TANK_COLOR : CANCEL_COLOR;
         ctx.fillRect(x, 0, MARKER_WIDTH, MARKER_BAND_HEIGHT);
     }

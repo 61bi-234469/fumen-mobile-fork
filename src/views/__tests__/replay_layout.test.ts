@@ -70,6 +70,22 @@ describe('getReplayLayout', () => {
             expect(used).toBeLessThanOrEqual(width);
         });
 
+        test('a tall phone with the opponent hidden grows past the old 16px cap', () => {
+            // 操作バーを下端へ寄せて縦の予約が減ったぶん、相手を隠した縦長スマホでは盤面が伸びる
+            const layout = getReplayLayout(
+                createState({ platform: Platforms.Mobile, width: 375, height: 812 }), false);
+
+            expect(layout.blockSize).toEqual(18);
+        });
+
+        test('a short phone gets a larger board than with the old 330px reserve', () => {
+            // 320x568 は高さで決まる。旧レイアウトでは 10px だった
+            const layout = getReplayLayout(
+                createState({ platform: Platforms.Mobile, width: 320, height: 568 }), true);
+
+            expect(layout.blockSize).toEqual(11);
+        });
+
         test('hides the opponent instead of drawing a board that would collapse', () => {
             // 相手ブロックが 4px を割る幅。相手なしで計算し直される
             const layout = getReplayLayout(
@@ -117,7 +133,8 @@ describe('getReplayLayout', () => {
             const short = getReplayLayout(createState({ width: 1920, height: 560 }), true);
             const tall = getReplayLayout(createState({ width: 1920, height: 1080 }), true);
 
-            expect(short.blockSize).toEqual(10);
+            // 縦の予約は盤面上のプレイヤー名・相手の手番表示・結果行を含む実測値（339px）
+            expect(short.blockSize).toEqual(9);
             // 高さが十分なら上限 22px まで伸びる
             expect(tall.blockSize).toEqual(22);
         });

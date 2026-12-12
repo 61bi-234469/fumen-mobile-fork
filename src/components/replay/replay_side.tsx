@@ -299,6 +299,8 @@ export const replaySide = (
     const infoKey = isSelf ? 'replay-info' : 'replay-opponent-info';
     const statsKey = isSelf ? 'replay-side-stats' : 'replay-opponent-side-stats';
     const fieldStatsKey = isSelf ? 'replay-field-stats' : 'replay-opponent-field-stats';
+    const clipNotice = visual.clippedRowCount > 0
+        ? i18n.Replay.Playing.ClipNotice(visual.clippedRowCount) : undefined;
     const board = (
         <div
             key={`replay-board-layer-${variant}`}
@@ -323,6 +325,34 @@ export const replaySide = (
             />
             {replayActiveOverlay(variant, visual.active, blockSize, guideLineColor)}
             {isSelf ? replayAiGuideOverlay(aiGuide, blockSize, guideLineColor) : undefined}
+            {/* 自陣の切り捨ては盤面の上端に重ねる。盤面の下へ行を足すと、
+                積み上がって切り捨てが始まった瞬間（多くは決着時）に下の要素が押し下げられる */}
+            {isSelf && clipNotice !== undefined ? (
+                <div
+                    key="replay-clip-notice"
+                    datatest="replay-clip-notice"
+                    style={style({
+                        background: 'rgba(255, 255, 255, 0.92)',
+                        border: '1px solid #ef6c00',
+                        borderRadius: px(3),
+                        color: '#e65100',
+                        fontSize: px(11),
+                        left: '50%',
+                        lineHeight: px(16),
+                        maxWidth: `calc(100% - ${px(8)})`,
+                        overflow: 'hidden',
+                        padding: '0 6px',
+                        pointerEvents: 'none',
+                        position: 'absolute',
+                        textOverflow: 'ellipsis',
+                        top: px(3),
+                        transform: 'translateX(-50%)',
+                        whiteSpace: 'nowrap',
+                    })}
+                >
+                    {clipNotice}
+                </div>
+            ) : undefined}
         </div>
     );
 
@@ -411,8 +441,6 @@ export const replaySide = (
         maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
     };
     const counterLine = `${label} ${counterText}`;
-    const clipNotice = visual.clippedRowCount > 0
-        ? i18n.Replay.Playing.ClipNotice(visual.clippedRowCount) : undefined;
     const opponentFooter = !isSelf ? [
         <div
             key="replay-opponent-counter"

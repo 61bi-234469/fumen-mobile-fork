@@ -103,7 +103,10 @@ describe('TETR.IO Replay', () => {
 
         operations.replay.last();
         cy.get(datatest('replay-lock-counter')).should('contain', 'End');
-        cy.get(datatest('replay-lock-counter')).should('contain', 'garbagesmash');
+        // 終了理由は手番欄ではなく結果行に出す（手番欄が折り返して画面が跳ねないように）
+        operations.replay.outcome()
+            .should('have.attr', 'data-outcome', 'lose')
+            .and('have.attr', 'title', 'garbagesmash');
 
         // 6. この地点は 25 行スタックなので切り捨てチップが出る（FR-56）
         cy.get(datatest('replay-clip-notice')).should('be.visible');
@@ -115,6 +118,22 @@ describe('TETR.IO Replay', () => {
         expectFumen(TERMINAL_FUMEN);
     });
 
+    it('repeats held arrows and stops on release', () => {
+        cy.clearLocalStorage();
+        startPlaying();
+        cy.clock(Date.now(), ['setTimeout', 'clearTimeout']);
+        cy.get('body').trigger('keydown', { code: 'ArrowRight' });
+        cy.tick(566);
+        cy.get('body').trigger('keyup', { code: 'ArrowRight' });
+        cy.tick(500);
+        cy.get(datatest('replay-lock-counter')).should('contain', `4 / ${PLAYER_A_LOCKS}`);
+        cy.get('body').trigger('keydown', { code: 'ArrowLeft' });
+        cy.tick(500);
+        cy.get('body').trigger('keyup', { code: 'ArrowLeft' });
+        cy.tick(500);
+        cy.get(datatest('replay-lock-counter')).should('contain', `2 / ${PLAYER_A_LOCKS}`);
+    });
+
     it('supports keyboard transport and protects endpoint jumps with a lock', () => {
         cy.clearLocalStorage();
         startPlaying();
@@ -124,12 +143,18 @@ describe('TETR.IO Replay', () => {
         operations.replay.pressLeft();
         cy.get(datatest('replay-lock-counter')).should('contain', 'Start');
 
+        // ロックの切替は ⋮ メニューにあり、押すとメニューは閉じる
+        operations.replay.openMenu();
         cy.get(datatest('btn-replay-endpoint-lock'))
             .should('have.attr', 'aria-pressed', 'false');
-        operations.replay.endpointLock();
+        cy.get(datatest('btn-replay-endpoint-lock')).click();
+        cy.get(datatest('replay-menu')).should('not.exist');
+        operations.replay.openMenu();
         cy.get(datatest('btn-replay-endpoint-lock'))
             .should('have.attr', 'aria-pressed', 'true')
             .and('have.attr', 'data-locked', 'true');
+        operations.replay.closeMenu();
+        cy.get(datatest('replay-menu')).should('not.exist');
         cy.get(datatest('btn-replay-first')).should('have.class', 'disabled')
             .and('have.attr', 'data-endpoint-locked', 'true');
         cy.get(datatest('btn-replay-last')).should('have.class', 'disabled')
@@ -423,6 +448,32 @@ describe('TETR.IO Replay', () => {
         });
     });
 
+    it('keeps the transport at the bottom of a phone and asks before clearing', () => {
+        cy.clearLocalStorage();
+        startPlaying();
+
+        // 操作バーは画面下端に貼り付き、Edit 画面へのボタンはヘッダーにある
+        cy.window().then((win) => {
+            cy.get(datatest('replay-transport')).then(($transport) => {
+                const bottom = $transport[0].getBoundingClientRect().bottom;
+                expect(Math.abs(bottom - win.innerHeight), 'transport bottom').to.be.lessThan(2);
+            });
+        });
+        cy.get(datatest('btn-replay-open-editor')).should('be.visible');
+        // ツールバーは 1 行に収まる（1 行で約 42px、折り返すと 75px を超える）
+        cy.get(datatest('replay-toolbar')).invoke('outerHeight').should('be.lessThan', 60);
+
+        // クリアは 1 回目では確認に変わるだけで、2 回目で読み込みを捨てる
+        operations.replay.openMenu();
+        cy.get(datatest('btn-replay-reset')).click();
+        cy.get(datatest('replay-playing-phase')).should('exist');
+        cy.get(datatest('btn-replay-reset')).should('contain', 'again');
+        cy.get(datatest('btn-replay-reset')).click();
+        cy.get(datatest('replay-import-phase')).should('exist');
+        cy.get(datatest('replay-menu')).should('not.exist');
+        cy.get(datatest('replay-file-label')).should('be.visible');
+    });
+
     it('shows only 3 opponent NEXT pieces on a phone', () => {
         cy.clearLocalStorage();
         startPlaying();
@@ -683,7 +734,7 @@ describe('TETR.IO Replay', () => {
         operations.replay.killer().should('not.exist');
 
         operations.replay.last();
-        cy.get(datatest('replay-lock-counter')).should('contain', 'garbagesmash');
+        operations.replay.outcome().should('have.attr', 'data-outcome', 'lose');
         operations.replay.killer().should('be.visible');
         // 死因になった攻撃の行数と穴列が読める
         operations.replay.killer().should('contain', '5');
@@ -692,6 +743,71 @@ describe('TETR.IO Replay', () => {
         // 共通フレーム軸なので、相手が撃った瞬間へそのまま跳べる
         operations.replay.killerSeek();
         cy.get(datatest('replay-time-label')).should('contain', KILLER_SENDER_TIME);
+    });
+
+    it('keeps the killer seek link when the round has no recorded winner', () => {
+        cy.clearLocalStorage();
+        visit({ mode: 'edit' });
+        operations.replay.open();
+        cy.readFile(FIXTURE).then((json) => {
+            const winner = json.replay.rounds[0].find(player => player.replay.results.gameoverreason === 'winner');
+            winner.replay.results.gameoverreason = 'topout';
+            operations.replay.importFile({
+                contents: Cypress.Buffer.from(JSON.stringify(json)),
+                fileName: 'no_winner.ttrm',
+            });
+        });
+        operations.replay.waitForPlayback();
+        operations.replay.selectSelfPlayer('player-a-id');
+        operations.replay.last();
+        operations.replay.killer().should('contain', KILLER_SENDER_TIME);
+        operations.replay.outcome().should('not.exist');
+        operations.replay.killerSeek();
+        cy.get(datatest('replay-time-label')).should('contain', KILLER_SENDER_TIME);
+    });
+
+    it('keeps the layout still when the round ends and offers the next round', () => {
+        cy.clearLocalStorage();
+        visit({ mode: 'edit' });
+        operations.replay.open();
+        // 2 ラウンド構成にするため、同じラウンドを複製して取り込む
+        cy.readFile(FIXTURE).then((json) => {
+            const rounds = [json.replay.rounds[0], json.replay.rounds[0]];
+            operations.replay.importFile({
+                contents: Cypress.Buffer.from(JSON.stringify({ ...json, replay: { ...json.replay, rounds } })),
+                fileName: 'two_rounds.ttrm',
+            });
+        });
+        operations.replay.waitForPlayback();
+        operations.replay.selectSelfPlayer('player-a-id');
+
+        // 決着前は結果行が空のまま場所だけ取っている
+        operations.replay.resultRow().should('exist');
+        cy.get(datatest('btn-replay-next-round')).should('not.exist');
+
+        const tops = () => {
+            const names = ['replay-info-row', 'replay-result-row', 'replay-analysis-panel', 'replay-transport'];
+            return cy.document().then(doc => names.map((name) => {
+                const el = doc.querySelector(`[datatest="${name}"]`);
+                return `${name}:${Math.round(el.getBoundingClientRect().top)}`;
+            }));
+        };
+        tops().then((before) => {
+            // 決着で切り捨て・結果・死因が一度に出ても、下の要素は動かない
+            operations.replay.last();
+            operations.replay.outcome().should('have.attr', 'data-outcome', 'lose');
+            cy.get(datatest('replay-clip-notice')).should('be.visible');
+            tops().then(after => expect(after).to.deep.equal(before));
+        });
+
+        operations.replay.nextRound();
+        cy.get(datatest('replay-round-select')).should('have.value', '1');
+        cy.get(datatest('replay-lock-counter')).should('contain', 'Start');
+
+        // 最後のラウンドには次の試合が無い
+        operations.replay.last();
+        operations.replay.outcome().should('exist');
+        cy.get(datatest('btn-replay-next-round')).should('not.exist');
     });
 
     it('always shows garbage information and ignores the former saved visibility setting', () => {
@@ -909,8 +1025,53 @@ describe('TETR.IO Replay', () => {
                 cy.wrap($button).click();
                 cy.get(datatest('replay-lock-counter')).should('contain', `${index} / ${PLAYER_A_LOCKS}`);
                 operations.replay.analysis.current().should('have.attr', 'data-index', String(index));
+                // 盤面直下の情報行にもその手の損失が出る
+                cy.get(datatest('replay-current-eval')).should('have.attr', 'data-tone', 'loss');
                 // 評価した手そのものが見えている（設置直前で止まる）
                 operations.replay.active('self').should('exist');
+            });
+
+            // 結果欄は畳める。畳んでも見出しと解析ボタンは残る
+            cy.get(datatest('btn-replay-analysis-toggle')).click();
+            operations.replay.analysis.graph().should('not.exist');
+            cy.get(datatest('btn-replay-analysis-start')).should('exist');
+            cy.get(datatest('btn-replay-analysis-toggle')).click();
+            operations.replay.analysis.graph().should('be.visible');
+
+            // グラフ上のドラッグはタイムラインと同じく自由にシークし、
+            // グラフのカーソルはタイムラインのつまみの中心と重なる
+            // PNG の縮小で軸端の 7px が変わらないよう、描画時の幅も確認する。
+            cy.viewport(375, 667);
+            cy.get(`${datatest('replay-analysis-graph')}, ${datatest('replay-garbage-markers')}`).should(($images) => {
+                expect($images).to.have.length(2);
+                const range = $images[0].ownerDocument.querySelector(datatest('replay-timeline'));
+                const width = range.getBoundingClientRect().width;
+                expect(width).to.be.within(200, 247);
+                for (const image of $images.toArray()) {
+                    expect(image.getBoundingClientRect().width).to.equal(width);
+                    expect(image.naturalWidth).to.equal(Math.round(width * 2));
+                }
+            });
+            operations.replay.analysis.graph().then(($graph) => {
+                const width = $graph[0].getBoundingClientRect().width;
+                cy.get(datatest('replay-timeline')).then(($range) => {
+                    const max = Number($range.attr('max'));
+                    // 軸は両端からつまみ半分（7px）内側
+                    const expected = Math.round((width * 0.75 - 7) / (width - 14) * max);
+                    operations.replay.analysis.dragGraph(0.25, 0.75);
+                    cy.get(datatest('replay-timeline')).should(($after) => {
+                        expect(Math.abs(Number($after.val()) - expected), 'dragged frame').to.be.at.most(2);
+                    });
+                    cy.get(datatest('replay-timeline')).then(($after) => {
+                        const rect = $after[0].getBoundingClientRect();
+                        const thumb = rect.left + 7 + Number($after.val()) / max * (rect.width - 14);
+                        cy.get(datatest('replay-analysis-cursor')).then(($cursor) => {
+                            const cursorRect = $cursor[0].getBoundingClientRect();
+                            expect(cursorRect.left + cursorRect.width / 2, 'cursor on the thumb')
+                                .to.be.closeTo(thumb, 1);
+                        });
+                    });
+                });
             });
         });
 

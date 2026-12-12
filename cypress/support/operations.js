@@ -1026,9 +1026,15 @@ export const operations = {
         next: () => cy.get(datatest('btn-replay-next-lock')).click(),
         prev: () => cy.get(datatest('btn-replay-prev-lock')).click(),
         last: () => cy.get(datatest('btn-replay-last')).click(),
-        endpointLock: () => cy.get(datatest('btn-replay-endpoint-lock')).click(),
-        pressLeft: () => cy.get('body').trigger('keydown', { code: 'ArrowLeft' }),
-        pressRight: () => cy.get('body').trigger('keydown', { code: 'ArrowRight' }),
+        // 頻度の低い操作はツールバーの ⋮ メニューにある
+        openMenu: () => cy.get(datatest('btn-replay-menu')).click(),
+        closeMenu: () => cy.get('body').trigger('keydown', { key: 'Escape', code: 'Escape' }),
+        endpointLock: () => {
+            cy.get(datatest('btn-replay-menu')).click();
+            cy.get(datatest('btn-replay-endpoint-lock')).click();
+        },
+        pressLeft: () => cy.get('body').trigger('keydown', { code: 'ArrowLeft' }).trigger('keyup', { code: 'ArrowLeft' }),
+        pressRight: () => cy.get('body').trigger('keydown', { code: 'ArrowRight' }).trigger('keyup', { code: 'ArrowRight' }),
         pressSpace: () => cy.get('body').trigger('keydown', { code: 'Space' }),
         openInEditor: () => cy.get(datatest('btn-replay-open-editor')).click(),
         // P2: 自陣盤面は replay-board-self に改名。相手側は replay-board-opponent。
@@ -1049,7 +1055,10 @@ export const operations = {
         // 自陣／相手の入れ替え（FR-11）
         swapSides: () => cy.get(datatest('btn-replay-swap-sides')).click(),
         // 相手盤面の表示／非表示（FR-34）
-        toggleOpponent: () => cy.get(datatest('btn-replay-toggle-opponent')).click(),
+        toggleOpponent: () => {
+            cy.get(datatest('btn-replay-menu')).click();
+            cy.get(datatest('btn-replay-toggle-opponent')).click();
+        },
         // AI ゴースト（INPUT の AI ガイドと共通の ON/OFF）。ON の間は自陣の盤面に最善手を重ねる
         toggleAiGhost: () => cy.get(datatest('btn-replay-ai-guide')).click(),
         aiGhost: () => cy.get(datatest('replay-ai-guide')),
@@ -1067,6 +1076,10 @@ export const operations = {
         // 死因バッジ（FR-45）とその地点へのジャンプ
         killer: () => cy.get(datatest('replay-killer')),
         killerSeek: () => cy.get(datatest('btn-replay-killer-seek')).click(),
+        // 決着の結果行（勝敗・死因・次の試合）。決着前も空のまま高さを確保している
+        resultRow: () => cy.get(datatest('replay-result-row')),
+        outcome: () => cy.get(datatest('replay-result-outcome')),
+        nextRound: () => cy.get(datatest('btn-replay-next-round')).click(),
         // Cold Clear による手評価解析
         analysis: {
             panel: () => cy.get(datatest('replay-analysis-panel')),
@@ -1085,6 +1098,20 @@ export const operations = {
             abort: () => cy.get(datatest('btn-replay-analysis-abort')).click(),
             progress: (options = {}) => cy.get(datatest('replay-analysis-progress'), options),
             graph: () => cy.get(datatest('replay-analysis-graph')),
+            // グラフ上を横にドラッグする。from / to はグラフ幅に対する割合
+            dragGraph: (from, to) => {
+                cy.get(datatest('replay-analysis-graph')).then(($graph) => {
+                    const rect = $graph[0].getBoundingClientRect();
+                    const y = rect.top + rect.height / 2;
+                    const pointer = { pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true };
+                    const at = ratio => ({ ...pointer, clientX: rect.left + rect.width * ratio, clientY: y });
+                    cy.wrap($graph)
+                        .trigger('pointerdown', at(from))
+                        .trigger('pointermove', at((from + to) / 2))
+                        .trigger('pointermove', at(to))
+                        .trigger('pointerup', at(to));
+                });
+            },
             summary: () => cy.get(datatest('replay-analysis-summary')),
             current: () => cy.get(datatest('replay-analysis-current')),
             worst: (order = 0) => cy.get(datatest(`replay-analysis-worst-${order}`)),

@@ -14,7 +14,6 @@ import {
     buildAnalysisPosition,
     buildAnalysisPositions,
     buildReplayGuidePosition,
-    frameToX,
     gradeOf,
     lossOf,
     lossScaleOf,
@@ -330,15 +329,5 @@ describe('replay_analysis: 指標', () => {
         expect(gradeOf(49, 4, scale)).toEqual('mid');
         expect(gradeOf(50, 9, scale)).toEqual('major');
         expect(gradeOf(500, 9, scale)).toEqual('major');
-    });
-
-    // タイムライン・ガベージマーカー帯と同じ写像でなければ 3 つの帯が揃わない
-    test('frameToX はフレーム軸を幅へ線形に写す', () => {
-        expect(frameToX(0, 1200, 300)).toEqual(0);
-        expect(frameToX(600, 1200, 300)).toEqual(150);
-        expect(frameToX(1200, 1200, 300)).toEqual(300);
-        expect(frameToX(-10, 1200, 300)).toEqual(0);
-        expect(frameToX(9999, 1200, 300)).toEqual(300);
-        expect(frameToX(5, 0, 300)).toEqual(300);
     });
 });

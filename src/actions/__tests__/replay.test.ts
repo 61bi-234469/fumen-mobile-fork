@@ -22,6 +22,7 @@ jest.mock('../../actions', () => ({
         tickReplayClock: jest.fn(),
         pauseReplayPlayback: jest.fn(),
         abortReplayAnalysis: jest.fn(),
+        closeReplayMenu: jest.fn(),
     },
 }));
 jest.mock('../view_settings', () => ({
@@ -1077,6 +1078,60 @@ describe('replayActions', () => {
             expect(replayActions.setReplayIR(
                 { ir: buildIR(3), fileName: 'a.ttrm', requestId: 0 },
             )(hidden)!.replay!.view.showOpponent).toBeFalsy();
+        });
+    });
+
+    describe('toolbar menu', () => {
+        test('toggles open and closed', () => {
+            const opened = replayActions.toggleReplayMenu()(playingState(3, 1))!;
+            expect(opened.replay!.view.menu).toEqual('open');
+
+            const closed = replayActions.toggleReplayMenu()(
+                playingState(3, 1, {}, { view: { showOpponent: true, menu: 'open' } }))!;
+            expect(closed.replay!.view.menu).toBeUndefined();
+            expect(closed.replay!.view.showOpponent).toBe(true);
+        });
+
+        test.each([10, 9 * 1024 * 1024])('import clears the previous reset confirmation (size %i)', (size) => {
+            const view = { showOpponent: false, analysisOpen: true };
+            const state = playingState(3, 1, {}, { view: { ...view, menu: 'confirmReset' } });
+            const file = { size, name: 'new.ttrm', text: async () => '{}' } as unknown as File;
+            const result = replayActions.importTtrmFile({ file })(state)!;
+            expect(result.replay!.view).toStrictEqual({ ...view, menu: undefined });
+        });
+
+        test('closing an already closed menu changes nothing', () => {
+            expect(replayActions.closeReplayMenu()(playingState(3, 1))).toBeUndefined();
+        });
+
+        test('clearing asks once before it discards the replay', () => {
+            // 閉じたメニューからは確認状態に入らない
+            expect(replayActions.requestReplayReset()(playingState(3, 1))).toBeUndefined();
+
+            const opened = playingState(3, 1, {}, { view: { showOpponent: false, menu: 'open' } });
+            const confirming = replayActions.requestReplayReset()(opened)!;
+            expect(confirming.replay!.view.menu).toEqual('confirmReset');
+            expect(confirming.replay!.phase).toEqual('playing');
+
+            const reset = replayActions.resetReplayImport()(
+                { ...opened, replay: confirming.replay! } as State)!;
+            expect(reset.replay!.phase).toEqual('empty');
+            expect(reset.replay!.view.menu).toBeUndefined();
+            expect(reset.replay!.view.showOpponent).toBe(false);
+        });
+
+        test('remembers whether the analysis results are open', () => {
+            const result = replayActions.setReplayAnalysisOpen({ open: false })(playingState(3, 1))!;
+            expect(result.replay!.view.analysisOpen).toBe(false);
+        });
+
+        test('entering the screen closes a menu left open', () => {
+            const state = {
+                ...playingState(3, 1, {}, { view: { showOpponent: true, menu: 'open' } }),
+                handlers: {},
+            } as unknown as State;
+            const result = replayActions.openReplayScreen()(state)!;
+            expect(result.replay!.view.menu).toBeUndefined();
         });
     });
 

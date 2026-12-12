@@ -122,6 +122,8 @@ describe('replayAnalysisActions', () => {
 
         expect(analysis.status).toEqual('running');
         expect(analysis.key).toEqual(analysisKeyOf(state));
+        // スマホで畳まれていた結果欄は、解析を始めたら開く
+        expect(next.replay.view.analysisOpen).toBe(true);
         expect(analysis.progress.total).toEqual(analysis.moves.length);
         expect(analysis.moves.length).toBeGreaterThan(0);
         expect(analysis.moves[0].index).toEqual(1);

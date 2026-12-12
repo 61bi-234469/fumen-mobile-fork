@@ -5,7 +5,6 @@ import { i18n } from '../../locales/keys';
 import { px, style } from '../../lib/types';
 import {
     ANALYSIS_THINK_MS_PRESETS,
-    frameToX,
     lossScaleOf,
     summarizeAnalysis,
 } from '../../lib/cold_clear/replay_analysis';
@@ -23,6 +22,9 @@ import {
     SOLD_SLEAR_BUDGET_IDS,
 } from '../../lib/sold_slear/budget';
 import { engineDisplayName } from '../modals/cold_clear_menu';
+import { TIMELINE_SIDE_RESERVE } from './replay_transport';
+import { timelineAxisFrame, timelineAxisLeft } from './timeline_axis';
+import { timelineImage } from './timeline_image';
 
 const ACCENT = '#00796b';
 const MUTED = '#777';
@@ -32,6 +34,17 @@ const formatLoss = (loss: number): string => {
         return Math.round(loss).toLocaleString('en-US');
     }
     return loss >= 10 ? loss.toFixed(0) : loss.toFixed(1);
+};
+
+// グラフ上のドラッグはタイムラインと同じく自由にシークする。動かさずに離したタップは
+// 最寄りの手の設置直前へ跳ぶ（lock frame へ跳ぶと評価した着手が済んだ後の盤面になる）。
+// 押している間だけの一時状態なので state には持たない。
+const GRAPH_DRAG_THRESHOLD = 4;
+let graphDrag: { pointerId: number, startX: number, dragging: boolean } | undefined;
+
+const graphFrameAt = (e: PointerEvent, endFrame: number): number => {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return timelineAxisFrame(e.clientX - rect.left, endFrame, rect.width);
 };
 
 const currentMoveOf = (
@@ -57,21 +70,46 @@ const currentText = (move: ReplayMoveEval | undefined): string => {
     return i18n.Replay.Analysis.CurrentLoss(formatLoss(move.loss ?? 0), move.rank ?? 0);
 };
 
+export interface ReplayEvalBadge {
+    text: string;
+    title: string;
+    tone: 'best' | 'loss' | 'neutral';
+}
+
+// 盤面直下の情報行に出す、いまの手の評価。解析が無い・未解析の手では出さない
+export const currentEvalBadge = (
+    moves: ReplayMoveEval[], selfIndex: number,
+): ReplayEvalBadge | undefined => {
+    const move = currentMoveOf(moves, selfIndex);
+    if (move === undefined || move.status === 'pending') {
+        return undefined;
+    }
+    const title = currentText(move);
+    if (move.status !== 'ok') {
+        return { title, text: '—', tone: 'neutral' };
+    }
+    if (move.rank === 1 || (move.loss ?? 0) <= 0) {
+        return { title, text: i18n.Replay.Analysis.BestBadge(), tone: 'best' };
+    }
+    return { title, text: `−${formatLoss(move.loss ?? 0)}`, tone: 'loss' };
+};
+
 interface ReplayAnalysisPanelProps {
     state: State;
     actions: Actions;
     analysis: ReplayAnalysisState | undefined;
+    // グラフ・サマリ・損した手の欄を開いているか。見出しと進み具合は常に出す
+    open: boolean;
     thinkMs: number;
     totalMoves: number;
     endFrame: number;
-    width: number;
     canStart: boolean;
 }
 
 // 解析の起動・進捗・手評価グラフ・サマリ。グラフはフレーム軸なので、
 // 直上のタイムラインおよびガベージマーカー帯と横位置が一致する。
 export const replayAnalysisPanel = (
-    { state, actions, analysis, thinkMs, totalMoves, endFrame, width, canStart }: ReplayAnalysisPanelProps,
+    { state, actions, analysis, open, thinkMs, totalMoves, endFrame, canStart }: ReplayAnalysisPanelProps,
 ) => {
     const running = analysis !== undefined && analysis.status === 'running';
     const engine: AiEngineId = resolveAiEngine(state.coldClear.engine);
@@ -79,13 +117,13 @@ export const replayAnalysisPanel = (
     const soldSlearBudget = normalizeSoldSlearBudgetId(state.replay.analysis.soldSlearBudget);
     const millisPerMove = engine === 'soldSlear' ? estimatedMillisPerMove(soldSlearBudget) : thinkMs;
     const moves = analysis !== undefined ? analysis.moves : [];
-    const drawable = hasDrawableEval(moves);
+    const hasResults = hasDrawableEval(moves);
+    const drawable = hasResults && open;
     const summary = summarizeAnalysis(moves);
     const scale = lossScaleOf(moves);
-    const cursorX = frameToX(state.replay.cursor.frame, endFrame, width);
     const current = analysis !== undefined
         ? currentMoveOf(moves, state.replay.cursor.selfIndex) : undefined;
-    const worst = moves
+    const worst = !open ? [] : moves
         .filter(move => move.status === 'ok' && (move.loss ?? 0) > 0)
         .sort((left, right) => (right.loss ?? 0) - (left.loss ?? 0))
         .slice(0, 3);
@@ -232,9 +270,27 @@ export const replayAnalysisPanel = (
                                 }
                             }}
                         >
-                            {drawable ? i18n.Replay.Analysis.Reanalyze() : i18n.Replay.Analysis.Start()}
+                            {hasResults ? i18n.Replay.Analysis.Reanalyze() : i18n.Replay.Analysis.Start()}
                         </a>
                     )}
+                    {hasResults ? (
+                        <a
+                            href="#"
+                            key="btn-replay-analysis-toggle"
+                            datatest="btn-replay-analysis-toggle"
+                            role="button"
+                            aria-expanded={open ? 'true' : 'false'}
+                            aria-label={open ? i18n.Replay.Analysis.HideResults() : i18n.Replay.Analysis.ShowResults()}
+                            title={open ? i18n.Replay.Analysis.HideResults() : i18n.Replay.Analysis.ShowResults()}
+                            style={style({ color: '#555', display: 'flex', alignItems: 'center' })}
+                            onclick={(e: MouseEvent) => {
+                                e.preventDefault();
+                                actions.setReplayAnalysisOpen({ open: !open });
+                            }}
+                        >
+                            <i className="material-icons">{open ? 'expand_less' : 'expand_more'}</i>
+                        </a>
+                    ) : undefined}
                 </span>
             </div>
 
@@ -272,23 +328,61 @@ export const replayAnalysisPanel = (
             {drawable ? (
                 <div
                     key="replay-analysis-graph-area"
-                    style={style({ position: 'relative', height: px(EVAL_GRAPH_HEIGHT) })}
-                    onclick={(e: MouseEvent) => {
-                        const target = e.currentTarget as HTMLElement;
-                        const rect = target.getBoundingClientRect();
-                        const move = moveAtGraphX(
-                            moves, e.clientX - rect.left, rect.width || width, endFrame);
+                    style={style({
+                        height: px(EVAL_GRAPH_HEIGHT),
+                        margin: `0 ${TIMELINE_SIDE_RESERVE}px`,
+                        cursor: 'pointer',
+                        position: 'relative',
+                        // 縦スクロールは残し、横のドラッグだけをシークに使う
+                        touchAction: 'pan-y',
+                    })}
+                    onpointerdown={(e: PointerEvent) => {
+                        if (e.pointerType === 'mouse' && e.button !== 0) {
+                            return;
+                        }
+                        graphDrag = { pointerId: e.pointerId, startX: e.clientX, dragging: false };
+                        // 指がグラフの外へ出てもドラッグを続ける。合成イベントなど
+                        // 実在しない pointerId では例外になるが、捕捉できなくてもドラッグはできる
+                        try {
+                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                        } catch {
+                            // 捕捉なしで続ける
+                        }
+                    }}
+                    onpointermove={(e: PointerEvent) => {
+                        if (graphDrag === undefined || graphDrag.pointerId !== e.pointerId) {
+                            return;
+                        }
+                        if (!graphDrag.dragging && GRAPH_DRAG_THRESHOLD <= Math.abs(e.clientX - graphDrag.startX)) {
+                            graphDrag = { ...graphDrag, dragging: true };
+                        }
+                        if (graphDrag.dragging) {
+                            actions.seekReplayFrame({ frame: graphFrameAt(e, endFrame) });
+                        }
+                    }}
+                    onpointerup={(e: PointerEvent) => {
+                        if (graphDrag === undefined || graphDrag.pointerId !== e.pointerId) {
+                            return;
+                        }
+                        const tapped = !graphDrag.dragging;
+                        graphDrag = undefined;
+                        if (!tapped) {
+                            return;
+                        }
+                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                        const move = moveAtGraphX(moves, e.clientX - rect.left, rect.width, endFrame);
                         if (move !== undefined) {
-                            // その手の設置直前で止める。lock frame へシークすると
-                            // 評価対象の着手が済んだ後の盤面になり、何を評価したのか見えない
                             actions.showReplayMove({ index: move.index });
                         }
+                    }}
+                    onpointercancel={() => {
+                        graphDrag = undefined;
                     }}
                 >
                     <img
                         key="replay-analysis-graph"
                         datatest="replay-analysis-graph"
-                        src={renderReplayEvalGraph(moves, width, endFrame)}
+                        {...timelineImage(width => renderReplayEvalGraph(moves, width, endFrame))}
                         alt={i18n.Replay.Analysis.Graph()}
                         style={style({
                             display: 'block',
@@ -312,7 +406,9 @@ export const replayAnalysisPanel = (
                         style={style({
                             backgroundColor: ACCENT,
                             height: px(EVAL_GRAPH_HEIGHT),
-                            left: `${cursorX / Math.max(1, width) * 100}%`,
+                            // 線の中心をタイムラインのつまみの中心に合わせる
+                            left: timelineAxisLeft(state.replay.cursor.frame, endFrame, -1),
+                            pointerEvents: 'none',
                             position: 'absolute',
                             top: px(0),
                             width: px(2),

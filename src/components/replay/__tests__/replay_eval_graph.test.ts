@@ -61,6 +61,9 @@ describe('replay_eval_graph', () => {
         const moves = [move(1, 0, 'ok', 0, 1), move(2, 600, 'ok', 10, 2), move(3, 1200, 'ok', 5, 3)];
         expect(moveAtGraphX(moves, 0, 300, 1200)!.index).toEqual(1);
         expect(moveAtGraphX(moves, 160, 300, 1200)!.index).toEqual(2);
+        // 端の余白（つまみ半分）は端の手に寄せる
+        expect(moveAtGraphX(moves, 5, 300, 1200)!.index).toEqual(1);
+        expect(moveAtGraphX(moves, 296, 300, 1200)!.index).toEqual(3);
         expect(moveAtGraphX(moves, 300, 300, 1200)!.index).toEqual(3);
         // 範囲外でも端の手へ丸める
         expect(moveAtGraphX(moves, 9999, 300, 1200)!.index).toEqual(3);
@@ -78,12 +81,13 @@ describe('replay_eval_graph', () => {
         ], 300, 1200);
 
         // 基線は天井、損失棒はその直下から下向き。
+        // 軸はタイムラインのつまみに合わせて両端 7px 内側（0 → 7, 1200 → 293）で、棒はその中心に置く
         expect(context.fillRect).toHaveBeenCalledWith(0, 0, 300, 1);
-        expect(context.fillRect).toHaveBeenCalledWith(0, 1, 3, 54);
+        expect(context.fillRect).toHaveBeenCalledWith(5.5, 1, 3, 54);
         // unmatched は下端、skipped は上端側の印。
-        expect(context.fillRect).toHaveBeenCalledWith(297, 50, 3, 6);
-        expect(context.fillRect).toHaveBeenCalledWith(297, 1, 3, 2);
-        expect(context.moveTo).toHaveBeenCalledWith(0, 1);
-        expect(context.lineTo).toHaveBeenCalledWith(0, 55);
+        expect(context.fillRect).toHaveBeenCalledWith(291.5, 50, 3, 6);
+        expect(context.fillRect).toHaveBeenCalledWith(291.5, 1, 3, 2);
+        expect(context.moveTo).toHaveBeenCalledWith(7, 1);
+        expect(context.lineTo).toHaveBeenCalledWith(7, 55);
     });
 });

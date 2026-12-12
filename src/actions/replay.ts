@@ -185,6 +185,12 @@ const enterReplayRound = (
     };
 };
 
+const replayViewUpdate = (
+    state: Readonly<State>, view: Partial<State['replay']['view']>,
+): NextState => ({
+    replay: { ...state.replay, view: { ...state.replay.view, ...view } },
+});
+
 export interface ReplayActions {
     openReplayScreen: () => action;
     importTtrmFile: (data: { file: File }) => action;
@@ -203,6 +209,10 @@ export interface ReplayActions {
     swapReplaySides: () => action;
     toggleReplayOpponent: () => action;
     setReplayShowOpponent: (data: { showOpponent: boolean, persist?: boolean }) => action;
+    toggleReplayMenu: () => action;
+    closeReplayMenu: () => action;
+    requestReplayReset: () => action;
+    setReplayAnalysisOpen: (data: { open: boolean }) => action;
     setReplaySpeed: (data: { speed: ReplaySpeed }) => action;
     toggleReplayPlayback: () => action;
     pauseReplayPlayback: () => action;
@@ -217,6 +227,7 @@ export const replayActions: Readonly<ReplayActions> = {
     openReplayScreen: () => (state): NextState => {
         return sequence(state, [
             actions.pauseAnimation(),
+            replayActions.closeReplayMenu(),
             actions.changeScreen({ screen: Screens.Replay }),
         ]);
     },
@@ -226,6 +237,7 @@ export const replayActions: Readonly<ReplayActions> = {
     importTtrmFile: ({ file }) => (state): NextState => {
         const requestId = nextReplayRequestId;
         nextReplayRequestId += 1;
+        const view = { ...state.replay.view, menu: undefined };
 
         // 取り込み直しは解析対象そのものが変わる。実行中なら Worker ごと捨てる。
         stopReplayAnalysisSession();
@@ -235,7 +247,7 @@ export const replayActions: Readonly<ReplayActions> = {
                 replay: {
                     ...initialReplayState,
                     requestId,
-                    view: state.replay.view,
+                    view,
                     analysis: clearedReplayAnalysisState(state),
                     phase: 'failed',
                     fileName: file.name,
@@ -266,7 +278,7 @@ export const replayActions: Readonly<ReplayActions> = {
             replay: {
                 ...initialReplayState,
                 requestId,
-                view: state.replay.view,
+                view,
                 analysis: clearedReplayAnalysisState(state),
                 phase: 'parsing',
                 fileName: file.name,
@@ -403,7 +415,7 @@ export const replayActions: Readonly<ReplayActions> = {
             ...stopped,
             replay: {
                 ...initialReplayState,
-                view: state.replay.view,
+                view: { ...state.replay.view, menu: undefined },
                 analysis: clearedReplayAnalysisState(state),
             },
         };
@@ -525,6 +537,25 @@ export const replayActions: Readonly<ReplayActions> = {
             },
         };
     },
+    toggleReplayMenu: () => (state): NextState => {
+        return replayViewUpdate(state, { menu: state.replay.view.menu === undefined ? 'open' : undefined });
+    },
+    closeReplayMenu: () => (state): NextState => {
+        if (state.replay.view.menu === undefined) {
+            return undefined;
+        }
+        return replayViewUpdate(state, { menu: undefined });
+    },
+    // クリアは読み込んだリプレイと解析結果を捨てるので、メニュー内で一度確認を挟む
+    requestReplayReset: () => (state): NextState => {
+        if (state.replay.view.menu === undefined) {
+            return undefined;
+        }
+        return replayViewUpdate(state, { menu: 'confirmReset' });
+    },
+    setReplayAnalysisOpen: ({ open }) => (state): NextState => {
+        return replayViewUpdate(state, { analysisOpen: open });
+    },
     setReplaySpeed: ({ speed }) => (state): NextState => {
         return {
             replay: {
@@ -607,6 +638,7 @@ export const replayActions: Readonly<ReplayActions> = {
         // 解析が動いていれば止める（結果は残す）。実行中でなければ何も起きない
         main.abortReplayAnalysis();
         main.pauseReplayPlayback();
+        main.closeReplayMenu();
         main.changeToDrawerScreen({});
         return undefined;
     },

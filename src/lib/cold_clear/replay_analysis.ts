@@ -343,10 +343,3 @@ export const gradeOf = (loss: number, rank: number | undefined, scale: number): 
     }
     return 'minor';
 };
-
-// タイムライン・ガベージマーカー帯と同じ写像。3 つの帯が縦に揃うことが表示の前提。
-export const frameToX = (frame: number, endFrame: number, width: number): number => {
-    const span = Math.max(1, endFrame);
-    const x = frame / span * width;
-    return Math.min(width, Math.max(0, x));
-};

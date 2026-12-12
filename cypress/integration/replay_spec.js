@@ -115,6 +115,22 @@ describe('TETR.IO Replay', () => {
         expectFumen(TERMINAL_FUMEN);
     });
 
+    it('repeats held arrows and stops on release', () => {
+        cy.clearLocalStorage();
+        startPlaying();
+        cy.clock(Date.now(), ['setTimeout', 'clearTimeout']);
+        cy.get('body').trigger('keydown', { code: 'ArrowRight' });
+        cy.tick(566);
+        cy.get('body').trigger('keyup', { code: 'ArrowRight' });
+        cy.tick(500);
+        cy.get(datatest('replay-lock-counter')).should('contain', `4 / ${PLAYER_A_LOCKS}`);
+        cy.get('body').trigger('keydown', { code: 'ArrowLeft' });
+        cy.tick(500);
+        cy.get('body').trigger('keyup', { code: 'ArrowLeft' });
+        cy.tick(500);
+        cy.get(datatest('replay-lock-counter')).should('contain', `2 / ${PLAYER_A_LOCKS}`);
+    });
+
     it('supports keyboard transport and protects endpoint jumps with a lock', () => {
         cy.clearLocalStorage();
         startPlaying();

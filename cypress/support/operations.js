@@ -1027,8 +1027,8 @@ export const operations = {
         prev: () => cy.get(datatest('btn-replay-prev-lock')).click(),
         last: () => cy.get(datatest('btn-replay-last')).click(),
         endpointLock: () => cy.get(datatest('btn-replay-endpoint-lock')).click(),
-        pressLeft: () => cy.get('body').trigger('keydown', { code: 'ArrowLeft' }),
-        pressRight: () => cy.get('body').trigger('keydown', { code: 'ArrowRight' }),
+        pressLeft: () => cy.get('body').trigger('keydown', { code: 'ArrowLeft' }).trigger('keyup', { code: 'ArrowLeft' }),
+        pressRight: () => cy.get('body').trigger('keydown', { code: 'ArrowRight' }).trigger('keyup', { code: 'ArrowRight' }),
         pressSpace: () => cy.get('body').trigger('keydown', { code: 'Space' }),
         openInEditor: () => cy.get(datatest('btn-replay-open-editor')).click(),
         // P2: 自陣盤面は replay-board-self に改名。相手側は replay-board-opponent。

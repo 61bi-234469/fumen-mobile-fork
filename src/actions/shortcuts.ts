@@ -407,6 +407,33 @@ const handlePaste = (event: ClipboardEvent) => {
     }
 };
 
+const replayRepeatDelayMs = 500;
+const replayRepeatIntervalMs = 33;
+let replayRepeat: { code: string, timer: ReturnType<typeof setTimeout> } | null = null;
+
+const stopReplayRepeat = () => {
+    if (replayRepeat === null) return;
+    clearTimeout(replayRepeat.timer);
+    replayRepeat = null;
+};
+
+const startReplayRepeat = (code: string, actions: Actions) => {
+    stopReplayRepeat();
+    const step = code === 'ArrowLeft' ? -1 : 1;
+    const repeat = () => {
+        const state = getState?.();
+        if (!state || state.mode.screen !== Screens.Replay || state.replay.phase !== 'playing'
+            || isAnyModalOpen(state) || isInputFocused()) {
+            stopReplayRepeat();
+            return;
+        }
+        replayRepeat = { code, timer: setTimeout(repeat, replayRepeatIntervalMs) };
+        actions.stepReplayLock({ step });
+    };
+    replayRepeat = { code, timer: setTimeout(repeat, replayRepeatDelayMs) };
+    actions.stepReplayLock({ step });
+};
+
 const handleKeyDown = (event: KeyboardEvent) => {
     if (!getState || !getActions) return;
 
@@ -420,22 +447,18 @@ const handleKeyDown = (event: KeyboardEvent) => {
     // 入力フォーカス中は無効
     if (isInputFocused()) return;
 
-    // Replayは編集ショートカットを持たない固定操作画面。キーリピートで大量に手番が
-    // 動かないよう、物理キーの最初のkeydownだけを受け付ける。
-    if (screen === Screens.Replay && state.replay.phase === 'playing'
-        && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !event.repeat) {
-        if (event.code === 'ArrowLeft') {
+    const modified = event.ctrlKey || event.altKey || event.metaKey || event.shiftKey;
+    if (modified) stopReplayRepeat();
+    if (screen === Screens.Replay && state.replay.phase === 'playing' && !modified) {
+        if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
             event.preventDefault();
-            actions.stepReplayLock({ step: -1 });
-            return;
-        }
-        if (event.code === 'ArrowRight') {
-            event.preventDefault();
-            actions.stepReplayLock({ step: 1 });
+            if (!event.repeat) startReplayRepeat(event.code, actions);
             return;
         }
         if (event.code === 'Space') {
             event.preventDefault();
+            if (event.repeat) return;
+            stopReplayRepeat();
             actions.toggleReplayPlayback();
             return;
         }
@@ -573,6 +596,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
 };
 
 const handleKeyUp = (event: KeyboardEvent) => {
+    if (replayRepeat?.code === event.code) stopReplayRepeat();
     const pressState = pressedKeys.get(event.code);
     if (pressState === undefined) return;
     pressedKeys.delete(event.code);
@@ -621,6 +645,7 @@ const handleKeyUp = (event: KeyboardEvent) => {
 };
 
 const handleBlur = () => {
+    stopReplayRepeat();
     for (const [code, pressState] of Array.from(pressedKeys.entries())) {
         if (pressState.longPressTimer !== null) {
             clearTimeout(pressState.longPressTimer);

@@ -416,8 +416,43 @@ describe('clipboard insert shortcut', () => {
             expect(stepReplayLock).toHaveBeenNthCalledWith(2, { step: 1 });
         });
 
+        test('repeats after 500 ms, then every 33 ms until release', () => {
+            dispatchReplayShortcut('ArrowRight');
+            jest.advanceTimersByTime(499);
+            dispatchReplayShortcut('ArrowRight', { repeat: true });
+            expect(stepReplayLock).toHaveBeenCalledTimes(1);
+            jest.advanceTimersByTime(1);
+            expect(stepReplayLock).toHaveBeenCalledTimes(2);
+            jest.advanceTimersByTime(66);
+            expect(stepReplayLock).toHaveBeenCalledTimes(4);
+            window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }));
+            jest.advanceTimersByTime(500);
+            expect(stepReplayLock).toHaveBeenCalledTimes(4);
+        });
+
+        test('switches direction and stops on blur', () => {
+            dispatchReplayShortcut('ArrowRight');
+            jest.advanceTimersByTime(400);
+            dispatchReplayShortcut('ArrowLeft');
+            window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }));
+            jest.advanceTimersByTime(500);
+            expect(stepReplayLock).toHaveBeenCalledTimes(3);
+            expect(stepReplayLock).toHaveBeenLastCalledWith({ step: -1 });
+            window.dispatchEvent(new Event('blur'));
+            jest.advanceTimersByTime(500);
+            expect(stepReplayLock).toHaveBeenCalledTimes(3);
+        });
+
+        test('stops repeating when leaving Replay', () => {
+            dispatchReplayShortcut('ArrowLeft');
+            state.mode.screen = Screens.Editor;
+            jest.advanceTimersByTime(500);
+            expect(stepReplayLock).toHaveBeenCalledTimes(1);
+        });
+
         test('Space toggles replay playback', () => {
             dispatchReplayShortcut('Space');
+            dispatchReplayShortcut('Space', { repeat: true });
             expect(toggleReplayPlayback).toHaveBeenCalledTimes(1);
         });
 

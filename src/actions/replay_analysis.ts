@@ -234,7 +234,14 @@ export const replayAnalysisActions: Readonly<ReplayAnalysisActions> = {
             return { replay: { ...state.replay, analysis: finishedState(state, session, 'done') } };
         }
 
-        return { replay: { ...state.replay, analysis: runningState(state, session) } };
+        // スマホでは結果欄が畳まれている。解析を始めたら進み具合とグラフが見えるよう開く
+        return {
+            replay: {
+                ...state.replay,
+                view: { ...state.replay.view, analysisOpen: true },
+                analysis: runningState(state, session),
+            },
+        };
     },
 
     abortReplayAnalysis: () => (state): NextState => {

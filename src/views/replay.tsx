@@ -24,16 +24,17 @@ import { replayInputGuideMove } from '../actions/cold_clear';
 import { availableAiEngines, resolveAiEngine } from '../lib/ai_engine';
 import { aiEngineDisplayName } from '../lib/ai_engine_label';
 import { analysisMoveCount } from '../lib/cold_clear/replay_analysis';
-import { replayAnalysisPanel } from '../components/replay/replay_analysis_panel';
+import { currentEvalBadge, replayAnalysisPanel } from '../components/replay/replay_analysis_panel';
 import { replaySide } from '../components/replay/replay_side';
-import { replayTransport } from '../components/replay/replay_transport';
-import { getReplayLayout, REPLAY_WIDE_MAX_WIDTH } from './replay_layout';
+import { replayTransport, TIMELINE_SIDE_RESERVE } from '../components/replay/replay_transport';
+import { CONTAINER_SIDE_PADDING, getReplayLayout, REPLAY_WIDE_MAX_WIDTH } from './replay_layout';
 import { formatFrameTime, lastPointIndex, ReplayPoint, ReplayStats } from '../lib/ttrm/timeline';
 import {
     GarbageEvent, IRField, LockPoint, PlayerRoundIR, ReplayIR, ReplayVisualState, RoundIR,
 } from '../lib/ttrm/types';
 
 const ACCENT = '#00796b';
+const REPLAY_HEADER_HEIGHT = 40;
 
 // FR-14: 空ユーザ名や doesNotExist は Player N で代替する
 // users を省略したリプレイでは、ラウンド内のプレイヤー情報で代替する
@@ -73,6 +74,9 @@ const clearLabel = (lock: LockPoint): string => {
     return ['Single', 'Double', 'Triple', 'Quad'][lines - 1] ?? `${lines} Lines`;
 };
 
+const headerIconStyle = style({ color: '#fff', display: 'flex', alignItems: 'center' });
+
+// 「この地点を Edit 画面で開く」は全幅ボタンだと盤面の縦幅を食うので、ヘッダーのアイコンに置く
 const headerBar = (state: State, actions: Actions) => (
     <div
         key="replay-navbar"
@@ -82,25 +86,51 @@ const headerBar = (state: State, actions: Actions) => (
             justifyContent: 'space-between',
             backgroundColor: ACCENT,
             color: '#fff',
+            flex: 'none',
+            gap: px(12),
             padding: '0 12px',
-            height: px(40),
+            height: px(REPLAY_HEADER_HEIGHT),
             fontWeight: 'bold',
         })}
     >
-        <span>{i18n.Replay.Title()}{state.replay.fileName ? ` — ${state.replay.fileName}` : ''}</span>
-        <a
-            href="#"
-            key="btn-replay-close"
-            datatest="btn-replay-close"
-            style={style({ color: '#fff', display: 'flex', alignItems: 'center' })}
-            onclick={(e: MouseEvent) => {
-                e.preventDefault();
-                // 再生クロックを止めてから離れる（P2 §3-5 の明示停止経路）
-                actions.closeReplayScreen();
-            }}
+        <span
+            key="replay-navbar-title"
+            style={style({ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}
         >
-            <i className="material-icons">close</i>
-        </a>
+            {i18n.Replay.Title()}{state.replay.fileName ? ` — ${state.replay.fileName}` : ''}
+        </span>
+        <span key="replay-navbar-actions" style={style({ display: 'flex', alignItems: 'center', gap: px(16) })}>
+            {state.replay.phase === 'playing' && getSelfPlayerRound(state) !== undefined ? (
+                <a
+                    href="#"
+                    key="btn-replay-open-editor"
+                    datatest="btn-replay-open-editor"
+                    role="button"
+                    title={i18n.Replay.Playing.OpenInEditor()}
+                    aria-label={i18n.Replay.Playing.OpenInEditor()}
+                    style={headerIconStyle}
+                    onclick={(e: MouseEvent) => {
+                        e.preventDefault();
+                        actions.openReplayInEditor();
+                    }}
+                >
+                    <i className="material-icons">edit</i>
+                </a>
+            ) : undefined}
+            <a
+                href="#"
+                key="btn-replay-close"
+                datatest="btn-replay-close"
+                style={headerIconStyle}
+                onclick={(e: MouseEvent) => {
+                    e.preventDefault();
+                    // 再生クロックを止めてから離れる（P2 §3-5 の明示停止経路）
+                    actions.closeReplayScreen();
+                }}
+            >
+                <i className="material-icons">close</i>
+            </a>
+        </span>
     </div>
 );
 
@@ -108,13 +138,16 @@ const toolbarButtonStyle = style({
     color: '#555', fontSize: px(11), padding: '0 6px', textTransform: 'none', whiteSpace: 'nowrap',
 });
 
+// 1 行に収めるため、幅が足りなければ選択欄のほうを縮める（選択中の文字は切れて見える）
 const toolbarSelectStyle = style({
     border: '1px solid #ccc',
     borderRadius: px(4),
     display: 'block',
+    flex: '0 1 auto',
     fontSize: px(12),
     height: px(28),
     maxWidth: px(220),
+    minWidth: px(56),
     padding: '0 4px',
     width: 'auto',
 });
@@ -169,12 +202,14 @@ const aiGhostStatusCandidates = (): string[] => {
 };
 
 // INPUT の AI ガイドと同じ設定を切り替える。ON の間は自陣（左側）の盤面に最善手を重ねる
-const aiGhostToggle = (state: State, actions: Actions) => {
+// compact（スマホ）では状態の文言を出さずツールチップへ回し、ツールバーを 1 行に収める
+const aiGhostToggle = (state: State, actions: Actions, compact: boolean) => {
     const guide = state.coldClear.inputGuide;
     const enabled = guide.enabled;
     const engineName = aiEngineDisplayName(resolveAiEngine(state.coldClear.engine));
-    const title = enabled ? i18n.Replay.Playing.AiGhostOff() : i18n.Replay.Playing.AiGhostOn();
     const statusText = enabled ? `${engineName} · ${aiGhostStatusText(guide)}` : aiGhostStatusText(guide);
+    const action = enabled ? i18n.Replay.Playing.AiGhostOff() : i18n.Replay.Playing.AiGhostOn();
+    const title = compact ? `${action} (${statusText})` : action;
     return (
         <a
             href="#"
@@ -195,6 +230,7 @@ const aiGhostToggle = (state: State, actions: Actions) => {
                 borderRadius: px(4),
                 color: enabled ? '#00695c' : '#555',
                 display: 'inline-flex',
+                flex: 'none',
                 gap: px(4),
             })}
             onclick={(e: MouseEvent) => {
@@ -227,7 +263,7 @@ const aiGhostToggle = (state: State, actions: Actions) => {
                 />
             </span>
             {i18n.Replay.Playing.AiGhost()}
-            <span
+            {compact ? undefined : <span
                 key="btn-replay-ai-guide-status-slot"
                 style={style({ display: 'inline-grid', fontSize: px(10), textAlign: 'left' })}
             >
@@ -249,19 +285,158 @@ const aiGhostToggle = (state: State, actions: Actions) => {
                 >
                     {statusText}
                 </span>
-            </span>
+            </span>}
         </a>
     );
 };
 
-// ファイル選択・ラウンド・自陣・表示切替を 1 行にまとめる。選択画面を挟まず、
-// 読み込み前から同じ位置に置いておくことで、取り込み直後にそのまま再生できる。
+const REPLAY_FILE_INPUT_ID = 'replay-file-input';
+
+const menuItemStyle = (color: string = '#333') => style({
+    color,
+    alignItems: 'center',
+    cursor: 'pointer',
+    display: 'flex',
+    fontSize: px(13),
+    gap: px(8),
+    lineHeight: px(20),
+    padding: '8px 14px',
+    whiteSpace: 'nowrap',
+});
+
+const menuItem = (
+    keyName: string, icon: string, label: string, onclick: () => void,
+    extra: { color?: string, pressed?: boolean, title?: string, locked?: boolean } = {},
+) => (
+    <a
+        href="#"
+        key={keyName}
+        datatest={keyName}
+        role="menuitem"
+        title={extra.title}
+        aria-pressed={extra.pressed === undefined ? undefined : extra.pressed ? 'true' : 'false'}
+        data-locked={extra.locked === undefined ? undefined : extra.locked ? 'true' : 'false'}
+        style={menuItemStyle(extra.color)}
+        onclick={(e: MouseEvent) => {
+            e.preventDefault();
+            onclick();
+        }}
+    >
+        <i className="material-icons" style={style({ fontSize: px(18) })}>{icon}</i>
+        {label}
+    </a>
+);
+
+// 頻度の低い操作（取り込み直し・相手の表示・端点ロック・クリア）をまとめる
+const replayMenu = (state: State, actions: Actions) => {
+    const menu = state.replay.view.menu;
+    const playing = state.replay.phase === 'playing';
+    const locked = state.replay.endpointJumpLocked;
+    return (
+        <span key="replay-menu-anchor" style={style({ flex: 'none', position: 'relative' })}>
+            <a
+                href="#"
+                key="btn-replay-menu"
+                datatest="btn-replay-menu"
+                className="btn-flat"
+                role="button"
+                title={i18n.Replay.Playing.MoreActions()}
+                aria-label={i18n.Replay.Playing.MoreActions()}
+                aria-haspopup="menu"
+                aria-expanded={menu !== undefined ? 'true' : 'false'}
+                style={style({ ...toolbarButtonStyle, display: 'flex', alignItems: 'center', padding: '0 2px' })}
+                onclick={(e: MouseEvent) => {
+                    e.preventDefault();
+                    actions.toggleReplayMenu();
+                }}
+            >
+                <i className="material-icons">more_vert</i>
+            </a>
+            {menu !== undefined ? (
+                <div
+                    key="replay-menu-backdrop"
+                    style={style({ inset: '0', position: 'fixed', zIndex: 30 })}
+                    onclick={() => actions.closeReplayMenu()}
+                />
+            ) : undefined}
+            {menu !== undefined ? (
+                <div
+                    key="replay-menu"
+                    datatest="replay-menu"
+                    role="menu"
+                    style={style({
+                        background: '#fff',
+                        borderRadius: px(6),
+                        boxShadow: '0 4px 16px rgba(0,0,0,0.18)',
+                        padding: '4px 0',
+                        position: 'absolute',
+                        right: px(0),
+                        textAlign: 'left',
+                        top: px(32),
+                        zIndex: 31,
+                    })}
+                >
+                    <label
+                        key="btn-replay-menu-open-file"
+                        datatest="btn-replay-menu-open-file"
+                        role="menuitem"
+                        for={REPLAY_FILE_INPUT_ID}
+                        style={menuItemStyle()}
+                        onclick={() => actions.closeReplayMenu()}
+                    >
+                        <i className="material-icons" style={style({ fontSize: px(18) })}>folder_open</i>
+                        {i18n.Replay.Import.Button()}
+                    </label>
+                    {menuItem(
+                        'btn-replay-toggle-opponent',
+                        state.replay.view.showOpponent ? 'visibility_off' : 'visibility',
+                        state.replay.view.showOpponent
+                            ? i18n.Replay.Playing.HideOpponent() : i18n.Replay.Playing.ShowOpponent(),
+                        () => {
+                            actions.closeReplayMenu();
+                            actions.toggleReplayOpponent();
+                        })}
+                    {playing ? menuItem(
+                        'btn-replay-endpoint-lock',
+                        locked ? 'lock' : 'lock_open',
+                        locked ? i18n.Replay.Playing.UnlockEndpoints() : i18n.Replay.Playing.LockEndpoints(),
+                        () => {
+                            actions.closeReplayMenu();
+                            actions.toggleReplayEndpointJumpLock();
+                        },
+                        { locked, pressed: locked, color: locked ? '#1565c0' : undefined },
+                    ) : undefined}
+                    {state.replay.ir !== undefined ? menuItem(
+                        'btn-replay-reset',
+                        'delete_outline',
+                        menu === 'confirmReset' ? i18n.Replay.Import.ConfirmClear() : i18n.Replay.Import.Clear(),
+                        () => {
+                            if (menu === 'confirmReset') {
+                                actions.resetReplayImport();
+                            } else {
+                                actions.requestReplayReset();
+                            }
+                        },
+                        {
+                            color: '#b3261e',
+                            title: i18n.Replay.Select.ParseTime(state.replay.ir.meta.parseMs),
+                        },
+                    ) : undefined}
+                </div>
+            ) : undefined}
+        </span>
+    );
+};
+
+// ラウンド・自陣・入れ替え・AI ゴーストを 1 行にまとめ、残りは ⋮ メニューへ逃がす。
+// ファイル入力は読み込み前後で同じ要素を使い、読み込み前だけボタンを見せる。
 const replayToolbar = (state: State, actions: Actions) => {
     const ir = state.replay.ir;
     const playing = state.replay.phase === 'playing' && ir !== undefined;
     const round = playing ? getSelectedRound(state) : undefined;
     const selfId = state.replay.selection.selfPlayerId;
     const opponent = playing ? getOpponentPlayerRound(state) : undefined;
+    const compact = getReplayLayout(state, false).mode === 'narrow';
 
     return (
         <div
@@ -270,36 +445,42 @@ const replayToolbar = (state: State, actions: Actions) => {
             style={style({
                 alignItems: 'center',
                 display: 'flex',
-                flexWrap: 'wrap',
+                flex: 'none',
+                flexWrap: 'nowrap',
                 gap: px(6),
                 justifyContent: 'center',
                 margin: '0 auto',
                 maxWidth: px(REPLAY_WIDE_MAX_WIDTH),
-                padding: '8px 16px 0',
+                padding: '6px 12px 0',
                 width: '100%',
             })}
         >
-            <label
-                key="replay-file-label"
-                className="btn-small"
-                style={style({ backgroundColor: ACCENT, textTransform: 'none' })}
-            >
-                {i18n.Replay.Import.Button()}
-                <input
-                    key="replay-file-input"
-                    datatest="replay-file-input"
-                    type="file"
-                    accept=".ttrm,application/json"
-                    style={style({ display: 'none' })}
-                    onchange={(e: Event) => {
-                        const target = e.target as HTMLInputElement;
-                        if (target.files !== null && target.files.length > 0) {
-                            actions.importTtrmFile({ file: target.files[0] });
-                        }
-                        target.value = '';
-                    }}
-                />
-            </label>
+            <input
+                key="replay-file-input"
+                datatest="replay-file-input"
+                id={REPLAY_FILE_INPUT_ID}
+                type="file"
+                accept=".ttrm,application/json"
+                style={style({ display: 'none' })}
+                onchange={(e: Event) => {
+                    const target = e.target as HTMLInputElement;
+                    if (target.files !== null && target.files.length > 0) {
+                        actions.importTtrmFile({ file: target.files[0] });
+                    }
+                    target.value = '';
+                }}
+            />
+            {ir === undefined ? (
+                <label
+                    key="replay-file-label"
+                    datatest="replay-file-label"
+                    className="btn-small"
+                    for={REPLAY_FILE_INPUT_ID}
+                    style={style({ backgroundColor: ACCENT, flex: 'none', textTransform: 'none' })}
+                >
+                    {i18n.Replay.Import.Button()}
+                </label>
+            ) : undefined}
 
             {ir !== undefined && round !== undefined ? (
                 <select
@@ -347,7 +528,9 @@ const replayToolbar = (state: State, actions: Actions) => {
                             datatest={`replay-self-player-${player.id}`}
                             value={player.id}
                         >
-                            {i18n.Replay.Playing.Self()}: {displayName(ir, player.id)}
+                            {/* 狭い画面では選択欄が縮んで名前が切れるので、接頭辞を省く（aria-label で補う） */}
+                            {compact ? displayName(ir, player.id)
+                                : `${i18n.Replay.Playing.Self()}: ${displayName(ir, player.id)}`}
                         </option>
                     ))}
                 </select>
@@ -359,47 +542,20 @@ const replayToolbar = (state: State, actions: Actions) => {
                     key="btn-replay-swap-sides"
                     datatest="btn-replay-swap-sides"
                     className="btn-flat"
-                    style={toolbarButtonStyle}
+                    role="button"
+                    title={i18n.Replay.Playing.Swap()}
+                    aria-label={i18n.Replay.Playing.Swap()}
+                    style={style({ ...toolbarButtonStyle, flex: 'none', fontSize: px(14) })}
                     onclick={(e: MouseEvent) => {
                         e.preventDefault();
                         actions.swapReplaySides();
                     }}
                 >
-                    ⇄ {i18n.Replay.Playing.Swap()}
+                    ⇄
                 </a>
             ) : undefined}
-            <a
-                href="#"
-                key="btn-replay-toggle-opponent"
-                datatest="btn-replay-toggle-opponent"
-                className="btn-flat"
-                style={toolbarButtonStyle}
-                onclick={(e: MouseEvent) => {
-                    e.preventDefault();
-                    actions.toggleReplayOpponent();
-                }}
-            >
-                {state.replay.view.showOpponent
-                    ? i18n.Replay.Playing.HideOpponent()
-                    : i18n.Replay.Playing.ShowOpponent()}
-            </a>
-            {aiGhostToggle(state, actions)}
-            {ir !== undefined ? (
-                <a
-                    href="#"
-                    key="btn-replay-reset"
-                    datatest="btn-replay-reset"
-                    className="btn-flat"
-                    title={i18n.Replay.Select.ParseTime(ir.meta.parseMs)}
-                    style={toolbarButtonStyle}
-                    onclick={(e: MouseEvent) => {
-                        e.preventDefault();
-                        actions.resetReplayImport();
-                    }}
-                >
-                    {i18n.Replay.Import.Clear()}
-                </a>
-            ) : undefined}
+            {aiGhostToggle(state, actions, compact)}
+            {replayMenu(state, actions)}
         </div>
     );
 };
@@ -622,6 +778,11 @@ const playingPhase = (state: State, actions: Actions) => {
     const isWide = layout.mode === 'wide';
 
     const basisPointIndex = state.replay.cursor.selfIndex;
+    const analysis = getReplayAnalysis(state);
+    const evalBadge = analysis !== undefined
+        ? currentEvalBadge(analysis.moves, state.replay.cursor.selfIndex) : undefined;
+    // タイムラインは左右に時刻を置くぶん狭い。評価グラフもこの幅に揃える
+    const timelineWidth = layout.containerMaxWidth - CONTAINER_SIDE_PADDING * 2 - TIMELINE_SIDE_RESERVE * 2;
     // 手番停止（接地直前）は常に自陣側だけに適用する。
     const selfParked = state.replay.cursor.turnStop;
     const opponentParked = false;
@@ -631,10 +792,14 @@ const playingPhase = (state: State, actions: Actions) => {
             key="replay-playing-phase"
             datatest="replay-playing-phase"
             style={style({
+                display: 'flex',
+                flex: '1 0 auto',
+                flexDirection: 'column',
                 margin: '0 auto',
                 maxWidth: px(layout.containerMaxWidth),
-                padding: '8px 16px 12px',
+                padding: `8px ${CONTAINER_SIDE_PADDING}px 0`,
                 textAlign: 'center',
+                width: '100%',
             })}
         >
             <div
@@ -702,51 +867,70 @@ const playingPhase = (state: State, actions: Actions) => {
                 </div>
             ) : undefined}
 
+            {/* 手番・攻撃/ゲージ・直近のガベージ・手の評価を 1 行にまとめる。
+                時刻はタイムラインの両端に出すので、ここには置かない */}
             <div
-                key="lock-info"
-                style={style({ color: '#555', fontSize: px(13), margin: '6px 0' })}
+                key="replay-info-row"
+                datatest="replay-info-row"
+                style={style({
+                    alignItems: 'baseline',
+                    color: '#555',
+                    columnGap: px(10),
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    fontSize: px(12),
+                    justifyContent: 'center',
+                    margin: '6px 0 4px',
+                    rowGap: px(2),
+                })}
             >
                 <span key="replay-lock-counter" datatest="replay-lock-counter">
-                    {i18n.Replay.Playing.LockLabel()}{' '}
-                    {pointCounterText(player, selfPoint, selfParked, state.replay.cursor.frame)}
-                </span>
-                {/* ライン消去の内訳は HOLD の下へ移した。ここは手番と時刻だけ残す */}
-                {lock !== undefined ? (
-                    <span key="lock-details" style={style({ color: '#777', marginLeft: px(8) })}>
-                        {framesToSeconds(lock.frame)}s
+                    <span key="lock-label" style={style({ color: '#777' })}>
+                        {i18n.Replay.Playing.LockLabel()}
                     </span>
-                ) : undefined}
+                    {' '}
+                    <span key="lock-value" style={style({ color: '#222', fontSize: px(13), fontWeight: 'bold' })}>
+                        {pointCounterText(player, selfPoint, selfParked, state.replay.cursor.frame)}
+                    </span>
+                </span>
+                <span
+                    key="replay-stats"
+                    datatest="replay-stats"
+                    style={style({ display: 'inline-flex', gap: px(8) })}
+                >
+                    <span key="stat-attack">↑ {stats.attack}</span>
+                    {/* ☢ は TETR.IO の集計ではなくエンジン基準であることを示す印（§3-8） */}
+                    <span key="stat-gauge" datatest="replay-stat-gauge">☢ {stats.gauge}</span>
+                    <span key="stat-tanked" datatest="replay-stat-tanked">☢↓ {stats.tanked}</span>
+                </span>
                 {selfGarbage !== undefined && selfGarbage.recent !== undefined ? (
                     <span
                         key="replay-garbage-recent"
                         datatest="replay-garbage-recent"
-                        style={style({ color: '#b3261e', marginLeft: px(8) })}
+                        style={style({ color: '#b3261e' })}
                     >
                         {recentGarbageText(selfGarbage.recent)}
                     </span>
                 ) : undefined}
+                {evalBadge !== undefined ? (
+                    <span
+                        key="replay-current-eval"
+                        datatest="replay-current-eval"
+                        data-tone={evalBadge.tone}
+                        title={evalBadge.title}
+                        style={style({
+                            background: evalBadge.tone === 'best' ? '#e0f2f1'
+                                : evalBadge.tone === 'loss' ? '#fdecea' : '#eeeeee',
+                            borderRadius: px(4),
+                            color: evalBadge.tone === 'best' ? '#00695c'
+                                : evalBadge.tone === 'loss' ? '#b3261e' : '#616161',
+                            padding: '0 5px',
+                        })}
+                    >
+                        {evalBadge.text}
+                    </span>
+                ) : undefined}
             </div>
-
-            {replayTransport({
-                state, actions, stats,
-                endFrame: getReplayEndFrame(state),
-                canStepBack: 0 < basisPointIndex,
-                canStepForward: basisPointIndex < lastPointIndex(player),
-                garbagePlayer: player,
-                markerWidth: layout.containerMaxWidth - 32,
-            })}
-
-            {/* 手評価グラフはタイムラインと同じ幅・同じフレーム軸で敷く */}
-            {replayAnalysisPanel({
-                state,
-                actions,
-                analysis: getReplayAnalysis(state),
-                thinkMs: state.replay.analysis.thinkMs,
-                totalMoves: analysisMoveCount(player),
-                endFrame: getReplayEndFrame(state),
-                width: layout.containerMaxWidth - 32,
-                canStart: canStartReplayAnalysis(state),
-            })}
 
             {/* FR-45。自陣の終端でだけ出す。相手側に出すと画面が死因だらけになる（§7-4） */}
             {terminalReason !== undefined ? (
@@ -762,7 +946,7 @@ const playingPhase = (state: State, actions: Actions) => {
                         fontSize: px(12),
                         gap: px(8),
                         justifyContent: 'center',
-                        margin: '0 0 8px',
+                        margin: '0 0 6px',
                         padding: '3px 8px',
                     })}
                 >
@@ -797,20 +981,28 @@ const playingPhase = (state: State, actions: Actions) => {
                 </div>
             ) : undefined}
 
-            <a
-                href="#"
-                key="btn-replay-open-editor"
-                datatest="btn-replay-open-editor"
-                className="btn"
-                style={style({ backgroundColor: '#1565c0', width: '100%' })}
-                onclick={(e: MouseEvent) => {
-                    e.preventDefault();
-                    actions.openReplayInEditor();
-                }}
-            >
-                {i18n.Replay.Playing.OpenInEditor()}
-            </a>
+            {/* 手評価グラフはタイムラインと同じ横幅・同じフレーム軸で敷く */}
+            {replayAnalysisPanel({
+                state,
+                actions,
+                analysis,
+                open: state.replay.view.analysisOpen ?? isWide,
+                thinkMs: state.replay.analysis.thinkMs,
+                totalMoves: analysisMoveCount(player),
+                endFrame: getReplayEndFrame(state),
+                width: timelineWidth,
+                canStart: canStartReplayAnalysis(state),
+            })}
 
+            {/* 下端に固定する。スクロールしても再生操作は親指の届く位置に残る */}
+            {replayTransport({
+                state, actions,
+                endFrame: getReplayEndFrame(state),
+                canStepBack: 0 < basisPointIndex,
+                canStepForward: basisPointIndex < lastPointIndex(player),
+                garbagePlayer: player,
+                markerWidth: timelineWidth,
+            })}
         </div>
     );
 };

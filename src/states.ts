@@ -299,6 +299,10 @@ export interface ReplayState {
     endpointJumpLocked: boolean;
     view: {
         showOpponent: boolean;
+        // ツールバーの ⋮ メニュー。confirmReset はクリアの確認待ち。永続化しない。
+        menu?: 'open' | 'confirmReset';
+        // 解析結果（グラフ・サマリ）の開閉。未指定なら PC は開き、スマホは畳む。
+        analysisOpen?: boolean;
     };
     analysis: ReplayAnalysisState;
     error?: { stage: string; message: string };

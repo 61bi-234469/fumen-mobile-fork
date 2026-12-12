@@ -20,7 +20,8 @@ export const REPLAY_WIDE_MAX_WIDTH = 960;
 export const REPLAY_NARROW_MAX_WIDTH = 480;
 
 const MIN_BLOCK_SIZE = 6;
-const NARROW_MAX_BLOCK_SIZE = 16;
+// 相手を隠した縦長のスマホでは横幅に余裕があるので、16px で止めずに伸ばす
+const NARROW_MAX_BLOCK_SIZE = 20;
 const WIDE_MAX_BLOCK_SIZE = 22;
 
 // narrow での相手の縮小率と、これを下回ったら相手を隠す下限
@@ -36,12 +37,17 @@ const SIDE_QUEUE_UNITS = REPLAY_QUEUE_COLUMN_UNITS * 2;
 // 「ゲージ 0 でも枠は残す」（レイアウトを動かさない）と矛盾するため。
 const GAUGE_COLUMN_FULL = GAUGE_COLUMN_WIDTH_FULL + 2;
 const GAUGE_COLUMN_COMPACT = GAUGE_COLUMN_WIDTH_COMPACT + 2;
-// playingPhase の左右 padding
-const CONTAINER_PADDING = 32;
+// playingPhase の左右 padding（片側）
+export const CONTAINER_SIDE_PADDING = 16;
+const CONTAINER_PADDING = CONTAINER_SIDE_PADDING * 2;
 // wide で 2 面の間に置く間隔
 export const WIDE_BOARD_GAP = 24;
-// トランスポート・統計・ボタン群が使う縦幅の実測ぶん
-const VERTICAL_RESERVE = 330;
+// 盤面以外が使う縦幅の実測（375x667 のスマホ）。ヘッダー 40 + ツールバー 42 + 上余白 8、
+// 盤面下のゲージ目盛り 16、情報行 33、解析の見出しと進み具合 72、下端の操作バー 77。
+// 解析結果を開いたぶんは含めない（操作バーの下へスクロールして見る）。
+const VERTICAL_RESERVE_NARROW = 290;
+// wide は盤面上のプレイヤー名 21 と、相手盤面下の手番表示ぶん（盤面行が 24 伸びる）が加わる
+const VERTICAL_RESERVE_WIDE = 335;
 
 export type ReplayLayoutMode = 'wide' | 'narrow';
 
@@ -57,12 +63,13 @@ export interface ReplayLayout {
     showOpponent: boolean;
 }
 
-const blockSizeByHeight = (displayHeight: number): number =>
-    Math.floor((displayHeight - VERTICAL_RESERVE) / FieldConstants.Height);
+const blockSizeByHeight = (displayHeight: number, reserve: number): number =>
+    Math.floor((displayHeight - reserve) / FieldConstants.Height);
 
-const clampBlockSize = (maxBlockSize: number, displayHeight: number, byWidth: number): number =>
-    Math.max(MIN_BLOCK_SIZE, Math.min(
-        maxBlockSize, blockSizeByHeight(displayHeight), Math.floor(byWidth)));
+const clampBlockSize = (
+    maxBlockSize: number, reserve: number, displayHeight: number, byWidth: number,
+): number => Math.max(MIN_BLOCK_SIZE, Math.min(
+    maxBlockSize, blockSizeByHeight(displayHeight, reserve), Math.floor(byWidth)));
 
 const narrowLayout = (state: Readonly<State>, wantsOpponent: boolean): ReplayLayout => {
     const available = Math.min(state.display.width, REPLAY_NARROW_MAX_WIDTH)
@@ -74,9 +81,11 @@ const narrowLayout = (state: Readonly<State>, wantsOpponent: boolean): ReplayLay
     // 列幅は下限・上限で丸まるので、まず概算のブロックサイズから列幅を確定し、
     // その実寸を引いた残りで盤面を決め直す。
     const queueWidth = replayQueueColumnWidth(clampBlockSize(
-        NARROW_MAX_BLOCK_SIZE, state.display.height, available / (boardUnits + SIDE_QUEUE_UNITS)));
+        NARROW_MAX_BLOCK_SIZE, VERTICAL_RESERVE_NARROW, state.display.height,
+        available / (boardUnits + SIDE_QUEUE_UNITS)));
     const blockSize = clampBlockSize(
-        NARROW_MAX_BLOCK_SIZE, state.display.height, (available - queueWidth * 2) / boardUnits);
+        NARROW_MAX_BLOCK_SIZE, VERTICAL_RESERVE_NARROW, state.display.height,
+        (available - queueWidth * 2) / boardUnits);
     const opponentBlockSize = Math.floor(blockSize * OPPONENT_SCALE);
 
     if (wantsOpponent && opponentBlockSize < MIN_OPPONENT_BLOCK_SIZE) {
@@ -100,10 +109,10 @@ const wideLayout = (state: Readonly<State>, wantsOpponent: boolean): ReplayLayou
     const perSide = (wantsOpponent ? Math.floor(available / 2) : available)
         - SIDE_QUEUE_GAPS - GAUGE_COLUMN_FULL;
     const queueWidth = replayQueueColumnWidth(clampBlockSize(
-        WIDE_MAX_BLOCK_SIZE, state.display.height,
+        WIDE_MAX_BLOCK_SIZE, VERTICAL_RESERVE_WIDE, state.display.height,
         perSide / (FieldConstants.Width + SIDE_QUEUE_UNITS)));
     const blockSize = clampBlockSize(
-        WIDE_MAX_BLOCK_SIZE, state.display.height,
+        WIDE_MAX_BLOCK_SIZE, VERTICAL_RESERVE_WIDE, state.display.height,
         (perSide - queueWidth * 2) / FieldConstants.Width);
 
     return {

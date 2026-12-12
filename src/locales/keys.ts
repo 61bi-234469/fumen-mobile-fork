@@ -317,6 +317,7 @@ export const i18n = {
             Prompt: () => t('Replay.Import.Prompt'),
             Button: () => t('Replay.Import.Button'),
             Clear: () => t('Replay.Import.Clear'),
+            ConfirmClear: () => t('Replay.Import.ConfirmClear'),
         },
         Parsing: () => t('Replay.Parsing'),
         Select: {
@@ -339,6 +340,7 @@ export const i18n = {
             Self: () => t('Replay.Playing.Self'),
             Opponent: () => t('Replay.Playing.Opponent'),
             Swap: () => t('Replay.Playing.Swap'),
+            MoreActions: () => t('Replay.Playing.MoreActions'),
             ShowOpponent: () => t('Replay.Playing.ShowOpponent'),
             HideOpponent: () => t('Replay.Playing.HideOpponent'),
             AiGhost: () => t('Replay.Playing.AiGhost'),
@@ -379,6 +381,9 @@ export const i18n = {
             WorstItem: (index: number, loss: string) =>
                 t('Replay.Analysis.WorstItem', { index, loss }),
             CurrentBest: () => t('Replay.Analysis.CurrentBest'),
+            BestBadge: () => t('Replay.Analysis.BestBadge'),
+            ShowResults: () => t('Replay.Analysis.ShowResults'),
+            HideResults: () => t('Replay.Analysis.HideResults'),
             CurrentLoss: (loss: string, rank: number) =>
                 t('Replay.Analysis.CurrentLoss', { loss, rank }),
             CurrentUnmatched: () => t('Replay.Analysis.CurrentUnmatched'),

@@ -23,6 +23,7 @@ import {
     SOLD_SLEAR_BUDGET_IDS,
 } from '../../lib/sold_slear/budget';
 import { engineDisplayName } from '../modals/cold_clear_menu';
+import { TIMELINE_SIDE_RESERVE } from './replay_transport';
 
 const ACCENT = '#00796b';
 const MUTED = '#777';
@@ -57,10 +58,36 @@ const currentText = (move: ReplayMoveEval | undefined): string => {
     return i18n.Replay.Analysis.CurrentLoss(formatLoss(move.loss ?? 0), move.rank ?? 0);
 };
 
+export interface ReplayEvalBadge {
+    text: string;
+    title: string;
+    tone: 'best' | 'loss' | 'neutral';
+}
+
+// 盤面直下の情報行に出す、いまの手の評価。解析が無い・未解析の手では出さない
+export const currentEvalBadge = (
+    moves: ReplayMoveEval[], selfIndex: number,
+): ReplayEvalBadge | undefined => {
+    const move = currentMoveOf(moves, selfIndex);
+    if (move === undefined || move.status === 'pending') {
+        return undefined;
+    }
+    const title = currentText(move);
+    if (move.status !== 'ok') {
+        return { title, text: '—', tone: 'neutral' };
+    }
+    if (move.rank === 1 || (move.loss ?? 0) <= 0) {
+        return { title, text: i18n.Replay.Analysis.BestBadge(), tone: 'best' };
+    }
+    return { title, text: `−${formatLoss(move.loss ?? 0)}`, tone: 'loss' };
+};
+
 interface ReplayAnalysisPanelProps {
     state: State;
     actions: Actions;
     analysis: ReplayAnalysisState | undefined;
+    // グラフ・サマリ・損した手の欄を開いているか。見出しと進み具合は常に出す
+    open: boolean;
     thinkMs: number;
     totalMoves: number;
     endFrame: number;
@@ -71,7 +98,7 @@ interface ReplayAnalysisPanelProps {
 // 解析の起動・進捗・手評価グラフ・サマリ。グラフはフレーム軸なので、
 // 直上のタイムラインおよびガベージマーカー帯と横位置が一致する。
 export const replayAnalysisPanel = (
-    { state, actions, analysis, thinkMs, totalMoves, endFrame, width, canStart }: ReplayAnalysisPanelProps,
+    { state, actions, analysis, open, thinkMs, totalMoves, endFrame, width, canStart }: ReplayAnalysisPanelProps,
 ) => {
     const running = analysis !== undefined && analysis.status === 'running';
     const engine: AiEngineId = resolveAiEngine(state.coldClear.engine);
@@ -79,13 +106,14 @@ export const replayAnalysisPanel = (
     const soldSlearBudget = normalizeSoldSlearBudgetId(state.replay.analysis.soldSlearBudget);
     const millisPerMove = engine === 'soldSlear' ? estimatedMillisPerMove(soldSlearBudget) : thinkMs;
     const moves = analysis !== undefined ? analysis.moves : [];
-    const drawable = hasDrawableEval(moves);
+    const hasResults = hasDrawableEval(moves);
+    const drawable = hasResults && open;
     const summary = summarizeAnalysis(moves);
     const scale = lossScaleOf(moves);
     const cursorX = frameToX(state.replay.cursor.frame, endFrame, width);
     const current = analysis !== undefined
         ? currentMoveOf(moves, state.replay.cursor.selfIndex) : undefined;
-    const worst = moves
+    const worst = !open ? [] : moves
         .filter(move => move.status === 'ok' && (move.loss ?? 0) > 0)
         .sort((left, right) => (right.loss ?? 0) - (left.loss ?? 0))
         .slice(0, 3);
@@ -232,9 +260,27 @@ export const replayAnalysisPanel = (
                                 }
                             }}
                         >
-                            {drawable ? i18n.Replay.Analysis.Reanalyze() : i18n.Replay.Analysis.Start()}
+                            {hasResults ? i18n.Replay.Analysis.Reanalyze() : i18n.Replay.Analysis.Start()}
                         </a>
                     )}
+                    {hasResults ? (
+                        <a
+                            href="#"
+                            key="btn-replay-analysis-toggle"
+                            datatest="btn-replay-analysis-toggle"
+                            role="button"
+                            aria-expanded={open ? 'true' : 'false'}
+                            aria-label={open ? i18n.Replay.Analysis.HideResults() : i18n.Replay.Analysis.ShowResults()}
+                            title={open ? i18n.Replay.Analysis.HideResults() : i18n.Replay.Analysis.ShowResults()}
+                            style={style({ color: '#555', display: 'flex', alignItems: 'center' })}
+                            onclick={(e: MouseEvent) => {
+                                e.preventDefault();
+                                actions.setReplayAnalysisOpen({ open: !open });
+                            }}
+                        >
+                            <i className="material-icons">{open ? 'expand_less' : 'expand_more'}</i>
+                        </a>
+                    ) : undefined}
                 </span>
             </div>
 
@@ -272,7 +318,11 @@ export const replayAnalysisPanel = (
             {drawable ? (
                 <div
                     key="replay-analysis-graph-area"
-                    style={style({ position: 'relative', height: px(EVAL_GRAPH_HEIGHT) })}
+                    style={style({
+                        height: px(EVAL_GRAPH_HEIGHT),
+                        margin: `0 ${TIMELINE_SIDE_RESERVE}px`,
+                        position: 'relative',
+                    })}
                     onclick={(e: MouseEvent) => {
                         const target = e.currentTarget as HTMLElement;
                         const rect = target.getBoundingClientRect();

@@ -449,6 +449,11 @@ const handleKeyDown = (event: KeyboardEvent) => {
 
     const modified = event.ctrlKey || event.altKey || event.metaKey || event.shiftKey;
     if (modified) stopReplayRepeat();
+    if (screen === Screens.Replay && event.key === 'Escape' && state.replay.view.menu !== undefined) {
+        event.preventDefault();
+        actions.closeReplayMenu();
+        return;
+    }
     if (screen === Screens.Replay && state.replay.phase === 'playing' && !modified) {
         if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
             event.preventDefault();

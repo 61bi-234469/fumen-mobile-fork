@@ -1026,7 +1026,13 @@ export const operations = {
         next: () => cy.get(datatest('btn-replay-next-lock')).click(),
         prev: () => cy.get(datatest('btn-replay-prev-lock')).click(),
         last: () => cy.get(datatest('btn-replay-last')).click(),
-        endpointLock: () => cy.get(datatest('btn-replay-endpoint-lock')).click(),
+        // 頻度の低い操作はツールバーの ⋮ メニューにある
+        openMenu: () => cy.get(datatest('btn-replay-menu')).click(),
+        closeMenu: () => cy.get('body').trigger('keydown', { key: 'Escape', code: 'Escape' }),
+        endpointLock: () => {
+            cy.get(datatest('btn-replay-menu')).click();
+            cy.get(datatest('btn-replay-endpoint-lock')).click();
+        },
         pressLeft: () => cy.get('body').trigger('keydown', { code: 'ArrowLeft' }).trigger('keyup', { code: 'ArrowLeft' }),
         pressRight: () => cy.get('body').trigger('keydown', { code: 'ArrowRight' }).trigger('keyup', { code: 'ArrowRight' }),
         pressSpace: () => cy.get('body').trigger('keydown', { code: 'Space' }),
@@ -1049,7 +1055,10 @@ export const operations = {
         // 自陣／相手の入れ替え（FR-11）
         swapSides: () => cy.get(datatest('btn-replay-swap-sides')).click(),
         // 相手盤面の表示／非表示（FR-34）
-        toggleOpponent: () => cy.get(datatest('btn-replay-toggle-opponent')).click(),
+        toggleOpponent: () => {
+            cy.get(datatest('btn-replay-menu')).click();
+            cy.get(datatest('btn-replay-toggle-opponent')).click();
+        },
         // AI ゴースト（INPUT の AI ガイドと共通の ON/OFF）。ON の間は自陣の盤面に最善手を重ねる
         toggleAiGhost: () => cy.get(datatest('btn-replay-ai-guide')).click(),
         aiGhost: () => cy.get(datatest('replay-ai-guide')),

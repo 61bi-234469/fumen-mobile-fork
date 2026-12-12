@@ -140,12 +140,18 @@ describe('TETR.IO Replay', () => {
         operations.replay.pressLeft();
         cy.get(datatest('replay-lock-counter')).should('contain', 'Start');
 
+        // ロックの切替は ⋮ メニューにあり、押すとメニューは閉じる
+        operations.replay.openMenu();
         cy.get(datatest('btn-replay-endpoint-lock'))
             .should('have.attr', 'aria-pressed', 'false');
-        operations.replay.endpointLock();
+        cy.get(datatest('btn-replay-endpoint-lock')).click();
+        cy.get(datatest('replay-menu')).should('not.exist');
+        operations.replay.openMenu();
         cy.get(datatest('btn-replay-endpoint-lock'))
             .should('have.attr', 'aria-pressed', 'true')
             .and('have.attr', 'data-locked', 'true');
+        operations.replay.closeMenu();
+        cy.get(datatest('replay-menu')).should('not.exist');
         cy.get(datatest('btn-replay-first')).should('have.class', 'disabled')
             .and('have.attr', 'data-endpoint-locked', 'true');
         cy.get(datatest('btn-replay-last')).should('have.class', 'disabled')
@@ -437,6 +443,32 @@ describe('TETR.IO Replay', () => {
                 expect(pieceNumberOf($after)).to.equal(before + 1);
             });
         });
+    });
+
+    it('keeps the transport at the bottom of a phone and asks before clearing', () => {
+        cy.clearLocalStorage();
+        startPlaying();
+
+        // 操作バーは画面下端に貼り付き、Edit 画面へのボタンはヘッダーにある
+        cy.window().then((win) => {
+            cy.get(datatest('replay-transport')).then(($transport) => {
+                const bottom = $transport[0].getBoundingClientRect().bottom;
+                expect(Math.abs(bottom - win.innerHeight), 'transport bottom').to.be.lessThan(2);
+            });
+        });
+        cy.get(datatest('btn-replay-open-editor')).should('be.visible');
+        // ツールバーは 1 行に収まる（1 行で約 42px、折り返すと 75px を超える）
+        cy.get(datatest('replay-toolbar')).invoke('outerHeight').should('be.lessThan', 60);
+
+        // クリアは 1 回目では確認に変わるだけで、2 回目で読み込みを捨てる
+        operations.replay.openMenu();
+        cy.get(datatest('btn-replay-reset')).click();
+        cy.get(datatest('replay-playing-phase')).should('exist');
+        cy.get(datatest('btn-replay-reset')).should('contain', 'again');
+        cy.get(datatest('btn-replay-reset')).click();
+        cy.get(datatest('replay-import-phase')).should('exist');
+        cy.get(datatest('replay-menu')).should('not.exist');
+        cy.get(datatest('replay-file-label')).should('be.visible');
     });
 
     it('shows only 3 opponent NEXT pieces on a phone', () => {
@@ -925,9 +957,18 @@ describe('TETR.IO Replay', () => {
                 cy.wrap($button).click();
                 cy.get(datatest('replay-lock-counter')).should('contain', `${index} / ${PLAYER_A_LOCKS}`);
                 operations.replay.analysis.current().should('have.attr', 'data-index', String(index));
+                // 盤面直下の情報行にもその手の損失が出る
+                cy.get(datatest('replay-current-eval')).should('have.attr', 'data-tone', 'loss');
                 // 評価した手そのものが見えている（設置直前で止まる）
                 operations.replay.active('self').should('exist');
             });
+
+            // 結果欄は畳める。畳んでも見出しと解析ボタンは残る
+            cy.get(datatest('btn-replay-analysis-toggle')).click();
+            operations.replay.analysis.graph().should('not.exist');
+            cy.get(datatest('btn-replay-analysis-start')).should('exist');
+            cy.get(datatest('btn-replay-analysis-toggle')).click();
+            operations.replay.analysis.graph().should('be.visible');
         });
 
         it('keeps partial results when stopped and drops them when the side changes', () => {

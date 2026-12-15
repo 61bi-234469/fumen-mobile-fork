@@ -1137,6 +1137,14 @@ export const operations = {
             }
             cy.get(datatest('input-pc-finder-queue')).should('have.value', text);
         },
+        setLines: (lines) => {
+            cy.get(datatest('select-pc-finder-lines')).select(`${lines}`);
+        },
+        // 条件の選択肢は設定で選べないとき disabled になる。選べる条件だけ渡す
+        setCondition: (kind) => {
+            cy.get(datatest('select-pc-finder-condition')).select(kind);
+            cy.get(datatest('select-pc-finder-condition')).should('have.value', kind);
+        },
         run: () => {
             cy.get(datatest('btn-pc-finder-run')).should('have.attr', 'aria-disabled', 'false').click();
         },

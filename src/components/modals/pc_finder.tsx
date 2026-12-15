@@ -2,11 +2,13 @@ import { Component, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
 import { Piece } from '../../lib/enums';
 import { rotationSystemLabel } from '../../lib/input_snapshot';
-import { PcFinderPlan, PcFinderPlanError } from '../../lib/pc_finder/plan';
+import { formatActionLabel } from '../../lib/input_stats';
+import { pcFinderConditionBlock, PcFinderPlan, PcFinderPlanError } from '../../lib/pc_finder/plan';
 import { getPcFinderThumbnailPages } from '../../lib/pc_finder/solution_pages';
 import { PcFinderOriginKind } from '../../lib/pc_finder/start';
 import {
-    PC_FINDER_SOLUTION_LIMITS, PC_FINDER_TIME_LIMITS, PcFinderOptions, PcFinderRun, PcFinderRunOrigin, PcFinderState,
+    PC_FINDER_CONDITIONS, PC_FINDER_SOLUTION_LIMITS, PC_FINDER_TIME_LIMITS, PcFinderConditionKind, PcFinderOptions,
+    pcFinderPlainClearFails, PcFinderRun, PcFinderRunOrigin, PcFinderState,
 } from '../../lib/pc_finder/state';
 import {
     PC_FINDER_IMPORT_LIMIT, PC_FINDER_MAX_LINES, PC_FINDER_QUEUE_LIMIT, pcFinderPieceLetter, PcFinderSolution,
@@ -66,6 +68,8 @@ const errorText = (error: PcFinderPlanError): string => {
     case 'syntax': return i18n.PcFinder.Hint.Syntax(error.position + 1);
     case 'short': return i18n.PcFinder.Hint.Short(error.required, error.available);
     case 'tooMany': return i18n.PcFinder.Hint.TooMany(count(error.total), count(PC_FINDER_QUEUE_LIMIT));
+    case 'conditionNeedsSrsPlus': return i18n.PcFinder.Condition.NeedsSrsPlus();
+    case 'conditionNeedsSoftDrop': return i18n.PcFinder.Condition.NeedsSoftDrop();
     default:
         switch (error.reason) {
         case 'rise': return i18n.PcFinder.Block.Rise();
@@ -77,10 +81,43 @@ const errorText = (error: PcFinderPlanError): string => {
     }
 };
 
-// Errors about the page itself are shown with the origin, errors about the typed queue with the input
+// Errors about the page itself are shown with the origin, errors about the typed queue with the input,
+// and a condition the settings rule out under the condition
 const isOriginError = (error: PcFinderPlanError | null): boolean => (
     error !== null && (error.code === 'classic' || error.code === 'blocked')
 );
+
+const isConditionError = (error: PcFinderPlanError | null): boolean => (
+    error !== null && (error.code === 'conditionNeedsSrsPlus' || error.code === 'conditionNeedsSoftDrop')
+);
+
+const conditionName = (kind: PcFinderConditionKind): string => {
+    switch (kind) {
+    case 'tspin': return i18n.PcFinder.Condition.TSpin();
+    case 'quad': return i18n.PcFinder.Condition.Quad();
+    case 'b2b': return i18n.PcFinder.Condition.B2b();
+    case 'allspin': return i18n.PcFinder.Condition.AllSpin();
+    default: return i18n.PcFinder.Condition.None();
+    }
+};
+
+const TSPIN_LINE_NAMES = ['', 'TSS', 'TSD', 'TST'];
+
+// The condition with its details, as the result shows what it was computed for
+const conditionLabel = (options: PcFinderOptions): string => {
+    const name = conditionName(options.condition);
+    if (options.condition === 'tspin') {
+        const { Condition } = i18n.PcFinder;
+        const lines = options.tspinLines === 0 ? Condition.AnyLines() : TSPIN_LINE_NAMES[options.tspinLines];
+        const mini = options.tspinMini ? Condition.MiniIncluded() : Condition.MiniExcluded();
+        return `${name} (${lines}, ${mini})`;
+    }
+    if (options.condition === 'allspin') {
+        const target = options.allspinExcludeT ? i18n.PcFinder.Condition.NonT() : i18n.PcFinder.Condition.AllPieces();
+        return `${name} (${target})`;
+    }
+    return name;
+};
 
 const statusOf = (run: PcFinderRun): { key: string; text: string } => {
     switch (run.status) {
@@ -102,32 +139,52 @@ const statusOf = (run: PcFinderRun): { key: string; text: string } => {
     }
 };
 
-const rateOf = (run: PcFinderRun, origin: PcFinderRunOrigin): { key: string; text: string } => {
-    const pending = run.total - run.success - run.fail;
-    if (run.rateFinal && run.success === 0) {
-        return { key: 'impossible', text: i18n.PcFinder.Rate.Impossible() };
+// A queue the condition failed may still clear without it; that is told apart from no clear at all
+const rateText = (
+    counts: { success: number; fail: number; total: number; rateFinal: boolean; clearsPlain: boolean },
+    single: boolean,
+): { key: string; text: string } => {
+    const { success, fail, total } = counts;
+    const pending = total - success - fail;
+    const none = counts.clearsPlain
+        ? { key: 'conditionUnmet', text: i18n.PcFinder.Rate.ConditionUnmet() }
+        : { key: 'impossible', text: i18n.PcFinder.Rate.Impossible() };
+    if (counts.rateFinal && success === 0) {
+        return none;
     }
-    if (origin.inputKind !== 'pattern') {
+    if (single) {
         // One queue: there is no rate, only whether it clears
-        if (0 < run.success) {
+        if (0 < success) {
             return { key: 'possible', text: i18n.PcFinder.Rate.Possible() };
         }
-        return 0 < run.fail
-            ? { key: 'impossible', text: i18n.PcFinder.Rate.Impossible() }
-            : { key: 'undetermined', text: i18n.PcFinder.Rate.Undetermined() };
+        return 0 < fail ? none : { key: 'undetermined', text: i18n.PcFinder.Rate.Undetermined() };
     }
     if (pending <= 0) {
         return {
             key: 'final',
-            text: i18n.PcFinder.Rate.Final(percent(run.success, run.total), count(run.success), count(run.total)),
+            text: i18n.PcFinder.Rate.Final(percent(success, total), count(success), count(total)),
         };
     }
     return {
         key: 'range',
-        text: i18n.PcFinder.Rate.Range(
-            percent(run.success, run.total), percent(run.total - run.fail, run.total), count(pending),
-        ),
+        text: i18n.PcFinder.Rate.Range(percent(success, total), percent(total - fail, total), count(pending)),
     };
+};
+
+const rateOf = (run: PcFinderRun, origin: PcFinderRunOrigin): { key: string; text: string } => {
+    const conditional = origin.options.condition !== 'none';
+    return rateText({
+        success: run.success, fail: run.fail, total: run.total, rateFinal: run.rateFinal,
+        clearsPlain: conditional && 0 < run.pcSuccess,
+    }, origin.inputKind !== 'pattern');
+};
+
+// The rate without the condition, shown under a conditional one
+const plainRateOf = (run: PcFinderRun, origin: PcFinderRunOrigin): string => {
+    const pcFinal = run.pcSuccess + run.pcFail >= run.total;
+    return rateText({
+        success: run.pcSuccess, fail: run.pcFail, total: run.total, rateFinal: pcFinal, clearsPlain: false,
+    }, origin.inputKind !== 'pattern').text;
 };
 
 const listStatusOf = (run: PcFinderRun): { key: string; text: string } => {
@@ -144,10 +201,17 @@ const listStatusOf = (run: PcFinderRun): { key: string; text: string } => {
     }
 };
 
-// The order the pieces are placed in, with the hold presses that lead to it
+// The order the pieces are placed in, with the hold presses that lead to it and the name INPUT gives
+// each clear or spin (FR-OPT-12)
 const orderOf = (solution: PcFinderSolution): string => (
     solution.steps
-        .map(step => (step.hold === 'none' ? '' : 'HOLD → ') + pcFinderPieceLetter(step.piece))
+        .map((step) => {
+            const action = formatActionLabel({
+                clearedLines: step.cleared, spin: step.spin, perfectClear: false, piece: step.piece,
+            });
+            return (step.hold === 'none' ? '' : 'HOLD → ') + pcFinderPieceLetter(step.piece)
+                + (action !== '' ? `(${action})` : '');
+        })
         .join(' → ')
 );
 
@@ -195,7 +259,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
     };
 
     const select = <T extends string | number>(config: {
-        key: string; label: string; value: T; choices: { value: T; label: string }[];
+        key: string; label: string; value: T; choices: { value: T; label: string; disabled?: boolean }[];
         disabled?: boolean; onChange: (value: string) => void;
     }) => (
         <label key={config.key} style={style({ display: 'block' })}>
@@ -204,7 +268,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     disabled={running || config.disabled === true} style={selectStyle}
                     onchange={(event: Event) => config.onChange((event.target as HTMLSelectElement).value)}>
                 {config.choices.map(choice => (
-                    <option key={`${choice.value}`} value={`${choice.value}`}
+                    <option key={`${choice.value}`} value={`${choice.value}`} disabled={choice.disabled === true}
                             selected={choice.value === config.value}>{choice.label}</option>
                 ))}
             </select>
@@ -253,7 +317,22 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
     );
 
     const originError = isOriginError(plan.error) && plan.error !== null ? plan.error : null;
-    const inputError = plan.error !== null && originError === null ? plan.error : null;
+    const inputError = plan.error !== null && originError === null && !isConditionError(plan.error) ? plan.error : null;
+    // Checked apart from the plan, which stops at the first error it meets. The same check disables the
+    // choices the settings rule out, and their reasons are shown before one is picked
+    // Classic blocks the whole search, but a condition saved there must still be one SRS or SRS+ can run
+    const blockOf = (kind: PcFinderConditionKind): PcFinderPlanError | null => (
+        pcFinderConditionBlock({ ...options, condition: kind }, props.rotationSystem)
+    );
+    const conditionError = blockOf(options.condition);
+    const unavailable: PcFinderPlanError[] = [];
+    for (const kind of PC_FINDER_CONDITIONS) {
+        const block = blockOf(kind);
+        if (block !== null && unavailable.every(item => item.code !== block.code)) {
+            unavailable.push(block);
+        }
+    }
+    const conditional = options.condition !== 'none';
     const pageQueue = plan.start.pageQueue;
 
     const hint = (() => {
@@ -302,6 +381,11 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                         origin.options.useHold ? i18n.PcFinder.Result.On() : i18n.PcFinder.Result.Off(), drop,
                     )}
                 </div>
+                {origin.options.condition !== 'none' ? (
+                    <div key="condition" datatest="pc-finder-result-condition" style={labelStyle}>
+                        {i18n.PcFinder.Result.Condition(conditionLabel(origin.options))}
+                    </div>
+                ) : undefined as any}
                 <div key="progress" datatest="pc-finder-progress" style={style({ fontSize: px(13), marginTop: px(6) })}>
                     <div key="queues">
                         {i18n.PcFinder.Progress.Queues(count(done), count(run.total))}
@@ -316,6 +400,12 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                      style={style({ color: '#333', fontSize: px(18), fontWeight: 'bold', marginTop: px(6) })}>
                     {rate.text}
                 </div>
+                {origin.options.condition !== 'none' ? (
+                    <div key="pc-rate" datatest="pc-finder-pc-rate"
+                         style={style({ color: MUTED_COLOR, fontSize: px(13) })}>
+                        {i18n.PcFinder.Rate.Plain(plainRateOf(run, origin))}
+                    </div>
+                ) : undefined as any}
                 <div key="list-status" datatest="pc-finder-list-status" data-list={list.key}
                      style={style({ fontSize: px(13), marginTop: px(2) })}>
                     {list.text}
@@ -326,6 +416,8 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                         <div key="head" style={style({ alignItems: 'center', display: 'flex', gap: px(8) })}>
                             <span key="title" style={style({ fontSize: px(13) })}>
                                 {i18n.PcFinder.Fails.Title(count(run.failQueues.length))}
+                                {origin.options.condition !== 'none' && 0 < pcFinderPlainClearFails(run)
+                                    ? ` (${i18n.PcFinder.Fails.PcPossible(count(pcFinderPlainClearFails(run)))})` : ''}
                             </span>
                             <a href="#" key="copy" datatest="btn-pc-finder-copy-fails"
                                className="waves-effect waves-teal btn-flat"
@@ -532,6 +624,73 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                          () => actions.setPcFinderOptions({ dropMode: 'hard' }))}
                             </div>
                         </div>
+                        <div key="condition" style={rowStyle}>
+                            {select({
+                                key: 'select-pc-finder-condition',
+                                label: i18n.PcFinder.Condition.Label(),
+                                value: options.condition,
+                                choices: PC_FINDER_CONDITIONS.map(kind => ({
+                                    value: kind,
+                                    label: conditionName(kind),
+                                    disabled: blockOf(kind) !== null,
+                                })),
+                                onChange: value => actions.setPcFinderOptions({
+                                    condition: value as PcFinderConditionKind,
+                                }),
+                            })}
+                            {options.condition === 'tspin' ? select({
+                                key: 'select-pc-finder-tspin-lines',
+                                label: i18n.PcFinder.Condition.Lines(),
+                                value: options.tspinLines,
+                                choices: [0, 1, 2, 3].map(lines => ({
+                                    value: lines,
+                                    label: lines === 0 ? i18n.PcFinder.Condition.AnyLines() : TSPIN_LINE_NAMES[lines],
+                                })),
+                                onChange: value => actions.setPcFinderOptions({
+                                    tspinLines: Number(value) as PcFinderOptions['tspinLines'],
+                                }),
+                            }) : undefined as any}
+                            {options.condition === 'tspin' ? toggle({
+                                key: 'switch-pc-finder-tspin-mini',
+                                label: i18n.PcFinder.Condition.Mini(),
+                                checked: options.tspinMini,
+                                onChange: checked => actions.setPcFinderOptions({ tspinMini: checked }),
+                            }) : undefined as any}
+                            {options.condition === 'allspin' ? select({
+                                key: 'select-pc-finder-allspin-target',
+                                label: i18n.PcFinder.Condition.Target(),
+                                value: options.allspinExcludeT ? 'nonT' : 'all',
+                                choices: [
+                                    { value: 'all', label: i18n.PcFinder.Condition.AllPieces() },
+                                    { value: 'nonT', label: i18n.PcFinder.Condition.NonT() },
+                                ],
+                                onChange: value => actions.setPcFinderOptions({ allspinExcludeT: value === 'nonT' }),
+                            }) : undefined as any}
+                        </div>
+                        {conditionError !== null || conditional || 0 < unavailable.length ? (
+                            <div key="condition-note" datatest="pc-finder-condition-note"
+                                 data-error={conditionError !== null ? conditionError.code : ''}
+                                 data-unavailable={unavailable.map(item => item.code).join(' ')}
+                                 style={style({ fontSize: px(12), marginTop: px(4) })}>
+                                {conditionError !== null ? (
+                                    <div key="error" style={style({ color: ERROR_COLOR })}>
+                                        {errorText(conditionError)}
+                                    </div>
+                                ) : undefined as any}
+                                {conditionError === null && conditional ? (
+                                    <div key="slow" style={style({ color: MUTED_COLOR })}>
+                                        {i18n.PcFinder.Condition.SlowNote()}
+                                    </div>
+                                ) : undefined as any}
+                                {unavailable
+                                    .filter(item => conditionError === null || item.code !== conditionError.code)
+                                    .map(item => (
+                                        <div key={item.code} style={style({ color: MUTED_COLOR })}>
+                                            {errorText(item)}
+                                        </div>
+                                    ))}
+                            </div>
+                        ) : undefined as any}
                         <div key="limits" style={rowStyle}>
                             {select({
                                 key: 'select-pc-finder-solution-limit',
@@ -543,11 +702,13 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             {select({
                                 key: 'select-pc-finder-time-limit',
                                 label: i18n.PcFinder.TimeLimit(),
-                                value: options.timeLimitSec,
+                                // A conditional search keeps its own, longer limit
+                                value: conditional ? options.conditionTimeLimitSec : options.timeLimitSec,
                                 choices: PC_FINDER_TIME_LIMITS.map(value => ({
                                     value, label: i18n.PcFinder.Seconds(value),
                                 })),
-                                onChange: value => actions.setPcFinderOptions({ timeLimitSec: Number(value) }),
+                                onChange: value => actions.setPcFinderOptions(conditional
+                                    ? { conditionTimeLimitSec: Number(value) } : { timeLimitSec: Number(value) }),
                             })}
                         </div>
                     </div>

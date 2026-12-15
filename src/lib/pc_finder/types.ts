@@ -2,6 +2,25 @@ import { Piece, Rotation } from '../enums';
 
 export type PcFinderRotationSystem = 'srs' | 'srsPlus';
 
+// At most one condition per search. tspin lines 0 accepts any T-spin clear
+export type PcFinderCondition =
+    | { kind: 'none' }
+    | { kind: 'tspin'; lines: 0 | 1 | 2 | 3; mini: boolean }
+    | { kind: 'quad' }
+    | { kind: 'b2b' }
+    | { kind: 'allspin'; excludeT: boolean };
+
+export const PC_FINDER_NO_CONDITION: PcFinderCondition = { kind: 'none' };
+
+export type PcFinderSpin = 'none' | 'mini' | 'full';
+
+// Same shape as the editor's inputRotation= evidence (comment_metadata.ts), kept here so the worker
+// chunk does not pull in the comment helpers. kickIndex is left out for the sixth 180 candidate
+export interface PcFinderEvidence {
+    direction: 'cw' | 'ccw' | '180';
+    kickIndex?: number;
+}
+
 // Fixed draws and patterns stay apart: a pattern cannot express an empty draw list, which is still one queue
 export type PcFinderQueues =
     | { kind: 'fixed'; draws: Piece[] }
@@ -13,6 +32,7 @@ export interface PcFinderRequest {
     rows: number[];
     hold: Piece | 0;
     queues: PcFinderQueues;
+    condition: PcFinderCondition;
     rotationSystem: PcFinderRotationSystem;
     use180: boolean;
     softdrop: boolean;
@@ -35,6 +55,9 @@ export interface PcFinderStep {
     cells: number[];
     hold: PcFinderHoldUse;
     cleared: number;
+    // The most favourable spin of the placement and the rotation that gives it (FR-SPIN-04)
+    spin: PcFinderSpin;
+    evidence?: PcFinderEvidence;
 }
 
 export interface PcFinderSolution {
@@ -54,6 +77,9 @@ export interface PcFinderDelta {
     total: number;
     success: number;
     fail: number;
+    // Queues that can or cannot clear at all; the same as success and fail without a condition
+    pcSuccess: number;
+    pcFail: number;
     newFailQueues: string[];
     newSolutions: PcFinderSolution[];
     newEarlyPcIds: string[];

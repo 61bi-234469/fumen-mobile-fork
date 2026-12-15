@@ -107,6 +107,11 @@ describe('editorPanelActions', () => {
                 pcFinderDropMode: 'soft',
                 pcFinderSolutionLimit: 500,
                 pcFinderTimeLimitSec: 60,
+                pcFinderCondition: 'none',
+                pcFinderTspinLines: 0,
+                pcFinderTspinMini: true,
+                pcFinderAllspinExcludeT: false,
+                pcFinderConditionTimeLimitSec: 180,
             });
         });
 

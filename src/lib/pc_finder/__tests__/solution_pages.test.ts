@@ -31,6 +31,7 @@ const search = (overrides: Partial<PcFinderRequest>): PcFinderSolution[] => {
         runId: 1,
         rows: [63, 63, 63, 63],
         hold: 0,
+        condition: { kind: 'none' },
         queues: { kind: 'pattern', pattern: '[ILJSZ]p5', length: 5 },
         rotationSystem: 'srs',
         use180: false,
@@ -145,12 +146,13 @@ describe('pc finder solution pages', () => {
             const pages = buildSolutionPages(toField(ROWS), solution, true)!;
             const field = toField(ROWS);
             let expected: InputStats = { b2bChain: 0, renChain: 0, pieces: 0, lines: 0, perfectClears: 0 };
-            for (const page of pages) {
-                const result = evaluatePlacement(field, page.piece!, 'ppt', undefined);
+            pages.forEach((page, i) => {
+                const result = evaluatePlacement(field, page.piece!, 'ppt', solution.steps[i].evidence);
+                expect(result.spin).toBe(solution.steps[i].spin);
                 expected = advanceStats(expected, result, 'ppt');
                 field.put(page.piece!);
                 field.clearLine();
-            }
+            });
             const checked = withCheckPage(pages);
             const stats = computeInputStats(checked, checked.length - 1, 'srs');
             expect(stats.pieces).toBe(solution.steps.length);
@@ -180,5 +182,69 @@ describe('pc finder thumbnail pages', () => {
         expect(origin.get(9, 0)).toBe(Piece.Empty);
         clearPcFinderThumbnailPages();
         expect(getPcFinderThumbnailPages(origin, solution)).not.toBe(pages);
+    });
+});
+
+// A T-spin double slot under an overhang at column 1, then four cells for an I
+const TSD_ROWS = [1023 & ~(1 << 2), 1023 & ~(7 << 1), 1023 & ~(15 << 2)];
+
+describe('pc finder solution pages with spins', () => {
+    for (const rotationSystem of ['srs', 'srsPlus'] as const) {
+        test(`the T-spin carries its rotation, so INPUT counts a TSD (${rotationSystem})`, () => {
+            const [solution] = search({
+                rotationSystem,
+                rows: TSD_ROWS,
+                use180: rotationSystem === 'srsPlus',
+                condition: { kind: 'tspin', lines: 2, mini: false },
+                queues: { kind: 'fixed', draws: [Piece.T, Piece.I] },
+            });
+            expect(solution).toBeDefined();
+            const tStep = solution.steps.findIndex(step => step.piece === Piece.T);
+            expect(solution.steps[tStep]).toMatchObject({ spin: 'full', cleared: 2 });
+            expect(solution.steps[tStep].evidence).toBeDefined();
+
+            const pages = buildSolutionPages(toField(TSD_ROWS), solution, true)!;
+            const tPage = pages[tStep];
+            expect(tPage.comment.text).toMatch(/^inputRotation=(cw|ccw|180)(:[0-4])? \| #Q=/);
+            // The token in front keeps the page from being read as a quiz, and the queue is still readable
+            expect(tPage.flags.quiz).toBe(false);
+            expect(parseQueueStateComment(tPage.comment.text!)).toMatchObject({ current: Piece.T });
+            // A step without a spin is written as before
+            const other = pages[1 - tStep];
+            expect(other.comment.text!.startsWith('#Q=')).toBe(true);
+
+            const checked = withCheckPage(pages);
+            const preset = rotationSystem === 'srsPlus' ? 'tetrioS2' : 'ppt';
+            const afterT = computeInputStats(checked, tStep + 1, rotationSystem);
+            expect(afterT.lastAction).toMatchObject({ clearedLines: 2, spin: 'full', piece: Piece.T });
+            // NFR-ACC-04: INPUT's counts after every step match the steps the search reported
+            const field = toField(TSD_ROWS);
+            let expected: InputStats = { b2bChain: 0, renChain: 0, pieces: 0, lines: 0, perfectClears: 0 };
+            pages.forEach((page, i) => {
+                const result = evaluatePlacement(field, page.piece!, preset, solution.steps[i].evidence);
+                expect(result.spin).toBe(solution.steps[i].spin);
+                expect(result.clearedLines).toBe(solution.steps[i].cleared);
+                expected = advanceStats(expected, result, preset);
+                field.put(page.piece!);
+                field.clearLine();
+            });
+            const stats = computeInputStats(checked, checked.length - 1, rotationSystem);
+            expect(stats.b2bChain).toBe(expected.b2bChain);
+            expect(stats.lines).toBe(3);
+            expect(stats.perfectClears).toBe(1);
+        });
+    }
+
+    test('the sixth 180 candidate is written without its index', () => {
+        const solution: PcFinderSolution = {
+            id: 'x', pieces: 'T', hold: 0, queue: 'T', hasEarlyPc: false,
+            steps: [{
+                piece: Piece.T, rotation: 2, x: 4, y: 1, cells: [], hold: 'none', cleared: 2,
+                spin: 'mini', evidence: { direction: '180' },
+            }],
+        };
+        const rows = [1023 & ~(1 << 4), 1023 & ~(7 << 3)];
+        const pages = buildSolutionPages(toField(rows), solution, true)!;
+        expect(pages[0].comment.text).toBe('inputRotation=180 | #Q=[](T)');
     });
 });

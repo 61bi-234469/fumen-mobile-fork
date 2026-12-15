@@ -12,7 +12,7 @@ import { isValidSpawnRotationMode, SpawnRotationMode } from './lib/spawn_rotatio
 import isBoolean from 'lodash/isBoolean';
 import isNumber from 'lodash/isNumber';
 import isString from 'lodash/isString';
-import type { PcFinderDropMode } from './lib/pc_finder/state';
+import type { PcFinderConditionKind, PcFinderDropMode } from './lib/pc_finder/state';
 import { showToast } from './lib/toast';
 import { i18n } from './locales/keys';
 
@@ -426,6 +426,11 @@ export interface ViewSettings {
     pcFinderDropMode: PcFinderDropMode;
     pcFinderSolutionLimit: number;
     pcFinderTimeLimitSec: number;
+    pcFinderCondition: PcFinderConditionKind;
+    pcFinderTspinLines: number;
+    pcFinderTspinMini: boolean;
+    pcFinderAllspinExcludeT: boolean;
+    pcFinderConditionTimeLimitSec: number;
 }
 
 const safer = {
@@ -632,6 +637,12 @@ export const localStorageWrapper = {
                 ? obj.pcFinderDropMode : undefined,
             pcFinderSolutionLimit: safer.number(obj.pcFinderSolutionLimit),
             pcFinderTimeLimitSec: safer.number(obj.pcFinderTimeLimitSec),
+            pcFinderCondition: ['none', 'tspin', 'quad', 'b2b', 'allspin'].indexOf(obj.pcFinderCondition) !== -1
+                ? obj.pcFinderCondition : undefined,
+            pcFinderTspinLines: safer.number(obj.pcFinderTspinLines),
+            pcFinderTspinMini: safer.boolean(obj.pcFinderTspinMini),
+            pcFinderAllspinExcludeT: safer.boolean(obj.pcFinderAllspinExcludeT),
+            pcFinderConditionTimeLimitSec: safer.number(obj.pcFinderConditionTimeLimitSec),
         };
     },
 };

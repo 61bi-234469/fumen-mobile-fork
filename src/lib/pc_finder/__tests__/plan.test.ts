@@ -2,7 +2,8 @@ import { Piece, Rotation } from '../../enums';
 import { Field } from '../../fumen/field';
 import { Page } from '../../fumen/types';
 import {
-    buildPcFinderOrigin, buildPcFinderRequest, PcFinderPlanInput, resolvePcFinderNodeId, resolvePcFinderPlan,
+    buildPcFinderOrigin, buildPcFinderRequest, pcFinderConditionBlock, PcFinderPlanInput, resolvePcFinderNodeId,
+    resolvePcFinderPlan,
 } from '../plan';
 import { defaultPcFinderOptions } from '../state';
 
@@ -166,6 +167,7 @@ describe('buildPcFinderOrigin and buildPcFinderRequest', () => {
             rows: [1008, 1008],
             hold: 0,
             queues: { kind: 'fixed', draws: [Piece.O, Piece.O, Piece.T] },
+            condition: { kind: 'none' },
             rotationSystem: 'srsPlus',
             use180: true,
             softdrop: false,
@@ -174,6 +176,61 @@ describe('buildPcFinderOrigin and buildPcFinderRequest', () => {
             timeLimitMs: 30000,
             enumerateTimeLimitMs: 30000,
         });
+    });
+
+    test('conditions the settings rule out stop the plan with their own reasons', () => {
+        const options = { ...defaultPcFinderOptions, lines: 2 };
+        expect(resolvePcFinderPlan(input({ options: { ...options, condition: 'allspin' } })).error)
+            .toEqual({ code: 'conditionNeedsSrsPlus' });
+        expect(resolvePcFinderPlan(input({
+            rotationSystem: 'srsPlus', options: { ...options, condition: 'allspin' },
+        })).error).toBeNull();
+        expect(resolvePcFinderPlan(input({ options: { ...options, condition: 'tspin', dropMode: 'hard' } })).error)
+            .toEqual({ code: 'conditionNeedsSoftDrop' });
+        expect(resolvePcFinderPlan(input({
+            rotationSystem: 'srsPlus', options: { ...options, condition: 'allspin', dropMode: 'hard' },
+        })).error).toEqual({ code: 'conditionNeedsSoftDrop' });
+        // Quad and B2B can still happen with hard drop only
+        expect(resolvePcFinderPlan(input({ options: { ...options, condition: 'quad', dropMode: 'hard' } })).error)
+            .toBeNull();
+        expect(resolvePcFinderPlan(input({ options: { ...options, condition: 'b2b', dropMode: 'hard' } })).error)
+            .toBeNull();
+    });
+
+    test('the condition rules hold under Classic too, so a condition saved there can run elsewhere', () => {
+        const options = { ...defaultPcFinderOptions, lines: 2 };
+        expect(pcFinderConditionBlock({ ...options, condition: 'allspin' }, 'classic'))
+            .toEqual({ code: 'conditionNeedsSrsPlus' });
+        expect(pcFinderConditionBlock({ ...options, condition: 'tspin', dropMode: 'hard' }, 'classic'))
+            .toEqual({ code: 'conditionNeedsSoftDrop' });
+        expect(pcFinderConditionBlock({ ...options, condition: 'quad', dropMode: 'hard' }, 'classic')).toBeNull();
+    });
+
+    test('a condition goes to the worker with its details and its own time limit', () => {
+        const planInput = input({
+            rotationSystem: 'srsPlus',
+            options: {
+                ...defaultPcFinderOptions, lines: 2, timeLimitSec: 30, conditionTimeLimitSec: 600,
+                condition: 'tspin', tspinLines: 3, tspinMini: false,
+            },
+        });
+        const plan = resolvePcFinderPlan(planInput);
+        const origin = buildPcFinderOrigin(plan, planInput)!;
+        expect(buildPcFinderRequest(plan, origin, 1, 1)).toMatchObject({
+            condition: { kind: 'tspin', lines: 3, mini: false }, timeLimitMs: 600000,
+        });
+
+        const allspin = input({
+            rotationSystem: 'srsPlus',
+            options: { ...defaultPcFinderOptions, lines: 2, condition: 'allspin', allspinExcludeT: true },
+        });
+        const allspinPlan = resolvePcFinderPlan(allspin);
+        expect(buildPcFinderRequest(allspinPlan, buildPcFinderOrigin(allspinPlan, allspin)!, 1, 1)!.condition)
+            .toEqual({ kind: 'allspin', excludeT: true });
+
+        const plain = input({ options: { ...defaultPcFinderOptions, lines: 2, timeLimitSec: 30 } });
+        const plainPlan = resolvePcFinderPlan(plain);
+        expect(buildPcFinderRequest(plainPlan, buildPcFinderOrigin(plainPlan, plain)!, 1, 1)!.timeLimitMs).toBe(30000);
     });
 
     test('180 is only used with SRS+', () => {

@@ -5,7 +5,7 @@ import { Piece } from '../../lib/enums';
 import { Field } from '../../lib/fumen/field';
 import { Page } from '../../lib/fumen/types';
 import {
-    initialPcFinderState, PC_FINDER_PAGE_SIZE, PcFinderState, resetPcFinderForNewDocument,
+    defaultPcFinderOptions, initialPcFinderState, PC_FINDER_PAGE_SIZE, PcFinderState, resetPcFinderForNewDocument,
 } from '../../lib/pc_finder/state';
 import { PC_FINDER_IMPORT_LIMIT, PcFinderResponse, PcFinderSolution } from '../../lib/pc_finder/types';
 
@@ -321,6 +321,7 @@ describe('pc finder actions', () => {
         });
 
         expect(state.pcFinder.options).toEqual({
+            ...defaultPcFinderOptions,
             lines: 6, useHold: false, use180: true, dropMode: 'hard', solutionLimit: 500, timeLimitSec: 300,
         });
         expect(mockSaveViewSettings).toHaveBeenCalledTimes(1);

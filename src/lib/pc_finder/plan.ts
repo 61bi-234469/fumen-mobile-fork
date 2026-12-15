@@ -8,10 +8,10 @@ import {
     countPcFinderPattern, ParsedPcFinderInput, parsePcFinderInput, patternDrawLength, resolvePcFinderLength,
 } from './pattern';
 import { buildPcFinderSignature, PcFinderBlockReason, PcFinderStart, resolvePcFinderStart } from './start';
-import { PcFinderInputKind, PcFinderOptions, PcFinderRunOrigin } from './state';
+import { PcFinderInputKind, PcFinderOptions, PcFinderRunOrigin, pcFinderTimeLimitSec } from './state';
 import {
-    PC_FINDER_ENUMERATE_TIME_LIMIT_MS, PC_FINDER_QUEUE_LIMIT, PC_FINDER_QUEUE_WARNING, PcFinderQueues, PcFinderRequest,
-    PcFinderRotationSystem, pcFinderPieceLetter, pcFinderQueueText,
+    PC_FINDER_ENUMERATE_TIME_LIMIT_MS, PC_FINDER_QUEUE_LIMIT, PC_FINDER_QUEUE_WARNING, PcFinderCondition,
+    PcFinderQueues, PcFinderRequest, PcFinderRotationSystem, pcFinderPieceLetter, pcFinderQueueText,
 } from './types';
 
 export type PcFinderPlanError =
@@ -20,7 +20,9 @@ export type PcFinderPlanError =
     | { code: 'needQueue' }
     | { code: 'syntax'; position: number }
     | { code: 'short'; required: number; available: number }
-    | { code: 'tooMany'; total: number };
+    | { code: 'tooMany'; total: number }
+    | { code: 'conditionNeedsSrsPlus' }
+    | { code: 'conditionNeedsSoftDrop' };
 
 export interface PcFinderPlanInput {
     pages: Page[];
@@ -71,6 +73,31 @@ export const resolvePcFinderNodeId = (tree: PcFinderTreeRef, pageIndex: number):
     return node !== undefined ? node.id : null;
 };
 
+// Why the chosen condition cannot run with these settings, or null. Saved options can conflict with a
+// later change of the rotation system, so the plan checks this rather than rewriting the option
+export const pcFinderConditionBlock = (
+    options: PcFinderOptions, rotationSystem: 'classic' | 'srs' | 'srsPlus',
+): PcFinderPlanError | null => {
+    if (options.condition === 'allspin' && rotationSystem !== 'srsPlus') {
+        return { code: 'conditionNeedsSrsPlus' };
+    }
+    // Hard drop only cannot end on a rotation inside the cleared rows (FR-MOVE-05a)
+    if ((options.condition === 'tspin' || options.condition === 'allspin') && options.dropMode === 'hard') {
+        return { code: 'conditionNeedsSoftDrop' };
+    }
+    return null;
+};
+
+export const pcFinderConditionOf = (options: PcFinderOptions): PcFinderCondition => {
+    switch (options.condition) {
+    case 'tspin': return { kind: 'tspin', lines: options.tspinLines, mini: options.tspinMini };
+    case 'quad': return { kind: 'quad' };
+    case 'b2b': return { kind: 'b2b' };
+    case 'allspin': return { kind: 'allspin', excludeT: options.allspinExcludeT };
+    default: return { kind: 'none' };
+    }
+};
+
 const formatQueue = (hold: Piece | null, text: string): string => (
     hold !== null ? `[${pcFinderPieceLetter(hold)}] ${text}` : text
 );
@@ -109,6 +136,10 @@ export const resolvePcFinderPlan = (input: PcFinderPlanInput): PcFinderPlan => {
     }
     if (start.blockReason !== null) {
         return fail({ code: 'blocked', reason: start.blockReason });
+    }
+    const conditionBlock = pcFinderConditionBlock(options, input.rotationSystem);
+    if (conditionBlock !== null) {
+        return fail(conditionBlock);
     }
     if (parsed.kind === 'page' && start.pageQueue === null) {
         return fail({ code: 'needQueue' });
@@ -188,12 +219,13 @@ export const buildPcFinderRequest = (
         rows: plan.start.rows,
         hold: plan.hold !== null ? plan.hold : 0,
         queues: plan.queues,
+        condition: pcFinderConditionOf(options),
         rotationSystem: origin.rotationSystem,
         use180: origin.rotationSystem === 'srsPlus' && options.use180,
         softdrop: options.dropMode === 'soft',
         useHold: options.useHold,
         solutionLimit: options.solutionLimit,
-        timeLimitMs: options.timeLimitSec * 1000,
+        timeLimitMs: pcFinderTimeLimitSec(options) * 1000,
         enumerateTimeLimitMs: PC_FINDER_ENUMERATE_TIME_LIMIT_MS,
     };
 };

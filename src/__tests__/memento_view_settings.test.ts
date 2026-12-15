@@ -62,6 +62,11 @@ describe('view settings tree operation scope migration', () => {
             pcFinderDropMode: 'hard',
             pcFinderSolutionLimit: 2000,
             pcFinderTimeLimitSec: 120,
+            pcFinderCondition: 'allspin',
+            pcFinderTspinLines: 2,
+            pcFinderTspinMini: false,
+            pcFinderAllspinExcludeT: true,
+            pcFinderConditionTimeLimitSec: 600,
         });
 
         const saved = JSON.parse(localStorage.getItem('view-settings@1')!);
@@ -88,6 +93,11 @@ describe('view settings tree operation scope migration', () => {
             pcFinderDropMode: 'hard',
             pcFinderSolutionLimit: 2000,
             pcFinderTimeLimitSec: 120,
+            pcFinderCondition: 'allspin',
+            pcFinderTspinLines: 2,
+            pcFinderTspinMini: false,
+            pcFinderAllspinExcludeT: true,
+            pcFinderConditionTimeLimitSec: 600,
         });
     });
 
@@ -95,6 +105,8 @@ describe('view settings tree operation scope migration', () => {
         localStorage.setItem('view-settings@1', JSON.stringify({
             pcFinderLines: '4', pcFinderUseHold: 1, pcFinderUse180: 'yes', pcFinderDropMode: 'fast',
             pcFinderSolutionLimit: null, pcFinderTimeLimitSec: '60',
+            pcFinderCondition: 'perfect', pcFinderTspinLines: '2', pcFinderTspinMini: 0,
+            pcFinderAllspinExcludeT: 'no', pcFinderConditionTimeLimitSec: true,
         }));
         const loaded = localStorageWrapper.loadViewSettings();
         expect(loaded.pcFinderLines).toBeUndefined();
@@ -103,6 +115,11 @@ describe('view settings tree operation scope migration', () => {
         expect(loaded.pcFinderDropMode).toBeUndefined();
         expect(loaded.pcFinderSolutionLimit).toBeUndefined();
         expect(loaded.pcFinderTimeLimitSec).toBeUndefined();
+        expect(loaded.pcFinderCondition).toBeUndefined();
+        expect(loaded.pcFinderTspinLines).toBeUndefined();
+        expect(loaded.pcFinderTspinMini).toBeUndefined();
+        expect(loaded.pcFinderAllspinExcludeT).toBeUndefined();
+        expect(loaded.pcFinderConditionTimeLimitSec).toBeUndefined();
     });
 
     test('loads engine and budget settings as strings and drops non-string values', () => {

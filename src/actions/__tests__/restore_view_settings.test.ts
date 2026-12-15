@@ -66,6 +66,11 @@ describe('restoreViewSettings', () => {
             pcFinderDropMode: 'hard',
             pcFinderSolutionLimit: 100,
             pcFinderTimeLimitSec: 300,
+            pcFinderCondition: 'tspin',
+            pcFinderTspinLines: 3,
+            pcFinderTspinMini: false,
+            pcFinderAllspinExcludeT: true,
+            pcFinderConditionTimeLimitSec: 120,
         });
 
         expect(actions.setListViewTrimTopBlank).toHaveBeenCalledWith({ enabled: true, persist: false });
@@ -103,6 +108,11 @@ describe('restoreViewSettings', () => {
             dropMode: 'hard',
             solutionLimit: 100,
             timeLimitSec: 300,
+            condition: 'tspin',
+            tspinLines: 3,
+            tspinMini: false,
+            allspinExcludeT: true,
+            conditionTimeLimitSec: 120,
             persist: false,
         });
     });

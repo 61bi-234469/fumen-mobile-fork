@@ -4,6 +4,7 @@ import {
 } from '../engine';
 import { expandPcFinderPattern, parsePcFinderPattern } from '../pattern';
 import { runPcFinderSearch } from '../search';
+import { pcFinderPlainClearFails } from '../state';
 import { PcFinderRequest, PcFinderResponse, PcFinderSolution, pcFinderQueueText } from '../types';
 
 // Four rows with the left six columns filled: 16 empty cells, four pieces
@@ -15,6 +16,7 @@ const request = (overrides: Partial<PcFinderRequest>): PcFinderRequest => ({
     runId: 7,
     rows: ROWS,
     hold: 0,
+    condition: { kind: 'none' },
     queues: { kind: 'pattern', pattern: PATTERN, length: 5 },
     rotationSystem: 'srs',
     use180: false,
@@ -248,5 +250,77 @@ describe('pc finder search', () => {
         const fails = failsOf(collect({}));
         const all = new Set(queues().map(pcFinderQueueText));
         expect(fails.every(text => all.has(text))).toBe(true);
+    });
+
+    test('without a condition the plain counts equal the rate counts', () => {
+        const done = collect({}).pop()!;
+        expect(done.type).toBe('done');
+        if (done.type === 'done') {
+            expect(done.pcSuccess).toBe(done.success);
+            expect(done.pcFail).toBe(done.fail);
+        }
+    });
+
+    test('a condition judges the plain clear first and counts the rest as failures', () => {
+        // SRS+ keeps B2B through All-Mini spins and perfect clears, so some queues meet it
+        const plain = collect({ rotationSystem: 'srsPlus' }).pop()!;
+        const responses = collect({ rotationSystem: 'srsPlus', condition: { kind: 'b2b' } });
+        const done = responses[responses.length - 1];
+        expect(done.type).toBe('done');
+        if (done.type !== 'done' || plain.type !== 'done') {
+            return;
+        }
+        expect(done.pcSuccess).toBe(plain.success);
+        expect(done.pcFail).toBe(plain.fail);
+        expect(done.success + done.fail).toBe(120);
+        expect(done.success).toBeLessThan(done.pcSuccess);
+        // The fail list is every queue the condition failed, including those that clear without it
+        expect(failsOf(responses).length).toBe(done.fail);
+        expect(done.fail).toBeGreaterThan(done.pcFail);
+        // Before the last step, which is the perfect clear, every clear is a quad or a spin
+        const solutions = solutionsOf(responses);
+        expect(solutions.length).toBeGreaterThan(0);
+        for (const solution of solutions.filter(item => !item.hasEarlyPc)) {
+            for (const step of solution.steps.slice(0, -1)) {
+                expect(step.cleared === 0 || step.cleared === 4 || step.spin !== 'none').toBe(true);
+            }
+        }
+    });
+
+    test('a conditional search cut short leaves the queues it had not judged undetermined', () => {
+        let clock = 0;
+        const responses = collect(
+            {
+                rows: [15, 15, 15, 15], queues: { kind: 'pattern', pattern: '*p7', length: 7 }, timeLimitMs: 5000,
+                condition: { kind: 'tspin', lines: 0, mini: true },
+            },
+            () => { clock += 1000; return clock; },
+        );
+        const last = responses[responses.length - 1];
+        expect(last).toMatchObject({ type: 'stopped', reason: 'time', total: 5040 });
+        if (last.type === 'stopped') {
+            expect(last.success + last.fail).toBeLessThan(5040);
+            // A queue can be known to clear and still wait for its conditional verdict, never the reverse
+            expect(last.success).toBeLessThanOrEqual(last.pcSuccess);
+            expect(last.pcFail).toBeLessThanOrEqual(last.fail);
+            expect(last.success + last.fail).toBeLessThanOrEqual(last.pcSuccess + last.pcFail);
+        }
+    });
+
+    test('a queue cut short before its conditional verdict is not counted among the failures', () => {
+        // The plain verdict of TIL is reached, then the memo limit stops its Quad verdict
+        const responses = collect({
+            rows: [1019, 1009, 963], queues: { kind: 'pattern', pattern: 'TI,[IL]', length: 3 },
+            condition: { kind: 'quad' }, memoLimit: 5,
+        });
+        const last = responses[responses.length - 1];
+        expect(last).toMatchObject({ type: 'stopped', reason: 'memory' });
+        if (last.type !== 'stopped') {
+            return;
+        }
+        expect(failsOf(responses)).toEqual(['TII']);
+        // The modal's breakdown counts TII only: TIL is waiting for its Quad verdict
+        expect(pcFinderPlainClearFails(last)).toBe(1);
+        expect(last.pcSuccess - last.success).toBe(2);
     });
 });

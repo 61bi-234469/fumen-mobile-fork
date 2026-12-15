@@ -16,6 +16,7 @@ const request = (overrides: Partial<PcFinderRequest>): PcFinderRequest => ({
     runId: 1,
     rows: INPUT_A,
     hold: 0,
+    condition: { kind: 'none' },
     queues: { kind: 'pattern', pattern: '*p7', length: 7 },
     rotationSystem: 'srs',
     use180: false,

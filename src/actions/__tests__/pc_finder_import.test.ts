@@ -831,3 +831,53 @@ describe('importPcFinderSolutions', () => {
         expect(replaced.pcFinder.run.runId).toBe(state.pcFinder.run.runId + 1);
     });
 });
+
+describe('buildPcFinderImport of a spin', () => {
+    test('the imported T-spin page keeps its rotation, and INPUT counts a TSD there', () => {
+        // A T-spin double slot under an overhang at column 1, then four cells for an I
+        const field = new Field({});
+        const rows = [1023 & ~(1 << 2), 1023 & ~(7 << 1), 1023 & ~(15 << 2)];
+        rows.forEach((row, y) => {
+            for (let x = 0; x < 10; x += 1) {
+                if ((row >> x) & 1) {
+                    field.setToPlayField(x + y * 10, Piece.Gray);
+                }
+            }
+        });
+        const pages: Page[] = [{ index: 0, field: { obj: field }, comment: { text: 'start' }, flags: { ...FLAGS } }];
+        const input: PcFinderPlanInput = {
+            ...planInput(pages, 0, 'TI'),
+            options: { ...defaultPcFinderOptions, lines: 3, condition: 'tspin', tspinLines: 2, tspinMini: false },
+        };
+        const plan = resolvePcFinderPlan(input);
+        const origin = buildPcFinderOrigin(plan, input)!;
+        const request = buildPcFinderRequest(plan, origin, 1, 2000000)!;
+        expect(request.condition).toEqual({ kind: 'tspin', lines: 2, mini: false });
+        const solutions: PcFinderSolution[] = [];
+        runPcFinderSearch(request, {
+            now: () => 0,
+            post: (response: PcFinderResponse) => {
+                if (response.type !== 'error') {
+                    solutions.push(...response.newSolutions);
+                }
+            },
+        });
+        expect(solutions.length).toBeGreaterThan(0);
+
+        const result = buildPcFinderImport({
+            pages, origin, solutions: [solutions[0]], currentIndex: 0, tree: NO_TREE, rotationSystem: 'srs',
+            pageRotationLimit: 0,
+        });
+
+        expect(result.ok).toBe(true);
+        const next: Page[] = result.candidate.pages;
+        const tIndex = next.findIndex(page => page.piece !== undefined && page.piece.type === Piece.T);
+        expect(next[tIndex].comment.text).toMatch(/^inputRotation=/);
+        // The page after it shows what INPUT counted for the T
+        // tslint:disable-next-line:no-var-requires
+        const { computeInputStats } = require('../../lib/input_stats');
+        const stats = computeInputStats(next, tIndex + 1, 'srs');
+        expect(stats.lastAction).toMatchObject({ clearedLines: 2, spin: 'full', piece: Piece.T });
+        expect(stats.b2bChain).toBe(1);
+    });
+});

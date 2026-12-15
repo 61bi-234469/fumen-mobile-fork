@@ -7,6 +7,8 @@ import { PcFinderResponse, PcFinderRotationSystem, PcFinderSolution } from './ty
 
 export type PcFinderDropMode = 'soft' | 'hard';
 export type PcFinderInputKind = 'page' | 'fixed' | 'pattern';
+export type PcFinderConditionKind = 'none' | 'tspin' | 'quad' | 'b2b' | 'allspin';
+export type PcFinderTspinLines = 0 | 1 | 2 | 3;
 
 export interface PcFinderOptions {
     lines: number;
@@ -15,10 +17,18 @@ export interface PcFinderOptions {
     dropMode: PcFinderDropMode;
     solutionLimit: number;
     timeLimitSec: number;
+    condition: PcFinderConditionKind;
+    // 0 accepts any T-spin clear
+    tspinLines: PcFinderTspinLines;
+    tspinMini: boolean;
+    allspinExcludeT: boolean;
+    // A conditional search is much slower, so it has its own limit
+    conditionTimeLimitSec: number;
 }
 
 export const PC_FINDER_SOLUTION_LIMITS = [100, 500, 2000];
-export const PC_FINDER_TIME_LIMITS = [30, 60, 120, 300];
+export const PC_FINDER_TIME_LIMITS = [30, 60, 120, 180, 300, 600];
+export const PC_FINDER_CONDITIONS: PcFinderConditionKind[] = ['none', 'tspin', 'quad', 'b2b', 'allspin'];
 export const PC_FINDER_PAGE_SIZE = 50;
 
 export const defaultPcFinderOptions: PcFinderOptions = {
@@ -28,6 +38,11 @@ export const defaultPcFinderOptions: PcFinderOptions = {
     dropMode: 'soft',
     solutionLimit: 500,
     timeLimitSec: 60,
+    condition: 'none',
+    tspinLines: 0,
+    tspinMini: true,
+    allspinExcludeT: false,
+    conditionTimeLimitSec: 180,
 };
 
 const nearest = (value: number, choices: number[], fallback: number): number => (
@@ -45,8 +60,21 @@ export const normalizePcFinderOptions = (options: Partial<PcFinderOptions>): PcF
         dropMode: options.dropMode === 'hard' ? 'hard' : 'soft',
         solutionLimit: nearest(options.solutionLimit as number, PC_FINDER_SOLUTION_LIMITS, base.solutionLimit),
         timeLimitSec: nearest(options.timeLimitSec as number, PC_FINDER_TIME_LIMITS, base.timeLimitSec),
+        condition: PC_FINDER_CONDITIONS.indexOf(options.condition as PcFinderConditionKind) !== -1
+            ? options.condition as PcFinderConditionKind : base.condition,
+        tspinLines: nearest(options.tspinLines as number, [0, 1, 2, 3], base.tspinLines) as PcFinderTspinLines,
+        tspinMini: typeof options.tspinMini === 'boolean' ? options.tspinMini : base.tspinMini,
+        allspinExcludeT: typeof options.allspinExcludeT === 'boolean' ? options.allspinExcludeT : base.allspinExcludeT,
+        conditionTimeLimitSec: nearest(
+            options.conditionTimeLimitSec as number, PC_FINDER_TIME_LIMITS, base.conditionTimeLimitSec,
+        ),
     };
 };
+
+// The time limit the search runs with under these options
+export const pcFinderTimeLimitSec = (options: PcFinderOptions): number => (
+    options.condition === 'none' ? options.timeLimitSec : options.conditionTimeLimitSec
+);
 
 // What the search started from; the result is only valid for this origin
 export interface PcFinderRunOrigin {
@@ -82,6 +110,9 @@ export interface PcFinderRun {
     total: number;
     success: number;
     fail: number;
+    // Without a condition these equal success and fail
+    pcSuccess: number;
+    pcFail: number;
     failQueues: string[];
     solutions: PcFinderSolution[];
     enumeration: PcFinderListStatus;
@@ -115,6 +146,8 @@ export const idlePcFinderRun = (runId: number): PcFinderRun => ({
     total: 0,
     success: 0,
     fail: 0,
+    pcSuccess: 0,
+    pcFail: 0,
     failQueues: [],
     solutions: [],
     enumeration: 'pending',
@@ -167,6 +200,8 @@ export const applyPcFinderResponse = (run: PcFinderRun, response: PcFinderRespon
         total: response.total,
         success: response.success,
         fail: response.fail,
+        pcSuccess: response.pcSuccess,
+        pcFail: response.pcFail,
         failQueues: response.newFailQueues.length > 0 ? run.failQueues.concat(response.newFailQueues) : run.failQueues,
     };
     switch (response.type) {
@@ -190,6 +225,10 @@ export const applyPcFinderResponse = (run: PcFinderRun, response: PcFinderRespon
     }
     }
 };
+
+// Listed failures that clear without the condition. A queue that does not clear at all fails the condition in
+// the same step, while one cut short before its conditional verdict is in neither count
+export const pcFinderPlainClearFails = (run: Pick<PcFinderRun, 'fail' | 'pcFail'>): number => run.fail - run.pcFail;
 
 // The user stopped the search. A rate that was already final stays final; only the list is cut short
 export const cancelPcFinderRun = (run: PcFinderRun, now: number): PcFinderRun => {

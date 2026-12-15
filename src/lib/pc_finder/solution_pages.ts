@@ -1,5 +1,6 @@
 // Turns one solution into fumen pages, and into the single page its thumbnail is drawn from.
 import { buildQueueComment } from '../cold_clear/queueParser';
+import { withInputRotationEvidence } from '../comment_metadata';
 import { Piece } from '../enums';
 import { Field } from '../fumen/field';
 import { Quiz } from '../fumen/quiz';
@@ -67,7 +68,11 @@ export const buildSolutionPages = (
             || !field.isOnGround(step.piece, step.rotation, step.x, step.y)) {
             return null;
         }
-        const text = buildQueueComment(commentHold, step.piece, rest);
+        // A spin carries the rotation that made it, so INPUT counts the same spin (FR-IMP-03). The
+        // token goes first, which also stops the page from being read as a quiz
+        const queueText = buildQueueComment(commentHold, step.piece, rest);
+        const text = step.spin !== 'none' && step.evidence !== undefined
+            ? withInputRotationEvidence(queueText, step.evidence) : queueText;
         const piece = { type: step.piece, rotation: step.rotation, coordinate: { x: step.x, y: step.y } };
         pages.push({
             piece,

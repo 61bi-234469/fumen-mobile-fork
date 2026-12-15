@@ -5,6 +5,9 @@ import { operations } from '../support/operations';
 // QUIZ_FUMEN carries the queue `#Q=[](O)O` in its comment, PLAIN_FUMEN has no comment.
 const QUIZ_FUMEN = 'v115@/gH8BeH8BeH8BeH8JeAgWVAFLDmClcJSAVDEHBEooRBPoAVBvAAAA';
 const PLAIN_FUMEN = 'v115@/gH8BeH8BeH8BeH8JeAgH';
+// Three rows with a T-spin double slot under an overhang at column 1 and four cells for an I above it.
+// The comment carries the queue `#Q=[](T)I`.
+const TSD_FUMEN = 'v115@HhB8DeE8CeH8AeG8JeAgWVAFLDmClcJSAVDEHBEooRBUoAVBpAAAA';
 
 const expectPages = (text) => {
     cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', text);
@@ -178,5 +181,63 @@ describe('PC finder', () => {
         cy.get(datatest('pc-finder-status')).should('have.attr', 'data-status', 'cancelled')
             .and('contain.text', 'partial result');
         cy.get(datatest('btn-pc-finder-run')).should('have.attr', 'aria-disabled', 'false');
+    });
+
+    it('finds a T-spin perfect clear, and INPUT counts the imported T as a TSD', () => {
+        visit({ mode: 'edit', fumen: TSD_FUMEN });
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setLines(3);
+        operations.pcFinder.setCondition('tspin');
+        // A conditional search has its own time limit and says it is slower
+        cy.get(datatest('select-pc-finder-time-limit')).should('have.value', '180');
+        cy.get(datatest('pc-finder-condition-note')).should('have.attr', 'data-error', '');
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-result-condition')).should('contain.text', 'T-Spin');
+        cy.get(datatest('pc-finder-rate')).should('have.attr', 'data-rate', 'possible');
+
+        operations.pcFinder.selectSolution(0);
+        cy.get(datatest('pc-finder-solution-detail')).should('contain.text', 'T(TSD)');
+        operations.pcFinder.importSelected();
+        expectPages('2 / 3');
+        // The rotation that made the spin is written in front of the queue, so the page is not a quiz
+        cy.get(datatest('text-comment')).should('have.value', 'inputRotation=cw:0 | #Q=[](T)I');
+
+        operations.mode.tools.nextPage();
+        expectPages('3 / 3');
+        operations.mode.piece.open();
+        operations.mode.piece.layout('play');
+        cy.get(datatest('input-stats-action')).should('have.attr', 'data-spin', 'full')
+            .and('have.attr', 'data-lines', '2');
+        cy.get(datatest('input-stats-b2b')).should('have.attr', 'data-active', 'true');
+    });
+
+    it('offers only the conditions the settings allow and tells the plain verdict apart', () => {
+        visit({ mode: 'edit', fumen: TSD_FUMEN });
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setLines(3);
+        // All-Spin needs SRS+, and spins need soft drop. The reasons show before any condition is picked
+        cy.get(`${datatest('select-pc-finder-condition')} option[value="allspin"]`).should('be.disabled');
+        cy.get(datatest('pc-finder-condition-note')).should('have.attr', 'data-unavailable', 'conditionNeedsSrsPlus')
+            .and('contain.text', 'All-Spin is only available with SRS+.');
+        cy.get(datatest('segment-pc-finder-drop-hard')).click();
+        cy.get(`${datatest('select-pc-finder-condition')} option[value="tspin"]`).should('be.disabled');
+        cy.get(datatest('pc-finder-condition-note'))
+            .should('have.attr', 'data-unavailable', 'conditionNeedsSoftDrop conditionNeedsSrsPlus');
+        cy.get(`${datatest('select-pc-finder-condition')} option[value="quad"]`).should('not.be.disabled');
+        cy.get(datatest('segment-pc-finder-drop-soft')).click();
+        operations.pcFinder.setCondition('tspin');
+        cy.get(datatest('segment-pc-finder-drop-hard')).click();
+        cy.get(datatest('pc-finder-condition-note')).should('have.attr', 'data-error', 'conditionNeedsSoftDrop');
+        cy.get(datatest('btn-pc-finder-run')).should('have.attr', 'aria-disabled', 'true');
+
+        // Three lines leave no room for a quad: the queue clears, but not with the condition
+        cy.get(datatest('segment-pc-finder-drop-soft')).click();
+        operations.pcFinder.setCondition('quad');
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('have.attr', 'data-rate', 'conditionUnmet');
+        cy.get(datatest('pc-finder-pc-rate')).should('contain.text', 'PC possible');
+        cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'true');
     });
 });

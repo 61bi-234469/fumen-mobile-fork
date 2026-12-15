@@ -128,6 +128,21 @@ export const restoreViewSettings = (
     if (settings.pcFinderTimeLimitSec !== undefined) {
         pcFinder.timeLimitSec = settings.pcFinderTimeLimitSec;
     }
+    if (settings.pcFinderCondition !== undefined) {
+        pcFinder.condition = settings.pcFinderCondition;
+    }
+    if (settings.pcFinderTspinLines !== undefined) {
+        pcFinder.tspinLines = settings.pcFinderTspinLines as PcFinderOptions['tspinLines'];
+    }
+    if (settings.pcFinderTspinMini !== undefined) {
+        pcFinder.tspinMini = settings.pcFinderTspinMini;
+    }
+    if (settings.pcFinderAllspinExcludeT !== undefined) {
+        pcFinder.allspinExcludeT = settings.pcFinderAllspinExcludeT;
+    }
+    if (settings.pcFinderConditionTimeLimitSec !== undefined) {
+        pcFinder.conditionTimeLimitSec = settings.pcFinderConditionTimeLimitSec;
+    }
     if (Object.keys(pcFinder).length > 0) {
         actions.setPcFinderOptions({ ...pcFinder, persist: false });
     }

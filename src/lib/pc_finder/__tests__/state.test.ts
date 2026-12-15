@@ -26,7 +26,8 @@ const solution = (id: string): PcFinderSolution => ({
 });
 
 const delta = (overrides: any = {}): any => ({
-    runId: 1, total: 4, success: 0, fail: 0, newFailQueues: [], newSolutions: [], newEarlyPcIds: [], ...overrides,
+    runId: 1, total: 4, success: 0, fail: 0, pcSuccess: 0, pcFail: 0,
+    newFailQueues: [], newSolutions: [], newEarlyPcIds: [], ...overrides,
 });
 
 describe('normalizePcFinderOptions', () => {
@@ -34,8 +35,22 @@ describe('normalizePcFinderOptions', () => {
         expect(normalizePcFinderOptions({
             lines: 3, useHold: false, use180: false, dropMode: 'hard', solutionLimit: 2000, timeLimitSec: 120,
         })).toEqual({
+            ...defaultPcFinderOptions,
             lines: 3, useHold: false, use180: false, dropMode: 'hard', solutionLimit: 2000, timeLimitSec: 120,
         });
+
+        expect(normalizePcFinderOptions({
+            condition: 'tspin', tspinLines: 2, tspinMini: false, allspinExcludeT: true, conditionTimeLimitSec: 600,
+        })).toEqual({
+            ...defaultPcFinderOptions,
+            condition: 'tspin', tspinLines: 2, tspinMini: false, allspinExcludeT: true, conditionTimeLimitSec: 600,
+        });
+
+        // Values saved by an older or a broken build fall back to the defaults
+        expect(normalizePcFinderOptions({
+            condition: 'perfect' as any, tspinLines: 4 as any, tspinMini: 1 as any, allspinExcludeT: 'yes' as any,
+            conditionTimeLimitSec: 90,
+        })).toEqual(defaultPcFinderOptions);
 
         expect(normalizePcFinderOptions({
             lines: 0, useHold: 'yes' as any, dropMode: 'fast' as any, solutionLimit: 50, timeLimitSec: 61,
@@ -62,6 +77,13 @@ describe('applyPcFinderResponse', () => {
         expect(run.failQueues).toEqual(['TT', 'SS']);
         expect(run.solutions.map(item => item.id)).toEqual(['a', 'b']);
         expect(run.success).toBe(2);
+    });
+
+    test('keeps the plain counts of a conditional search next to its own', () => {
+        const run = applyPcFinderResponse(running(), delta({
+            type: 'progress', phase: 'rate', success: 1, fail: 2, pcSuccess: 3, pcFail: 0,
+        }), 1200);
+        expect(run).toMatchObject({ success: 1, fail: 2, pcSuccess: 3, pcFail: 0 });
     });
 
     test('rateDone makes the rate final and starts the list phase', () => {

@@ -63,14 +63,18 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
             use180: request.use180,
             softdrop: request.softdrop,
             hold: request.useHold,
+            condition: request.condition,
         },
         { memoLimit: request.memoLimit, suffixLimit: PC_FINDER_SUFFIX_LIMIT, seenLimit: PC_FINDER_SEEN_LIMIT },
     );
     engine.now = hooks.now;
 
     const total = queues.length;
+    const conditional = request.condition.kind !== 'none';
     let success = 0;
     let fail = 0;
+    let pcSuccess = 0;
+    let pcFail = 0;
     const solutions = new Map<string, PcFinderSolution>();
     const sent = new Set<string>();
     let pendingFails: string[] = [];
@@ -80,7 +84,7 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
 
     const flush = (): PcFinderDelta => {
         const delta: PcFinderDelta = {
-            total, success, fail,
+            total, success, fail, pcSuccess, pcFail,
             newFailQueues: pendingFails,
             newSolutions: pendingSolutions,
             newEarlyPcIds: pendingEarly,
@@ -139,7 +143,15 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
     for (const draws of queues) {
         let cleared: boolean;
         try {
-            cleared = engine.canClear(rows, h, hold, draws);
+            // With a condition, the plain verdict comes first: it is cheaper and drops the queues that
+            // cannot clear at all, and it is shown next to the conditional rate
+            const plain = engine.canClear(rows, h, hold, draws, true);
+            if (plain) {
+                pcSuccess += 1;
+            } else {
+                pcFail += 1;
+            }
+            cleared = plain && (!conditional || engine.canClear(rows, h, hold, draws));
         } catch (error) {
             const reason = stopReasonOf(error);
             if (reason === undefined) {
@@ -155,7 +167,7 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
             if (listStop === undefined && !isFull()) {
                 try {
                     const found: PcFinderFound = engine.witness(rows, h, hold, draws);
-                    record(draws, found.id, found.earlyPc, () => found.steps);
+                    record(draws, found.id, found.earlyPc, found.steps);
                 } catch (error) {
                     const reason = stopReasonOf(error);
                     if (reason === undefined) {

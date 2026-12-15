@@ -429,7 +429,6 @@ export interface ViewSettings {
     pcFinderCondition: PcFinderConditionKind;
     pcFinderTspinLines: number;
     pcFinderTspinMini: boolean;
-    pcFinderAllspinExcludeT: boolean;
     pcFinderConditionTimeLimitSec: number;
 }
 
@@ -637,11 +636,10 @@ export const localStorageWrapper = {
                 ? obj.pcFinderDropMode : undefined,
             pcFinderSolutionLimit: safer.number(obj.pcFinderSolutionLimit),
             pcFinderTimeLimitSec: safer.number(obj.pcFinderTimeLimitSec),
-            pcFinderCondition: ['none', 'tspin', 'quad', 'b2b', 'allspin'].indexOf(obj.pcFinderCondition) !== -1
+            pcFinderCondition: ['none', 'tspin', 'quad', 'b2b'].indexOf(obj.pcFinderCondition) !== -1
                 ? obj.pcFinderCondition : undefined,
             pcFinderTspinLines: safer.number(obj.pcFinderTspinLines),
             pcFinderTspinMini: safer.boolean(obj.pcFinderTspinMini),
-            pcFinderAllspinExcludeT: safer.boolean(obj.pcFinderAllspinExcludeT),
             pcFinderConditionTimeLimitSec: safer.number(obj.pcFinderConditionTimeLimitSec),
         };
     },

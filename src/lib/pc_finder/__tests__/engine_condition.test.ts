@@ -25,8 +25,6 @@ const CONDITIONS: PcFinderCondition[] = [
     { kind: 'tspin', lines: 2, mini: false },
     { kind: 'quad' },
     { kind: 'b2b' },
-    { kind: 'allspin', excludeT: false },
-    { kind: 'allspin', excludeT: true },
 ];
 
 const label = (condition: PcFinderCondition): string => JSON.stringify(condition);
@@ -52,9 +50,6 @@ const meets = (condition: PcFinderCondition, results: PlacementResult[], rules: 
         }
         return true;
     }
-    case 'allspin':
-        return results.some(r => r.clearedLines > 0 && r.spin !== 'none'
-            && !(condition.excludeT && r.piece === Piece.T));
     default:
         return true;
     }
@@ -233,9 +228,6 @@ describe('pc finder conditions against the memo-free reference', () => {
                 const expected = refSolve(rules, target);
                 for (const condition of CONDITIONS) {
                     const name = label(condition);
-                    if (condition.kind === 'allspin' && rules.rotationSystem !== 'srsPlus') {
-                        continue;
-                    }
                     const want = expected.get(name)!;
                     const engine = new PcFinderEngine({ ...rules, condition }, LIMITS);
                     const verdict = engine.canClear(rows, h, hold, draws);
@@ -299,7 +291,7 @@ describe('pc finder conditions on the PoC input A', () => {
         const draws = [Piece.T, Piece.I, Piece.L, Piece.J, Piece.S, Piece.Z, Piece.O];
         const engine = new PcFinderEngine({
             rotationSystem: 'srsPlus', use180: true, softdrop: false, hold: true,
-            condition: { kind: 'allspin', excludeT: false },
+            condition: { kind: 'tspin', lines: 0, mini: true },
         }, LIMITS);
         expect(engine.canClear(rows, 4, 0, draws, true)).toBe(true);
         expect(engine.canClear(rows, 4, 0, draws)).toBe(false);

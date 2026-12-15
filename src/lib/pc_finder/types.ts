@@ -7,8 +7,7 @@ export type PcFinderCondition =
     | { kind: 'none' }
     | { kind: 'tspin'; lines: 0 | 1 | 2 | 3; mini: boolean }
     | { kind: 'quad' }
-    | { kind: 'b2b' }
-    | { kind: 'allspin'; excludeT: boolean };
+    | { kind: 'b2b' };
 
 export const PC_FINDER_NO_CONDITION: PcFinderCondition = { kind: 'none' };
 

@@ -40,17 +40,19 @@ describe('normalizePcFinderOptions', () => {
         });
 
         expect(normalizePcFinderOptions({
-            condition: 'tspin', tspinLines: 2, tspinMini: false, allspinExcludeT: true, conditionTimeLimitSec: 600,
+            condition: 'tspin', tspinLines: 2, tspinMini: false, conditionTimeLimitSec: 600,
         })).toEqual({
             ...defaultPcFinderOptions,
-            condition: 'tspin', tspinLines: 2, tspinMini: false, allspinExcludeT: true, conditionTimeLimitSec: 600,
+            condition: 'tspin', tspinLines: 2, tspinMini: false, conditionTimeLimitSec: 600,
         });
 
         // Values saved by an older or a broken build fall back to the defaults
         expect(normalizePcFinderOptions({
-            condition: 'perfect' as any, tspinLines: 4 as any, tspinMini: 1 as any, allspinExcludeT: 'yes' as any,
-            conditionTimeLimitSec: 90,
+            condition: 'perfect' as any, tspinLines: 4 as any, tspinMini: 1 as any, conditionTimeLimitSec: 90,
         })).toEqual(defaultPcFinderOptions);
+        // All-Spin was removed; an option saved by an older build carries nothing over
+        expect(normalizePcFinderOptions({ condition: 'allspin' as any, allspinExcludeT: true } as any))
+            .toEqual(defaultPcFinderOptions);
 
         expect(normalizePcFinderOptions({
             lines: 0, useHold: 'yes' as any, dropMode: 'fast' as any, solutionLimit: 50, timeLimitSec: 61,

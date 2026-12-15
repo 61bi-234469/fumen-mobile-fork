@@ -69,7 +69,6 @@ describe('restoreViewSettings', () => {
             pcFinderCondition: 'tspin',
             pcFinderTspinLines: 3,
             pcFinderTspinMini: false,
-            pcFinderAllspinExcludeT: true,
             pcFinderConditionTimeLimitSec: 120,
         });
 
@@ -111,7 +110,6 @@ describe('restoreViewSettings', () => {
             condition: 'tspin',
             tspinLines: 3,
             tspinMini: false,
-            allspinExcludeT: true,
             conditionTimeLimitSec: 120,
             persist: false,
         });

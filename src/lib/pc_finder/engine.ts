@@ -18,7 +18,7 @@ export interface PcFinderRules {
     condition?: PcFinderCondition;
 }
 
-// What a memoised state still has to satisfy. A "contains" condition (T-spin, quad, all-spin) that is
+// What a memoised state still has to satisfy. A "contains" condition (T-spin, quad) that is
 // already met leaves the plain problem, so it shares mode 0 with the unconditional search.
 const MODE_PLAIN = 0;
 const MODE_UNMET = 1;
@@ -252,7 +252,7 @@ export class PcFinderEngine {
         this.srsPlus = rules.rotationSystem === 'srsPlus';
         const kind = this.condition.kind;
         // Hard drop only cannot end on a rotation inside the cleared rows, so no spin exists there
-        this.needSpin = rules.softdrop && (kind === 'tspin' || kind === 'b2b' || kind === 'allspin');
+        this.needSpin = rules.softdrop && (kind === 'tspin' || kind === 'b2b');
         this.startMode = kind === 'none' ? MODE_PLAIN : kind === 'b2b' ? MODE_B2B : MODE_UNMET;
         for (const piece of PC_FINDER_PIECES) {
             this.maxDy[piece] = SHAPES[piece].map(shape => Math.max(shape[1], shape[3], shape[5], shape[7]));
@@ -614,13 +614,10 @@ export class PcFinderEngine {
     ): boolean {
         let remT = hold === Piece.T ? 1 : 0;
         let remI = hold === Piece.I ? 1 : 0;
-        // O never spins inside the cleared rows (PoC results section 7)
-        let remSpin = hold !== 0 && hold !== Piece.O ? 1 : 0;
         for (let k = i; k < draws.length; k += 1) {
             const piece = draws[k];
             if (piece === Piece.T) remT += 1;
             else if (piece === Piece.I) remI += 1;
-            if (piece !== Piece.O) remSpin += 1;
         }
         const condition = this.condition;
         if (mode === MODE_B2B) {
@@ -630,8 +627,6 @@ export class PcFinderEngine {
         switch (condition.kind) {
         case 'tspin':
             return remT === 0 || h < condition.lines;
-        case 'allspin':
-            return (condition.excludeT ? remSpin - remT : remSpin) === 0;
         case 'quad':
             // With exactly four rows left the I needs a column that is empty in all of them
             return h < 4 || remI === 0 || (h === 4 && (rows[0] | rows[1] | rows[2] | rows[3]) === FULL);
@@ -658,8 +653,6 @@ export class PcFinderEngine {
         }
         case 'quad':
             return p.cleared === 4 ? MODE_PLAIN : mode;
-        case 'allspin':
-            return p.spin > 0 && !(condition.excludeT && p.piece === Piece.T) ? MODE_PLAIN : mode;
         default:
             return mode;
         }

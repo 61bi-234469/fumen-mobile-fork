@@ -7,7 +7,7 @@ import { PcFinderResponse, PcFinderRotationSystem, PcFinderSolution } from './ty
 
 export type PcFinderDropMode = 'soft' | 'hard';
 export type PcFinderInputKind = 'page' | 'fixed' | 'pattern';
-export type PcFinderConditionKind = 'none' | 'tspin' | 'quad' | 'b2b' | 'allspin';
+export type PcFinderConditionKind = 'none' | 'tspin' | 'quad' | 'b2b';
 export type PcFinderTspinLines = 0 | 1 | 2 | 3;
 
 export interface PcFinderOptions {
@@ -21,14 +21,13 @@ export interface PcFinderOptions {
     // 0 accepts any T-spin clear
     tspinLines: PcFinderTspinLines;
     tspinMini: boolean;
-    allspinExcludeT: boolean;
     // A conditional search is much slower, so it has its own limit
     conditionTimeLimitSec: number;
 }
 
 export const PC_FINDER_SOLUTION_LIMITS = [100, 500, 2000];
 export const PC_FINDER_TIME_LIMITS = [30, 60, 120, 180, 300, 600];
-export const PC_FINDER_CONDITIONS: PcFinderConditionKind[] = ['none', 'tspin', 'quad', 'b2b', 'allspin'];
+export const PC_FINDER_CONDITIONS: PcFinderConditionKind[] = ['none', 'tspin', 'quad', 'b2b'];
 export const PC_FINDER_PAGE_SIZE = 50;
 
 export const defaultPcFinderOptions: PcFinderOptions = {
@@ -41,7 +40,6 @@ export const defaultPcFinderOptions: PcFinderOptions = {
     condition: 'none',
     tspinLines: 0,
     tspinMini: true,
-    allspinExcludeT: false,
     conditionTimeLimitSec: 180,
 };
 
@@ -64,7 +62,6 @@ export const normalizePcFinderOptions = (options: Partial<PcFinderOptions>): PcF
             ? options.condition as PcFinderConditionKind : base.condition,
         tspinLines: nearest(options.tspinLines as number, [0, 1, 2, 3], base.tspinLines) as PcFinderTspinLines,
         tspinMini: typeof options.tspinMini === 'boolean' ? options.tspinMini : base.tspinMini,
-        allspinExcludeT: typeof options.allspinExcludeT === 'boolean' ? options.allspinExcludeT : base.allspinExcludeT,
         conditionTimeLimitSec: nearest(
             options.conditionTimeLimitSec as number, PC_FINDER_TIME_LIMITS, base.conditionTimeLimitSec,
         ),

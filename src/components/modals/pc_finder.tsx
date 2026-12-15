@@ -68,7 +68,6 @@ const errorText = (error: PcFinderPlanError): string => {
     case 'syntax': return i18n.PcFinder.Hint.Syntax(error.position + 1);
     case 'short': return i18n.PcFinder.Hint.Short(error.required, error.available);
     case 'tooMany': return i18n.PcFinder.Hint.TooMany(count(error.total), count(PC_FINDER_QUEUE_LIMIT));
-    case 'conditionNeedsSrsPlus': return i18n.PcFinder.Condition.NeedsSrsPlus();
     case 'conditionNeedsSoftDrop': return i18n.PcFinder.Condition.NeedsSoftDrop();
     default:
         switch (error.reason) {
@@ -88,7 +87,7 @@ const isOriginError = (error: PcFinderPlanError | null): boolean => (
 );
 
 const isConditionError = (error: PcFinderPlanError | null): boolean => (
-    error !== null && (error.code === 'conditionNeedsSrsPlus' || error.code === 'conditionNeedsSoftDrop')
+    error !== null && error.code === 'conditionNeedsSoftDrop'
 );
 
 const conditionName = (kind: PcFinderConditionKind): string => {
@@ -96,7 +95,6 @@ const conditionName = (kind: PcFinderConditionKind): string => {
     case 'tspin': return i18n.PcFinder.Condition.TSpin();
     case 'quad': return i18n.PcFinder.Condition.Quad();
     case 'b2b': return i18n.PcFinder.Condition.B2b();
-    case 'allspin': return i18n.PcFinder.Condition.AllSpin();
     default: return i18n.PcFinder.Condition.None();
     }
 };
@@ -111,10 +109,6 @@ const conditionLabel = (options: PcFinderOptions): string => {
         const lines = options.tspinLines === 0 ? Condition.AnyLines() : TSPIN_LINE_NAMES[options.tspinLines];
         const mini = options.tspinMini ? Condition.MiniIncluded() : Condition.MiniExcluded();
         return `${name} (${lines}, ${mini})`;
-    }
-    if (options.condition === 'allspin') {
-        const target = options.allspinExcludeT ? i18n.PcFinder.Condition.NonT() : i18n.PcFinder.Condition.AllPieces();
-        return `${name} (${target})`;
     }
     return name;
 };
@@ -655,16 +649,6 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                 label: i18n.PcFinder.Condition.Mini(),
                                 checked: options.tspinMini,
                                 onChange: checked => actions.setPcFinderOptions({ tspinMini: checked }),
-                            }) : undefined as any}
-                            {options.condition === 'allspin' ? select({
-                                key: 'select-pc-finder-allspin-target',
-                                label: i18n.PcFinder.Condition.Target(),
-                                value: options.allspinExcludeT ? 'nonT' : 'all',
-                                choices: [
-                                    { value: 'all', label: i18n.PcFinder.Condition.AllPieces() },
-                                    { value: 'nonT', label: i18n.PcFinder.Condition.NonT() },
-                                ],
-                                onChange: value => actions.setPcFinderOptions({ allspinExcludeT: value === 'nonT' }),
                             }) : undefined as any}
                         </div>
                         {conditionError !== null || conditional || 0 < unavailable.length ? (

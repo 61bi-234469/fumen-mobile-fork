@@ -110,7 +110,6 @@ describe('editorPanelActions', () => {
                 pcFinderCondition: 'none',
                 pcFinderTspinLines: 0,
                 pcFinderTspinMini: true,
-                pcFinderAllspinExcludeT: false,
                 pcFinderConditionTimeLimitSec: 180,
             });
         });

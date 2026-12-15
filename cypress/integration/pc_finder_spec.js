@@ -216,14 +216,14 @@ describe('PC finder', () => {
         visit({ mode: 'edit', fumen: TSD_FUMEN });
         operations.mode.utils.openPcFinder();
         operations.pcFinder.setLines(3);
-        // All-Spin needs SRS+, and spins need soft drop. The reasons show before any condition is picked
-        cy.get(`${datatest('select-pc-finder-condition')} option[value="allspin"]`).should('be.disabled');
-        cy.get(datatest('pc-finder-condition-note')).should('have.attr', 'data-unavailable', 'conditionNeedsSrsPlus')
-            .and('contain.text', 'All-Spin is only available with SRS+.');
+        // Spins need soft drop. The reason shows before any condition is picked
+        cy.get(`${datatest('select-pc-finder-condition')} option[value="allspin"]`).should('not.exist');
+        cy.get(`${datatest('select-pc-finder-condition')} option[value="tspin"]`).should('not.be.disabled');
         cy.get(datatest('segment-pc-finder-drop-hard')).click();
         cy.get(`${datatest('select-pc-finder-condition')} option[value="tspin"]`).should('be.disabled');
         cy.get(datatest('pc-finder-condition-note'))
-            .should('have.attr', 'data-unavailable', 'conditionNeedsSoftDrop conditionNeedsSrsPlus');
+            .should('have.attr', 'data-unavailable', 'conditionNeedsSoftDrop')
+            .and('contain.text', 'With Hard drop only, no T-Spin can happen');
         cy.get(`${datatest('select-pc-finder-condition')} option[value="quad"]`).should('not.be.disabled');
         cy.get(datatest('segment-pc-finder-drop-soft')).click();
         operations.pcFinder.setCondition('tspin');

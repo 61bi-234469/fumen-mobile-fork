@@ -62,10 +62,9 @@ describe('view settings tree operation scope migration', () => {
             pcFinderDropMode: 'hard',
             pcFinderSolutionLimit: 2000,
             pcFinderTimeLimitSec: 120,
-            pcFinderCondition: 'allspin',
+            pcFinderCondition: 'b2b',
             pcFinderTspinLines: 2,
             pcFinderTspinMini: false,
-            pcFinderAllspinExcludeT: true,
             pcFinderConditionTimeLimitSec: 600,
         });
 
@@ -93,10 +92,9 @@ describe('view settings tree operation scope migration', () => {
             pcFinderDropMode: 'hard',
             pcFinderSolutionLimit: 2000,
             pcFinderTimeLimitSec: 120,
-            pcFinderCondition: 'allspin',
+            pcFinderCondition: 'b2b',
             pcFinderTspinLines: 2,
             pcFinderTspinMini: false,
-            pcFinderAllspinExcludeT: true,
             pcFinderConditionTimeLimitSec: 600,
         });
     });
@@ -106,7 +104,7 @@ describe('view settings tree operation scope migration', () => {
             pcFinderLines: '4', pcFinderUseHold: 1, pcFinderUse180: 'yes', pcFinderDropMode: 'fast',
             pcFinderSolutionLimit: null, pcFinderTimeLimitSec: '60',
             pcFinderCondition: 'perfect', pcFinderTspinLines: '2', pcFinderTspinMini: 0,
-            pcFinderAllspinExcludeT: 'no', pcFinderConditionTimeLimitSec: true,
+            pcFinderConditionTimeLimitSec: true,
         }));
         const loaded = localStorageWrapper.loadViewSettings();
         expect(loaded.pcFinderLines).toBeUndefined();
@@ -118,8 +116,16 @@ describe('view settings tree operation scope migration', () => {
         expect(loaded.pcFinderCondition).toBeUndefined();
         expect(loaded.pcFinderTspinLines).toBeUndefined();
         expect(loaded.pcFinderTspinMini).toBeUndefined();
-        expect(loaded.pcFinderAllspinExcludeT).toBeUndefined();
         expect(loaded.pcFinderConditionTimeLimitSec).toBeUndefined();
+    });
+
+    test('drops the removed All-Spin condition saved by an older build', () => {
+        localStorage.setItem('view-settings@1', JSON.stringify({
+            pcFinderCondition: 'allspin', pcFinderAllspinExcludeT: true,
+        }));
+        const loaded = localStorageWrapper.loadViewSettings() as any;
+        expect(loaded.pcFinderCondition).toBeUndefined();
+        expect(loaded.pcFinderAllspinExcludeT).toBeUndefined();
     });
 
     test('loads engine and budget settings as strings and drops non-string values', () => {

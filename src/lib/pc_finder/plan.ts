@@ -21,7 +21,6 @@ export type PcFinderPlanError =
     | { code: 'syntax'; position: number }
     | { code: 'short'; required: number; available: number }
     | { code: 'tooMany'; total: number }
-    | { code: 'conditionNeedsSrsPlus' }
     | { code: 'conditionNeedsSoftDrop' };
 
 export interface PcFinderPlanInput {
@@ -78,11 +77,8 @@ export const resolvePcFinderNodeId = (tree: PcFinderTreeRef, pageIndex: number):
 export const pcFinderConditionBlock = (
     options: PcFinderOptions, rotationSystem: 'classic' | 'srs' | 'srsPlus',
 ): PcFinderPlanError | null => {
-    if (options.condition === 'allspin' && rotationSystem !== 'srsPlus') {
-        return { code: 'conditionNeedsSrsPlus' };
-    }
     // Hard drop only cannot end on a rotation inside the cleared rows (FR-MOVE-05a)
-    if ((options.condition === 'tspin' || options.condition === 'allspin') && options.dropMode === 'hard') {
+    if (options.condition === 'tspin' && options.dropMode === 'hard') {
         return { code: 'conditionNeedsSoftDrop' };
     }
     return null;
@@ -93,7 +89,6 @@ export const pcFinderConditionOf = (options: PcFinderOptions): PcFinderCondition
     case 'tspin': return { kind: 'tspin', lines: options.tspinLines, mini: options.tspinMini };
     case 'quad': return { kind: 'quad' };
     case 'b2b': return { kind: 'b2b' };
-    case 'allspin': return { kind: 'allspin', excludeT: options.allspinExcludeT };
     default: return { kind: 'none' };
     }
 };

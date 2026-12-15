@@ -180,15 +180,10 @@ describe('buildPcFinderOrigin and buildPcFinderRequest', () => {
 
     test('conditions the settings rule out stop the plan with their own reasons', () => {
         const options = { ...defaultPcFinderOptions, lines: 2 };
-        expect(resolvePcFinderPlan(input({ options: { ...options, condition: 'allspin' } })).error)
-            .toEqual({ code: 'conditionNeedsSrsPlus' });
-        expect(resolvePcFinderPlan(input({
-            rotationSystem: 'srsPlus', options: { ...options, condition: 'allspin' },
-        })).error).toBeNull();
         expect(resolvePcFinderPlan(input({ options: { ...options, condition: 'tspin', dropMode: 'hard' } })).error)
             .toEqual({ code: 'conditionNeedsSoftDrop' });
         expect(resolvePcFinderPlan(input({
-            rotationSystem: 'srsPlus', options: { ...options, condition: 'allspin', dropMode: 'hard' },
+            rotationSystem: 'srsPlus', options: { ...options, condition: 'tspin', dropMode: 'hard' },
         })).error).toEqual({ code: 'conditionNeedsSoftDrop' });
         // Quad and B2B can still happen with hard drop only
         expect(resolvePcFinderPlan(input({ options: { ...options, condition: 'quad', dropMode: 'hard' } })).error)
@@ -199,8 +194,6 @@ describe('buildPcFinderOrigin and buildPcFinderRequest', () => {
 
     test('the condition rules hold under Classic too, so a condition saved there can run elsewhere', () => {
         const options = { ...defaultPcFinderOptions, lines: 2 };
-        expect(pcFinderConditionBlock({ ...options, condition: 'allspin' }, 'classic'))
-            .toEqual({ code: 'conditionNeedsSrsPlus' });
         expect(pcFinderConditionBlock({ ...options, condition: 'tspin', dropMode: 'hard' }, 'classic'))
             .toEqual({ code: 'conditionNeedsSoftDrop' });
         expect(pcFinderConditionBlock({ ...options, condition: 'quad', dropMode: 'hard' }, 'classic')).toBeNull();
@@ -220,13 +213,13 @@ describe('buildPcFinderOrigin and buildPcFinderRequest', () => {
             condition: { kind: 'tspin', lines: 3, mini: false }, timeLimitMs: 600000,
         });
 
-        const allspin = input({
+        const b2b = input({
             rotationSystem: 'srsPlus',
-            options: { ...defaultPcFinderOptions, lines: 2, condition: 'allspin', allspinExcludeT: true },
+            options: { ...defaultPcFinderOptions, lines: 2, condition: 'b2b' },
         });
-        const allspinPlan = resolvePcFinderPlan(allspin);
-        expect(buildPcFinderRequest(allspinPlan, buildPcFinderOrigin(allspinPlan, allspin)!, 1, 1)!.condition)
-            .toEqual({ kind: 'allspin', excludeT: true });
+        const b2bPlan = resolvePcFinderPlan(b2b);
+        expect(buildPcFinderRequest(b2bPlan, buildPcFinderOrigin(b2bPlan, b2b)!, 1, 1)!.condition)
+            .toEqual({ kind: 'b2b' });
 
         const plain = input({ options: { ...defaultPcFinderOptions, lines: 2, timeLimitSec: 30 } });
         const plainPlan = resolvePcFinderPlan(plain);

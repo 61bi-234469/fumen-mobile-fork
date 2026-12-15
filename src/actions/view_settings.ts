@@ -158,7 +158,6 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         pcFinderCondition: pcFinder.condition,
         pcFinderTspinLines: pcFinder.tspinLines,
         pcFinderTspinMini: pcFinder.tspinMini,
-        pcFinderAllspinExcludeT: pcFinder.allspinExcludeT,
         pcFinderConditionTimeLimitSec: pcFinder.conditionTimeLimitSec,
     });
 };

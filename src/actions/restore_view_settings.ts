@@ -137,9 +137,6 @@ export const restoreViewSettings = (
     if (settings.pcFinderTspinMini !== undefined) {
         pcFinder.tspinMini = settings.pcFinderTspinMini;
     }
-    if (settings.pcFinderAllspinExcludeT !== undefined) {
-        pcFinder.allspinExcludeT = settings.pcFinderAllspinExcludeT;
-    }
     if (settings.pcFinderConditionTimeLimitSec !== undefined) {
         pcFinder.conditionTimeLimitSec = settings.pcFinderConditionTimeLimitSec;
     }

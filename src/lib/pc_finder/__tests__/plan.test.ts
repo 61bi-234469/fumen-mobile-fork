@@ -2,8 +2,8 @@ import { Piece, Rotation } from '../../enums';
 import { Field } from '../../fumen/field';
 import { Page } from '../../fumen/types';
 import {
-    buildPcFinderOrigin, buildPcFinderRequest, pcFinderConditionBlock, PcFinderPlanInput, resolvePcFinderNodeId,
-    resolvePcFinderPlan,
+    buildPcFinderOrigin, buildPcFinderRequest, findValidPcFinderLines, pcFinderConditionBlock, PcFinderPlanInput,
+    resolvePcFinderNodeId, resolvePcFinderOriginStatus, resolvePcFinderPlan,
 } from '../plan';
 import { defaultPcFinderOptions } from '../state';
 
@@ -278,5 +278,61 @@ describe('resolvePcFinderNodeId', () => {
     test('prefers the active node when it is on the page, else the node of the page', () => {
         expect(resolvePcFinderNodeId({ nodes, enabled: true, rootId: 'v', activeNodeId: 'b' }, 1)).toBe('b');
         expect(resolvePcFinderNodeId({ nodes, enabled: true, rootId: 'v', activeNodeId: 'b' }, 0)).toBe('a');
+    });
+});
+
+describe('findValidPcFinderLines', () => {
+    test('lists every line height within 1..6 whose empty cells are a multiple of 4 and cover all blocks', () => {
+        // Two rows with 12 filled cells (4x2 empty): valid for 2 (8 empty), 4 (28 empty), 6 (48 empty)
+        expect(findValidPcFinderLines([page('')], 0)).toEqual([2, 4, 6]);
+        expect(findValidPcFinderLines([page('', { flags: { ...FLAGS, rise: true } })], 0)).toEqual([]);
+    });
+});
+
+describe('resolvePcFinderOriginStatus', () => {
+    test('distinguishes match, moved (recoverable), and changed (edited or different rotation)', () => {
+        const pages = [page(''), page('')];
+        const planInput = input({ pages, pageIndex: 0, queueText: 'OO' });
+        const origin = buildPcFinderOrigin(resolvePcFinderPlan(planInput), planInput)!;
+        const treeOff = { enabled: false, nodes: [], rootId: null, activeNodeId: null };
+
+        expect(resolvePcFinderOriginStatus({
+            pages, pageIndex: 0, tree: treeOff, rotationSystem: 'srs',
+        }, origin)).toEqual({ kind: 'match' });
+
+        expect(resolvePcFinderOriginStatus({
+            pages, pageIndex: 1, tree: treeOff, rotationSystem: 'srs',
+        }, origin)).toEqual({ kind: 'moved', pageIndex: 0, nodeId: null });
+
+        expect(resolvePcFinderOriginStatus({
+            pages, pageIndex: 0, tree: treeOff, rotationSystem: 'srsPlus',
+        }, origin)).toEqual({ kind: 'changed' });
+
+        const edited = [page(''), page('')];
+        edited[0].field.obj!.setToPlayField(0, Piece.Gray);
+        expect(resolvePcFinderOriginStatus({
+            pages: edited, pageIndex: 1, tree: treeOff, rotationSystem: 'srs',
+        }, origin)).toEqual({ kind: 'changed' });
+    });
+
+    test('tracks the origin node when Tree mode is enabled', () => {
+        const pages = [page(''), page('')];
+        const nodes = [
+            { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['a'] },
+            { id: 'a', parentId: 'v', pageIndex: 0, childrenIds: ['b'] },
+            { id: 'b', parentId: 'a', pageIndex: 1, childrenIds: [] },
+        ];
+        const treeOnA = { nodes, enabled: true, rootId: 'v', activeNodeId: 'a' };
+        const treeOnB = { nodes, enabled: true, rootId: 'v', activeNodeId: 'b' };
+        const planInput = input({ pages, pageIndex: 0, nodeId: 'a', queueText: 'OO' });
+        const origin = buildPcFinderOrigin(resolvePcFinderPlan(planInput), planInput)!;
+
+        expect(resolvePcFinderOriginStatus({
+            pages, pageIndex: 0, tree: treeOnA, rotationSystem: 'srs',
+        }, origin)).toEqual({ kind: 'match' });
+
+        expect(resolvePcFinderOriginStatus({
+            pages, pageIndex: 1, tree: treeOnB, rotationSystem: 'srs',
+        }, origin)).toEqual({ kind: 'moved', pageIndex: 0, nodeId: 'a' });
     });
 });

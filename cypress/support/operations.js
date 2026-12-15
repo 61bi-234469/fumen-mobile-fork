@@ -1145,6 +1145,28 @@ export const operations = {
             cy.get(datatest('select-pc-finder-condition')).select(kind);
             cy.get(datatest('select-pc-finder-condition')).should('have.value', kind);
         },
+        setHardDropOnly: (enabled) => {
+            const target = cy.get(datatest('switch-pc-finder-hard-drop-only'));
+            if (enabled) {
+                target.check({ force: true });
+            } else {
+                target.uncheck({ force: true });
+            }
+        },
+        setIncludeSteps: (enabled) => {
+            const target = cy.get(datatest('checkbox-pc-finder-include-steps'));
+            if (enabled) {
+                target.check();
+            } else {
+                target.uncheck();
+            }
+        },
+        toggleAdvanced: () => {
+            cy.get(datatest('btn-pc-finder-advanced-toggle')).click();
+        },
+        toggleSetup: () => {
+            cy.get(datatest('btn-pc-finder-toggle-setup')).click();
+        },
         run: () => {
             cy.get(datatest('btn-pc-finder-run')).should('have.attr', 'aria-disabled', 'false').click();
         },
@@ -1156,9 +1178,17 @@ export const operations = {
             cy.get(datatest('btn-pc-finder-stop')).click();
             cy.get(datatest('btn-pc-finder-stop')).should('not.exist');
         },
-        selectSolution: (index) => {
+        previewSolution: (index) => {
             cy.get(datatest(`pc-finder-solution-${index}`)).scrollIntoView().click();
+            cy.get(datatest(`pc-finder-solution-${index}`)).should('have.attr', 'data-previewed', 'true');
+            cy.get(datatest('pc-finder-solution-detail')).should('be.visible');
+        },
+        selectSolution: (index) => {
+            cy.get(datatest(`checkbox-pc-finder-solution-${index}`)).scrollIntoView().click();
             cy.get(datatest(`pc-finder-solution-${index}`)).should('have.attr', 'data-selected', 'true');
+        },
+        selectAll: () => {
+            cy.get(datatest('btn-pc-finder-select-all')).click();
         },
         importSelected: () => {
             cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'false').click();

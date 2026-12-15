@@ -42,6 +42,7 @@ describe('PC finder', () => {
         expectPages('1 / 1');
 
         operations.mode.utils.openPcFinder();
+        cy.get(datatest('select-pc-finder-hold-piece')).find('option[value="none"]').should('have.text', 'Empty');
         cy.get(datatest('pc-finder-hint')).should('contain.text', 'Pieces needed: 2');
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
@@ -49,16 +50,21 @@ describe('PC finder', () => {
         cy.get(datatest('pc-finder-progress')).should('contain.text', 'Success 1');
         cy.get(datatest('pc-finder-list-status')).should('have.attr', 'data-list', 'complete');
 
+        // Clicking the card previews without selecting; checkbox selects for import without changing preview
+        operations.pcFinder.previewSolution(0);
+        cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'false');
+        cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'true');
         operations.pcFinder.selectSolution(0);
-        cy.get(datatest('pc-finder-solution-detail')).should('be.visible');
+        // Default import is result-only (1 completed-diagram page per solution)
+        cy.get(datatest('checkbox-pc-finder-include-steps')).should('not.be.checked');
         operations.pcFinder.importSelected();
         cy.get('.toast').should('contain.text', 'Imported 1 solution(s).');
-        expectPages('2 / 3');
+        expectPages('2 / 2');
 
         operations.mode.tools.undo();
         expectPages('1 / 1');
         operations.mode.tools.redo();
-        expectPages('2 / 3');
+        expectPages('2 / 2');
     });
 
     it('removes a floating PIECE mino on import, and one undo brings it back', () => {
@@ -77,7 +83,7 @@ describe('PC finder', () => {
         operations.pcFinder.waitDone();
         operations.pcFinder.selectSolution(0);
         operations.pcFinder.importSelected();
-        expectPages('2 / 3');
+        expectPages('2 / 2');
 
         operations.mode.tools.undo();
         expectPages('1 / 1');
@@ -89,7 +95,7 @@ describe('PC finder', () => {
         // The search only read the page; the import is what removed the piece
         operations.mode.tools.redo();
         operations.mode.tools.backPage();
-        expectPages('1 / 3');
+        expectPages('1 / 2');
         readFumen(afterUndo);
         cy.then(() => {
             expect(afterUndo.value).not.to.eq(withPiece.value);
@@ -109,15 +115,17 @@ describe('PC finder', () => {
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
         cy.get(datatest('pc-finder-list-status')).should('contain.text', 'all 2');
-        operations.pcFinder.selectSolution(0);
-        operations.pcFinder.selectSolution(1);
+        // Select all selects both solutions in one click without changing the viewer
+        operations.pcFinder.selectAll();
+        cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'true');
+        cy.get(datatest('pc-finder-solution-1')).should('have.attr', 'data-selected', 'true');
         cy.get(datatest('btn-pc-finder-import')).should('contain.text', 'Import (2)');
         operations.pcFinder.importSelected();
-        expectPages('2 / 5');
+        expectPages('2 / 3');
 
         countTreeNodes(after);
         cy.then(() => {
-            expect(after.value).to.eq(before.value + 4);
+            expect(after.value).to.eq(before.value + 2);
         });
 
         operations.mode.tools.undo();
@@ -188,7 +196,9 @@ describe('PC finder', () => {
         operations.mode.utils.openPcFinder();
         operations.pcFinder.setLines(3);
         operations.pcFinder.setCondition('tspin');
-        // A conditional search has its own time limit and says it is slower
+        // A conditional search has its own time limit shown in the summary and expanded Limits section
+        cy.get(datatest('btn-pc-finder-advanced-toggle')).should('contain.text', '180 s');
+        operations.pcFinder.toggleAdvanced();
         cy.get(datatest('select-pc-finder-time-limit')).should('have.value', '180');
         cy.get(datatest('pc-finder-condition-note')).should('have.attr', 'data-error', '');
         operations.pcFinder.run();
@@ -196,8 +206,11 @@ describe('PC finder', () => {
         cy.get(datatest('pc-finder-result-condition')).should('contain.text', 'T-Spin');
         cy.get(datatest('pc-finder-rate')).should('have.attr', 'data-rate', 'possible');
 
-        operations.pcFinder.selectSolution(0);
+        operations.pcFinder.previewSolution(0);
         cy.get(datatest('pc-finder-solution-detail')).should('contain.text', 'T(TSD)');
+        operations.pcFinder.selectSolution(0);
+        // Opt into intermediate steps so INPUT can count the TSD step-by-step
+        operations.pcFinder.setIncludeSteps(true);
         operations.pcFinder.importSelected();
         expectPages('2 / 3');
         // The rotation that made the spin is written in front of the queue, so the page is not a quiz
@@ -219,25 +232,164 @@ describe('PC finder', () => {
         // Spins need soft drop. The reason shows before any condition is picked
         cy.get(`${datatest('select-pc-finder-condition')} option[value="allspin"]`).should('not.exist');
         cy.get(`${datatest('select-pc-finder-condition')} option[value="tspin"]`).should('not.be.disabled');
-        cy.get(datatest('segment-pc-finder-drop-hard')).click();
+        operations.pcFinder.setHardDropOnly(true);
         cy.get(`${datatest('select-pc-finder-condition')} option[value="tspin"]`).should('be.disabled');
         cy.get(datatest('pc-finder-condition-note'))
             .should('have.attr', 'data-unavailable', 'conditionNeedsSoftDrop')
             .and('contain.text', 'With Hard drop only, no T-Spin can happen');
         cy.get(`${datatest('select-pc-finder-condition')} option[value="quad"]`).should('not.be.disabled');
-        cy.get(datatest('segment-pc-finder-drop-soft')).click();
+        operations.pcFinder.setHardDropOnly(false);
         operations.pcFinder.setCondition('tspin');
-        cy.get(datatest('segment-pc-finder-drop-hard')).click();
+        operations.pcFinder.setHardDropOnly(true);
         cy.get(datatest('pc-finder-condition-note')).should('have.attr', 'data-error', 'conditionNeedsSoftDrop');
         cy.get(datatest('btn-pc-finder-run')).should('have.attr', 'aria-disabled', 'true');
 
         // Three lines leave no room for a quad: the queue clears, but not with the condition
-        cy.get(datatest('segment-pc-finder-drop-soft')).click();
+        operations.pcFinder.setHardDropOnly(false);
         operations.pcFinder.setCondition('quad');
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
         cy.get(datatest('pc-finder-rate')).should('have.attr', 'data-rate', 'conditionUnmet');
         cy.get(datatest('pc-finder-pc-rate')).should('contain.text', 'PC possible');
         cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'true');
+    });
+
+    it('offers quick fixes, input helpers, step preview, return-to-origin, and inline Tree enable', () => {
+        visit({ mode: 'edit', fumen: TSD_FUMEN });
+        operations.mode.utils.openPcFinder();
+
+        // Default 4 lines does not fit the 3-row TSD board: quick-fix button adjusts Lines in one tap
+        cy.get(datatest('pc-finder-blocked')).should('be.visible');
+        cy.get(datatest('btn-pc-finder-fix-lines-3')).click();
+        cy.get(datatest('select-pc-finder-lines')).should('have.value', '3');
+        cy.get(datatest('pc-finder-blocked')).should('not.exist');
+
+        // Hard drop only + T-Spin conflict offers a one-tap fix
+        operations.pcFinder.setCondition('tspin');
+        operations.pcFinder.setHardDropOnly(true);
+        cy.get(datatest('btn-pc-finder-fix-softdrop')).click();
+        cy.get(datatest('pc-finder-condition-note')).should('have.attr', 'data-error', '');
+        cy.get(datatest('switch-pc-finder-hard-drop-only')).should('not.be.checked');
+
+        // Inline syntax help, page-queue copy, clear button, and Enter-to-run
+        cy.get(datatest('btn-pc-finder-queue-help')).click();
+        cy.get(datatest('pc-finder-queue-help-box')).should('be.visible');
+        cy.get(datatest('btn-pc-finder-use-page-queue')).click();
+        cy.get(datatest('input-pc-finder-queue')).should('have.value', 'TI');
+        cy.get(datatest('btn-pc-finder-queue-clear')).click();
+        cy.get(datatest('input-pc-finder-queue')).should('have.value', '');
+        cy.get(datatest('input-pc-finder-queue')).type('{enter}');
+        operations.pcFinder.waitDone();
+
+        // Setup collapses automatically when running, and step preview walks through placements
+        // without changing viewer height
+        cy.get(datatest('btn-pc-finder-toggle-setup')).should('be.visible');
+        operations.pcFinder.previewSolution(0);
+        const heights = {};
+        cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
+            heights.overview = Math.round($el[0].getBoundingClientRect().height);
+        });
+        cy.get(datatest('btn-pc-finder-step-next')).click();
+        cy.get(datatest('btn-pc-finder-step-overview')).should('contain.text', 'Step 1 / 2');
+        cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
+            expect(Math.round($el[0].getBoundingClientRect().height)).to.eq(heights.overview);
+        });
+        cy.get(datatest('btn-pc-finder-detail-select')).click();
+        cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'true');
+        cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
+            expect(Math.round($el[0].getBoundingClientRect().height)).to.eq(heights.overview);
+        });
+        cy.get(datatest('btn-pc-finder-clear-selection')).click();
+        cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'true');
+        // Clearing selection keeps the viewer open
+        cy.get(datatest('pc-finder-solution-detail')).should('be.visible');
+        cy.get(datatest('btn-pc-finder-close-preview')).click();
+        cy.get(datatest('pc-finder-solution-detail')).should('not.exist');
+
+        // Import 1 solution (result-only default), then reopen on page 2: origin mismatch returns to page 1
+        operations.pcFinder.selectSolution(0);
+        operations.pcFinder.importSelected();
+        expectPages('2 / 2');
+
+        operations.mode.utils.openPcFinder();
+        cy.get(datatest('pc-finder-origin-mismatch')).should('be.visible');
+        cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'true');
+        cy.get(datatest('btn-pc-finder-return-origin')).click();
+        cy.get(datatest('pc-finder-origin-mismatch')).should('not.exist');
+
+        // Search with 2 solutions and enable Tree inline from the modal to import both with steps
+        operations.pcFinder.toggleSetup();
+        operations.pcFinder.setCondition('none');
+        operations.pcFinder.setLines(4);
+        operations.pcFinder.close();
+
+        visit({ mode: 'edit', fumen: PLAIN_FUMEN });
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setQueue('LJ');
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('btn-pc-finder-enable-tree')).click();
+        operations.pcFinder.selectAll();
+        operations.pcFinder.setIncludeSteps(true);
+        cy.get(datatest('btn-pc-finder-import')).should('contain.text', 'Import (2)');
+        operations.pcFinder.importSelected();
+        expectPages('2 / 5');
+    });
+
+    it('keeps the bottom-right viewer aligned across text lengths and decouples preview from selection', () => {
+        cy.viewport(1024, 768);
+        visit({ mode: 'edit', fumen: PLAIN_FUMEN });
+        enableTreeMode();
+
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setQueue('LJ');
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+
+        // Preview solution 0; record viewer box and navigation button positions
+        operations.pcFinder.previewSolution(0);
+        const box = {};
+        cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
+            const rect = $el[0].getBoundingClientRect();
+            box.top = Math.round(rect.top);
+            box.height = Math.round(rect.height);
+        });
+        cy.get(datatest('btn-pc-finder-step-next')).then(($el) => {
+            box.stepNextLeft = Math.round($el[0].getBoundingClientRect().left);
+        });
+        cy.get(datatest('btn-pc-finder-next-solution')).then(($el) => {
+            box.solNextLeft = Math.round($el[0].getBoundingClientRect().left);
+        });
+
+        // Stepping from All -> Step 1 / 2 and toggling import selection must not shift the viewer or buttons
+        cy.get(datatest('btn-pc-finder-step-next')).click();
+        cy.get(datatest('btn-pc-finder-detail-select')).click();
+        cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'true');
+        cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
+            const rect = $el[0].getBoundingClientRect();
+            expect(Math.round(rect.top)).to.eq(box.top);
+            expect(Math.round(rect.height)).to.eq(box.height);
+        });
+        cy.get(datatest('btn-pc-finder-step-next')).then(($el) => {
+            expect(Math.round($el[0].getBoundingClientRect().left)).to.eq(box.stepNextLeft);
+        });
+        cy.get(datatest('btn-pc-finder-next-solution')).then(($el) => {
+            expect(Math.round($el[0].getBoundingClientRect().left)).to.eq(box.solNextLeft);
+        });
+
+        // Switching to solution 1 (different text length with HOLD ->) keeps the viewer aligned
+        // and leaves solution 1 unselected while solution 0 stays selected
+        cy.get(datatest('btn-pc-finder-next-solution')).click();
+        cy.get(datatest('pc-finder-solution-1')).should('have.attr', 'data-previewed', 'true')
+            .and('have.attr', 'data-selected', 'false');
+        cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'true');
+        cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
+            const rect = $el[0].getBoundingClientRect();
+            expect(Math.round(rect.top)).to.eq(box.top);
+            expect(Math.round(rect.height)).to.eq(box.height);
+        });
+        cy.get(datatest('btn-pc-finder-next-solution')).then(($el) => {
+            expect(Math.round($el[0].getBoundingClientRect().left)).to.eq(box.solNextLeft);
+        });
     });
 });

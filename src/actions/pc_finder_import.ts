@@ -2,6 +2,7 @@ import { action, actions } from '../actions';
 import { NextState, sequence } from './commons';
 import { RotationSystem, State } from '../states';
 import { i18n } from '../locales/keys';
+import { Screens } from '../lib/enums';
 import { Field } from '../lib/fumen/field';
 import { Quiz } from '../lib/fumen/quiz';
 import { Page } from '../lib/fumen/types';
@@ -12,9 +13,9 @@ import {
 } from '../lib/fumen/tree_utils';
 import { PageFieldOperation, Pages, recomputeQuizFlags, resolvePageCommentText } from '../lib/pages';
 import { showToast } from '../lib/toast';
-import { buildSolutionPages } from '../lib/pc_finder/solution_pages';
+import { buildSolutionPages, buildSolutionResultPage } from '../lib/pc_finder/solution_pages';
 import { buildPcFinderSignature, resolvePcFinderStart } from '../lib/pc_finder/start';
-import { resolvePcFinderNodeId } from '../lib/pc_finder/plan';
+import { resolvePcFinderNodeId, resolvePcFinderOriginStatus } from '../lib/pc_finder/plan';
 import { PcFinderRunOrigin } from '../lib/pc_finder/state';
 import { PcFinderSolution } from '../lib/pc_finder/types';
 import { embedInputSnapshotsInPages } from '../lib/input_snapshot';
@@ -38,6 +39,8 @@ export interface PcFinderImportInput {
     origin: PcFinderRunOrigin;
     // In the order they are imported; the first one is opened
     solutions: PcFinderSolution[];
+    // False (default): one completed-diagram page per solution; true: one page per placement step
+    includeSteps?: boolean;
 }
 
 export interface PcFinderImportCandidate {
@@ -229,9 +232,12 @@ export const buildPcFinderImport = (input: PcFinderImportInput): PcFinderImportR
     }
 
     const colorize = pages[0].flags.colorize;
+    const includeSteps = input.includeSteps === true;
     const chains: Page[][] = [];
     for (const solution of treeEnabled ? solutions : solutions.slice(0, 1)) {
-        const chain = buildSolutionPages(start.field, solution, colorize);
+        const chain = includeSteps
+            ? buildSolutionPages(start.field, solution, colorize)
+            : buildSolutionResultPage(start.field, solution, colorize);
         if (chain === null || chain.length === 0) {
             return fail('invalid');
         }
@@ -372,13 +378,26 @@ const undoTreeStateOf = (tree: HistoryTreeState, pages: Page[], index: number): 
 };
 
 // Why the import cannot start now; null when it can
-export const pcFinderImportBlock = (state: Readonly<State>): 'running' | 'ai' | 'noSelection' | null => {
+export const pcFinderImportBlock = (
+    state: Readonly<State>,
+): 'running' | 'ai' | 'originChanged' | 'noSelection' | null => {
     const run = state.pcFinder.run;
     if (run.status === 'running') {
         return 'running';
     }
     if (state.coldClear.isRunning || state.replay.analysis.status === 'running') {
         return 'ai';
+    }
+    if (run.origin !== undefined && resolvePcFinderOriginStatus(
+        {
+            pages: state.fumen.pages,
+            pageIndex: state.fumen.currentIndex,
+            tree: state.tree,
+            rotationSystem: state.mode.rotationSystem,
+        },
+        run.origin,
+    ).kind !== 'match') {
+        return 'originChanged';
     }
     return run.origin === undefined || run.selectedIds.length === 0 ? 'noSelection' : null;
 };
@@ -406,6 +425,7 @@ const importInto = (state: State): NextState => {
             tree: prevTree,
             rotationSystem: state.mode.rotationSystem,
             pageRotationLimit: state.mode.pageRotationLimit,
+            includeSteps: Boolean(state.pcFinder.ui?.importIncludeSteps),
         });
     } catch (error) {
         console.error(error);
@@ -430,6 +450,9 @@ const importInto = (state: State): NextState => {
     );
     const imported = next.tree.enabled ? solutions.length : 1;
 
+    const shouldOpenTree = next.tree.enabled && Boolean(state.pcFinder.ui?.openTreeAfterImport)
+        && state.mode.screen !== Screens.ListView;
+
     // Apply the result before registering the task: the autosave is scheduled from the state it receives
     return sequence(state, [
         () => ({
@@ -453,6 +476,7 @@ const importInto = (state: State): NextState => {
         actions.registerHistoryTask({ task }),
         actions.reopenCurrentPage(),
         newState => ({ modal: { ...newState.modal, pcFinder: false } }),
+        shouldOpenTree ? actions.changeToTreeViewScreen() : undefined,
         () => {
             showToast(i18n.PcFinder.Toast.Imported(imported));
             return undefined;
@@ -466,6 +490,8 @@ export const pcFinderImportActions: Readonly<PcFinderImportActions> = {
         if (block !== null) {
             if (block === 'ai') {
                 showToast(i18n.PcFinder.Toast.AiRunning(), 5000);
+            } else if (block === 'originChanged') {
+                showToast(i18n.PcFinder.Toast.OriginChanged(), 5000);
             }
             return undefined;
         }

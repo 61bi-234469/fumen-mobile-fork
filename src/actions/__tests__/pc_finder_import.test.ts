@@ -171,9 +171,13 @@ const solve = (
     return { origin, solutions };
 };
 
-const importInput = (pages: Page[], currentIndex: number, queueText: string, tree: any = NO_TREE) => {
+const importInput = (
+    pages: Page[], currentIndex: number, queueText: string, tree: any = NO_TREE, includeSteps = true,
+) => {
     const { origin, solutions } = solve(pages, currentIndex, queueText, tree);
-    return { pages, currentIndex, tree, origin, solutions, rotationSystem: 'srs', pageRotationLimit: 0 };
+    return {
+        pages, currentIndex, tree, origin, solutions, includeSteps, rotationSystem: 'srs', pageRotationLimit: 0,
+    };
 };
 
 const expectOwnValues = (page: Page) => {
@@ -525,10 +529,13 @@ describe('buildPcFinderImport with Tree on', () => {
 });
 
 describe('importPcFinderSolutions', () => {
-    const createState = (pages: Page[], queueText: string, tree: any = NO_TREE, selected = 1): any => {
+    const createState = (
+        pages: Page[], queueText: string, tree: any = NO_TREE, selected = 1, includeSteps = true,
+    ): any => {
         const { origin, solutions } = solve(pages, 0, queueText, tree);
         const pcFinder: PcFinderState = {
             ...initialPcFinderState,
+            ui: { ...initialPcFinderState.ui, importIncludeSteps: includeSteps },
             run: {
                 ...idlePcFinderRun(1),
                 origin,
@@ -815,6 +822,13 @@ describe('importPcFinderSolutions', () => {
         const unselected = withRun({ selectedIds: [] });
         expect(pcFinderImportBlock(unselected)).toBe('noSelection');
         expect(pcFinderImportBlock(state)).toBeNull();
+
+        const moved = {
+            ...state,
+            fumen: { ...state.fumen, pages: [keyPage(0, 'a'), keyPage(1, 'b')], currentIndex: 1 },
+        };
+        expect(pcFinderImportBlock(moved)).toBe('originChanged');
+        expect(pcFinderImportActions.importPcFinderSolutions()(moved)).toBeUndefined();
         expect((global as any).__tasks).toHaveLength(0);
     });
 
@@ -866,7 +880,7 @@ describe('buildPcFinderImport of a spin', () => {
 
         const result = buildPcFinderImport({
             pages, origin, solutions: [solutions[0]], currentIndex: 0, tree: NO_TREE, rotationSystem: 'srs',
-            pageRotationLimit: 0,
+            pageRotationLimit: 0, includeSteps: true,
         });
 
         expect(result.ok).toBe(true);
@@ -879,5 +893,94 @@ describe('buildPcFinderImport of a spin', () => {
         const stats = computeInputStats(next, tIndex + 1, 'srs');
         expect(stats.lastAction).toMatchObject({ clearedLines: 2, spin: 'full', piece: Piece.T });
         expect(stats.b2bChain).toBe(1);
+    });
+});
+
+describe('buildPcFinderImport result-only default (includeSteps omitted / false)', () => {
+    test('inserts a single completed PC page with Tree off and opens it', () => {
+        const pages = [keyPage(0, '#Q=[](O)O', { flags: { ...FLAGS, quiz: true } })];
+        const snapshot = effectiveOf(pages, 0);
+        const { origin, solutions } = solve(pages, 0, 'OO');
+
+        const result = buildPcFinderImport({
+            pages, origin, solutions, currentIndex: 0, tree: NO_TREE, rotationSystem: 'srs', pageRotationLimit: 0,
+        });
+
+        expect(result.ok).toBe(true);
+        const next = result.candidate;
+        expect(next.pages).toHaveLength(2);
+        expect(next.currentIndex).toBe(1);
+        expect(effectiveOf(next.pages, 0)).toEqual(snapshot);
+        expect(next.pages[1].piece).toBeUndefined();
+        expect(next.pages[1].comment.text).toBe('');
+        expect(next.pages[1].flags.quiz).toBe(false);
+        expect(next.pages[1].flags.lock).toBe(true);
+        // The completed diagram has rows 0-1 completely filled and clears to an empty board on All
+        const beforeLock = new Pages(next.pages).getField(1, PageFieldOperation.Command);
+        expect(beforeLock.get(0, 0)).toBe(Piece.O);
+        expect(new Pages(next.pages).getField(1, PageFieldOperation.All).equals(new Field({}))).toBe(true);
+    });
+
+    test('adds one leaf node per solution under the origin with Tree on', () => {
+        const pages = [keyPage(0, 'start')];
+        const tree = { ...chainTree(1, true), activeNodeId: 'n0' };
+        const first = solve(pages, 0, 'OO', tree);
+        const second = solve(pages, 0, 'II', tree);
+
+        const result = buildPcFinderImport({
+            pages,
+            tree,
+            origin: first.origin,
+            solutions: [first.solutions[0], second.solutions[0]],
+            currentIndex: 0,
+            rotationSystem: 'srs',
+            pageRotationLimit: 0,
+        });
+
+        expect(result.ok).toBe(true);
+        const next = result.candidate;
+        expect(next.pages).toHaveLength(3);
+        const originNode = next.tree.nodes.find((node: any) => node.id === 'n0');
+        expect(originNode.childrenIds).toHaveLength(2);
+        originNode.childrenIds.forEach((childId: string) => {
+            const child = next.tree.nodes.find((node: any) => node.id === childId);
+            expect(child.childrenIds).toEqual([]);
+        });
+    });
+
+    test('importPcFinderSolutions uses result-only by default when importIncludeSteps is false', () => {
+        const pages = [keyPage(0, 'a')];
+        const { origin, solutions } = solve(pages, 0, 'OO');
+        const state: any = {
+            pcFinder: {
+                ...initialPcFinderState,
+                run: {
+                    ...idlePcFinderRun(1),
+                    origin,
+                    solutions,
+                    status: 'done',
+                    total: 1,
+                    success: 1,
+                    rateFinal: true,
+                    enumeration: 'complete',
+                    selectedIds: [solutions[0].id],
+                },
+            },
+            fumen: { pages, currentIndex: 0, maxPage: 1, guideLineColor: true },
+            mode: { screen: Screens.Editor, rotationSystem: 'srs', pageRotationLimit: 0 },
+            modal: { pcFinder: true },
+            tree: {
+                ...NO_TREE, viewMode: 0, dragState: {}, scale: 1, grayAfterLineClear: false, operationScope: 'node',
+            },
+            coldClear: { isRunning: false },
+            replay: { analysis: { status: 'idle' } },
+            events: { inferences: [] },
+            history: { undoCount: 0, redoCount: 0 },
+        };
+
+        const after = { ...state, ...pcFinderImportActions.importPcFinderSolutions()(state) };
+        expect(after.fumen.pages).toHaveLength(2);
+        expect(after.fumen.currentIndex).toBe(1);
+        expect(after.fumen.pages[1].piece).toBeUndefined();
     });
 });

@@ -18,7 +18,9 @@ import { ImageImportModal } from './components/modals/image_import';
 import { TreeDisableConfirmModal } from './components/modals/tree_disable_confirm';
 import { InputWindowModal } from './components/modals/input_window';
 import { PcFinderModal } from './components/modals/pc_finder';
-import { resolveCurrentPcFinderPlan } from './actions/pc_finder';
+import {
+    resolveCurrentPcFinderOriginStatus, resolveCurrentPcFinderPlan, resolveCurrentPcFinderValidLines,
+} from './actions/pc_finder';
 import { pcFinderImportBlock } from './actions/pc_finder_import';
 import { describeInputState, resolveInputShareContext } from './lib/input_snapshot';
 import { resolveInputRulesPreset } from './lib/input_stats';
@@ -181,11 +183,15 @@ export const view: View<State, Actions> = (state, actions) => {
             actions,
             pcFinder: state.pcFinder,
             plan: resolveCurrentPcFinderPlan(state),
+            validLines: resolveCurrentPcFinderValidLines(state),
+            originStatus: resolveCurrentPcFinderOriginStatus(state),
             pageIndex: state.fumen.currentIndex,
             rotationSystem: state.mode.rotationSystem,
             treeEnabled: state.tree.enabled,
             importBlock: pcFinderImportBlock(state),
             guideLineColor: state.fumen.guideLineColor,
+            displayWidth: state.display.width,
+            isEditorScreen: state.mode.screen === Screens.Editor,
         }) : undefined as any,
 
         state.modal.coldClearMenu ? (() => {

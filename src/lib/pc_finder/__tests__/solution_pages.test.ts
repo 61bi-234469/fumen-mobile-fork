@@ -5,7 +5,9 @@ import { Page } from '../../fumen/types';
 import { advanceStats, computeInputStats, evaluatePlacement, InputStats } from '../../input_stats';
 import { PageFieldOperation, Pages, recomputeQuizFlags } from '../../pages';
 import { runPcFinderSearch } from '../search';
-import { buildSolutionPages, clearPcFinderThumbnailPages, getPcFinderThumbnailPages } from '../solution_pages';
+import {
+    buildSolutionPages, buildSolutionResultPage, clearPcFinderThumbnailPages, getPcFinderThumbnailPages,
+} from '../solution_pages';
 import { PcFinderRequest, PcFinderResponse, PcFinderSolution } from '../types';
 
 const toField = (rows: number[]): Field => {
@@ -162,6 +164,37 @@ describe('pc finder solution pages', () => {
             expect(stats.b2bChain).toBe(expected.b2bChain);
             expect(stats.renChain).toBe(expected.renChain);
         }
+    });
+});
+
+describe('pc finder result-only page', () => {
+    const solutions = search({});
+
+    test('produces a single completed PC diagram page without intermediate steps', () => {
+        const solution = solutions[0];
+        const origin = toField(ROWS);
+        const pages = buildSolutionResultPage(origin, solution, true)!;
+        expect(pages).toHaveLength(1);
+        const page = pages[0];
+        expect(page.piece).toBeUndefined();
+        expect(page.field.obj).toBeDefined();
+        expect(page.field.ref).toBeUndefined();
+        expect(page.comment).toEqual({ text: '' });
+        expect(page.flags).toEqual({ colorize: true, lock: true, mirror: false, rise: false, quiz: false });
+        // All 4 rows are filled with the origin gray blocks and the solution's colored pieces
+        for (let y = 0; y < 4; y += 1) {
+            for (let x = 0; x < 10; x += 1) {
+                expect(page.field.obj!.get(x, y)).not.toBe(Piece.Empty);
+            }
+        }
+        // Advancing past the page clears the completed PC lines
+        const after = new Pages(pages).getField(0, PageFieldOperation.All);
+        expect(after.equals(new Field({}))).toBe(true);
+    });
+
+    test('returns null when the solution does not fit the board or queue', () => {
+        const solution = solutions[0];
+        expect(buildSolutionResultPage(toField(ROWS), { ...solution, queue: 'OOOOO' }, true)).toBeNull();
     });
 });
 

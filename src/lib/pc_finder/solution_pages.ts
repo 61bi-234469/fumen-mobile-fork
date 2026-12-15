@@ -87,6 +87,29 @@ export const buildSolutionPages = (
     return pages;
 };
 
+// One page showing the completed PC diagram (origin board with every piece of the solution placed
+// in its tracked cells, no line cleared). Validates the steps first so invalid data still returns null.
+export const buildSolutionResultPage = (
+    originField: Field, solution: PcFinderSolution, colorize: boolean,
+): Page[] | null => {
+    const steps = buildSolutionPages(originField, solution, colorize);
+    if (steps === null || steps.length === 0) {
+        return null;
+    }
+    const field = originField.copy();
+    for (const step of solution.steps) {
+        for (const cell of step.cells) {
+            field.setToPlayField(cell, step.piece);
+        }
+    }
+    return [{
+        index: 0,
+        field: { obj: field },
+        comment: { text: '' },
+        flags: { colorize, lock: true, mirror: false, rise: false, quiz: false },
+    }];
+};
+
 // The thumbnail shows the origin board with every piece of the solution in place and no line cleared.
 // Tracked rows are the origin's own rows in a perfect-clear search, so the cells can be set directly.
 const buildThumbnailPages = (originField: Field, solution: PcFinderSolution): Page[] => {
@@ -106,6 +129,22 @@ const buildThumbnailPages = (originField: Field, solution: PcFinderSolution): Pa
 
 // generateThumbnail caches by the identity of the pages array, so each solution keeps one array
 const thumbnailPages = new Map<string, Page[]>();
+const stepPagesCache = new Map<string, Page[] | null>();
+let originThumbnailCache: { key: string; pages: Page[] } | null = null;
+
+export const getPcFinderOriginThumbnailPages = (originField: Field, cacheKey: string): Page[] => {
+    if (originThumbnailCache !== null && originThumbnailCache.key === cacheKey) {
+        return originThumbnailCache.pages;
+    }
+    const pages: Page[] = [{
+        index: 0,
+        field: { obj: originField.copy() },
+        comment: { text: '' },
+        flags: { lock: false, mirror: false, colorize: true, rise: false, quiz: false },
+    }];
+    originThumbnailCache = { pages, key: cacheKey };
+    return pages;
+};
 
 export const getPcFinderThumbnailPages = (originField: Field, solution: PcFinderSolution): Page[] => {
     let pages = thumbnailPages.get(solution.id);
@@ -116,6 +155,20 @@ export const getPcFinderThumbnailPages = (originField: Field, solution: PcFinder
     return pages;
 };
 
+export const getPcFinderStepPages = (
+    originField: Field, solution: PcFinderSolution, colorize: boolean,
+): Page[] | null => {
+    const key = `${solution.id}:${colorize ? 1 : 0}`;
+    if (stepPagesCache.has(key)) {
+        return stepPagesCache.get(key)!;
+    }
+    const pages = buildSolutionPages(originField, solution, colorize);
+    stepPagesCache.set(key, pages);
+    return pages;
+};
+
 export const clearPcFinderThumbnailPages = (): void => {
     thumbnailPages.clear();
+    stepPagesCache.clear();
+    originThumbnailCache = null;
 };

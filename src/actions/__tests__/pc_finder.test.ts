@@ -13,7 +13,27 @@ const mockMain = {
     onPcFinderMessage: jest.fn(),
     tickPcFinderClock: jest.fn(),
 };
-jest.mock('../../actions', () => ({ actions: {}, main: mockMain }));
+const mockActions = {
+    openPage: jest.fn((data: { index: number }) => (state: any) => ({
+        fumen: { ...state.fumen, currentIndex: data.index },
+    })),
+    selectTreeNode: jest.fn((data: { nodeId: string }) => (state: any) => ({
+        tree: { ...state.tree, activeNodeId: data.nodeId },
+    })),
+    toggleTreeMode: jest.fn(() => (state: any) => ({
+        tree: {
+            ...state.tree,
+            enabled: true,
+            rootId: 'v',
+            activeNodeId: 'n0',
+            nodes: [
+                { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['n0'] },
+                { id: 'n0', parentId: 'v', pageIndex: 0, childrenIds: [] },
+            ],
+        },
+    })),
+};
+jest.mock('../../actions', () => ({ actions: mockActions, main: mockMain }));
 
 // The real wrapper uses import.meta, which only the bundler understands
 const mockWorker = {
@@ -405,5 +425,91 @@ describe('pc finder actions', () => {
 
         const stopped = dispatch(ticked, 'stopPcFinderSearch');
         expect(pcFinderActions.tickPcFinderClock()(stopped)).toBeUndefined();
+    });
+
+    test('collapses setup on search start and manages preview, selection clear, and input resets', () => {
+        let state = createState();
+        state = dispatch(state, 'setPcFinderHoldPiece', { piece: Piece.I });
+        expect(state.pcFinder.ui.inputOriginPageIndex).toBe(0);
+
+        state = dispatch(state, 'resetPcFinderHoldPiece');
+        expect(state.pcFinder.input.holdTouched).toBe(false);
+        expect(state.pcFinder.ui.inputOriginPageIndex).toBe(0);
+
+        state = dispatch(state, 'resetPcFinderInput');
+        expect(state.pcFinder.input).toEqual({ queueText: '', holdPiece: null, holdTouched: false });
+        expect(state.pcFinder.ui.inputOriginPageIndex).toBeNull();
+
+        state = dispatch(createState(), 'startPcFinderSearch');
+        expect(state.pcFinder.ui.setupCollapsed).toBe(true);
+        state = message(state, delta({
+            type: 'done', enumeration: 'complete', success: 1, newSolutions: [solution('a'), solution('b')],
+            queueCounts: {},
+        }));
+
+        // Previewing a solution does not modify selectedIds
+        state = dispatch(state, 'previewPcFinderSolution', { id: 'b' });
+        expect(state.pcFinder.ui.previewId).toBe('b');
+        expect(state.pcFinder.run.selectedIds).toEqual([]);
+
+        // Selecting a solution for import does not modify previewId
+        state = dispatch(state, 'togglePcFinderSolution', { id: 'a' });
+        expect(state.pcFinder.run.selectedIds).toEqual(['a']);
+        expect(state.pcFinder.ui.previewId).toBe('b');
+
+        state = dispatch(state, 'clearPcFinderSelection');
+        expect(state.pcFinder.run.selectedIds).toEqual([]);
+        expect(state.pcFinder.ui.previewId).toBe('b');
+    });
+
+    test('selects all filtered solutions in Tree mode up to the import limit without changing preview', () => {
+        const solutions = Array.from({ length: PC_FINDER_IMPORT_LIMIT + 3 }, (_, index) => solution(`s${index}`));
+        let state = dispatch(createState(), 'startPcFinderSearch');
+        state = message(state, delta({
+            type: 'done', enumeration: 'complete', success: 1, newSolutions: solutions, queueCounts: {},
+        }));
+        state = dispatch(state, 'previewPcFinderSolution', { id: 's2' });
+
+        // Tree OFF: selectAll is a no-op
+        expect(pcFinderActions.selectAllPcFinderSolutions({ ids: ['s0', 's1'] })(state)).toBeUndefined();
+
+        // Tree ON: selects all given IDs when within the limit
+        state = { ...state, tree: { ...state.tree, enabled: true } };
+        state = dispatch(state, 'selectAllPcFinderSolutions', { ids: ['s0', 's1', 's1', 'unknown'] });
+        expect(state.pcFinder.run.selectedIds).toEqual(['s0', 's1']);
+        expect(state.pcFinder.ui.previewId).toBe('s2');
+        expect(mockShowToast).not.toHaveBeenCalled();
+
+        // When more than the limit are passed, selects the first PC_FINDER_IMPORT_LIMIT and notifies
+        state = dispatch(state, 'selectAllPcFinderSolutions', { ids: solutions.map(item => item.id) });
+        expect(state.pcFinder.run.selectedIds).toEqual(
+            solutions.slice(0, PC_FINDER_IMPORT_LIMIT).map(item => item.id),
+        );
+        expect(state.pcFinder.ui.previewId).toBe('s2');
+        expect(mockShowToast).toHaveBeenCalledTimes(1);
+    });
+
+    test('returns to the origin page and enables Tree mode while keeping origin valid', () => {
+        const twoPages: Page[] = [
+            { index: 0, field: { obj: board() }, comment: { text: '' }, flags: { ...FLAGS } },
+            { index: 1, field: { obj: board() }, comment: { text: '' }, flags: { ...FLAGS } },
+        ];
+        let state = dispatch(createState({ pages: twoPages }), 'startPcFinderSearch');
+        state = message(state, delta({
+            type: 'done', enumeration: 'complete', success: 1, newSolutions: [solution('a')], queueCounts: {},
+        }));
+
+        // Move away to page 1, then jump back to origin page 0
+        const moved = { ...state, fumen: { ...state.fumen, currentIndex: 1 } };
+        const returned = dispatch(moved, 'returnToPcFinderOrigin');
+        expect(mockActions.openPage).toHaveBeenCalledWith({ index: 0 });
+        expect(returned.fumen.currentIndex).toBe(0);
+
+        // Enabling Tree mode updates origin.nodeId and signature so multi-import stays valid
+        const withTree = dispatch(returned, 'enableTreeForPcFinder');
+        expect(mockActions.toggleTreeMode).toHaveBeenCalledTimes(1);
+        expect(withTree.tree.enabled).toBe(true);
+        expect(withTree.pcFinder.run.origin.nodeId).toBe('n0');
+        expect(withTree.pcFinder.run.origin.signature).not.toBe(returned.pcFinder.run.origin.signature);
     });
 });

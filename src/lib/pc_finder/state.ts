@@ -119,6 +119,36 @@ export interface PcFinderRun {
     errorMessage?: string;
 }
 
+export interface PcFinderUiState {
+    setupCollapsed: boolean;
+    advancedOpen: boolean;
+    helpOpen: boolean;
+    failsOpen: boolean;
+    previewId: string | null;
+    // -1 shows the combined solution overview; 0..steps.length - 1 previews that step
+    stepIndex: number;
+    hideEarlyPc: boolean;
+    pieceFilter: Piece[];
+    openTreeAfterImport: boolean;
+    importIncludeSteps: boolean;
+    // Page index where manual queue/hold input was last edited; null when following the current page
+    inputOriginPageIndex: number | null;
+}
+
+export const defaultPcFinderUiState: PcFinderUiState = {
+    setupCollapsed: false,
+    advancedOpen: false,
+    helpOpen: false,
+    failsOpen: false,
+    previewId: null,
+    stepIndex: -1,
+    hideEarlyPc: false,
+    pieceFilter: [],
+    openTreeAfterImport: false,
+    importIncludeSteps: false,
+    inputOriginPageIndex: null,
+};
+
 export interface PcFinderState {
     options: PcFinderOptions;
     input: {
@@ -131,6 +161,7 @@ export interface PcFinderState {
     // Number of queues waiting for the user to confirm a large search
     warning: number | null;
     run: PcFinderRun;
+    ui: PcFinderUiState;
 }
 
 export const idlePcFinderRun = (runId: number): PcFinderRun => ({
@@ -157,6 +188,7 @@ export const initialPcFinderState: PcFinderState = {
     input: { queueText: '', holdPiece: null, holdTouched: false },
     warning: null,
     run: idlePcFinderRun(0),
+    ui: defaultPcFinderUiState,
 };
 
 export const startPcFinderRun = (
@@ -251,8 +283,22 @@ export const resetPcFinderForNewDocument = (pcFinder: PcFinderState): PcFinderSt
     if (pcFinder.run.status === 'idle' && pcFinder.warning === null) {
         return pcFinder;
     }
+    const baseUi = pcFinder.ui ?? defaultPcFinderUiState;
     // A new run id makes any message still in flight from the stopped worker stale
-    return { ...pcFinder, warning: null, run: idlePcFinderRun(pcFinder.run.runId + 1) };
+    return {
+        ...pcFinder,
+        warning: null,
+        run: idlePcFinderRun(pcFinder.run.runId + 1),
+        ui: {
+            ...baseUi,
+            setupCollapsed: false,
+            failsOpen: false,
+            previewId: null,
+            stepIndex: -1,
+            hideEarlyPc: false,
+            pieceFilter: [],
+        },
+    };
 };
 
 // The same as a step of an action sequence. A state without the search part (hand-built ones

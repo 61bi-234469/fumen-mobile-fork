@@ -1,18 +1,19 @@
-import { action, main } from '../actions';
-import { closePageStripState, NextState } from './commons';
+import { action, actions, main } from '../actions';
+import { closePageStripState, NextState, sequence } from './commons';
 import { State } from '../states';
 import { i18n } from '../locales/keys';
 import { Piece } from '../lib/enums';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
 import { showToast } from '../lib/toast';
 import {
-    buildPcFinderOrigin, buildPcFinderRequest, PcFinderPlan, PcFinderPlanInput, resolvePcFinderNodeId,
-    resolvePcFinderPlan,
+    buildPcFinderOrigin, buildPcFinderRequest, findValidPcFinderLines, PcFinderOriginStatus, PcFinderPlan,
+    PcFinderPlanInput, resolvePcFinderNodeId, resolvePcFinderOriginStatus, resolvePcFinderPlan,
 } from '../lib/pc_finder/plan';
+import { buildPcFinderSignature, resolvePcFinderStart } from '../lib/pc_finder/start';
 import { clearPcFinderThumbnailPages } from '../lib/pc_finder/solution_pages';
 import {
-    applyPcFinderResponse, cancelPcFinderRun, normalizePcFinderOptions, PC_FINDER_PAGE_SIZE, PcFinderOptions,
-    pcFinderRuntime, PcFinderState, startPcFinderRun,
+    applyPcFinderResponse, cancelPcFinderRun, defaultPcFinderUiState, normalizePcFinderOptions, PC_FINDER_PAGE_SIZE,
+    PcFinderOptions, pcFinderRuntime, PcFinderState, PcFinderUiState, startPcFinderRun,
 } from '../lib/pc_finder/state';
 import {
     PC_FINDER_IMPORT_LIMIT, PC_FINDER_MEMO_LIMIT_LARGE, PC_FINDER_MEMO_LIMIT_SMALL, PcFinderResponse,
@@ -26,14 +27,22 @@ export interface PcFinderActions {
     setPcFinderOptions: (data: Partial<PcFinderOptions> & { persist?: boolean }) => action;
     setPcFinderQueueText: (data: { text: string }) => action;
     setPcFinderHoldPiece: (data: { piece: Piece | null }) => action;
+    resetPcFinderHoldPiece: () => action;
+    resetPcFinderInput: () => action;
+    setPcFinderUi: (data: Partial<PcFinderUiState>) => action;
     startPcFinderSearch: (data?: { confirmed?: boolean }) => action;
     cancelPcFinderWarning: () => action;
     stopPcFinderSearch: () => action;
     onPcFinderMessage: (data: { response: PcFinderResponse }) => action;
     tickPcFinderClock: () => action;
     togglePcFinderSolution: (data: { id: string }) => action;
+    selectAllPcFinderSolutions: (data: { ids: string[] }) => action;
+    clearPcFinderSelection: () => action;
+    previewPcFinderSolution: (data: { id: string | null }) => action;
     showMorePcFinderSolutions: () => action;
     copyPcFinderFailQueues: () => action;
+    returnToPcFinderOrigin: () => action;
+    enableTreeForPcFinder: () => action;
 }
 
 // The wrapper uses import.meta, which only the bundler understands; loading it on first use keeps
@@ -83,6 +92,24 @@ export const resolveCurrentPcFinderPlan = (state: Readonly<State>): PcFinderPlan
     resolvePcFinderPlan(toPcFinderPlanInput(state))
 );
 
+export const resolveCurrentPcFinderValidLines = (state: Readonly<State>): number[] => (
+    findValidPcFinderLines(state.fumen.pages, state.fumen.currentIndex)
+);
+
+export const resolveCurrentPcFinderOriginStatus = (state: Readonly<State>): PcFinderOriginStatus => (
+    resolvePcFinderOriginStatus(
+        {
+            pages: state.fumen.pages,
+            pageIndex: state.fumen.currentIndex,
+            tree: state.tree,
+            rotationSystem: state.mode.rotationSystem,
+        },
+        state.pcFinder.run.origin,
+    )
+);
+
+const uiOf = (state: Readonly<State>): PcFinderUiState => state.pcFinder.ui ?? defaultPcFinderUiState;
+
 const withPcFinder = (state: Readonly<State>, pcFinder: Partial<PcFinderState>): NextState => ({
     pcFinder: { ...state.pcFinder, ...pcFinder },
 });
@@ -93,6 +120,9 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
     openPcFinderModal: () => (state): NextState => ({
         ...closePageStripState(state),
         modal: { ...state.modal, pcFinder: true },
+        ...(state.pcFinder.run.status === 'idle' && uiOf(state).setupCollapsed
+            ? withPcFinder(state, { ui: { ...uiOf(state), setupCollapsed: false } })
+            : {}),
     }),
     // Closing does not stop a running search; reopening shows its progress or its result
     closePcFinderModal: () => (state): NextState => ({
@@ -114,7 +144,13 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         if (isRunning(state) || text === state.pcFinder.input.queueText) {
             return undefined;
         }
-        return withPcFinder(state, { input: { ...state.pcFinder.input, queueText: text }, warning: null });
+        const inputOriginPageIndex = text === '' && !state.pcFinder.input.holdTouched
+            ? null : state.fumen.currentIndex;
+        return withPcFinder(state, {
+            input: { ...state.pcFinder.input, queueText: text },
+            ui: { ...uiOf(state), inputOriginPageIndex },
+            warning: null,
+        });
     },
     setPcFinderHoldPiece: ({ piece }) => (state): NextState => {
         if (isRunning(state)) {
@@ -122,9 +158,34 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         }
         return withPcFinder(state, {
             input: { ...state.pcFinder.input, holdPiece: piece, holdTouched: true },
+            ui: { ...uiOf(state), inputOriginPageIndex: state.fumen.currentIndex },
             warning: null,
         });
     },
+    resetPcFinderHoldPiece: () => (state): NextState => {
+        if (isRunning(state) || !state.pcFinder.input.holdTouched) {
+            return undefined;
+        }
+        const inputOriginPageIndex = state.pcFinder.input.queueText === '' ? null : state.fumen.currentIndex;
+        return withPcFinder(state, {
+            input: { ...state.pcFinder.input, holdPiece: null, holdTouched: false },
+            ui: { ...uiOf(state), inputOriginPageIndex },
+            warning: null,
+        });
+    },
+    resetPcFinderInput: () => (state): NextState => {
+        if (isRunning(state)) {
+            return undefined;
+        }
+        return withPcFinder(state, {
+            input: { queueText: '', holdPiece: null, holdTouched: false },
+            ui: { ...uiOf(state), inputOriginPageIndex: null },
+            warning: null,
+        });
+    },
+    setPcFinderUi: changes => (state): NextState => (
+        withPcFinder(state, { ui: { ...uiOf(state), ...changes } })
+    ),
     startPcFinderSearch: (data = {}) => (state): NextState => {
         if (isRunning(state)) {
             return undefined;
@@ -147,17 +208,27 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         clearPcFinderThumbnailPages();
         const now = Date.now();
         const run = startPcFinderRun(runId, origin, plan.total, now);
+        const nextUi: PcFinderUiState = {
+            ...uiOf(state),
+            setupCollapsed: true,
+            failsOpen: false,
+            previewId: null,
+            stepIndex: -1,
+            hideEarlyPc: false,
+            pieceFilter: [],
+        };
         const startError = getWorker().start(request, response => main.onPcFinderMessage({ response }));
         if (startError !== null) {
             // The run never started: show it as failed instead of leaving it running with no worker
             stopRuntime();
             return withPcFinder(state, {
                 warning: null,
+                ui: nextUi,
                 run: applyPcFinderResponse(run, { runId, message: startError, type: 'error' }, now),
             });
         }
         clock = setInterval(() => main.tickPcFinderClock(), CLOCK_INTERVAL_MS);
-        return withPcFinder(state, { run, warning: null });
+        return withPcFinder(state, { run, warning: null, ui: nextUi });
     },
     cancelPcFinderWarning: () => (state): NextState => (
         state.pcFinder.warning === null ? undefined : withPcFinder(state, { warning: null })
@@ -209,7 +280,51 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         } else {
             selectedIds = run.selectedIds.concat([id]);
         }
+        return withPcFinder(state, {
+            run: { ...run, selectedIds },
+        });
+    },
+    selectAllPcFinderSolutions: ({ ids }) => (state): NextState => {
+        if (!state.tree.enabled) {
+            return undefined;
+        }
+        const run = state.pcFinder.run;
+        const validSet = new Set(run.solutions.map(solution => solution.id));
+        const seen = new Set<string>();
+        const validIds: string[] = [];
+        for (const id of ids) {
+            if (validSet.has(id) && !seen.has(id)) {
+                seen.add(id);
+                validIds.push(id);
+            }
+        }
+        if (validIds.length === 0) {
+            return undefined;
+        }
+        const capped = validIds.length > PC_FINDER_IMPORT_LIMIT;
+        const selectedIds = capped ? validIds.slice(0, PC_FINDER_IMPORT_LIMIT) : validIds;
+        if (capped) {
+            showToast(i18n.PcFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT));
+        }
+        const unchanged = selectedIds.length === run.selectedIds.length
+            && selectedIds.every((id, index) => run.selectedIds[index] === id);
+        if (unchanged) {
+            return undefined;
+        }
         return withPcFinder(state, { run: { ...run, selectedIds } });
+    },
+    clearPcFinderSelection: () => (state): NextState => {
+        const run = state.pcFinder.run;
+        if (run.selectedIds.length === 0) {
+            return undefined;
+        }
+        return withPcFinder(state, { run: { ...run, selectedIds: [] } });
+    },
+    previewPcFinderSolution: ({ id }) => (state): NextState => {
+        if (id !== null && !state.pcFinder.run.solutions.some(solution => solution.id === id)) {
+            return undefined;
+        }
+        return withPcFinder(state, { ui: { ...uiOf(state), previewId: id, stepIndex: -1 } });
     },
     showMorePcFinderSolutions: () => (state): NextState => {
         const run = state.pcFinder.run;
@@ -224,5 +339,48 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             showToast(copied ? i18n.PcFinder.Toast.FailsCopied(fails.length) : i18n.PcFinder.Toast.CopyFailed());
         });
         return undefined;
+    },
+    returnToPcFinderOrigin: () => (state): NextState => {
+        const originStatus = resolveCurrentPcFinderOriginStatus(state);
+        if (originStatus.kind !== 'moved') {
+            return undefined;
+        }
+        if (originStatus.nodeId !== null && state.tree.enabled) {
+            return sequence(state, [actions.selectTreeNode({ nodeId: originStatus.nodeId })]);
+        }
+        return sequence(state, [actions.openPage({ index: originStatus.pageIndex })]);
+    },
+    enableTreeForPcFinder: () => (state): NextState => {
+        if (state.tree.enabled || isRunning(state)) {
+            return undefined;
+        }
+        const origin = state.pcFinder.run.origin;
+        const wasMatchingOrigin = origin !== undefined && resolveCurrentPcFinderOriginStatus(state).kind === 'match';
+        return sequence(state, [
+            actions.toggleTreeMode(),
+            (nextState): NextState => {
+                if (!wasMatchingOrigin || origin === undefined || !nextState.tree.enabled) {
+                    return undefined;
+                }
+                const nodeId = resolvePcFinderNodeId(nextState.tree, nextState.fumen.currentIndex);
+                const start = resolvePcFinderStart(
+                    nextState.fumen.pages, nextState.fumen.currentIndex, origin.options.lines,
+                );
+                const signature = buildPcFinderSignature(start, {
+                    nodeId,
+                    rotationSystem: nextState.mode.rotationSystem,
+                    includePageQueue: origin.includesPageQueue,
+                });
+                return {
+                    pcFinder: {
+                        ...nextState.pcFinder,
+                        run: {
+                            ...nextState.pcFinder.run,
+                            origin: { ...origin, nodeId, signature },
+                        },
+                    },
+                };
+            },
+        ]);
     },
 };

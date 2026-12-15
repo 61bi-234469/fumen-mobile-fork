@@ -196,6 +196,14 @@ describe('pc finder result-only page', () => {
         const solution = solutions[0];
         expect(buildSolutionResultPage(toField(ROWS), { ...solution, queue: 'OOOOO' }, true)).toBeNull();
     });
+
+    test('writes the provided comment text onto the result-only page', () => {
+        const solution = solutions[0];
+        const pages = buildSolutionResultPage(toField(ROWS), solution, true, 'PC 12.50%')!;
+        expect(pages).toHaveLength(1);
+        expect(pages[0].comment).toEqual({ text: 'PC 12.50%' });
+        expect(pages[0].flags.quiz).toBe(false);
+    });
 });
 
 describe('pc finder thumbnail pages', () => {

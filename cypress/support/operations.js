@@ -1161,6 +1161,14 @@ export const operations = {
                 target.uncheck();
             }
         },
+        setLinearLane: (enabled) => {
+            const target = cy.get(datatest('checkbox-pc-finder-linear-lane'));
+            if (enabled) {
+                target.check();
+            } else {
+                target.uncheck();
+            }
+        },
         toggleAdvanced: () => {
             cy.get(datatest('btn-pc-finder-advanced-toggle')).click();
         },

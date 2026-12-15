@@ -887,19 +887,54 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         const importCheckbox = (config: {
             key: string; datatest: string; label: string; checked: boolean; onChange: (checked: boolean) => void;
         }) => (
-            <label key={config.key} style={style({
-                alignItems: 'center', color: '#444', cursor: 'pointer', display: 'inline-flex', gap: px(4),
+            <label key={config.key} className="pc-finder-checkbox-pill" style={style({
+                alignItems: 'center',
+                background: config.checked ? '#e3f2fd' : '#f5f7fa',
+                border: `solid 1px ${config.checked ? EDITOR_ACTIVE_COLOR : '#cfd8dc'}`,
+                borderRadius: px(6),
+                color: config.checked ? '#0d47a1' : '#263238',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                gap: px(6),
+                padding: '4px 10px 4px 8px',
+                userSelect: 'none',
             })}>
-                <input type="checkbox" datatest={config.datatest} className="browser-default"
-                       checked={config.checked}
-                       onupdate={(element: HTMLInputElement) => {
-                           if (element.checked !== config.checked) {
-                               element.checked = config.checked;
-                           }
-                       }}
-                       style={style({ margin: '0', opacity: 1, pointerEvents: 'auto', position: 'static' })}
-                       onchange={(event: Event) => config.onChange((event.target as HTMLInputElement).checked)}/>
-                <span style={style({ fontSize: px(12), whiteSpace: 'nowrap' })}>{config.label}</span>
+                {/* Wrapped so <input> has no sibling <span>, preventing Materialize's duplicate pseudo-checkbox */}
+                <span key="box" style={style({
+                    alignItems: 'center',
+                    background: config.checked ? EDITOR_ACTIVE_COLOR : '#fff',
+                    border: `solid 2px ${config.checked ? EDITOR_ACTIVE_COLOR : '#78909c'}`,
+                    borderRadius: px(3),
+                    boxSizing: 'border-box',
+                    display: 'inline-flex',
+                    flexShrink: 0,
+                    height: px(16),
+                    justifyContent: 'center',
+                    position: 'relative',
+                    width: px(16),
+                })}>
+                    <input type="checkbox" datatest={config.datatest} className="pc-finder-checkbox-input"
+                           checked={config.checked}
+                           onupdate={(element: HTMLInputElement) => {
+                               if (element.checked !== config.checked) {
+                                   element.checked = config.checked;
+                               }
+                           }}
+                           onchange={(event: Event) => config.onChange((event.target as HTMLInputElement).checked)}/>
+                    {config.checked ? (
+                        <svg key="check" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"
+                             style={style({ display: 'block', pointerEvents: 'none' })}>
+                            <path d="M2 6.2L4.8 9L10 3.2" fill="none" stroke="#fff" stroke-width="2.2"
+                                  stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    ) : undefined as any}
+                </span>
+                <span key="label" style={style({
+                    fontSize: px(12),
+                    fontWeight: config.checked ? '600' : '500',
+                    lineHeight: px(18),
+                    whiteSpace: 'nowrap',
+                })}>{config.label}</span>
             </label>
         );
 
@@ -1034,7 +1069,10 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             {props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
                                 : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
                                     : props.importBlock === 'originChanged' ? i18n.PcFinder.Import.OriginChanged()
-                                        : props.treeEnabled ? i18n.PcFinder.Import.Multiple(PC_FINDER_IMPORT_LIMIT)
+                                        : props.treeEnabled
+                                            ? (!ui.importIncludeSteps && ui.importLinearLane
+                                                ? i18n.PcFinder.Import.MultipleLinear(PC_FINDER_IMPORT_LIMIT)
+                                                : i18n.PcFinder.Import.Multiple(PC_FINDER_IMPORT_LIMIT))
                                             : i18n.PcFinder.Import.SingleOnly()}
                         </span>
                         {!props.treeEnabled && !running && run.solutions.length > 1
@@ -1047,21 +1085,34 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                     {i18n.PcFinder.Import.EnableTree()}
                                 </a>
                             ) : undefined as any}
-                        {!running && props.originStatus.kind === 'match' ? importCheckbox({
+                    </div>
+                ) : undefined as any}
+
+                {0 < run.solutions.length && !running && props.originStatus.kind === 'match' ? (
+                    <div key="import-options" style={style({
+                        alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6), marginTop: px(6),
+                    })}>
+                        {importCheckbox({
                             key: 'include-steps',
                             datatest: 'checkbox-pc-finder-include-steps',
                             label: i18n.PcFinder.Import.IncludeSteps(),
                             checked: ui.importIncludeSteps,
                             onChange: checked => actions.setPcFinderUi({ importIncludeSteps: checked }),
+                        })}
+                        {props.treeEnabled && !ui.importIncludeSteps ? importCheckbox({
+                            key: 'linear-lane',
+                            datatest: 'checkbox-pc-finder-linear-lane',
+                            label: i18n.PcFinder.Import.LinearLane(),
+                            checked: ui.importLinearLane,
+                            onChange: checked => actions.setPcFinderUi({ importLinearLane: checked }),
                         }) : undefined as any}
-                        {props.treeEnabled && props.isEditorScreen && !running
-                            && props.originStatus.kind === 'match' ? importCheckbox({
-                                key: 'open-tree-after',
-                                datatest: 'checkbox-pc-finder-open-tree',
-                                label: i18n.PcFinder.Import.OpenTreeAfter(),
-                                checked: ui.openTreeAfterImport,
-                                onChange: checked => actions.setPcFinderUi({ openTreeAfterImport: checked }),
-                            }) : undefined as any}
+                        {props.treeEnabled && props.isEditorScreen ? importCheckbox({
+                            key: 'open-tree-after',
+                            datatest: 'checkbox-pc-finder-open-tree',
+                            label: i18n.PcFinder.Import.OpenTreeAfter(),
+                            checked: ui.openTreeAfterImport,
+                            onChange: checked => actions.setPcFinderUi({ openTreeAfterImport: checked }),
+                        }) : undefined as any}
                     </div>
                 ) : undefined as any}
 

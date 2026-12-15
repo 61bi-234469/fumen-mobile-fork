@@ -376,6 +376,7 @@ describe('pc finder actions', () => {
     });
 
     test('with Tree off one solution is selected at a time; with Tree on up to the limit', () => {
+        expect(PC_FINDER_IMPORT_LIMIT).toBe(100);
         const solutions = Array.from({ length: PC_FINDER_IMPORT_LIMIT + 1 }, (_, index) => solution(`s${index}`));
         let state = dispatch(createState(), 'startPcFinderSearch');
         state = message(state, delta({

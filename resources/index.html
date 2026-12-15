@@ -276,6 +276,33 @@
         /* Comment band: beats Materialize's transparent input[type=text]; text color stays inline */
         input[type=text].comment-band:not(.browser-default) { background-color: #2a2a2a; }
         input[type=text].comment-band::placeholder { color: #888; }
+
+        /* PC finder import checkboxes: custom visual box without Materialize pseudo-checkbox */
+        .pc-finder-checkbox-input {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            height: 100%;
+            left: 0;
+            margin: 0;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            position: absolute !important;
+            top: 0;
+            width: 100%;
+        }
+        .pc-finder-checkbox-input:focus-visible {
+            outline: 2px solid #1976d2;
+            outline-offset: 2px;
+            border-radius: 3px;
+        }
+        @media (hover: hover) {
+            .pc-finder-checkbox-pill:hover {
+                filter: brightness(0.97);
+            }
+        }
     </style>
 </head>
 <body>

@@ -41,6 +41,12 @@ export interface PcFinderImportInput {
     solutions: PcFinderSolution[];
     // False (default): one completed-diagram page per solution; true: one page per placement step
     includeSteps?: boolean;
+    // Applies only when tree is enabled and includeSteps is false.
+    // 'branch' (default): each solution branches under origin; 'linear': chained to the right on the same lane
+    treeLayout?: 'branch' | 'linear';
+    // Present for completed pattern searches; used to annotate result-only pages with each solution's PC %
+    queueCounts?: { [solutionId: string]: number };
+    totalQueues?: number;
 }
 
 export interface PcFinderImportCandidate {
@@ -201,6 +207,20 @@ const verify = (pages: Page[], originals: Originals, toFinal: number[]): boolean
     ));
 };
 
+const resultCommentOf = (
+    origin: PcFinderRunOrigin,
+    solution: PcFinderSolution,
+    queueCounts: { [solutionId: string]: number } | undefined,
+    totalQueues: number | undefined,
+): string => {
+    if (origin.inputKind !== 'pattern' || queueCounts === undefined
+        || totalQueues === undefined || totalQueues <= 0) {
+        return '';
+    }
+    const percent = ((queueCounts[solution.id] || 0) / totalQueues * 100).toFixed(2);
+    return `PC ${percent}%`;
+};
+
 // Builds the document as it would be after the import, without touching the given pages.
 // Every existing page keeps the board and the comment it showed before.
 export const buildPcFinderImport = (input: PcFinderImportInput): PcFinderImportResult => {
@@ -237,7 +257,12 @@ export const buildPcFinderImport = (input: PcFinderImportInput): PcFinderImportR
     for (const solution of treeEnabled ? solutions : solutions.slice(0, 1)) {
         const chain = includeSteps
             ? buildSolutionPages(start.field, solution, colorize)
-            : buildSolutionResultPage(start.field, solution, colorize);
+            : buildSolutionResultPage(
+                start.field,
+                solution,
+                colorize,
+                resultCommentOf(origin, solution, input.queueCounts, input.totalQueues),
+            );
         if (chain === null || chain.length === 0) {
             return fail('invalid');
         }
@@ -257,8 +282,10 @@ export const buildPcFinderImport = (input: PcFinderImportInput): PcFinderImportR
     if (treeEnabled && tree !== null && originNode !== undefined) {
         let grown = tree;
         openIndex = candidate.length;
+        const linearResultOnly = !includeSteps && input.treeLayout === 'linear';
+        let linearParentId = originNode.id;
         chains.forEach((chain, chainIndex) => {
-            let parentId = originNode.id;
+            let parentId = linearResultOnly ? linearParentId : originNode.id;
             chain.forEach((page, step) => {
                 const pageIndex = candidate.length;
                 candidate.push({ ...page, index: pageIndex });
@@ -269,6 +296,9 @@ export const buildPcFinderImport = (input: PcFinderImportInput): PcFinderImportR
                     openNodeId = added.newNodeId;
                 }
             });
+            if (linearResultOnly) {
+                linearParentId = parentId;
+            }
         });
         nextTree = grown;
         toCandidate = pages.map((_, index) => index);
@@ -426,6 +456,9 @@ const importInto = (state: State): NextState => {
             rotationSystem: state.mode.rotationSystem,
             pageRotationLimit: state.mode.pageRotationLimit,
             includeSteps: Boolean(state.pcFinder.ui?.importIncludeSteps),
+            treeLayout: state.pcFinder.ui?.importLinearLane ? 'linear' : 'branch',
+            queueCounts: run.queueCounts,
+            totalQueues: run.total,
         });
     } catch (error) {
         console.error(error);

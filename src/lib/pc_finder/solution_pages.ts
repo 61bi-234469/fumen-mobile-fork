@@ -90,7 +90,7 @@ export const buildSolutionPages = (
 // One page showing the completed PC diagram (origin board with every piece of the solution placed
 // in its tracked cells, no line cleared). Validates the steps first so invalid data still returns null.
 export const buildSolutionResultPage = (
-    originField: Field, solution: PcFinderSolution, colorize: boolean,
+    originField: Field, solution: PcFinderSolution, colorize: boolean, commentText: string = '',
 ): Page[] | null => {
     const steps = buildSolutionPages(originField, solution, colorize);
     if (steps === null || steps.length === 0) {
@@ -105,7 +105,7 @@ export const buildSolutionResultPage = (
     return [{
         index: 0,
         field: { obj: field },
-        comment: { text: '' },
+        comment: { text: commentText },
         flags: { colorize, lock: true, mirror: false, rise: false, quiz: false },
     }];
 };

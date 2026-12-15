@@ -5,7 +5,7 @@ import { Piece, Rotation, Screens } from '../../lib/enums';
 import { Field } from '../../lib/fumen/field';
 import { decode, encode } from '../../lib/fumen/fumen';
 import { Page } from '../../lib/fumen/types';
-import { extractTreeFromPages, flattenTreeToPageIndices } from '../../lib/fumen/tree_utils';
+import { calculateTreeLayout, extractTreeFromPages, flattenTreeToPageIndices } from '../../lib/fumen/tree_utils';
 import { embedInputSnapshotsInPages, extractInputSnapshotsFromPages } from '../../lib/input_snapshot';
 import { createDefaultInputReplayContext } from '../../lib/input_replay';
 import { PageFieldOperation, Pages, resolvePageCommentText } from '../../lib/pages';
@@ -982,5 +982,273 @@ describe('buildPcFinderImport result-only default (includeSteps omitted / false)
         expect(after.fumen.pages).toHaveLength(2);
         expect(after.fumen.currentIndex).toBe(1);
         expect(after.fumen.pages[1].piece).toBeUndefined();
+    });
+
+    test('lines up result-only solutions to the right on the same lane when treeLayout is linear', () => {
+        const pages = [keyPage(0, 'start')];
+        const tree = { ...chainTree(1, true), activeNodeId: 'n0' };
+        const first = solve(pages, 0, 'OO', tree);
+        const second = solve(pages, 0, 'II', tree);
+
+        const result = buildPcFinderImport({
+            pages,
+            tree,
+            origin: first.origin,
+            solutions: [first.solutions[0], second.solutions[0]],
+            currentIndex: 0,
+            rotationSystem: 'srs',
+            pageRotationLimit: 0,
+            includeSteps: false,
+            treeLayout: 'linear',
+        });
+
+        expect(result.ok).toBe(true);
+        const next = result.candidate;
+        expect(next.pages).toHaveLength(3);
+        const serialized = { nodes: next.tree.nodes, rootId: next.tree.rootId, version: 2 as const };
+        expect(flattenTreeToPageIndices(serialized).filter(index => 0 <= index)).toEqual([0, 1, 2]);
+        const originNode = next.tree.nodes.find((node: any) => node.id === 'n0');
+        expect(originNode.childrenIds).toHaveLength(1);
+        const sol1Node = next.tree.nodes.find((node: any) => node.id === originNode.childrenIds[0]);
+        expect(sol1Node.pageIndex).toBe(1);
+        expect(sol1Node.childrenIds).toHaveLength(1);
+        const sol2Node = next.tree.nodes.find((node: any) => node.id === sol1Node.childrenIds[0]);
+        expect(sol2Node.pageIndex).toBe(2);
+        expect(sol2Node.childrenIds).toEqual([]);
+        expect(next.currentIndex).toBe(1);
+        expect(next.tree.activeNodeId).toBe(sol1Node.id);
+
+        const layout = calculateTreeLayout(serialized);
+        expect(layout.positions.get('n0')).toEqual({ x: 0, y: 0 });
+        expect(layout.positions.get(sol1Node.id)).toEqual({ x: 1, y: 0 });
+        expect(layout.positions.get(sol2Node.id)).toEqual({ x: 2, y: 0 });
+        expect(layout.maxLane).toBe(0);
+    });
+
+    test('linear layout keeps an existing child intact and chains solutions on a shared branch lane', () => {
+        const pages = [keyPage(0, 'start'), refPage(1, 0, { piece: lockedL })];
+        const tree = { ...chainTree(2, true), activeNodeId: 'n0' };
+        const first = solve(pages, 0, 'OO', tree);
+        const second = solve(pages, 0, 'II', tree);
+
+        const result = buildPcFinderImport({
+            pages,
+            tree,
+            origin: first.origin,
+            solutions: [first.solutions[0], second.solutions[0]],
+            currentIndex: 0,
+            rotationSystem: 'srs',
+            pageRotationLimit: 0,
+            includeSteps: false,
+            treeLayout: 'linear',
+        });
+
+        expect(result.ok).toBe(true);
+        const next = result.candidate;
+        expect(next.pages).toHaveLength(4);
+        const serialized = { nodes: next.tree.nodes, rootId: next.tree.rootId, version: 2 as const };
+        const originNode = next.tree.nodes.find((node: any) => node.id === 'n0');
+        // Existing child stays first on lane 0; solutions start on lane 1 and chain rightward
+        expect(originNode.childrenIds).toHaveLength(2);
+        expect(originNode.childrenIds[0]).toBe('n1');
+        const sol1Node = next.tree.nodes.find((node: any) => node.id === originNode.childrenIds[1]);
+        expect(sol1Node.childrenIds).toHaveLength(1);
+        const sol2Node = next.tree.nodes.find((node: any) => node.id === sol1Node.childrenIds[0]);
+        expect(sol2Node.childrenIds).toEqual([]);
+
+        const layout = calculateTreeLayout(serialized);
+        expect(layout.positions.get('n0')).toEqual({ x: 0, y: 0 });
+        expect(layout.positions.get('n1')).toEqual({ x: 1, y: 0 });
+        expect(layout.positions.get(sol1Node.id)).toEqual({ x: 1, y: 1 });
+        expect(layout.positions.get(sol2Node.id)).toEqual({ x: 2, y: 1 });
+        expect(layout.maxLane).toBe(1);
+    });
+
+    test('treeLayout linear is ignored when includeSteps is true', () => {
+        const pages = [keyPage(0, 'start')];
+        const tree = { ...chainTree(1, true), activeNodeId: 'n0' };
+        const first = solve(pages, 0, 'OO', tree);
+        const second = solve(pages, 0, 'II', tree);
+
+        const result = buildPcFinderImport({
+            pages,
+            tree,
+            origin: first.origin,
+            solutions: [first.solutions[0], second.solutions[0]],
+            currentIndex: 0,
+            rotationSystem: 'srs',
+            pageRotationLimit: 0,
+            includeSteps: true,
+            treeLayout: 'linear',
+        });
+
+        expect(result.ok).toBe(true);
+        const originNode = result.candidate.tree.nodes.find((node: any) => node.id === 'n0');
+        expect(originNode.childrenIds).toHaveLength(2);
+    });
+
+    test('importPcFinderSolutions uses linear layout when importLinearLane is true and undoes cleanly', () => {
+        const pages = [keyPage(0, 'start')];
+        const tree = { ...chainTree(1, true), activeNodeId: 'n0' };
+        const first = solve(pages, 0, 'OO', tree);
+        const second = solve(pages, 0, 'II', tree);
+        const solutions = [first.solutions[0], second.solutions[0]];
+        const state: any = {
+            pcFinder: {
+                ...initialPcFinderState,
+                ui: { ...initialPcFinderState.ui, importIncludeSteps: false, importLinearLane: true },
+                run: {
+                    ...idlePcFinderRun(1),
+                    solutions,
+                    origin: first.origin,
+                    status: 'done',
+                    total: 1,
+                    success: 1,
+                    rateFinal: true,
+                    enumeration: 'complete',
+                    selectedIds: solutions.map(s => s.id),
+                },
+            },
+            fumen: { pages, currentIndex: 0, maxPage: 1, guideLineColor: true },
+            mode: { screen: Screens.Editor, rotationSystem: 'srs', pageRotationLimit: 0 },
+            modal: { pcFinder: true },
+            tree: {
+                ...tree, viewMode: 0, dragState: {}, scale: 1, grayAfterLineClear: false, operationScope: 'node',
+            },
+            coldClear: { isRunning: false },
+            replay: { analysis: { status: 'idle' } },
+            events: { inferences: [] },
+            history: { undoCount: 0, redoCount: 0 },
+        };
+
+        (global as any).__tasks.length = 0;
+        const after = { ...state, ...pcFinderImportActions.importPcFinderSolutions()(state) };
+        expect(after.fumen.pages).toHaveLength(3);
+        const originNode = after.tree.nodes.find((node: any) => node.id === 'n0');
+        expect(originNode.childrenIds).toHaveLength(1);
+        const sol1Node = after.tree.nodes.find((node: any) => node.id === originNode.childrenIds[0]);
+        expect(sol1Node.childrenIds).toHaveLength(1);
+
+        const task = (global as any).__tasks[0];
+        const undone = {
+            ...after,
+            ...mementoActions.loadPagesViaHistory({
+                ...task.revert(after.fumen.pages), undoCount: 0, redoCount: 0,
+            })(after),
+        };
+        expect(undone.fumen.pages).toHaveLength(1);
+        expect(undone.tree.nodes).toEqual(tree.nodes);
+    });
+
+    test('writes each solution PC % concisely on result-only pages for completed pattern searches', () => {
+        const pages = [keyPage(0, 'start')];
+        const tree = { ...chainTree(1, true), activeNodeId: 'n0' };
+        // [IO],[IO] expands to 4 queues (II, IO, OI, OO): II and OO each clear 1/4 = 25.00%
+        const input = planInput(pages, 0, '[IO],[IO]', tree);
+        const plan = resolvePcFinderPlan(input);
+        const origin = buildPcFinderOrigin(plan, input)!;
+        const request = buildPcFinderRequest(plan, origin, 1, 2000000)!;
+        const solutions: PcFinderSolution[] = [];
+        let queueCounts: { [id: string]: number } | undefined;
+        let total = 0;
+        runPcFinderSearch(request, {
+            now: () => 0,
+            post: (response: PcFinderResponse) => {
+                if (response.type !== 'error') {
+                    solutions.push(...response.newSolutions);
+                    total = response.total;
+                }
+                if (response.type === 'done') {
+                    queueCounts = response.queueCounts;
+                }
+            },
+        });
+        expect(origin.inputKind).toBe('pattern');
+        expect(total).toBe(4);
+        expect(solutions).toHaveLength(2);
+        expect(queueCounts).toBeDefined();
+
+        // Result-only writes concise PC % on each imported page
+        const resultOnly = buildPcFinderImport({
+            pages,
+            tree,
+            origin,
+            solutions,
+            queueCounts,
+            currentIndex: 0,
+            rotationSystem: 'srs',
+            pageRotationLimit: 0,
+            includeSteps: false,
+            totalQueues: total,
+        });
+        expect(resultOnly.ok).toBe(true);
+        expect(resultOnly.candidate.pages[1].comment.text).toBe('PC 25.00%');
+        expect(resultOnly.candidate.pages[2].comment.text).toBe('PC 25.00%');
+        expect(resultOnly.candidate.pages[1].flags.quiz).toBe(false);
+
+        // Incomplete enumeration (queueCounts omitted) leaves result comment empty
+        const withoutCounts = buildPcFinderImport({
+            pages,
+            tree,
+            origin,
+            solutions,
+            currentIndex: 0,
+            rotationSystem: 'srs',
+            pageRotationLimit: 0,
+            includeSteps: false,
+            totalQueues: total,
+        });
+        expect(withoutCounts.ok).toBe(true);
+        expect(withoutCounts.candidate.pages[1].comment.text).toBe('');
+
+        // Intermediate steps keep #Q=... comments instead of PC %
+        const withSteps = buildPcFinderImport({
+            pages,
+            tree,
+            origin,
+            solutions,
+            queueCounts,
+            currentIndex: 0,
+            rotationSystem: 'srs',
+            pageRotationLimit: 0,
+            includeSteps: true,
+            totalQueues: total,
+        });
+        expect(withSteps.ok).toBe(true);
+        expect(withSteps.candidate.pages[1].comment.text).toMatch(/^#Q=/);
+
+        // importPcFinderSolutions passes run.queueCounts and run.total through
+        const state: any = {
+            pcFinder: {
+                ...initialPcFinderState,
+                ui: { ...initialPcFinderState.ui, importIncludeSteps: false },
+                run: {
+                    ...idlePcFinderRun(1),
+                    origin,
+                    solutions,
+                    total,
+                    queueCounts,
+                    status: 'done',
+                    success: 2,
+                    fail: 2,
+                    rateFinal: true,
+                    enumeration: 'complete',
+                    selectedIds: solutions.map(s => s.id),
+                },
+            },
+            fumen: { pages, currentIndex: 0, maxPage: 1, guideLineColor: true },
+            mode: { screen: Screens.Editor, rotationSystem: 'srs', pageRotationLimit: 0 },
+            modal: { pcFinder: true },
+            tree: {
+                ...tree, viewMode: 0, dragState: {}, scale: 1, grayAfterLineClear: false, operationScope: 'node',
+            },
+            coldClear: { isRunning: false },
+            replay: { analysis: { status: 'idle' } },
+            events: { inferences: [] },
+            history: { undoCount: 0, redoCount: 0 },
+        };
+        const after = { ...state, ...pcFinderImportActions.importPcFinderSolutions()(state) };
+        expect(after.fumen.pages[1].comment.text).toBe('PC 25.00%');
+        expect(after.fumen.pages[2].comment.text).toBe('PC 25.00%');
     });
 });

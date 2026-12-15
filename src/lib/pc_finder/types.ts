@@ -105,7 +105,9 @@ export const PC_FINDER_QUEUE_LIMIT = 50000;
 export const PC_FINDER_ENUMERATE_TIME_LIMIT_MS = 30000;
 export const PC_FINDER_MEMO_LIMIT_LARGE = 8000000;
 export const PC_FINDER_MEMO_LIMIT_SMALL = 2000000;
-export const PC_FINDER_IMPORT_LIMIT = 20;
+// Result-only import adds 1 page per solution; 100 keeps #TREE= (~1.2 KB) well under the 4095-char limit
+// even on existing documents while keeping Tree view and autosave responsive on mobile
+export const PC_FINDER_IMPORT_LIMIT = 100;
 
 const LETTERS: { [piece: number]: string } = {
     [Piece.I]: 'I', [Piece.L]: 'L', [Piece.O]: 'O', [Piece.Z]: 'Z', [Piece.T]: 'T', [Piece.J]: 'J', [Piece.S]: 'S',

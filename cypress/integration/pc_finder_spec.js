@@ -136,6 +136,58 @@ describe('PC finder', () => {
         });
     });
 
+    it('imports result-only solutions to the right on the same lane in Tree mode when chosen', () => {
+        visit({ mode: 'edit', fumen: PLAIN_FUMEN });
+        enableTreeMode();
+
+        operations.mode.utils.openPcFinder();
+        // [OLJ]p2 has 6 queues (LJ and JL clear -> 2/6 = 33.33% per solution)
+        operations.pcFinder.setQueue('[OLJ]p2');
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+
+        // Linear-lane option is available only for result-only imports and hides when steps are included
+        cy.get(datatest('checkbox-pc-finder-linear-lane')).should('exist').and('not.be.checked');
+        // Verify custom checkbox label does not pick up Materialize's 35px pseudo-checkbox padding
+        cy.get(datatest('checkbox-pc-finder-include-steps'))
+            .closest('label')
+            .find('span')
+            .last()
+            .should('have.css', 'padding-left', '0px');
+        operations.pcFinder.setIncludeSteps(true);
+        cy.get(datatest('checkbox-pc-finder-linear-lane')).should('not.exist');
+        operations.pcFinder.setIncludeSteps(false);
+        operations.pcFinder.setLinearLane(true);
+        cy.get(datatest('checkbox-pc-finder-linear-lane')).should('be.checked');
+
+        operations.pcFinder.selectAll();
+        operations.pcFinder.importSelected();
+        expectPages('2 / 3');
+        // Result-only page carries concise PC % comment from pattern search
+        cy.get(datatest('text-comment')).should('have.value', 'PC 33.33%');
+        operations.mode.tools.nextPage();
+        expectPages('3 / 3');
+        cy.get(datatest('text-comment')).should('have.value', 'PC 33.33%');
+
+        // All 3 nodes (origin + 2 solutions) must share the same Y lane with strictly increasing X
+        cy.get(datatest('btn-list-view')).click();
+        cy.get('[title="Show pages in tree view"]').click();
+        cy.get('[datatest^="tree-node-"]').should('have.length', 3).then(($nodes) => {
+            const coords = Array.from($nodes).map((el) => {
+                const match = (el.getAttribute('transform') || '').match(/translate\(([-\d.]+),\s*([-\d.]+)\)/);
+                return { x: Number(match[1]), y: Number(match[2]) };
+            });
+            expect(coords[0].y).to.eq(coords[1].y);
+            expect(coords[1].y).to.eq(coords[2].y);
+            expect(coords[0].x).to.be.lessThan(coords[1].x);
+            expect(coords[1].x).to.be.lessThan(coords[2].x);
+        });
+        cy.get(datatest('btn-back-to-editor')).click();
+
+        operations.mode.tools.undo();
+        expectPages('1 / 1');
+    });
+
     it('reports a queue that cannot clear and keeps the import button disabled', () => {
         visit({ mode: 'edit', fumen: PLAIN_FUMEN });
         operations.mode.utils.openPcFinder();

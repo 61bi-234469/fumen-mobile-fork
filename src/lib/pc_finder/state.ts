@@ -131,6 +131,7 @@ export interface PcFinderUiState {
     pieceFilter: Piece[];
     openTreeAfterImport: boolean;
     importIncludeSteps: boolean;
+    importLinearLane: boolean;
     // Page index where manual queue/hold input was last edited; null when following the current page
     inputOriginPageIndex: number | null;
 }
@@ -146,6 +147,7 @@ export const defaultPcFinderUiState: PcFinderUiState = {
     pieceFilter: [],
     openTreeAfterImport: false,
     importIncludeSteps: false,
+    importLinearLane: false,
     inputOriginPageIndex: null,
 };
 

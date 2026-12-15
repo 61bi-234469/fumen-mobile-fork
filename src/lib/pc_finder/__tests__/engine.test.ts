@@ -1,6 +1,8 @@
-import { Piece } from '../../enums';
+import { Piece, Rotation } from '../../enums';
+import { getBlocks } from '../../piece';
 import {
-    PC_FINDER_MEMORY, PC_FINDER_SEEN_LIMIT, PC_FINDER_SUFFIX_LIMIT, PC_FINDER_TIMEOUT, PcFinderEngine, PcFinderRules,
+    buildPcFinderKicks, PC_FINDER_MEMORY, PC_FINDER_SEEN_LIMIT, PC_FINDER_SUFFIX_LIMIT, PC_FINDER_TIMEOUT,
+    PcFinderEngine, PcFinderRules,
 } from '../engine';
 import { expandPcFinderPattern, parsePcFinderPattern } from '../pattern';
 import { runPcFinderSearch } from '../search';
@@ -171,6 +173,72 @@ describe('pc finder engine: perfect clears on the way', () => {
             outcome.last.newEarlyPcIds.forEach(id => early.add(id));
         }
         expect(early.size).toBeGreaterThan(0);
+    });
+});
+
+describe('pc finder engine: equivalent states and rotations', () => {
+    test('an empty hold before A shares its memo entry with A held', () => {
+        const queues = expand('*p7', 7);
+        for (const draws of queues.slice(0, 40)) {
+            const engine = new PcFinderEngine(SRS, LIMITS);
+            const verdict = engine.canClear(INPUT_A, 4, 0, draws);
+            const size = engine.memoSize;
+            // The first lookup of the held form is a hit, so nothing new is stored
+            expect(engine.canClear(INPUT_A, 4, draws[0], draws.slice(1))).toBe(verdict);
+            expect(engine.memoSize).toBe(size);
+            const separate = new PcFinderEngine(SRS, LIMITS);
+            expect(separate.canClear(INPUT_A, 4, draws[0], draws.slice(1))).toBe(verdict);
+        }
+    });
+
+    // Equal to the memo-free reference (with its redundant stock) is checked in engine_reference.test.ts
+    test('the same piece twice in a row gives the solutions of that piece held', () => {
+        const engine = new PcFinderEngine(SRS, LIMITS);
+        const solutions = (hold: Piece | 0, draws: Piece[]): string[] => {
+            const ids = new Set<string>();
+            engine.enumerate(INPUT_A, 4, hold, draws, (id) => {
+                ids.add(id);
+            });
+            return Array.from(ids).sort();
+        };
+        // Stocking the first I to play the second one reaches the state that placing the first one reaches
+        const twice = [Piece.I, Piece.I, Piece.L, Piece.J, Piece.O, Piece.T];
+        expect(engine.canClear(INPUT_A, 4, 0, twice)).toBe(true);
+        expect(solutions(0, twice)).toEqual(solutions(Piece.I, twice.slice(1)));
+    });
+
+    const translation = (piece: Piece, from: number, to: number): number[] | undefined => {
+        const a = getBlocks(piece, from as Rotation).map(([x, y]) => [x, y]).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+        const b = getBlocks(piece, to as Rotation).map(([x, y]) => [x, y]).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+        const dx = b[0][0] - a[0][0];
+        const dy = b[0][1] - a[0][1];
+        return a.every((cell, k) => b[k][0] - cell[0] === dx && b[k][1] - cell[1] === dy) ? [dx, dy] : undefined;
+    };
+
+    test('a rotated O keeps its cells, so rotation 0 gives every O placement', () => {
+        for (const [system, use180] of [['srs', false], ['srsPlus', true]] as const) {
+            const kicks = buildPcFinderKicks(system, use180)[Piece.O];
+            for (let rot = 0; rot < 4; rot += 1) {
+                for (const kick of kicks[rot]) {
+                    // One candidate, whose offset cancels the shift of the origin
+                    expect(kick.offsets).toHaveLength(1);
+                    const shift = translation(Piece.O, rot, kick.toRot);
+                    expect(shift).toBeDefined();
+                    expect([kick.offsets[0][0] + shift![0], kick.offsets[0][1] + shift![1]]).toEqual([0, 0]);
+                }
+            }
+        }
+    });
+
+    test('rotations r and r + 2 of I, S and Z cover the same cells when dropped straight down', () => {
+        for (const piece of [Piece.I, Piece.S, Piece.Z]) {
+            expect(translation(piece, 0, 2)).toBeDefined();
+            expect(translation(piece, 1, 3)).toBeDefined();
+        }
+        for (const piece of [Piece.L, Piece.J, Piece.T]) {
+            expect(translation(piece, 0, 2)).toBeUndefined();
+            expect(translation(piece, 1, 3)).toBeUndefined();
+        }
     });
 });
 

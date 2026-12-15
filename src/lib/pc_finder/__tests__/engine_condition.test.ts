@@ -297,3 +297,137 @@ describe('pc finder conditions on the PoC input A', () => {
         expect(engine.canClear(rows, 4, 0, draws)).toBe(false);
     });
 });
+
+describe('pc finder condition pruning at its boundaries', () => {
+    // Four rows with one column empty in all of them and pieces carved out on either side of it: the quad
+    // (and, with at most one T, the SRS B2B) search keeps that column for the last I, so it acts as a wall
+    const openColumnCase = (column: number): Case | null => {
+        const h = 4;
+        const rows: number[] = Array.from({ length: h }, () => 1023 & ~(1 << column));
+        const pieces: Piece[] = [];
+        const count = 1 + Math.floor(random() * 2);
+        for (let tries = 0; tries < 300 && pieces.length < count; tries += 1) {
+            const piece = pick([Piece.T, Piece.T, Piece.S, Piece.Z, Piece.L, Piece.J, Piece.I, Piece.O]);
+            const rotation = Math.floor(random() * 4) as Rotation;
+            const x = Math.floor(random() * 10);
+            const y = Math.floor(random() * h);
+            const cells = getBlocks(piece, rotation).map(([dx, dy]) => [x + dx, y + dy]);
+            if (cells.every(([cx, cy]) => cx >= 0 && cx < 10 && cy >= 0 && cy < h && ((rows[cy] >> cx) & 1) === 1)) {
+                cells.forEach(([cx, cy]) => { rows[cy] &= ~(1 << cx); });
+                pieces.push(piece);
+            }
+        }
+        if (pieces.length < count) {
+            return null;
+        }
+        const order = [...pieces, Piece.I].sort(() => random() - 0.5);
+        if (random() < 0.3) {
+            order.push(pick([Piece.I, Piece.T]));
+        }
+        const hold: Piece | 0 = random() < 0.4 ? order.shift()! : 0;
+        return { rows, h, hold, draws: order };
+    };
+
+    // SRS B2B on five and six rows with no T: a quad leaves one or two rows that no I can clear as a quad
+    const noTCases: Case[] = [
+        // Column 9 empty in rows 0-3, columns 0-3 empty in row 4: a vertical then a horizontal I clear it
+        { rows: [511, 511, 511, 511, 1023 & ~15], h: 5, hold: 0, draws: [Piece.I, Piece.I] },
+        { rows: [511, 511, 511, 511, 1023 & ~15, 1023 & ~15], h: 6, hold: 0, draws: [Piece.I, Piece.I, Piece.I] },
+        { rows: [511, 511, 511, 511, 1023 & ~15, 1023 & ~15], h: 6, hold: Piece.I, draws: [Piece.I, Piece.I] },
+    ];
+
+    // Found by search: one column empty in all four rows, a left side whose empty cells are not a multiple
+    // of four, and a plain perfect clear that fills part of that column. No quad can exist there
+    const unevenCases: Case[] = [
+        { rows: [1017, 499, 499, 243], h: 4, hold: 0, draws: [Piece.L, Piece.O, Piece.I, Piece.S] },
+        { rows: [1011, 1017, 1017, 1011], h: 4, hold: 0, draws: [Piece.S, Piece.Z, Piece.I] },
+        { rows: [975, 935, 935, 903], h: 4, hold: 0, draws: [Piece.Z, Piece.L, Piece.O, Piece.I] },
+        { rows: [255, 255, 767, 127], h: 4, hold: 0, draws: [Piece.O, Piece.T, Piece.I] },
+        { rows: [239, 207, 975, 967], h: 4, hold: 0, draws: [Piece.Z, Piece.O, Piece.T, Piece.I] },
+        { rows: [903, 991, 961, 927], h: 4, hold: 0, draws: [Piece.I, Piece.J, Piece.I, Piece.I] },
+    ];
+
+    // Found by search: SRS B2B on five rows, kept by a quad and a T-spin
+    const b2bFiveRows: Case[] = [
+        { rows: [991, 783, 799, 831, 831], h: 5, hold: 0, draws: [Piece.I, Piece.T, Piece.I] },
+        { rows: [1007, 911, 911, 911, 927], h: 5, hold: 0, draws: [Piece.T, Piece.T, Piece.I] },
+    ];
+
+    const PRUNED_CONDITIONS: PcFinderCondition[] = [
+        { kind: 'quad' }, { kind: 'b2b' }, { kind: 'tspin', lines: 0, mini: true },
+    ];
+
+    for (const rules of RULE_SETS.slice(0, 2)) {
+        const name = `${rules.rotationSystem} 180=${rules.use180}`;
+        test(`pruned and unpruned verdicts and solutions match the reference (${name})`, () => {
+            const mismatches: string[] = [];
+            const targets: Case[] = [...noTCases, ...unevenCases, ...b2bFiveRows];
+            for (const column of [0, 1, 4, 5, 8, 9]) {
+                for (let made = 0, tries = 0; made < 5 && tries < 50; tries += 1) {
+                    const target = openColumnCase(column);
+                    if (target !== null) {
+                        targets.push(target);
+                        made += 1;
+                    }
+                }
+            }
+            let quadSuccess = 0;
+            let quadOnlyFailure = 0;
+            for (const target of targets) {
+                const { rows, h, hold, draws } = target;
+                const where = `rows=${rows} hold=${hold} draws=${draws}`;
+                const expected = refSolve(rules, target);
+                for (const condition of PRUNED_CONDITIONS) {
+                    const name = label(condition);
+                    const want = expected.get(name)!;
+                    for (const pruning of [true, false]) {
+                        const engine = new PcFinderEngine({ ...rules, condition }, LIMITS);
+                        engine.pruning = pruning;
+                        const verdict = engine.canClear(rows, h, hold, draws);
+                        const actual = new Set<string>();
+                        engine.enumerate(rows, h, hold, draws, (id) => {
+                            actual.add(decodeId(id));
+                        });
+                        if (verdict !== want.verdict || actual.size !== want.solutions.size
+                            || Array.from(want.solutions).some(id => !actual.has(id))) {
+                            mismatches.push(`${name} pruning=${pruning} ${where} ref=${want.verdict}/${want.solutions.size}`
+                                + ` got=${verdict}/${actual.size}`);
+                        }
+                    }
+                }
+                if (expected.get(label({ kind: 'quad' }))!.verdict) {
+                    quadSuccess += 1;
+                } else if (expected.get(label({ kind: 'none' }))!.verdict) {
+                    quadOnlyFailure += 1;
+                }
+            }
+            expect(mismatches.slice(0, 10)).toEqual([]);
+            // Guards against a vacuous run: the pruned states occur both where a quad exists and where only a
+            // plain perfect clear does
+            expect(quadSuccess).toBeGreaterThan(3);
+            expect(quadOnlyFailure).toBeGreaterThan(3);
+        });
+    }
+
+    test('the boards found for the boundaries are what they were found as', () => {
+        const rules: PcFinderRules = { rotationSystem: 'srs', use180: false, softdrop: true, hold: true };
+        for (const target of unevenCases) {
+            const expected = refSolve(rules, target);
+            expect(expected.get(label({ kind: 'none' }))!.verdict).toBe(true);
+            expect(expected.get(label({ kind: 'quad' }))!.verdict).toBe(false);
+        }
+        for (const target of b2bFiveRows) {
+            expect(refSolve(rules, target).get(label({ kind: 'b2b' }))!.verdict).toBe(true);
+        }
+    });
+
+    // A regression check of the verdict; the pruning itself is compared with the reference above
+    test('SRS B2B on five or six rows needs a T even with two I pieces', () => {
+        const rules: PcFinderRules = { rotationSystem: 'srs', use180: false, softdrop: true, hold: true };
+        for (const { rows, h, hold, draws } of noTCases) {
+            const engine = new PcFinderEngine({ ...rules, condition: { kind: 'b2b' } }, LIMITS);
+            expect(engine.canClear(rows, h, hold, draws, true)).toBe(true);
+            expect(engine.canClear(rows, h, hold, draws)).toBe(false);
+        }
+    });
+});

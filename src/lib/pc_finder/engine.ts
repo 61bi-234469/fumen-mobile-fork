@@ -98,7 +98,8 @@ export interface PcFinderPlacement {
     // The board is empty after this placement
     empty: boolean;
     // 0 none, 1 mini, 2 full: the best over every rotation that ends exactly here. Only computed when
-    // the condition needs it; always 0 otherwise
+    // the condition is a T-spin or B2B one (and inside the search, only for the pieces whose spins it
+    // counts); always 0 otherwise
     spin: number;
     // Passes the column-wall parity check
     viable: boolean;
@@ -124,6 +125,25 @@ const wallParityOk = (rows: number[], h: number): boolean => {
     }
     return acc % 4 === 0;
 };
+
+// Four rows that must be cleared at once, by a vertical I as the last piece: false when that is impossible.
+// No clear comes before it, so a column empty in all four rows now is the only kind the I can use. When there is
+// exactly one, it stays empty to the end and no piece crosses it, so each side must hold whole pieces
+const quadColumnOpen = (rows: number[]): boolean => {
+    const open = ~(rows[0] | rows[1] | rows[2] | rows[3]) & FULL;
+    if (open === 0) return false;
+    if ((open & (open - 1)) !== 0) return true;
+    const left = open - 1;
+    let cells = 0;
+    for (let r = 0; r < 4; r += 1) cells += POPCOUNT[~rows[r] & left];
+    return cells % 4 === 0;
+};
+
+// Placements a condition rules out in some states (see `restrictions`)
+const RESTRICT_PARTIAL_CLEAR = 1;  // clears one to three rows
+const RESTRICT_OPEN_COLUMN = 2;    // fills the last column that is empty in all four rows
+const RESTRICT_LAST_I = 4;         // spends the last I on anything but a quad
+const RESTRICT_LAST_T = 8;         // spends the last T without meeting the T-spin condition
 
 // Open-addressing map from a pair of doubles to a small positive integer; far smaller than Map
 class PairMap {
@@ -228,16 +248,27 @@ const solutionId = (placed: number[]): string => (
 export class PcFinderEngine {
     private readonly kicks: PcFinderKick[][][];
     private readonly memo = new PairMap();
-    private readonly suffixIntern = new Map<string, number>();
+    // Queue suffixes as a trie read from the last piece: node n's child for piece p is suffixNext[n * 8 + p].
+    // Node 0 is the empty suffix, and a node's index is the suffix id
+    private suffixNext = new Int32Array(8 * 1024).fill(-1);
+    private suffixCount = 1;
     private readonly free = new Int32Array(4 * MAX_ROWS);
     private readonly reach = new Int32Array(4 * MAX_ROWS);
     // Poses entered by a rotation, and those entered with the fifth kick candidate (index 4)
     private readonly evidence = new Int32Array(4 * MAX_ROWS);
     private readonly evidence4 = new Int32Array(4 * MAX_ROWS);
+    // Source poses whose kicks are already applied: a kick's landing depends on `free` only
+    private readonly scanned = new Int32Array(4 * MAX_ROWS);
     private readonly maxDy: number[][] = [];
     private readonly condition: PcFinderCondition;
     private readonly srsPlus: boolean;
-    private readonly needSpin: boolean;
+    // Per piece: whether its spins matter to the condition, how many rotations give distinct placements,
+    // and whether two of those rotations can cover the same cells
+    private readonly spinNeeded: boolean[] = [];
+    // Spins of every piece, for the public placements(): a T-spin or B2B condition with soft drop
+    private readonly anySpin: boolean;
+    private readonly rotations: number[] = [];
+    private readonly sharesCells: boolean[] = [];
     private readonly startMode: number;
     private solveCalls = 0;
     // Time after which the search throws PC_FINDER_TIMEOUT. The clock is injected so tests can drive it
@@ -251,11 +282,22 @@ export class PcFinderEngine {
         this.condition = rules.condition || PC_FINDER_NO_CONDITION;
         this.srsPlus = rules.rotationSystem === 'srsPlus';
         const kind = this.condition.kind;
-        // Hard drop only cannot end on a rotation inside the cleared rows, so no spin exists there
-        this.needSpin = rules.softdrop && (kind === 'tspin' || kind === 'b2b');
         this.startMode = kind === 'none' ? MODE_PLAIN : kind === 'b2b' ? MODE_B2B : MODE_UNMET;
+        // Hard drop only cannot end on a rotation inside the cleared rows, so no spin exists there
+        this.anySpin = rules.softdrop && (kind === 'tspin' || kind === 'b2b');
         for (const piece of PC_FINDER_PIECES) {
             this.maxDy[piece] = SHAPES[piece].map(shape => Math.max(shape[1], shape[3], shape[5], shape[7]));
+            // A T-spin condition looks at the T only, and so does SRS B2B (no other piece spins under SRS).
+            // SRS+ B2B counts All-Mini of every piece but O: O keeps its cells when it rotates, so a rotated O
+            // was also reached by a move and can always move back
+            const spinCounts = kind === 'tspin' || (kind === 'b2b' && !this.srsPlus)
+                ? piece === Piece.T : kind === 'b2b' && piece !== Piece.O;
+            this.spinNeeded[piece] = rules.softdrop && spinCounts;
+            // O's rotations cover the same cells (its offsets cancel the shift of its origin), so rotation 0
+            // alone reaches them all. Dropped straight down, I/S/Z rotations r and r + 2 do the same
+            const halfTurn = piece === Piece.I || piece === Piece.S || piece === Piece.Z;
+            this.rotations[piece] = piece === Piece.O ? 1 : !rules.softdrop && halfTurn ? 2 : 4;
+            this.sharesCells[piece] = halfTurn && this.rotations[piece] === 4;
         }
     }
 
@@ -263,20 +305,30 @@ export class PcFinderEngine {
         return this.memo.size;
     }
 
-    // Every resting placement of `piece` that lies inside the bottom `h` rows.
-    // Reachability is flooded one board row at a time: bit (x + 2) of a row mask is the pose at column x.
+    // Every resting placement of `piece` that lies inside the bottom `h` rows
     placements(rows: number[], h: number, piece: Piece): PcFinderPlacement[] {
+        return this.generate(rows, h, piece, this.anySpin);
+    }
+
+    // The placements the search tries: spins only where the condition counts them
+    private candidates(rows: number[], h: number, piece: Piece): PcFinderPlacement[] {
+        return this.generate(rows, h, piece, this.spinNeeded[piece]);
+    }
+
+    // Reachability is flooded one board row at a time: bit (x + 2) of a row mask is the pose at column x
+    private generate(rows: number[], h: number, piece: Piece, needSpin: boolean): PcFinderPlacement[] {
         const H = h + 5;               // row index yi = y + 2; the top index is the open-air row y = h + 2
         const top = H - 1;
         const free = this.free;
         const reach = this.reach;
         const evidence = this.evidence;
         const evidence4 = this.evidence4;
-        const needSpin = this.needSpin;
         const shapes = SHAPES[piece];
-        this.flood(rows, h, piece, needSpin);
+        const rotations = this.rotations[piece];
+        const sharesCells = this.sharesCells[piece];
+        this.flood(rows, h, piece, needSpin, rotations);
         const result: PcFinderPlacement[] = [];
-        for (let rot = 0; rot < 4; rot += 1) {
+        for (let rot = 0; rot < rotations; rot += 1) {
             const shape = shapes[rot];
             let falling = this.rules.softdrop ? 0 : free[rot * H + top];
             for (let yi = top; yi >= 0; yi -= 1) {
@@ -295,8 +347,11 @@ export class PcFinderEngine {
                     const spin = needSpin && (evidence[i] & bit) !== 0
                         ? this.spinClass(rows, h, piece, rot, x, y, (evidence4[i] & bit) !== 0) : 0;
                     let existing: PcFinderPlacement | undefined;
-                    for (let n = 0; n < result.length; n += 1) {
-                        if (result[n].cellsKey === cellsKey) { existing = result[n]; break; }
+                    // Only rotations r and r + 2 of I/S/Z can cover the cells of an earlier pose
+                    if (sharesCells && rot >= 2) {
+                        for (let n = 0; n < result.length; n += 1) {
+                            if (result[n].cellsKey === cellsKey) { existing = result[n]; break; }
+                        }
                     }
                     if (existing !== undefined) {
                         // Keep the pose that gives the best spin, so the steps and the verdict agree
@@ -345,16 +400,20 @@ export class PcFinderEngine {
         return result;
     }
 
-    // Fills `free` and, with soft drop, `reach` (and the rotation evidence when asked) for one piece
-    private flood(rows: number[], h: number, piece: Piece, withEvidence: boolean): void {
+    // Fills `free` and, with soft drop, `reach` (and the rotation evidence when asked) for one piece, in the
+    // first `rotations` rotations. Fewer than four only when the others add no cells (see `rotations`),
+    // so the kicks between rotations are then left out
+    private flood(rows: number[], h: number, piece: Piece, withEvidence: boolean, rotations: number): void {
         const H = h + 5;
         const top = H - 1;
         const free = this.free;
         const reach = this.reach;
         const evidence = this.evidence;
         const evidence4 = this.evidence4;
+        const scanned = this.scanned;
         const shapes = SHAPES[piece];
-        for (let rot = 0; rot < 4; rot += 1) {
+        const size = rotations * H;
+        for (let rot = 0; rot < rotations; rot += 1) {
             const shape = shapes[rot];
             for (let yi = 0; yi < H; yi += 1) {
                 let mask = 0x3FFF;
@@ -368,18 +427,19 @@ export class PcFinderEngine {
                 reach[i] = 0;
                 evidence[i] = 0;
                 evidence4[i] = 0;
+                scanned[i] = 0;
             }
         }
 
         if (this.rules.softdrop) {
             // Rows >= h are empty, so every pose in the open-air row is reachable from the spawn
-            for (let rot = 0; rot < 4; rot += 1) reach[rot * H + top] = free[rot * H + top];
+            for (let rot = 0; rot < rotations; rot += 1) reach[rot * H + top] = free[rot * H + top];
             const kicks = this.kicks[piece];
             // The move/drop sweep is complete in one top-down pass, so only kick growth needs another round
             let changed = true;
             while (changed) {
                 changed = false;
-                for (let rot = 0; rot < 4; rot += 1) {
+                for (let rot = 0; rot < rotations; rot += 1) {
                     for (let yi = top; yi >= 0; yi -= 1) {
                         const i = rot * H + yi;
                         let m = reach[i];
@@ -391,10 +451,19 @@ export class PcFinderEngine {
                         if (yi > 0) reach[i - 1] |= m & free[i - 1];
                     }
                 }
+                if (rotations < 4) break;
+                if (!withEvidence) {
+                    // Kicks can only add poses that are free and not reached yet
+                    let unreached = 0;
+                    for (let i = 0; i < size; i += 1) unreached |= free[i] & ~reach[i];
+                    if (unreached === 0) break;
+                }
                 for (let rot = 0; rot < 4; rot += 1) {
                     for (let yi = 0; yi < H; yi += 1) {
-                        const source = reach[rot * H + yi];
+                        const index = rot * H + yi;
+                        const source = reach[index] & ~scanned[index];
                         if (source === 0) continue;
+                        scanned[index] |= source;
                         for (const kick of kicks[rot]) {
                             let remaining = source;
                             const offsets = kick.offsets;
@@ -408,7 +477,7 @@ export class PcFinderEngine {
                                 if (ty < top) {
                                     const target = kick.toRot * H + ty;
                                     if (success & ~reach[target]) { reach[target] |= success; changed = true; }
-                                    // The last round rescans every final source, so no rotation is missed
+                                    // Every source is scanned once, and its landings do not change later
                                     if (withEvidence) {
                                         evidence[target] |= success;
                                         if (k === 4) evidence4[target] |= success;
@@ -473,7 +542,7 @@ export class PcFinderEngine {
         : PcFinderAnnotation {
         const plain: PcFinderAnnotation = { rotation: pose, x: px, y: py, spin: 'none' };
         if (!this.rules.softdrop) return plain;
-        this.flood(rows, h, piece, false);
+        this.flood(rows, h, piece, false, 4);
         const H = h + 5;
         const top = H - 1;
         const free = this.free;
@@ -490,37 +559,34 @@ export class PcFinderEngine {
                 if (rest === 0 || y + this.maxDy[piece][rot] >= h) continue;
                 for (let x = -2; x < WIDTH + 2; x += 1) {
                     if (!((rest >> (x + 2)) & 1) || cellsKeyOf(shapes[rot], x, y) !== cellsKey) continue;
-                    // Every reachable pose whose kick test enters exactly this one
+                    // Every reachable pose whose kick test enters exactly this one: candidate k of a kick can
+                    // only come from this pose minus its offset, and only if no earlier candidate fits there
                     for (let from = 0; from < 4; from += 1) {
                         for (const kick of kicks[from]) {
                             if (kick.toRot !== rot) continue;
-                            for (let fyi = 0; fyi < H; fyi += 1) {
-                                const source = reach[from * H + fyi];
-                                if (source === 0) continue;
-                                for (let fx = -2; fx < WIDTH + 2; fx += 1) {
-                                    if (!((source >> (fx + 2)) & 1)) continue;
-                                    const k = this.firstKick(kick, fx, fyi, H);
-                                    if (k < 0) continue;
-                                    const offset = kick.offsets[k];
-                                    if (fx + offset[0] !== x || fyi + offset[1] !== yi) continue;
-                                    // SRS (PPT) T-spins come from 90-degree rotations only
-                                    const allowT = this.srsPlus || kick.direction !== '180';
-                                    const spin = allowT || piece !== Piece.T
-                                        ? this.spinClass(rows, h, piece, rot, x, y, k === 4) : 0;
-                                    if (spin === 0) continue;
-                                    const rank = [
-                                        -spin, k === 4 ? 0 : 1, DIRECTION_ORDER[kick.direction], k, rot, -yi, x,
-                                    ];
-                                    if (best === undefined || compareRank(rank, best.rank) < 0) {
-                                        const { direction } = kick;
-                                        const evidence: PcFinderEvidence = k <= 4
-                                            ? { direction, kickIndex: k } : { direction };
-                                        const rotation = rot as Rotation;
-                                        best = {
-                                            spin, rank,
-                                            result: { x, y, evidence, rotation, spin: SPIN_NAMES[spin] },
-                                        };
-                                    }
+                            for (let k = 0; k < kick.offsets.length; k += 1) {
+                                const fx = x - kick.offsets[k][0];
+                                const fyi = yi - kick.offsets[k][1];
+                                if (fyi < 0 || fyi >= H || fx < -2 || fx >= WIDTH + 2) continue;
+                                if (!((reach[from * H + fyi] >> (fx + 2)) & 1)) continue;
+                                if (this.firstKick(kick, fx, fyi, H) !== k) continue;
+                                // SRS (PPT) T-spins come from 90-degree rotations only
+                                const allowT = this.srsPlus || kick.direction !== '180';
+                                const spin = allowT || piece !== Piece.T
+                                    ? this.spinClass(rows, h, piece, rot, x, y, k === 4) : 0;
+                                if (spin === 0) continue;
+                                const rank = [
+                                    -spin, k === 4 ? 0 : 1, DIRECTION_ORDER[kick.direction], k, rot, -yi, x,
+                                ];
+                                if (best === undefined || compareRank(rank, best.rank) < 0) {
+                                    const { direction } = kick;
+                                    const evidence: PcFinderEvidence = k <= 4
+                                        ? { direction, kickIndex: k } : { direction };
+                                    const rotation = rot as Rotation;
+                                    best = {
+                                        spin, rank,
+                                        result: { x, y, evidence, rotation, spin: SPIN_NAMES[spin] },
+                                    };
                                 }
                             }
                         }
@@ -545,17 +611,25 @@ export class PcFinderEngine {
 
     private internSuffixes(draws: Piece[]): number[] {
         const ids: number[] = [];
-        let text = '';
-        for (let i = draws.length; i >= 0; i -= 1) {
-            if (i < draws.length) text = draws[i] + text;
-            let id = this.suffixIntern.get(text);
-            if (id === undefined) {
+        let node = 0;
+        ids[draws.length] = node;
+        for (let i = draws.length - 1; i >= 0; i -= 1) {
+            const slot = node * 8 + draws[i];
+            let next = this.suffixNext[slot];
+            if (next < 0) {
                 // The id must fit the 17 bits the memo key gives it
-                if (this.suffixIntern.size >= this.limits.suffixLimit) throw PC_FINDER_MEMORY;
-                id = this.suffixIntern.size;
-                this.suffixIntern.set(text, id);
+                if (this.suffixCount >= this.limits.suffixLimit) throw PC_FINDER_MEMORY;
+                next = this.suffixCount;
+                this.suffixCount += 1;
+                if (this.suffixCount * 8 > this.suffixNext.length) {
+                    const grown = new Int32Array(this.suffixNext.length * 2).fill(-1);
+                    grown.set(this.suffixNext);
+                    this.suffixNext = grown;
+                }
+                this.suffixNext[slot] = next;
             }
-            ids[i] = id;
+            node = next;
+            ids[i] = node;
         }
         return ids;
     }
@@ -572,14 +646,20 @@ export class PcFinderEngine {
         for (let r = Math.min(h, 3) - 1; r >= 0; r -= 1) lo = lo * 1024 + rows[r];
         let hi = 0;
         for (let r = h - 1; r >= 3; r -= 1) hi = hi * 1024 + rows[r];
-        let keySuffix = suffixIds[i];
+        // With hold, an empty hold before [A, ...rest] plays exactly like A held before rest
+        let keyI = i;
         let keyHold = hold;
-        if (hold !== 0 && i < draws.length) {
+        if (keyHold === 0 && this.rules.hold && keyI < draws.length) {
+            keyHold = draws[keyI];
+            keyI += 1;
+        }
+        let keySuffix = suffixIds[keyI];
+        if (keyHold !== 0 && keyI < draws.length) {
             // (hold A, current B) and (hold B, current A) offer the same two pieces and the same continuations
-            const current = draws[i];
-            keySuffix = suffixIds[i + 1];
-            keyHold = hold < current ? hold : current;
-            hi += (hold < current ? current : hold) * 1073741824;
+            const current = draws[keyI];
+            keySuffix = suffixIds[keyI + 1];
+            hi += (keyHold < current ? current : keyHold) * 1073741824;
+            keyHold = keyHold < current ? keyHold : current;
         }
         // 17 bits of suffix id, 3 of hold, 3 of height and 30 of rows stay below 2^53;
         // the upper part holds 30 bits of rows, 3 of the swapped piece and 2 of the mode
@@ -593,13 +673,23 @@ export class PcFinderEngine {
         const need = (h * WIDTH - filledCells) / 4;
         const available = draws.length - i + (hold !== 0 ? 1 : 0);
         let result = false;
-        // A condition can only hold where a perfect clear exists at all; both checks are exact
-        const hopeless = mode !== MODE_PLAIN && this.pruning
-            && (this.cannotMeetCondition(rows, h, hold, draws, i, mode)
-                || !this.solve(rows, h, hold, draws, suffixIds, i, MODE_PLAIN));
+        let hopeless = false;
+        let restrict = 0;
+        if (mode !== MODE_PLAIN && this.pruning) {
+            let remT = hold === Piece.T ? 1 : 0;
+            let remI = hold === Piece.I ? 1 : 0;
+            for (let k = i; k < draws.length; k += 1) {
+                if (draws[k] === Piece.T) remT += 1;
+                else if (draws[k] === Piece.I) remI += 1;
+            }
+            // A condition can only hold where a perfect clear exists at all; both checks are exact
+            hopeless = this.cannotMeetCondition(rows, h, remT, remI, mode)
+                || !this.solve(rows, h, hold, draws, suffixIds, i, MODE_PLAIN);
+            if (!hopeless) restrict = this.restrictions(h, remT, remI, mode);
+        }
         if (available >= need && !hopeless) {
             for (const transition of this.transitions(hold, draws, i)) {
-                if (this.tryPiece(rows, h, transition, draws, suffixIds, mode)) { result = true; break; }
+                if (this.tryPiece(rows, h, transition, draws, suffixIds, mode, restrict)) { result = true; break; }
             }
         }
         // Only finished states are stored, so an interrupted search never records a wrong answer
@@ -608,31 +698,40 @@ export class PcFinderEngine {
         return result;
     }
 
-    // Counts the pieces still to come. True only when no continuation can meet the condition
-    private cannotMeetCondition(
-        rows: number[], h: number, hold: number, draws: Piece[], i: number, mode: number,
-    ): boolean {
-        let remT = hold === Piece.T ? 1 : 0;
-        let remI = hold === Piece.I ? 1 : 0;
-        for (let k = i; k < draws.length; k += 1) {
-            const piece = draws[k];
-            if (piece === Piece.T) remT += 1;
-            else if (piece === Piece.I) remI += 1;
-        }
+    // True only when no continuation can meet the condition, given the T and I pieces still to come
+    // (the held one included)
+    private cannotMeetCondition(rows: number[], h: number, remT: number, remI: number, mode: number): boolean {
         const condition = this.condition;
         if (mode === MODE_B2B) {
-            // SRS: every clear is a T-spin (three rows at most) or a quad (an I across four rows)
-            return !this.srsPlus && 3 * remT + (h >= 4 ? 4 * remI : 0) < h;
+            if (this.srsPlus) return false;
+            // SRS: every clear is a T-spin (one T, three rows at most) or a quad (one I, four rows), and six rows
+            // leave room for one quad at most
+            if (3 * remT < h && !(h >= 4 && remI >= 1 && 3 * remT >= h - 4)) return true;
+            // Four rows and at most one T: a single quad is the only way, as for the quad condition
+            return h === 4 && remT <= 1 && !quadColumnOpen(rows);
         }
         switch (condition.kind) {
         case 'tspin':
             return remT === 0 || h < condition.lines;
         case 'quad':
-            // With exactly four rows left the I needs a column that is empty in all of them
-            return h < 4 || remI === 0 || (h === 4 && (rows[0] | rows[1] | rows[2] | rows[3]) === FULL);
+            return h < 4 || remI === 0 || (h === 4 && !quadColumnOpen(rows));
         default:
             return false;
         }
+    }
+
+    // Placements that cannot lead to the condition in this state (RESTRICT_* bits); each is exact
+    private restrictions(h: number, remT: number, remI: number, mode: number): number {
+        const quadOnly = mode === MODE_B2B
+            ? !this.srsPlus && h === 4 && remT <= 1
+            : this.condition.kind === 'quad';
+        if (quadOnly) {
+            let restrict = remI === 1 ? RESTRICT_LAST_I : 0;
+            // With four rows, clearing one to three of them leaves no room for a quad
+            if (h === 4) restrict |= RESTRICT_PARTIAL_CLEAR | RESTRICT_OPEN_COLUMN;
+            return restrict;
+        }
+        return mode === MODE_UNMET && this.condition.kind === 'tspin' && remT === 1 ? RESTRICT_LAST_T : 0;
     }
 
     private accepts(p: PcFinderPlacement, mode: number): boolean {
@@ -670,7 +769,8 @@ export class PcFinderEngine {
             } else if (hold !== draws[i]) {
                 result.push({ piece: hold, nextHold: draws[i], nextI: i + 1, hold: 'swap' });
             }
-        } else if (i + 1 < len) {
+        } else if (i + 1 < len && draws[i] !== draws[i + 1]) {
+            // Stocking a piece to play the same piece reaches the state placing the current one reaches
             result.push({ piece: draws[i + 1], nextHold: draws[i], nextI: i + 2, hold: 'stock' });
         }
         return result;
@@ -678,15 +778,27 @@ export class PcFinderEngine {
 
     private tryPiece(
         rows: number[], h: number, transition: Transition, draws: Piece[], suffixIds: number[], mode: number,
+        restrict: number,
     ): boolean {
-        for (const p of this.placements(rows, h, transition.piece)) {
+        for (const p of this.candidates(rows, h, transition.piece)) {
             if (!this.accepts(p, mode)) continue;
             const next = this.nextMode(p, mode);
+            if (restrict !== 0 && this.restricted(p, next, restrict)) continue;
             if (this.solve(p.rowsAfter, h - p.cleared, transition.nextHold, draws, suffixIds, transition.nextI, next)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private restricted(p: PcFinderPlacement, next: number, restrict: number): boolean {
+        if ((restrict & RESTRICT_PARTIAL_CLEAR) !== 0 && p.cleared > 0 && p.cleared < 4) return true;
+        if ((restrict & RESTRICT_OPEN_COLUMN) !== 0 && p.cleared === 0) {
+            const after = p.rowsAfter;
+            if ((after[0] | after[1] | after[2] | after[3]) === FULL) return true;
+        }
+        if ((restrict & RESTRICT_LAST_I) !== 0 && p.piece === Piece.I && p.cleared !== 4) return true;
+        return (restrict & RESTRICT_LAST_T) !== 0 && p.piece === Piece.T && next === MODE_UNMET;
     }
 
     private startHold(hold: number): number {
@@ -734,7 +846,7 @@ export class PcFinderEngine {
         while (curH > 0) {
             let taken: { p: PcFinderPlacement; transition: Transition; next: number } | undefined;
             for (const transition of this.transitions(curHold, draws, i)) {
-                for (const p of this.placements(curRows, curH, transition.piece)) {
+                for (const p of this.candidates(curRows, curH, transition.piece)) {
                     if (!this.accepts(p, mode)) continue;
                     const nextH = curH - p.cleared;
                     const next = this.nextMode(p, mode);
@@ -832,7 +944,7 @@ export class PcFinderEngine {
             if (seen.size >= this.limits.seenLimit) throw PC_FINDER_MEMORY;
             seen.add(stateKey);
             for (const transition of this.transitions(curHold, draws, i)) {
-                for (const p of this.placements(curRows, curH, transition.piece)) {
+                for (const p of this.candidates(curRows, curH, transition.piece)) {
                     if (stopped) return;
                     if (!this.accepts(p, mode)) continue;
                     const nextH = curH - p.cleared;

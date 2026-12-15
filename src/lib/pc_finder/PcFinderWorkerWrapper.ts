@@ -3,8 +3,9 @@ import { PcFinderRequest, PcFinderResponse } from './types';
 export class PcFinderWorkerWrapper {
     private worker: Worker | null = null;
 
-    // Starts a fresh worker for one search; any earlier one is stopped first
-    start(request: PcFinderRequest, onMessage: (response: PcFinderResponse) => void): void {
+    // Starts a fresh worker for one search; any earlier one is stopped first. Returns the error when the
+    // worker could not be started: it is not reported through onMessage, whose run does not exist yet.
+    start(request: PcFinderRequest, onMessage: (response: PcFinderResponse) => void): string | null {
         this.terminate();
         const fail = (message: string) => onMessage({ message, runId: request.runId, type: 'error' });
         let worker: Worker;
@@ -13,8 +14,7 @@ export class PcFinderWorkerWrapper {
                 /* webpackChunkName: "pc-finder-worker" */ new URL('./pc_finder.worker.ts', import.meta.url),
             );
         } catch (error) {
-            fail(error instanceof Error ? error.message : String(error));
-            return;
+            return error instanceof Error ? error.message : String(error);
         }
         this.worker = worker;
         worker.onmessage = (event: MessageEvent<PcFinderResponse>) => {
@@ -32,7 +32,13 @@ export class PcFinderWorkerWrapper {
                 fail('message could not be read');
             }
         };
-        worker.postMessage(request);
+        try {
+            worker.postMessage(request);
+        } catch (error) {
+            this.terminate();
+            return error instanceof Error ? error.message : String(error);
+        }
+        return null;
     }
 
     get running(): boolean {

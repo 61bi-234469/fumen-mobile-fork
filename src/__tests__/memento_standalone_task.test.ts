@@ -86,6 +86,37 @@ describe('standalone history tasks', () => {
         expect(log).toEqual(['revert:import']);
     });
 
+    test('with no spawn before it, a grouped undo of the first spawn returns to right after the import', async () => {
+        const memento = loadMemento();
+        const log: string[] = [];
+        memento.register(createTask('base', log));
+        memento.register(createLoadTask('load', log));
+        memento.register(createTask('import', log, { standalone: true }));
+        memento.register(createTask('moveA', log));
+        memento.register(createTask('insert', log));
+        memento.register(createTask('spawnI', log), ...spawn);
+
+        await memento.undoToPieceSpawn(pages, { currentPieceSpawned: true });
+        expect(log).toEqual(['revert:spawnI', 'revert:insert', 'revert:moveA']);
+
+        // Symmetric with the grouped redo that starts right after the import
+        log.length = 0;
+        await memento.redoToPieceSpawn(pages);
+        expect(log).toEqual(['replay:moveA', 'replay:insert', 'replay:spawnI']);
+    });
+
+    test('without a standalone task, a grouped undo with no earlier spawn still undoes one step', async () => {
+        const memento = loadMemento();
+        const log: string[] = [];
+        memento.register(createTask('base', log));
+        memento.register(createLoadTask('load', log));
+        memento.register(createTask('moveA', log));
+        memento.register(createTask('spawnI', log), ...spawn);
+
+        await memento.undoToPieceSpawn(pages, { currentPieceSpawned: true });
+        expect(log).toEqual(['revert:spawnI']);
+    });
+
     test('a grouped redo applies a standalone task alone and stops in front of one', async () => {
         const memento = loadMemento();
         const log: string[] = [];

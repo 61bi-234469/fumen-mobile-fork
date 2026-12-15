@@ -191,6 +191,19 @@ export const memento = (() => {
 
     const isStandalone = (task: HistoryTask | undefined): boolean => task !== undefined && task.standalone === true;
 
+    // The nearest standalone task under the top, not crossing a load (a fixed task) or a spawn
+    const lastStandaloneBelow = (top: number): number | undefined => {
+        for (let i = top - 1; 1 <= i; i -= 1) {
+            if (isStandalone(undoQueue[i])) {
+                return i;
+            }
+            if (undoQueue[i].fixed || undoSpawnFlags[i]) {
+                return undefined;
+            }
+        }
+        return undefined;
+    };
+
     // A grouped step switched documents if any of its steps did, not only the last one
     const withDocumentReplaced = (result: Result, replaced: boolean): Result => (
         replaced ? { ...result, documentReplaced: true } : result
@@ -273,6 +286,11 @@ export const memento = (() => {
         ): Promise<Result | undefined> => {
             const top = undoQueue.length - 1;
             let target = isStandalone(undoQueue[top]) ? undefined : findRewindTarget(currentPieceSpawned);
+            if (target === undefined && !isStandalone(undoQueue[top])) {
+                // No spawn to stop at since a standalone task: go back to the state right after it,
+                // as grouped redo goes forward from there
+                target = lastStandaloneBelow(top);
+            }
             if (target === undefined) {
                 return revertOnce(pages);
             }

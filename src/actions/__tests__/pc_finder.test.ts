@@ -17,7 +17,8 @@ jest.mock('../../actions', () => ({ actions: {}, main: mockMain }));
 
 // The real wrapper uses import.meta, which only the bundler understands
 const mockWorker = {
-    start: jest.fn(),
+    // null: the worker started
+    start: jest.fn((..._args: any[]): string | null => null),
     terminate: jest.fn(),
 };
 jest.mock('../../lib/pc_finder/PcFinderWorkerWrapper', () => ({
@@ -251,6 +252,20 @@ describe('pc finder actions', () => {
         expect(failed.pcFinder.run).toMatchObject({ status: 'failed', errorMessage: 'boom' });
         expect(failed.pcFinder.run.solutions).toHaveLength(1);
         expect(mockWorker.terminate).toHaveBeenCalledTimes(3);
+    });
+
+    test('a worker that cannot be started fails the run instead of leaving it running', () => {
+        mockWorker.start.mockImplementationOnce(() => 'Worker is not supported');
+
+        const state = dispatch(createState(), 'startPcFinderSearch');
+
+        expect(state.pcFinder.run).toMatchObject({
+            status: 'failed', runId: 1, errorMessage: 'Worker is not supported', enumeration: 'stopped',
+        });
+        expect(mockWorker.terminate).toHaveBeenCalled();
+        // No clock was left ticking
+        jest.advanceTimersByTime(5000);
+        expect(mockMain.tickPcFinderClock).not.toHaveBeenCalled();
     });
 
     test('stopping terminates the worker and keeps what was found', () => {

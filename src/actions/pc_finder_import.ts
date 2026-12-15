@@ -1,6 +1,6 @@
 import { action, actions } from '../actions';
 import { NextState, sequence } from './commons';
-import { State } from '../states';
+import { RotationSystem, State } from '../states';
 import { i18n } from '../locales/keys';
 import { Field } from '../lib/fumen/field';
 import { Quiz } from '../lib/fumen/quiz';
@@ -17,20 +17,22 @@ import { buildPcFinderSignature, resolvePcFinderStart } from '../lib/pc_finder/s
 import { resolvePcFinderNodeId } from '../lib/pc_finder/plan';
 import { PcFinderRunOrigin } from '../lib/pc_finder/state';
 import { PcFinderSolution } from '../lib/pc_finder/types';
+import { embedInputSnapshotsInPages } from '../lib/input_snapshot';
 import { HistoryTreeState, toPrimitivePage, toSnapshotTask } from '../history_task';
-import { createSnapshot, normalizeTreeAndPages, toTreeOperationTask } from './tree_operations';
+import { normalizeTreeAndPages } from './tree_operations';
 
 export interface PcFinderImportActions {
     importPcFinderSolutions: () => action;
 }
 
-export type PcFinderImportFailure = 'changed' | 'virtualRoot' | 'invalid' | 'treeLimit' | 'pageLimit';
+export type PcFinderImportFailure =
+    'changed' | 'virtualRoot' | 'invalid' | 'treeLimit' | 'pageLimit' | 'inputSnapshot';
 
 export interface PcFinderImportInput {
     pages: Page[];
     currentIndex: number;
     tree: HistoryTreeState;
-    rotationSystem: string;
+    rotationSystem: RotationSystem;
     // 0 or less: no limit
     pageRotationLimit: number;
     origin: PcFinderRunOrigin;
@@ -50,7 +52,9 @@ export type PcFinderImportResult =
 
 const fail = (reason: PcFinderImportFailure): PcFinderImportResult => ({ reason, ok: false });
 
-const serialize = (tree: HistoryTreeState): SerializedTree => ({ nodes: tree.nodes, rootId: tree.rootId, version: 1 });
+const serialize = (tree: Pick<HistoryTreeState, 'nodes' | 'rootId'>): SerializedTree => ({
+    nodes: tree.nodes, rootId: tree.rootId, version: 1,
+});
 const hasTreeData = (tree: HistoryTreeState): boolean => tree.rootId !== null && 0 < tree.nodes.length;
 
 // Pages.insertPage and the steps below rewrite pages in place, so the document's own pages stay untouched
@@ -69,6 +73,29 @@ const resolveOriginNode = (tree: SerializedTree, activeNodeId: TreeNodeId | null
 const ensureVirtualRootOf = (tree: HistoryTreeState, pages: Page[]): SerializedTree => (
     hasTreeData(tree) ? ensureVirtualRoot(serialize(tree)) : createTreeFromPages(pages)
 );
+
+// Pages whose INPUT state the autosave could store before the import but not after it. The autosave
+// gives up a token whose comment would exceed the fumen limit, and a larger #TREE= on the first page
+// can push its token out (toPagesForStorage).
+const lostInputSnapshots = (
+    before: { pages: Page[], tree: SerializedTree | null },
+    after: { pages: Page[], tree: SerializedTree | null },
+    toAfter: number[],
+    rotationSystem: RotationSystem,
+): boolean => {
+    if (!before.pages.some(page => page.internal?.inputReplayContext !== undefined)) {
+        return false;
+    }
+    const skippedBefore = embedInputSnapshotsInPages(before.pages, { rotationSystem, tree: before.tree }).skipped;
+    const skippedAfter = embedInputSnapshotsInPages(after.pages, { rotationSystem, tree: after.tree }).skipped;
+    return before.pages.some((page, index) => {
+        const mapped = after.pages[toAfter[index]];
+        return page.internal?.inputReplayContext !== undefined
+            && skippedBefore.indexOf(index) === -1
+            && mapped !== undefined && mapped.internal?.inputReplayContext !== undefined
+            && skippedAfter.indexOf(toAfter[index]) !== -1;
+    });
+};
 
 interface Originals {
     fields: Field[];
@@ -280,6 +307,17 @@ export const buildPcFinderImport = (input: PcFinderImportInput): PcFinderImportR
     } else if (1 <= input.pageRotationLimit && input.pageRotationLimit < candidate.length) {
         return fail('pageLimit');
     }
+    const storedTree = (tree: HistoryTreeState | SerializedTree | null) => (
+        treeEnabled && tree !== null && tree.rootId !== null && 0 < tree.nodes.length ? serialize(tree) : null
+    );
+    if (lostInputSnapshots(
+        { pages, tree: storedTree(input.tree) },
+        { pages: candidate, tree: storedTree(nextTree) },
+        toFinal,
+        input.rotationSystem,
+    )) {
+        return fail('inputSnapshot');
+    }
 
     return {
         ok: true,
@@ -302,6 +340,7 @@ const failureMessage = (reason: PcFinderImportFailure): string => {
     case 'virtualRoot': return i18n.PcFinder.Toast.VirtualRoot();
     case 'treeLimit': return i18n.PcFinder.Toast.TreeLimit();
     case 'pageLimit': return i18n.PcFinder.Toast.PageLimit();
+    case 'inputSnapshot': return i18n.PcFinder.Toast.InputStateLimit();
     default: return i18n.PcFinder.Toast.ImportFailed();
     }
 };
@@ -359,20 +398,13 @@ const importInto = (state: State): NextState => {
     }
 
     const next = result.candidate;
-    // One task holding the whole document before and after: a single undo restores the pages, their
-    // references and the removed origin piece however many pages had to be given their own values
-    const task = next.tree.enabled
-        ? {
-            ...toTreeOperationTask(
-                createSnapshot(ensureVirtualRootOf(prevTree, prevPages), prevPages, prevIndex),
-                createSnapshot(serialize(next.tree), next.pages, next.currentIndex),
-            ),
-            standalone: true,
-        }
-        : toSnapshotTask(
-            { pages: prevPages.map(toPrimitivePage), index: prevIndex, tree: prevTree },
-            { pages: next.pages.map(toPrimitivePage), index: next.currentIndex, tree: next.tree },
-        );
+    // One task holding the whole document and tree before and after: a single undo restores the pages,
+    // their references and the removed origin piece however many pages had to be given their own values.
+    // The tree is kept as it is rather than through #TREE=, which would trim the first comment.
+    const task = toSnapshotTask(
+        { pages: prevPages.map(toPrimitivePage), index: prevIndex, tree: prevTree },
+        { pages: next.pages.map(toPrimitivePage), index: next.currentIndex, tree: next.tree },
+    );
     const imported = next.tree.enabled ? solutions.length : 1;
 
     // Apply the result before registering the task: the autosave is scheduled from the state it receives
@@ -391,6 +423,8 @@ const importInto = (state: State): NextState => {
                 activeNodeId: next.tree.activeNodeId,
             },
         }),
+        // A SPAWN mino pick belongs to the page it started on; the import moves away without leaving it
+        actions.cancelSpawnMinoPick(),
         actions.registerHistoryTask({ task }),
         actions.reopenCurrentPage(),
         newState => ({ modal: { ...newState.modal, pcFinder: false } }),

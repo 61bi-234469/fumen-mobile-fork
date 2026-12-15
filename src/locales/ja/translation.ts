@@ -784,6 +784,7 @@ export const resources = {
             VirtualRoot: 'この位置には取り込めません。',
             TreeLimit: 'Tree のデータが上限を超えるため取り込めません。解の数を減らしてください。',
             PageLimit: '設定のページ数の上限を超えるため取り込めません。',
+            InputStateLimit: '取り込むと1ページ目のINPUT状態を自動保存できなくなるため、取り込めません。解の数を減らしてください。',
             ImportFailed: '解を取り込めませんでした。',
             Imported: '{{count}} 件の解を取り込みました。',
             AiRunning: 'AI の実行中は取り込めません。',

@@ -791,6 +791,7 @@
             VirtualRoot: 'Solutions cannot be imported at this position.',
             TreeLimit: 'The tree data would exceed its size limit. Select fewer solutions.',
             PageLimit: 'Importing would exceed the page limit in the settings.',
+            InputStateLimit: 'Importing would leave no room to autosave the INPUT state of the first page. Select fewer solutions.',
             ImportFailed: 'Could not import the solution.',
             Imported: 'Imported {{count}} solution(s).',
             AiRunning: 'Cannot import while the AI is running.',

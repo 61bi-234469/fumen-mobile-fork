@@ -145,9 +145,19 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         }
         stopRuntime();
         clearPcFinderThumbnailPages();
-        getWorker().start(request, response => main.onPcFinderMessage({ response }));
+        const now = Date.now();
+        const run = startPcFinderRun(runId, origin, plan.total, now);
+        const startError = getWorker().start(request, response => main.onPcFinderMessage({ response }));
+        if (startError !== null) {
+            // The run never started: show it as failed instead of leaving it running with no worker
+            stopRuntime();
+            return withPcFinder(state, {
+                warning: null,
+                run: applyPcFinderResponse(run, { runId, message: startError, type: 'error' }, now),
+            });
+        }
         clock = setInterval(() => main.tickPcFinderClock(), CLOCK_INTERVAL_MS);
-        return withPcFinder(state, { warning: null, run: startPcFinderRun(runId, origin, plan.total, Date.now()) });
+        return withPcFinder(state, { run, warning: null });
     },
     cancelPcFinderWarning: () => (state): NextState => (
         state.pcFinder.warning === null ? undefined : withPcFinder(state, { warning: null })

@@ -822,6 +822,7 @@ export const i18n = {
             VirtualRoot: () => t('PcFinder.Toast.VirtualRoot'),
             TreeLimit: () => t('PcFinder.Toast.TreeLimit'),
             PageLimit: () => t('PcFinder.Toast.PageLimit'),
+            InputStateLimit: () => t('PcFinder.Toast.InputStateLimit'),
             ImportFailed: () => t('PcFinder.Toast.ImportFailed'),
             Imported: (count: number) => t('PcFinder.Toast.Imported', { count }),
             AiRunning: () => t('PcFinder.Toast.AiRunning'),

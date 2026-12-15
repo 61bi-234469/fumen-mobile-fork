@@ -6,7 +6,8 @@ import { Field } from '../../lib/fumen/field';
 import { decode, encode } from '../../lib/fumen/fumen';
 import { Page } from '../../lib/fumen/types';
 import { extractTreeFromPages, flattenTreeToPageIndices } from '../../lib/fumen/tree_utils';
-import { extractInputSnapshotsFromPages } from '../../lib/input_snapshot';
+import { embedInputSnapshotsInPages, extractInputSnapshotsFromPages } from '../../lib/input_snapshot';
+import { createDefaultInputReplayContext } from '../../lib/input_replay';
 import { PageFieldOperation, Pages, resolvePageCommentText } from '../../lib/pages';
 import {
     buildPcFinderOrigin, buildPcFinderRequest, PcFinderPlanInput, resolvePcFinderPlan,
@@ -33,7 +34,9 @@ jest.mock('../../actions', () => {
             commitRectSelection: noop,
             removeUnsettledItems: noop,
             commitCommentText: () => (state: any) => mockSettle.commitCommentText(state),
-            cancelSpawnMinoPick: noop,
+            cancelSpawnMinoPick: () => (state: any) => (
+                state.editorUi !== undefined ? { editorUi: { ...state.editorUi, pickArmed: false } } : undefined
+            ),
             setHistoryCount: noop,
             setPages: ({ pages }: any) => (state: any) => ({
                 fumen: { ...state.fumen, pages, maxPage: pages.length },
@@ -489,6 +492,36 @@ describe('buildPcFinderImport with Tree on', () => {
 
         expect(result).toEqual({ ok: false, reason: 'treeLimit' });
     });
+
+    test('refuses when the larger tree would push the first page INPUT state out of the autosave', () => {
+        const context = createDefaultInputReplayContext(
+            { b2bChain: 0, renChain: 0, pieces: 0, lines: 0, perfectClears: 0 }, 1,
+        );
+        const tree = { ...chainTree(1, true), activeNodeId: 'n0' };
+        const withComment = (length: number) => [
+            keyPage(0, 'x'.repeat(length), { internal: { inputReplayContext: context } }),
+        ];
+        const stored = { nodes: tree.nodes, rootId: tree.rootId, version: 1 as const };
+        const fits = (length: number) => embedInputSnapshotsInPages(
+            withComment(length), { rotationSystem: 'srs', tree: stored },
+        ).skipped.length === 0;
+        // The longest first comment whose INPUT state the autosave still keeps before the import
+        let low = 0;
+        let high = 4096;
+        while (low < high) {
+            const middle = Math.ceil((low + high) / 2);
+            if (fits(middle)) {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        expect(fits(low)).toBe(true);
+
+        expect(buildPcFinderImport(importInput(withComment(low), 0, 'OO', tree)))
+            .toEqual({ ok: false, reason: 'inputSnapshot' });
+        expect(buildPcFinderImport(importInput(withComment(low - 200), 0, 'OO', tree)).ok).toBe(true);
+    });
 });
 
 describe('importPcFinderSolutions', () => {
@@ -625,6 +658,34 @@ describe('importPcFinderSolutions', () => {
         expect(redone.fumen.pages).toHaveLength(4);
         expect(redone.tree.nodes).toHaveLength(5);
         expect(redone.fumen.currentIndex).toBe(after.fumen.currentIndex);
+    });
+
+    test('with Tree on, undo and redo keep the first comment exactly as it was', () => {
+        const pages = [keyPage(0, 'note  '), refPage(1, 0, { piece: lockedL })];
+        const state = createState(pages, 'OO', { ...chainTree(2, true), activeNodeId: 'n0' });
+
+        const after = run(state);
+        expect(after.fumen.pages[0].comment.text).toBe('note  ');
+
+        const task = (global as any).__tasks[0];
+        const undone = viaHistory(after, task.revert(after.fumen.pages));
+        expect(undone.fumen.pages[0].comment.text).toBe('note  ');
+        expect(undone.tree.nodes).toEqual(state.tree.nodes);
+
+        const redone = viaHistory(undone, task.replay(undone.fumen.pages));
+        expect(redone.fumen.pages[0].comment.text).toBe('note  ');
+        expect(redone.tree.nodes).toEqual(after.tree.nodes);
+        expect(redone.tree.activeNodeId).toBe(after.tree.activeNodeId);
+    });
+
+    test('drops a SPAWN mino pick that was waiting on the origin page', () => {
+        const pages = [keyPage(0, 'a'), refPage(1, 0, { piece: lockedL })];
+        const state = { ...createState(pages, 'OO'), editorUi: { pickArmed: true } };
+
+        const after = run(state);
+
+        expect(after.fumen.currentIndex).toBe(1);
+        expect(after.editorUi.pickArmed).toBe(false);
     });
 
     test('existing pages survive the save path unchanged', async () => {

@@ -54,6 +54,26 @@ for (const piece of PC_FINDER_PIECES) {
     }
 }
 
+// Per piece and rotation: the cells of each row of the pose (bit dx + 2 of entry dy + 2), and the sum of the
+// cells' dy
+const ROW_MASKS: number[][][] = [];
+const ROW_SUMS: number[][] = [];
+for (const piece of PC_FINDER_PIECES) {
+    ROW_MASKS[piece] = [];
+    ROW_SUMS[piece] = [];
+    for (let rot = 0; rot < 4; rot += 1) {
+        const shape = SHAPES[piece][rot];
+        const masks = [0, 0, 0, 0, 0];
+        let sum = 0;
+        for (let k = 0; k < 8; k += 2) {
+            masks[shape[k + 1] + 2] |= 1 << (shape[k] + 2);
+            sum += shape[k + 1];
+        }
+        ROW_MASKS[piece][rot] = masks;
+        ROW_SUMS[piece][rot] = sum;
+    }
+}
+
 export type PcFinderKickDirection = PcFinderEvidence['direction'];
 
 export interface PcFinderKick { toRot: number; offsets: number[][]; direction: PcFinderKickDirection; }
@@ -112,18 +132,27 @@ export const pcFinderCellsOf = (p: PcFinderPlacement): number[] => {
 };
 
 const wallParityOk = (rows: number[], h: number): boolean => {
-    let acc = 0;
-    for (let x = 0; x < WIDTH; x += 1) {
-        for (let r = 0; r < h; r += 1) if (!((rows[r] >> x) & 1)) acc += 1;
-        if (x === WIDTH - 1) break;
-        let wall = true;
-        for (let r = 0; r < h; r += 1) {
-            if (!((rows[r] >> x) & 1) && !((rows[r] >> (x + 1)) & 1)) { wall = false; break; }
-        }
-        // No piece can ever straddle this column boundary (line clears keep cells in their row)
-        if (wall && acc % 4 !== 0) return false;
+    // Bit x of `shared` is set when some row is empty in both column x and column x + 1
+    let shared = 0;
+    let total = 0;
+    for (let r = 0; r < h; r += 1) {
+        const empty = ~rows[r] & FULL;
+        shared |= empty & (empty >> 1);
+        total += POPCOUNT[empty];
     }
-    return acc % 4 === 0;
+    if (total % 4 !== 0) return false;
+    // No piece can ever straddle a column boundary that no row crosses (line clears keep cells in their row),
+    // so the columns left of it must hold whole pieces
+    let walls = ~shared & 0x1FF;
+    while (walls !== 0) {
+        const bit = walls & -walls;
+        walls ^= bit;
+        const left = (bit << 1) - 1;
+        let count = 0;
+        for (let r = 0; r < h; r += 1) count += POPCOUNT[~rows[r] & left];
+        if (count % 4 !== 0) return false;
+    }
+    return true;
 };
 
 // Four rows that must be cleared at once, by a vertical I as the last piece: false when that is impossible.
@@ -145,53 +174,56 @@ const RESTRICT_OPEN_COLUMN = 2;    // fills the last column that is empty in all
 const RESTRICT_LAST_I = 4;         // spends the last I on anything but a quad
 const RESTRICT_LAST_T = 8;         // spends the last T without meeting the T-spin condition
 
-// Open-addressing map from a pair of doubles to a small positive integer; far smaller than Map
-class PairMap {
-    private a: Float64Array;
-    private b: Float64Array;
-    private v: Int8Array;
+// Open-addressing map from a key of three 32-bit words to 1 or 2; far smaller than Map.
+// The value sits in the top two bits of the first word, whose key part is 30 bits; 0 there marks an empty slot.
+// Keys: `a` below 2^30, `b` and `c` below 2^32
+class MemoMap {
+    private keys: Uint32Array;
     private mask: number;
+    private limit: number;
     size = 0;
 
     constructor(bits: number = 12) {
-        this.a = new Float64Array(1 << bits);
-        this.b = new Float64Array(1 << bits);
-        this.v = new Int8Array(1 << bits);
+        this.keys = new Uint32Array(3 << bits);
         this.mask = (1 << bits) - 1;
+        this.limit = Math.floor((1 << bits) * 0.65);
     }
 
-    private slot(a: number, b: number): number {
-        let hash = (a >>> 0) ^ Math.imul((a / 4294967296) >>> 0, 0x9E3779B1)
-            ^ Math.imul(b >>> 0, 0x85EBCA6B) ^ Math.imul((b / 4294967296) >>> 0, 0xC2B2AE35);
+    private slot(a: number, b: number, c: number): number {
+        let hash = a ^ Math.imul(b, 0x85EBCA6B) ^ Math.imul(c, 0xC2B2AE35);
         hash = Math.imul(hash ^ (hash >>> 15), 0x27D4EB2F);
         hash ^= hash >>> 13;
+        const keys = this.keys;
         let index = hash & this.mask;
-        while (this.v[index] !== 0 && (this.a[index] !== a || this.b[index] !== b)) index = (index + 1) & this.mask;
-        return index;
+        for (;;) {
+            const at = index * 3;
+            const first = keys[at];
+            if (first === 0 || ((first & 0x3FFFFFFF) === a && keys[at + 1] === b && keys[at + 2] === c)) return index;
+            index = (index + 1) & this.mask;
+        }
     }
 
-    get(a: number, b: number): number {
-        return this.v[this.slot(a, b)];
+    get(a: number, b: number, c: number): number {
+        return this.keys[this.slot(a, b, c) * 3] >>> 30;
     }
 
-    set(a: number, b: number, value: number): void {
-        if ((this.size + 1) * 2 > this.mask + 1) this.grow();
-        const index = this.slot(a, b);
-        if (this.v[index] === 0) { this.size += 1; this.a[index] = a; this.b[index] = b; }
-        this.v[index] = value;
+    set(a: number, b: number, c: number, value: number): void {
+        if (this.size + 1 > this.limit) this.grow();
+        const at = this.slot(a, b, c) * 3;
+        if (this.keys[at] === 0) { this.size += 1; this.keys[at + 1] = b; this.keys[at + 2] = c; }
+        this.keys[at] = (a | (value << 30)) >>> 0;
     }
 
     private grow(): void {
-        const a = this.a;
-        const b = this.b;
-        const v = this.v;
+        const keys = this.keys;
         const length = (this.mask + 1) * 2;
-        this.a = new Float64Array(length);
-        this.b = new Float64Array(length);
-        this.v = new Int8Array(length);
+        this.keys = new Uint32Array(length * 3);
         this.mask = length - 1;
+        this.limit = Math.floor(length * 0.65);
         this.size = 0;
-        for (let i = 0; i < v.length; i += 1) if (v[i] !== 0) this.set(a[i], b[i], v[i]);
+        for (let at = 0; at < keys.length; at += 3) {
+            if (keys[at] !== 0) this.set(keys[at] & 0x3FFFFFFF, keys[at + 1], keys[at + 2], keys[at] >>> 30);
+        }
     }
 }
 
@@ -247,7 +279,7 @@ const solutionId = (placed: number[]): string => (
 
 export class PcFinderEngine {
     private readonly kicks: PcFinderKick[][][];
-    private readonly memo = new PairMap();
+    private readonly memo = new MemoMap();
     // Queue suffixes as a trie read from the last piece: node n's child for piece p is suffixNext[n * 8 + p].
     // Node 0 is the empty suffix, and a node's index is the suffix id
     private suffixNext = new Int32Array(8 * 1024).fill(-1);
@@ -307,16 +339,18 @@ export class PcFinderEngine {
 
     // Every resting placement of `piece` that lies inside the bottom `h` rows
     placements(rows: number[], h: number, piece: Piece): PcFinderPlacement[] {
-        return this.generate(rows, h, piece, this.anySpin);
+        return this.generate(rows, h, piece, this.anySpin, false);
     }
 
-    // The placements the search tries: spins only where the condition counts them
+    // The placements the search tries: viable ones only, with spins only where the condition counts them
     private candidates(rows: number[], h: number, piece: Piece): PcFinderPlacement[] {
-        return this.generate(rows, h, piece, this.spinNeeded[piece]);
+        return this.generate(rows, h, piece, this.spinNeeded[piece], true);
     }
 
     // Reachability is flooded one board row at a time: bit (x + 2) of a row mask is the pose at column x
-    private generate(rows: number[], h: number, piece: Piece, needSpin: boolean): PcFinderPlacement[] {
+    private generate(
+        rows: number[], h: number, piece: Piece, needSpin: boolean, viableOnly: boolean,
+    ): PcFinderPlacement[] {
         const H = h + 5;               // row index yi = y + 2; the top index is the open-air row y = h + 2
         const top = H - 1;
         const free = this.free;
@@ -344,8 +378,6 @@ export class PcFinderEngine {
                     rest ^= bit;
                     const x = 29 - Math.clz32(bit);  // bit index - 2
                     const cellsKey = cellsKeyOf(shape, x, y);
-                    const spin = needSpin && (evidence[i] & bit) !== 0
-                        ? this.spinClass(rows, h, piece, rot, x, y, (evidence4[i] & bit) !== 0) : 0;
                     let existing: PcFinderPlacement | undefined;
                     // Only rotations r and r + 2 of I/S/Z can cover the cells of an earlier pose
                     if (sharesCells && rot >= 2) {
@@ -355,6 +387,8 @@ export class PcFinderEngine {
                     }
                     if (existing !== undefined) {
                         // Keep the pose that gives the best spin, so the steps and the verdict agree
+                        const spin = needSpin && (evidence[i] & bit) !== 0
+                            ? this.spinClass(rows, h, piece, rot, x, y, (evidence4[i] & bit) !== 0) : 0;
                         if (existing.spin < spin) {
                             existing.spin = spin;
                             existing.rotation = rot as Rotation;
@@ -363,21 +397,24 @@ export class PcFinderEngine {
                         }
                         continue;
                     }
-                    const c0 = Math.floor(cellsKey / 262144);
-                    const c1 = Math.floor(cellsKey / 4096) % 64;
-                    const c2 = Math.floor(cellsKey / 64) % 64;
-                    const c3 = cellsKey % 64;
+                    // The cells of this pose, row by row: bit (dx + 2) of masks[dy + 2] is the cell at (x + dx, y + dy)
+                    const masks = ROW_MASKS[piece][rot];
                     const rowsAfter: number[] = [];
                     let empty = true;
-                    let rowSum = 0;
                     for (let r = 0; r < h; r += 1) {
                         let row = rows[r];
-                        if (Math.floor(c0 / WIDTH) === r) { row |= 1 << (c0 % WIDTH); rowSum += r; }
-                        if (Math.floor(c1 / WIDTH) === r) { row |= 1 << (c1 % WIDTH); rowSum += r; }
-                        if (Math.floor(c2 / WIDTH) === r) { row |= 1 << (c2 % WIDTH); rowSum += r; }
-                        if (Math.floor(c3 / WIDTH) === r) { row |= 1 << (c3 % WIDTH); rowSum += r; }
+                        const dy = r - y;
+                        if (dy >= -2 && dy <= 2) {
+                            const mask = masks[dy + 2];
+                            row |= x >= 2 ? mask << (x - 2) : mask >> (2 - x);
+                        }
                         if (row !== FULL) { rowsAfter.push(row); if (row !== 0) empty = false; }
                     }
+                    const parityOk = wallParityOk(rowsAfter, rowsAfter.length);
+                    // accepts() rejects these anyway; the search skips them before working out a spin
+                    if (viableOnly && !parityOk) continue;
+                    const spin = needSpin && (evidence[i] & bit) !== 0
+                        ? this.spinClass(rows, h, piece, rot, x, y, (evidence4[i] & bit) !== 0) : 0;
                     const cleared = h - rowsAfter.length;
                     result.push({
                         piece,
@@ -389,8 +426,8 @@ export class PcFinderEngine {
                         empty,
                         spin,
                         rotation: rot as Rotation,
-                        viable: wallParityOk(rowsAfter, rowsAfter.length),
-                        order: rowSum - cleared * 16,
+                        viable: parityOk,
+                        order: 4 * y + ROW_SUMS[piece][rot] - cleared * 16,
                     });
                 }
             }
@@ -654,18 +691,19 @@ export class PcFinderEngine {
             keyI += 1;
         }
         let keySuffix = suffixIds[keyI];
+        let swapped = 0;
         if (keyHold !== 0 && keyI < draws.length) {
             // (hold A, current B) and (hold B, current A) offer the same two pieces and the same continuations
             const current = draws[keyI];
             keySuffix = suffixIds[keyI + 1];
-            hi += (keyHold < current ? current : keyHold) * 1073741824;
+            swapped = keyHold < current ? current : keyHold;
             keyHold = keyHold < current ? keyHold : current;
         }
-        // 17 bits of suffix id, 3 of hold, 3 of height and 30 of rows stay below 2^53;
-        // the upper part holds 30 bits of rows, 3 of the swapped piece and 2 of the mode
-        const keyA = ((keySuffix * 8 + keyHold) * 8 + h) * 1073741824 + lo;
-        hi += mode * 8589934592;
-        const cached = this.memo.get(keyA, hi);
+        // Rows 0-2 (30 bits); rows 3-5 (30 bits) and the mode (2); 17 bits of suffix id, 3 of hold, 3 of height
+        // and 3 of the swapped piece
+        const keyB = (hi + mode * 1073741824) >>> 0;
+        const keyC = ((keySuffix * 8 + keyHold) * 8 + h) * 8 + swapped;
+        const cached = this.memo.get(lo, keyB, keyC);
         if (cached !== 0) return cached === 2;
 
         let filledCells = 0;
@@ -694,7 +732,7 @@ export class PcFinderEngine {
         }
         // Only finished states are stored, so an interrupted search never records a wrong answer
         if (this.memo.size >= this.limits.memoLimit) throw PC_FINDER_MEMORY;
-        this.memo.set(keyA, hi, result ? 2 : 1);
+        this.memo.set(lo, keyB, keyC, result ? 2 : 1);
         return result;
     }
 

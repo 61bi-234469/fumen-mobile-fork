@@ -130,6 +130,7 @@ export const modalActions: Readonly<ModalActions> = {
                 inputWindow: false,
                 imagePreview: false,
                 imageImport: false,
+                pcFinder: false,
             },
             temporary: {
                 ...state.temporary,

@@ -399,6 +399,12 @@ export const operations = {
                 cy.get(datatest('overlay-utils')).should('not.exist');
                 cy.wait(100);
             },
+            // PIECE で操作中のミノを残したいときは home: false で開く
+            openPcFinder: ({ home = true } = {}) => {
+                operations.mode.utils.open({ home });
+                cy.get(datatest('btn-pc-finder')).click();
+                cy.get(datatest('mdl-pc-finder')).should('be.visible');
+            },
         },
         // SPAWNミノ⇄ペイントの相互変換。方向はボタンの data-direction に出るので、
         // 押す前に「どちらへ変換されるか」をspec側から検証できる。
@@ -1120,6 +1126,39 @@ export const operations = {
                 cy.get(datatest('replay-analysis-progress'), { timeout })
                     .should('have.attr', 'data-status', 'done');
             },
+        },
+    },
+    // パフェ探索モーダル（UTILS → パフェ探索）。状態は data-status / data-rate に出る
+    pcFinder: {
+        setQueue: (text) => {
+            const input = cy.get(datatest('input-pc-finder-queue')).clear();
+            if (text !== '') {
+                input.type(text, { parseSpecialCharSequences: false });
+            }
+            cy.get(datatest('input-pc-finder-queue')).should('have.value', text);
+        },
+        run: () => {
+            cy.get(datatest('btn-pc-finder-run')).should('have.attr', 'aria-disabled', 'false').click();
+        },
+        // 探索は Worker で走るので、終わりの表示を待つ。打ち切りと中止は done 以外になる
+        waitDone: ({ timeout = 60000 } = {}) => {
+            cy.get(datatest('pc-finder-status'), { timeout }).should('have.attr', 'data-status', 'done');
+        },
+        stop: () => {
+            cy.get(datatest('btn-pc-finder-stop')).click();
+            cy.get(datatest('btn-pc-finder-stop')).should('not.exist');
+        },
+        selectSolution: (index) => {
+            cy.get(datatest(`pc-finder-solution-${index}`)).scrollIntoView().click();
+            cy.get(datatest(`pc-finder-solution-${index}`)).should('have.attr', 'data-selected', 'true');
+        },
+        importSelected: () => {
+            cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'false').click();
+            cy.get(datatest('mdl-pc-finder')).should('not.exist');
+        },
+        close: () => {
+            cy.get(datatest('btn-pc-finder-close')).click();
+            cy.get(datatest('mdl-pc-finder')).should('not.exist');
         },
     },
     // INPUT State シート（左枠ステータスから開く。共有URLのコピー）

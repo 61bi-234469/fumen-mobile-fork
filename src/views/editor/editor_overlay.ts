@@ -354,6 +354,18 @@ export const editorOverlay = (state: State, actions: Actions, layout?: EditorLay
             }),
         ] : []),
         overlaySection({
+            key: 'utils-search',
+            datatest: 'utils-scope-search',
+            label: i18n.PcFinder.Section(),
+            children: [
+                overlayButton({
+                    key: 'btn-pc-finder', datatest: 'btn-pc-finder',
+                    label: i18n.PcFinder.Open(), iconName: 'search',
+                    onclick: () => closeAndRun(actions.openPcFinderModal),
+                }),
+            ],
+        }),
+        overlaySection({
             key: 'utils-replay',
             datatest: 'utils-scope-replay',
             label: i18n.Replay.Title(),

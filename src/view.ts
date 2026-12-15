@@ -17,6 +17,9 @@ import { ImagePreviewModal } from './components/modals/image_preview';
 import { ImageImportModal } from './components/modals/image_import';
 import { TreeDisableConfirmModal } from './components/modals/tree_disable_confirm';
 import { InputWindowModal } from './components/modals/input_window';
+import { PcFinderModal } from './components/modals/pc_finder';
+import { resolveCurrentPcFinderPlan } from './actions/pc_finder';
+import { pcFinderImportBlock } from './actions/pc_finder_import';
 import { describeInputState, resolveInputShareContext } from './lib/input_snapshot';
 import { resolveInputRulesPreset } from './lib/input_stats';
 import { ColdClearMenuModal } from './components/modals/cold_clear_menu';
@@ -173,6 +176,17 @@ export const view: View<State, Actions> = (state, actions) => {
                 queueInputMode: state.editorUi.queueInputMode,
             });
         })() : undefined as any,
+
+        state.modal.pcFinder ? PcFinderModal({
+            actions,
+            pcFinder: state.pcFinder,
+            plan: resolveCurrentPcFinderPlan(state),
+            pageIndex: state.fumen.currentIndex,
+            rotationSystem: state.mode.rotationSystem,
+            treeEnabled: state.tree.enabled,
+            importBlock: pcFinderImportBlock(state),
+            guideLineColor: state.fumen.guideLineColor,
+        }) : undefined as any,
 
         state.modal.coldClearMenu ? (() => {
             const searchBlockedByHoldQueue = isColdClearSearchBlockedByHoldQueue(state);

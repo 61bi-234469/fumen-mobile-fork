@@ -127,11 +127,16 @@ module.exports = (_env, argv = {}) => {
                 use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
             },
             {
+                test: /pc_finder[\\/](PcFinderWorkerWrapper|pc_finder\.worker)\.ts$/,
+                use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
+            },
+            {
                 test: /\.tsx?$/,
                 exclude: [
                     /cold_clear[\\/](ColdClearWrapper|cold_clear\.worker)\.ts$/,
                     /sold_slear[\\/]sold_slear\.worker\.ts$/,
                     /ttrm[\\/](ReplayWorkerWrapper|replay\.worker)\.ts$/,
+                    /pc_finder[\\/](PcFinderWorkerWrapper|pc_finder\.worker)\.ts$/,
                 ],
                 use: [{ loader: 'ts-loader', options: { compilerOptions: { module: 'esnext' } } }],
             },
@@ -144,7 +149,9 @@ module.exports = (_env, argv = {}) => {
     optimization: {
         splitChunks: {
             name: 'vendor',
-            chunks: 'all',
+            // The PC finder worker keeps its own copy of the few modules it shares with the page;
+            // otherwise it would load the whole vendor chunk before it could start
+            chunks: chunk => chunk.name !== 'pc-finder-worker',
         },
     },
     resolve: {

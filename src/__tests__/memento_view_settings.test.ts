@@ -56,6 +56,12 @@ describe('view settings tree operation scope migration', () => {
             replayShowOpponent: true,
             replayAnalysisThinkMs: 100,
             replaySoldSlearBudget: 'standard',
+            pcFinderLines: 6,
+            pcFinderUseHold: false,
+            pcFinderUse180: false,
+            pcFinderDropMode: 'hard',
+            pcFinderSolutionLimit: 2000,
+            pcFinderTimeLimitSec: 120,
         });
 
         const saved = JSON.parse(localStorage.getItem('view-settings@1')!);
@@ -75,6 +81,28 @@ describe('view settings tree operation scope migration', () => {
         expect(saved.buttonDropMovesSubtree).toBeUndefined();
         expect(localStorageWrapper.loadViewSettings().pieceLayout).toBe('play');
         expect(localStorageWrapper.loadViewSettings().queueInputMode).toBe('quiz');
+        expect(localStorageWrapper.loadViewSettings()).toMatchObject({
+            pcFinderLines: 6,
+            pcFinderUseHold: false,
+            pcFinderUse180: false,
+            pcFinderDropMode: 'hard',
+            pcFinderSolutionLimit: 2000,
+            pcFinderTimeLimitSec: 120,
+        });
+    });
+
+    test('drops PC finder options of the wrong type so the defaults stay in effect', () => {
+        localStorage.setItem('view-settings@1', JSON.stringify({
+            pcFinderLines: '4', pcFinderUseHold: 1, pcFinderUse180: 'yes', pcFinderDropMode: 'fast',
+            pcFinderSolutionLimit: null, pcFinderTimeLimitSec: '60',
+        }));
+        const loaded = localStorageWrapper.loadViewSettings();
+        expect(loaded.pcFinderLines).toBeUndefined();
+        expect(loaded.pcFinderUseHold).toBeUndefined();
+        expect(loaded.pcFinderUse180).toBeUndefined();
+        expect(loaded.pcFinderDropMode).toBeUndefined();
+        expect(loaded.pcFinderSolutionLimit).toBeUndefined();
+        expect(loaded.pcFinderTimeLimitSec).toBeUndefined();
     });
 
     test('loads engine and budget settings as strings and drops non-string values', () => {

@@ -1,4 +1,4 @@
-import { HistoryTask, isOperationTask, toDecoratorOperationTask } from './history_task';
+import { HistoryTask, HistoryTreeState, isOperationTask, toDecoratorOperationTask } from './history_task';
 import { generateKey } from './lib/random';
 import { Page } from './lib/fumen/types';
 import { SerializedTree, TreeOperationScope, TreeViewMode, VIRTUAL_PAGE_INDEX } from './lib/fumen/tree_types';
@@ -12,6 +12,7 @@ import { isValidSpawnRotationMode, SpawnRotationMode } from './lib/spawn_rotatio
 import isBoolean from 'lodash/isBoolean';
 import isNumber from 'lodash/isNumber';
 import isString from 'lodash/isString';
+import type { PcFinderDropMode } from './lib/pc_finder/state';
 import { showToast } from './lib/toast';
 import { i18n } from './locales/keys';
 
@@ -42,6 +43,8 @@ interface Result {
     redoCount: number;
     treeViewMode?: TreeViewMode;
     treeDisabled?: boolean;
+    documentReplaced?: boolean;
+    treeState?: HistoryTreeState;
 }
 
 export const memento = (() => {
@@ -152,6 +155,8 @@ export const memento = (() => {
             redoCount: redoQueue.length,
             treeViewMode: lastViewMode,
             treeDisabled: result.treeDisabled,
+            documentReplaced: result.documentReplaced,
+            treeState: result.treeState,
         };
     };
 
@@ -175,12 +180,21 @@ export const memento = (() => {
             redoCount: redoQueue.length,
             treeViewMode: lastViewMode,
             treeDisabled: result.treeDisabled,
+            documentReplaced: result.documentReplaced,
+            treeState: result.treeState,
         };
     };
 
     const isOnSpawnBoundary = (): boolean => {
         return 1 <= undoQueue.length && undoSpawnFlags[undoQueue.length - 1];
     };
+
+    const isStandalone = (task: HistoryTask | undefined): boolean => task !== undefined && task.standalone === true;
+
+    // A grouped step switched documents if any of its steps did, not only the last one
+    const withDocumentReplaced = (result: Result, replaced: boolean): Result => (
+        replaced ? { ...result, documentReplaced: true } : result
+    );
 
     // 保存データがどのURLの d= から始まったか（toUrlFumenKey）。それ以外から読み込んだときは undefined
     let autosaveSourceUrlKey: string | undefined;
@@ -221,6 +235,7 @@ export const memento = (() => {
 
             if (lastTask !== undefined && lastTask.key === mergeKey
                 && isOperationTask(lastTask) && isOperationTask(task)
+                && !isStandalone(lastTask) && !isStandalone(task)
             ) {
                 // keyが同じときはくっつける
                 // 現時点では OperationTask 同士のみ対応
@@ -256,48 +271,67 @@ export const memento = (() => {
         undoToPieceSpawn: async (
             pages: Page[], { currentPieceSpawned }: { currentPieceSpawned: boolean },
         ): Promise<Result | undefined> => {
-            const target = findRewindTarget(currentPieceSpawned);
+            const top = undoQueue.length - 1;
+            let target = isStandalone(undoQueue[top]) ? undefined : findRewindTarget(currentPieceSpawned);
             if (target === undefined) {
                 return revertOnce(pages);
+            }
+            // Stop with a standalone task on top: its result is as far back as one grouped undo goes
+            for (let i = top - 1; target < i; i -= 1) {
+                if (isStandalone(undoQueue[i])) {
+                    target = i;
+                    break;
+                }
             }
 
             const steps = treeAcrossSteps();
             let result: Result | undefined;
             let currentPages = pages;
+            let replaced = false;
             while (target < undoQueue.length - 1) {
                 const reverted = await revertOnce(currentPages);
                 if (reverted === undefined) {
                     break;
                 }
+                replaced = replaced || reverted.documentReplaced === true;
                 result = steps.take(reverted);
                 currentPages = result.pages;
             }
-            return result !== undefined ? steps.finish(result) : undefined;
+            return result !== undefined ? withDocumentReplaced(steps.finish(result), replaced) : undefined;
         },
         redo: async (pages: Page[]): Promise<Result | undefined> => {
             return replayOnce(pages);
         },
         // undoToPieceSpawn と対称。境界上にいるときだけ次のスポーン直後まで一括で進める
         redoToPieceSpawn: async (pages: Page[]): Promise<Result | undefined> => {
-            if (!isOnSpawnBoundary()) {
+            // The state right after a standalone task also starts a group; otherwise a grouped undo
+            // that stopped there could not be redone as one group
+            const onBoundary = isOnSpawnBoundary() || isStandalone(undoQueue[undoQueue.length - 1]);
+            if (!onBoundary || isStandalone(redoQueue[redoQueue.length - 1])) {
                 return replayOnce(pages);
             }
 
             const steps = treeAcrossSteps();
             let result: Result | undefined;
             let currentPages = pages;
+            let replaced = false;
             while (0 < redoQueue.length) {
+                // A standalone task is never part of a group: stop in front of it
+                if (isStandalone(redoQueue[redoQueue.length - 1])) {
+                    break;
+                }
                 const replayed = await replayOnce(currentPages);
                 if (replayed === undefined) {
                     break;
                 }
+                replaced = replaced || replayed.documentReplaced === true;
                 result = steps.take(replayed);
                 currentPages = result.pages;
                 if (isOnSpawnBoundary()) {
                     break;
                 }
             }
-            return result !== undefined ? steps.finish(result) : undefined;
+            return result !== undefined ? withDocumentReplaced(steps.finish(result), replaced) : undefined;
         },
         lastKey: (): (string | undefined) => {
             const lastTask = undoQueue[undoQueue.length - 1];
@@ -364,6 +398,12 @@ export interface ViewSettings {
     replayShowOpponent: boolean;
     replayAnalysisThinkMs: number;
     replaySoldSlearBudget: string;
+    pcFinderLines: number;
+    pcFinderUseHold: boolean;
+    pcFinderUse180: boolean;
+    pcFinderDropMode: PcFinderDropMode;
+    pcFinderSolutionLimit: number;
+    pcFinderTimeLimitSec: number;
 }
 
 const safer = {
@@ -562,6 +602,14 @@ export const localStorageWrapper = {
             replayShowOpponent: safer.boolean(obj.replayShowOpponent),
             replayAnalysisThinkMs: safer.number(obj.replayAnalysisThinkMs),
             replaySoldSlearBudget: safer.string(obj.replaySoldSlearBudget),
+            // 値の範囲は復元側（normalizePcFinderOptions）で丸める
+            pcFinderLines: safer.number(obj.pcFinderLines),
+            pcFinderUseHold: safer.boolean(obj.pcFinderUseHold),
+            pcFinderUse180: safer.boolean(obj.pcFinderUse180),
+            pcFinderDropMode: obj.pcFinderDropMode === 'soft' || obj.pcFinderDropMode === 'hard'
+                ? obj.pcFinderDropMode : undefined,
+            pcFinderSolutionLimit: safer.number(obj.pcFinderSolutionLimit),
+            pcFinderTimeLimitSec: safer.number(obj.pcFinderTimeLimitSec),
         };
     },
 };

@@ -5,8 +5,17 @@ import { Move, Page, PreCommand } from './lib/fumen/types';
 import { decode } from './lib/fumen/fumen';
 import { Field, PlayField } from './lib/fumen/field';
 import { clonePageInternal } from './lib/page_internal';
+import type { TreeNode, TreeNodeId } from './lib/fumen/tree_types';
 
 export type HistoryTask = OperationTask | FixedTask;
+
+// The tree as a task wants it restored, nodes and selection included, whether Tree mode is on or off
+export interface HistoryTreeState {
+    enabled: boolean;
+    nodes: TreeNode[];
+    rootId: TreeNodeId | null;
+    activeNodeId: TreeNodeId | null;
+}
 
 interface TaskResult {
     pages: Page[];
@@ -14,6 +23,10 @@ interface TaskResult {
     // Set by tasks that restore Tree mode as a whole: true turns it off, false keeps the tree
     // that the restored pages embed. Page-only tasks leave it unset.
     treeDisabled?: boolean;
+    // The pages now belong to another document (a load was undone or redone)
+    documentReplaced?: boolean;
+    // Applied as it is, instead of deriving the tree from the pages or from the current state
+    treeState?: HistoryTreeState;
 }
 
 export interface OperationTask {
@@ -21,6 +34,8 @@ export interface OperationTask {
     revert: (pages: Page[]) => TaskResult;
     fixed: false;
     key: string;
+    // Always undone and redone on its own: grouped undo/redo stops next to it and nothing merges into it
+    standalone?: boolean;
 }
 
 export function isOperationTask(task: HistoryTask): task is OperationTask {
@@ -32,6 +47,7 @@ interface FixedTask {
     revert: () => Promise<TaskResult>;
     fixed: true;
     key: string;
+    standalone?: boolean;
 }
 
 // Replaces every page. Both sides are snapshots of the pages as the editor held them (with #TREE=
@@ -52,6 +68,7 @@ export const toFumenTask = (
                 pages: primitiveNext.map(toPage),
                 index: 0,
                 treeDisabled: nextTreeDisabled,
+                documentReplaced: true,
             };
         },
         revert: async () => {
@@ -59,10 +76,39 @@ export const toFumenTask = (
                 pages: primitivePrev.map(toPage),
                 index: prevIndex,
                 treeDisabled: prevTreeDisabled,
+                documentReplaced: true,
             };
         },
         fixed: true,
         key: generateKey(),
+    };
+};
+
+export interface HistorySnapshot {
+    pages: PrimitivePage[];
+    index: number;
+    tree: HistoryTreeState;
+}
+
+const cloneTreeState = (tree: HistoryTreeState): HistoryTreeState => ({
+    ...tree,
+    nodes: tree.nodes.map(node => ({ ...node, childrenIds: node.childrenIds.slice() })),
+});
+
+// Replaces every page and the tree with a snapshot taken before or after one operation. Unlike the
+// #TREE= snapshots it restores the tree nodes when Tree mode is off too, and leaves the mode as it was.
+export const toSnapshotTask = (prev: HistorySnapshot, next: HistorySnapshot): OperationTask => {
+    const restore = (snapshot: HistorySnapshot) => (): TaskResult => ({
+        pages: snapshot.pages.map(toPage),
+        index: snapshot.index,
+        treeState: cloneTreeState(snapshot.tree),
+    });
+    return {
+        replay: restore(next),
+        revert: restore(prev),
+        fixed: false,
+        key: generateKey(),
+        standalone: true,
     };
 };
 

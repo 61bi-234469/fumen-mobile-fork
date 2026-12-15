@@ -5,13 +5,13 @@
 実行手段でもある。
 
 更新日: 2026-10-19。CI目安時間は run `31088968213`（2026-08-06計測、5シャード）の spec 別実測。
-`spawn_mino_toggle_spec.js` は 2026-09-28、`cold_clear_spec.js` と `replay_spec.js` は 2026-10-19 のローカル実測（ローカルと CI の差は数秒程度）。
+`spawn_mino_toggle_spec.js` は 2026-09-28、`cold_clear_spec.js` と `replay_spec.js` は 2026-10-19、`pc_finder_spec.js` は 2026-12-15 のローカル実測（ローカルと CI の差は数秒程度）。
 同じ値を `cypress/spec-timings.json` がシャード均衡の重みとして持つ（両方を一緒に更新する）。
 spec の追加・削除と `spec-timings.json` のずれは `src/__tests__/spec_timings_contract.test.ts` が Jest で検出する。
 この表は手動メンテであり、実測値・src領域は変更のたびに古くなる可能性がある
 （正しさそのものは機械検査できない）。
 
-> 現状把握: 2026-09-28 時点で `cypress/integration/*.js` は **31 spec**。
+> 現状把握: 2026-12-15 時点で `cypress/integration/*.js` は **32 spec**。
 > 旧 `history_spec.js` は `history_piece` / `history_field` / `history_comment` の3 spec へ
 > 分割済み（`docs/plans/2026_08_06_dev-workflow-e2e-critical-path.md` フェーズ1）。
 
@@ -38,6 +38,7 @@ spec の追加・削除と `spec-timings.json` のずれは `src/__tests__/spec_
 | `no_lock_spec.js` | ロックなし（接着なし）ピースのページ番号・表示 | `src/lib/fumen/action.ts`, `src/views/reader.ts` | なし | 0:12 | readonly |
 | `open_spec.js` | クリップボード取り込み（各種URL/v110/不正fumen）・Ghost表示・MenuのThumbnailsからのページ遷移 | `src/actions/list_view.ts`, `src/lib/fumen/fumen.ts`, `src/components/field.tsx` | `menu.firstPage/ghostOff/ghostOn/lastPage/importFromClipboard/thumbnails`, `mode.block/comment/piece/tools`, `screen.writable` | 2:15 | - |
 | `page_thumbnail_strip_spec.js` | ページ表示タップで開くサムネイルスライダー（Reader/Editorでの開閉・移動・Esc/閉じる/盤面タップ・1ページ時は無反応・画面遷移で閉じる・キー操作をストリップ内に留める・Tree有効時の深さ×レーン配置） | `src/components/page_thumbnail_strip.ts`, `src/components/tools/tool_text.tsx`, `src/actions/pages.ts`（`togglePageStrip`/`closePageStrip`）, `src/views/reader.ts`, `src/views/editor/editor.ts` | `pageStrip.open/select/expectCurrent` | 0:05 | 2026-11-02 ローカル実測 |
+| `pc_finder_spec.js` | パフェ探索（UTILS→パフェ探索・ページのキューと入力したミノ順での探索・PC 可否と成功率の表示・解の選択と取り込み（Tree OFF は挿入、Tree ON は起点の下に枝）・取り込みの Undo/Redo・PIECE で操作中のミノの除去と復元・PC 不可・Classic での無効化と設定への導線・5,040 本超の警告・閉じても続く探索と中止時の途中結果） | `src/lib/pc_finder/`, `src/actions/pc_finder.ts`, `src/actions/pc_finder_import.ts`, `src/components/modals/pc_finder.tsx` | `mode.utils.openPcFinder`, `pcFinder.*`, `mode.piece`, `menu.setRotationSystem` | 0:11 | Worker 利用。探索の終わりは `pc-finder-status` の `data-status` で待つ |
 | `piece_queue_spec.js` | HOLD/NEXTキュー（PIECEモード限定表示・infinite 7bag・INPUTウィンドウのピースキュータブ編集とクイズコメント確定・NEXT切れでHOLDだけ残った時のHold取り出し・INPUTウィンドウ（タップした操作のタブで開く・タブ切替）・INPUTゲージからのせり上がり編集と適用・INPUT State タブ（ルール名と設定への導線）と共有URL（INPUTで開く・穴位置の一致・リロード後の保持）） | `src/lib/piece_queue.ts`, `src/views/editor/piece_queue_overlay.ts`, `src/components/modals/input_window.tsx`, `src/actions/input_window.ts`, `src/actions/comment.ts`, `src/components/modals/piece_queue.tsx`, `src/components/modals/input_garbage.tsx`, `src/actions/input_garbage.ts`, `src/components/modals/input_state.tsx`, `src/lib/input_snapshot.ts`, `src/views/editor/input_stats_panel.ts` | `mode.comment/piece/tools`, `inputWindow` | 0:57 | `#Q=` 同期（AGENTS.md invariant）に関わる |
 | `put_piece_spec.js` | ピース設置操作（キー/タッチ同時操作・DAS Cut・ハードドロップ・Reset・Inference・回転系） | `src/actions/put_piece.ts`, `src/actions/move_piece.ts`, `src/lib/piece_shortcut.ts`, `src/lib/rotation_system.ts`, `src/lib/srs.ts`, `src/lib/srs_plus.ts`, `src/lib/inference.ts` | `menu.openUserSettings/selectUserSettingsTab/setRotationSystem`, `mode.block/comment/piece/tools` | 1:27 | 557行。タイミング系（DAS Cut等）はCI環境依存でflakyになりやすい |
 | `quiz_spec.js` | Quiz（`#Q=`）表示のreadonly挙動（PC・不正quiz・最終ページLockオフ） | `src/lib/fumen/quiz.ts`, `src/views/reader.ts` | なし | 1:05 | readonly |
@@ -82,6 +83,8 @@ spec の追加・削除と `spec-timings.json` のずれは `src/__tests__/spec_
   `src/views/replay.tsx`, `src/views/replay_layout.ts`, `src/components/replay/` →
   `replay_spec`。Utilsメニューの導線を触ったら `utils`、INPUTのNEXT上の導線
   （`src/views/editor/piece_queue_overlay.ts`）を触ったら `piece_queue` も
+- `src/lib/pc_finder/`, `src/actions/pc_finder.ts`, `src/actions/pc_finder_import.ts`, `src/components/modals/pc_finder.tsx` →
+  `pc_finder`。取り込みと履歴（`src/history_task.ts` の単独タスク）を触ったら `history_*` と `tree_mode` も
 - `src/lib/spawn_mino_convert.ts`, `src/lib/spawn_mino_toggle_toast.ts` → `spawn_mino_toggle`, `right_click`
 - `src/actions/field_editor_right_click.ts` → `right_click`, `spawn_mino_toggle`
 - `src/components/modals/input_window.tsx`, `src/actions/input_window.ts` → `piece_queue`, `cold_clear`

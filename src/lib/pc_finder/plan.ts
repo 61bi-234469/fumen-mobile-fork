@@ -1,0 +1,199 @@
+// Checks the modal's input against the origin page and prepares the search request.
+// Pure: the modal calls it to show what would run, and the start action to actually run it.
+import { Piece } from '../enums';
+import { Page } from '../fumen/types';
+import { TreeNode } from '../fumen/tree_types';
+import { findNode, findNodeByPageIndex } from '../fumen/tree_utils';
+import {
+    countPcFinderPattern, ParsedPcFinderInput, parsePcFinderInput, patternDrawLength, resolvePcFinderLength,
+} from './pattern';
+import { buildPcFinderSignature, PcFinderBlockReason, PcFinderStart, resolvePcFinderStart } from './start';
+import { PcFinderInputKind, PcFinderOptions, PcFinderRunOrigin } from './state';
+import {
+    PC_FINDER_ENUMERATE_TIME_LIMIT_MS, PC_FINDER_QUEUE_LIMIT, PC_FINDER_QUEUE_WARNING, PcFinderQueues, PcFinderRequest,
+    PcFinderRotationSystem, pcFinderPieceLetter, pcFinderQueueText,
+} from './types';
+
+export type PcFinderPlanError =
+    | { code: 'classic' }
+    | { code: 'blocked'; reason: PcFinderBlockReason }
+    | { code: 'needQueue' }
+    | { code: 'syntax'; position: number }
+    | { code: 'short'; required: number; available: number }
+    | { code: 'tooMany'; total: number };
+
+export interface PcFinderPlanInput {
+    pages: Page[];
+    pageIndex: number;
+    nodeId: string | null;
+    rotationSystem: 'classic' | 'srs' | 'srsPlus';
+    options: PcFinderOptions;
+    queueText: string;
+    holdPiece: Piece | null;
+    holdTouched: boolean;
+}
+
+export interface PcFinderPlan {
+    start: PcFinderStart;
+    inputKind: PcFinderInputKind | null;
+    // The hold piece the search would start with, before the hold option is applied
+    hold: Piece | null;
+    // The HOLD field is ignored because the queue text names the hold piece itself
+    holdFromInput: boolean;
+    // Draws the queue provides and the minimum the board needs; null until the input can be read
+    available: number | null;
+    required: number | null;
+    // Number of queues the search would judge
+    total: number | null;
+    error: PcFinderPlanError | null;
+    warning: boolean;
+    queues: PcFinderQueues | null;
+    queueLabel: string;
+}
+
+// The tree node the origin page belongs to; null while Tree mode is off or has no nodes yet.
+// The search and the import must agree on it, because it is part of the origin's signature.
+export interface PcFinderTreeRef {
+    enabled: boolean;
+    nodes: TreeNode[];
+    rootId: string | null;
+    activeNodeId: string | null;
+}
+
+export const resolvePcFinderNodeId = (tree: PcFinderTreeRef, pageIndex: number): string | null => {
+    if (!tree.enabled || tree.rootId === null || tree.nodes.length === 0) {
+        return null;
+    }
+    const serialized = { nodes: tree.nodes, rootId: tree.rootId, version: 1 as const };
+    const active = tree.activeNodeId !== null ? findNode(serialized, tree.activeNodeId) : undefined;
+    const node = active !== undefined && active.pageIndex === pageIndex
+        ? active : findNodeByPageIndex(serialized, pageIndex);
+    return node !== undefined ? node.id : null;
+};
+
+const formatQueue = (hold: Piece | null, text: string): string => (
+    hold !== null ? `[${pcFinderPieceLetter(hold)}] ${text}` : text
+);
+
+export const resolvePcFinderPlan = (input: PcFinderPlanInput): PcFinderPlan => {
+    const { options } = input;
+    const start = resolvePcFinderStart(input.pages, input.pageIndex, options.lines);
+    const parsed: ParsedPcFinderInput = parsePcFinderInput(input.queueText);
+    const pageHold = start.pageQueue !== null ? start.pageQueue.hold : null;
+    const fieldHold = input.holdTouched ? input.holdPiece : pageHold;
+    const plan: PcFinderPlan = {
+        start,
+        inputKind: null,
+        hold: fieldHold,
+        holdFromInput: false,
+        available: null,
+        required: null,
+        total: null,
+        error: null,
+        warning: false,
+        queues: null,
+        queueLabel: '',
+    };
+    const fail = (error: PcFinderPlanError): PcFinderPlan => ({ ...plan, error });
+
+    if (parsed.kind === 'error') {
+        return fail({ code: 'syntax', position: parsed.position });
+    }
+    plan.inputKind = parsed.kind;
+    if (parsed.kind === 'fixed' && parsed.holdFromInput) {
+        plan.hold = parsed.hold;
+        plan.holdFromInput = true;
+    }
+    if (input.rotationSystem === 'classic') {
+        return fail({ code: 'classic' });
+    }
+    if (start.blockReason !== null) {
+        return fail({ code: 'blocked', reason: start.blockReason });
+    }
+    if (parsed.kind === 'page' && start.pageQueue === null) {
+        return fail({ code: 'needQueue' });
+    }
+
+    const hasHold = plan.hold !== null;
+    const { required, length } = resolvePcFinderLength({
+        hasHold, pieceCount: start.pieceCount, useHold: options.useHold,
+    });
+    plan.required = required;
+    if (parsed.kind === 'pattern') {
+        plan.available = patternDrawLength(parsed.elements);
+        plan.queueLabel = formatQueue(options.useHold ? plan.hold : null, parsed.pattern);
+        if (plan.available < required) {
+            return fail({ required, code: 'short', available: plan.available });
+        }
+        plan.total = countPcFinderPattern(parsed.elements, length);
+        if (plan.total > PC_FINDER_QUEUE_LIMIT) {
+            return fail({ code: 'tooMany', total: plan.total });
+        }
+        plan.warning = plan.total > PC_FINDER_QUEUE_WARNING;
+        plan.queues = { length, kind: 'pattern', pattern: parsed.pattern };
+        return plan;
+    }
+
+    const draws = parsed.kind === 'fixed' ? parsed.draws : start.pageQueue!.draws;
+    plan.available = draws.length;
+    plan.queueLabel = formatQueue(options.useHold ? plan.hold : null, pcFinderQueueText(draws));
+    if (draws.length < required) {
+        return fail({ required, code: 'short', available: draws.length });
+    }
+    plan.total = 1;
+    // Draws beyond the influential length cannot change the result
+    plan.queues = { kind: 'fixed', draws: draws.slice(0, length) };
+    return plan;
+};
+
+// The signature covers the page queue whenever any part of the search input came from it
+const usesPageQueue = (plan: PcFinderPlan, holdTouched: boolean): boolean => (
+    plan.inputKind === 'page' || (!plan.holdFromInput && !holdTouched)
+);
+
+export const buildPcFinderOrigin = (plan: PcFinderPlan, input: PcFinderPlanInput): PcFinderRunOrigin | null => {
+    if (plan.error !== null || plan.inputKind === null || input.rotationSystem === 'classic') {
+        return null;
+    }
+    const rotationSystem: PcFinderRotationSystem = input.rotationSystem;
+    const includesPageQueue = usesPageQueue(plan, input.holdTouched);
+    return {
+        rotationSystem,
+        includesPageQueue,
+        signature: buildPcFinderSignature(plan.start, {
+            rotationSystem, nodeId: input.nodeId, includePageQueue: includesPageQueue,
+        }),
+        pageIndex: input.pageIndex,
+        nodeId: input.nodeId,
+        kind: plan.start.kind,
+        removesOriginPiece: plan.start.removesOriginPiece,
+        inputKind: plan.inputKind,
+        hold: input.options.useHold ? plan.hold : null,
+        queueLabel: plan.queueLabel,
+        options: input.options,
+        field: plan.start.field,
+    };
+};
+
+export const buildPcFinderRequest = (
+    plan: PcFinderPlan, origin: PcFinderRunOrigin, runId: number, memoLimit: number,
+): PcFinderRequest | null => {
+    if (plan.queues === null) {
+        return null;
+    }
+    const { options } = origin;
+    return {
+        runId,
+        memoLimit,
+        rows: plan.start.rows,
+        hold: plan.hold !== null ? plan.hold : 0,
+        queues: plan.queues,
+        rotationSystem: origin.rotationSystem,
+        use180: origin.rotationSystem === 'srsPlus' && options.use180,
+        softdrop: options.dropMode === 'soft',
+        useHold: options.useHold,
+        solutionLimit: options.solutionLimit,
+        timeLimitMs: options.timeLimitSec * 1000,
+        enumerateTimeLimitMs: PC_FINDER_ENUMERATE_TIME_LIMIT_MS,
+    };
+};

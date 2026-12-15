@@ -26,6 +26,7 @@ const createActions = () => ({
     setReplayAnalysisThinkMs: jest.fn(),
     setReplaySoldSlearBudget: jest.fn(),
     setTreeState: jest.fn(),
+    setPcFinderOptions: jest.fn(),
 });
 
 describe('restoreViewSettings', () => {
@@ -59,6 +60,12 @@ describe('restoreViewSettings', () => {
             replayShowOpponent: false,
             replayAnalysisThinkMs: 200,
             replaySoldSlearBudget: 't100',
+            pcFinderLines: 5,
+            pcFinderUseHold: false,
+            pcFinderUse180: false,
+            pcFinderDropMode: 'hard',
+            pcFinderSolutionLimit: 100,
+            pcFinderTimeLimitSec: 300,
         });
 
         expect(actions.setListViewTrimTopBlank).toHaveBeenCalledWith({ enabled: true, persist: false });
@@ -89,6 +96,23 @@ describe('restoreViewSettings', () => {
             operationScope: 'descendants',
             grayAfterLineClear: true,
         });
+        expect(actions.setPcFinderOptions).toHaveBeenCalledWith({
+            lines: 5,
+            useHold: false,
+            use180: false,
+            dropMode: 'hard',
+            solutionLimit: 100,
+            timeLimitSec: 300,
+            persist: false,
+        });
+    });
+
+    test('restores only the PC finder options that were saved', () => {
+        const actions = createActions();
+
+        restoreViewSettings(actions, { pcFinderLines: 3 });
+
+        expect(actions.setPcFinderOptions).toHaveBeenCalledWith({ lines: 3, persist: false });
     });
 
     test('does not dispatch actions for missing settings', () => {

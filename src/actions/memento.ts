@@ -1,7 +1,8 @@
 import { NextState, sequence } from './commons';
 import { action, actions, main } from '../actions';
 import { memento } from '../memento';
-import { HistoryTask } from '../history_task';
+import { HistoryTask, HistoryTreeState } from '../history_task';
+import { resetPcFinderStateForNewDocument } from '../lib/pc_finder/state';
 import { Page } from '../lib/fumen/types';
 import { State } from '../states';
 import {
@@ -65,6 +66,8 @@ export interface MementoActions {
         redoCount: number,
         treeViewMode?: TreeViewMode,
         treeDisabled?: boolean,
+        documentReplaced?: boolean,
+        treeState?: HistoryTreeState,
     }) => action;
     setHistoryCount: (data: { redoCount: number, undoCount: number }) => action;
 }
@@ -136,7 +139,9 @@ export const mementoActions: Readonly<MementoActions> = {
             },
         ]);
     },
-    loadPagesViaHistory: ({ pages, index, undoCount, redoCount, treeViewMode, treeDisabled }) => (state): NextState => {
+    loadPagesViaHistory: ({
+        pages, index, undoCount, redoCount, treeViewMode, treeDisabled, documentReplaced, treeState: explicitTree,
+    }) => (state): NextState => {
         // Undo/redo may restore pages by mutating them in place; drop cached
         // thumbnails for both the outgoing and the restored array references.
         clearThumbnailCache(state.fumen.pages);
@@ -163,6 +168,19 @@ export const mementoActions: Readonly<MementoActions> = {
         });
 
         const treeState = (() => {
+            // The task carries the tree it wants: nodes, selection and whether Tree mode is on
+            if (explicitTree !== undefined) {
+                return {
+                    ...state.tree,
+                    enabled: explicitTree.enabled,
+                    nodes: explicitTree.nodes,
+                    rootId: explicitTree.rootId,
+                    activeNodeId: explicitTree.activeNodeId,
+                    viewMode: treeViewMode ?? state.tree.viewMode,
+                    dragState: initialTreeDragState,
+                };
+            }
+
             if (tree) {
                 return {
                     ...state.tree,
@@ -221,6 +239,8 @@ export const mementoActions: Readonly<MementoActions> = {
             actions.openPage({ index }),
             actions.setHistoryCount({ undoCount, redoCount }),
             () => ({ tree: treeStateWithLock }),
+            // A search result belongs to the document it was computed for
+            newState => (documentReplaced ? resetPcFinderStateForNewDocument(newState) : undefined),
             newState => ({ events: { ...newState.events, lastInputPlacement: undefined } }),
             saveToMemento,
         ]);

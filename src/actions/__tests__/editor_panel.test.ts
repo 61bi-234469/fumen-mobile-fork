@@ -100,6 +100,13 @@ describe('editorPanelActions', () => {
                 replayShowOpponent: true,
                 replayAnalysisThinkMs: 100,
                 replaySoldSlearBudget: 'standard',
+                // A state without the PC finder part saves its defaults
+                pcFinderLines: 4,
+                pcFinderUseHold: true,
+                pcFinderUse180: true,
+                pcFinderDropMode: 'soft',
+                pcFinderSolutionLimit: 500,
+                pcFinderTimeLimitSec: 60,
             });
         });
 

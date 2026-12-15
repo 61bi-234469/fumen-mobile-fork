@@ -11,6 +11,7 @@ import type { AiEngineId } from './lib/ai_engine';
 import type { SoldSlearBudgetId } from './lib/sold_slear/budget';
 import type { DetectedGrid } from './lib/clipboard_parser/types';
 import { DEFAULT_SPAWN_ROTATION, SpawnRotationMode } from './lib/spawn_rotation';
+import { initialPcFinderState, PcFinderState } from './lib/pc_finder/state';
 
 export type PaletteShortcuts = {
     [key in 'I' | 'L' | 'O' | 'Z' | 'T' | 'J' | 'S' | 'Empty' | 'Gray' | 'Comp']: string;
@@ -408,6 +409,7 @@ export interface State {
         inputWindow: boolean;
         imagePreview: boolean;
         imageImport: boolean;
+        pcFinder: boolean;
     };
     temporary: {
         userSettings: {
@@ -584,6 +586,7 @@ export interface State {
             usedHold: boolean;
         };
     };
+    pcFinder: PcFinderState;
     version: string;
     platform: Platforms;
 }
@@ -645,6 +648,7 @@ export const initState: Readonly<State> = {
         inputWindow: false,
         imagePreview: false,
         imageImport: false,
+        pcFinder: false,
     },
     temporary: {
         userSettings: {
@@ -807,6 +811,7 @@ export const initState: Readonly<State> = {
             usedHold: false,
         },
     },
+    pcFinder: initialPcFinderState,
     version: VERSION,
     platform: getPlatform(),
 };
@@ -822,6 +827,7 @@ export const resources = {
         inputWindow: undefined as any,
         imagePreview: undefined as any,
         imageImport: undefined as any,
+        pcFinder: undefined as any,
     },
     konva: createKonvaObjects(),
     comment: undefined as ({ text: string, pageIndex: number } | undefined),

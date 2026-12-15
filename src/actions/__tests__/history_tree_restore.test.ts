@@ -188,6 +188,26 @@ describe('undo and redo restore the tree with the pages', () => {
     });
 });
 
+describe('loading a fumen discards a PC finder result of the old document', () => {
+    test('a finished search is reset with a new run id, the options stay', async () => {
+        // tslint:disable-next-line:no-var-requires
+        const { idlePcFinderRun, initialPcFinderState } = require('../../lib/pc_finder/state');
+        const state = createState();
+        state.pcFinder = {
+            ...initialPcFinderState,
+            options: { ...initialPcFinderState.options, lines: 3 },
+            run: { ...idlePcFinderRun(4), status: 'done', solutions: [{ id: 'x' }], selectedIds: ['x'] },
+        };
+        const pages = [keyPage(0, 'n0')];
+        const loadedFumen = `v115@${await encode(pages)}`;
+
+        const loaded = merge(state, utilsActions.loadPages({ pages, loadedFumen })(state));
+
+        expect(loaded.pcFinder.run).toEqual(idlePcFinderRun(5));
+        expect(loaded.pcFinder.options.lines).toBe(3);
+    });
+});
+
 describe('undo and redo of loading a fumen restore Tree mode on both sides', () => {
     const loadFrom = async (state: any, treeEnabledParam?: boolean) => {
         const pages = [keyPage(0, 'n0'), keyPage(1, 'n1')];

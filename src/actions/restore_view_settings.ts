@@ -1,5 +1,6 @@
 import { ViewSettings } from '../memento';
 import { State } from '../states';
+import type { PcFinderOptions } from '../lib/pc_finder/state';
 
 interface ViewSettingsRestorationActions {
     setListViewTrimTopBlank: (data: { enabled: boolean; persist: false }) => void;
@@ -27,6 +28,7 @@ interface ViewSettingsRestorationActions {
     setReplayShowOpponent: (data: { showOpponent: boolean; persist: false }) => void;
     setReplayAnalysisThinkMs: (data: { thinkMs: number; persist: false }) => void;
     setTreeState: (data: Partial<State['tree']>) => void;
+    setPcFinderOptions: (data: Partial<PcFinderOptions> & { persist: false }) => void;
 }
 
 export const restoreViewSettings = (
@@ -104,6 +106,30 @@ export const restoreViewSettings = (
     }
     if (settings.replaySoldSlearBudget !== undefined) {
         actions.setReplaySoldSlearBudget({ budget: settings.replaySoldSlearBudget, persist: false });
+    }
+
+    // The setter rounds every value into its range; fields that were never saved keep their defaults
+    const pcFinder: Partial<PcFinderOptions> = {};
+    if (settings.pcFinderLines !== undefined) {
+        pcFinder.lines = settings.pcFinderLines;
+    }
+    if (settings.pcFinderUseHold !== undefined) {
+        pcFinder.useHold = settings.pcFinderUseHold;
+    }
+    if (settings.pcFinderUse180 !== undefined) {
+        pcFinder.use180 = settings.pcFinderUse180;
+    }
+    if (settings.pcFinderDropMode !== undefined) {
+        pcFinder.dropMode = settings.pcFinderDropMode;
+    }
+    if (settings.pcFinderSolutionLimit !== undefined) {
+        pcFinder.solutionLimit = settings.pcFinderSolutionLimit;
+    }
+    if (settings.pcFinderTimeLimitSec !== undefined) {
+        pcFinder.timeLimitSec = settings.pcFinderTimeLimitSec;
+    }
+    if (Object.keys(pcFinder).length > 0) {
+        actions.setPcFinderOptions({ ...pcFinder, persist: false });
     }
 
     const tree: Partial<State['tree']> = {};

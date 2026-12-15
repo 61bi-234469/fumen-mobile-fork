@@ -22,6 +22,7 @@ const baseModal = {
     menu: false, userSettings: false,
     listViewReplace: false, listViewMenu: false, treeDisableConfirm: false,
     coldClearMenu: false, inputWindow: false, imagePreview: false, imageImport: false,
+    pcFinder: false,
 };
 
 const createState = (overrides: {
@@ -144,6 +145,7 @@ describe('modalActions characterization tests', () => {
                     menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
                     coldClearMenu: true, inputWindow: true, imagePreview: true, imageImport: true,
+                    pcFinder: true,
                 },
                 coldClearRunning: false,
             });
@@ -162,6 +164,7 @@ describe('modalActions characterization tests', () => {
                     menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
                     coldClearMenu: true, inputWindow: true, imagePreview: true, imageImport: true,
+                    pcFinder: true,
                 },
                 coldClearRunning: true,
             });

@@ -3,6 +3,7 @@ import { localStorageWrapper } from '../memento';
 import { TreeOperationScope } from '../lib/fumen/tree_types';
 import { AI_ENGINE_DEFAULT, AiEngineId, isAiEngineId, isSoldSlearAvailable } from '../lib/ai_engine';
 import { SoldSlearBudgetId } from '../lib/sold_slear/budget';
+import { defaultPcFinderOptions, PcFinderOptions } from '../lib/pc_finder/state';
 
 type ViewSettingsOverrides = Partial<{
     trimTopBlank: boolean;
@@ -32,6 +33,7 @@ type ViewSettingsOverrides = Partial<{
     replayShowOpponent: boolean;
     replayAnalysisThinkMs: number;
     replaySoldSlearBudget: SoldSlearBudgetId;
+    pcFinderOptions: PcFinderOptions;
 }>;
 
 // サイトデータをブロックしたブラウザでは localStorage の getter 自体が例外になるため、
@@ -110,6 +112,7 @@ const persistedAiEngine = (state: Readonly<State>): string => {
 
 export const persistViewSettings = (state: Readonly<State>, overrides: ViewSettingsOverrides = {}) => {
     if (!isStorageAvailable()) return;
+    const pcFinder = overrides.pcFinderOptions ?? state.pcFinder?.options ?? defaultPcFinderOptions;
     localStorageWrapper.saveViewSettings({
         trimTopBlank: overrides.trimTopBlank ?? state.listView.trimTopBlank,
         shortenUrls: overrides.shortenUrls ?? state.listView.shortenUrls,
@@ -146,5 +149,11 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         // AI 解析の思考時間。解析結果そのものは永続化しない
         replayAnalysisThinkMs: overrides.replayAnalysisThinkMs ?? loadPersistedReplayAnalysisThinkMs(),
         replaySoldSlearBudget: overrides.replaySoldSlearBudget ?? loadPersistedReplaySoldSlearBudget(),
+        pcFinderLines: pcFinder.lines,
+        pcFinderUseHold: pcFinder.useHold,
+        pcFinderUse180: pcFinder.use180,
+        pcFinderDropMode: pcFinder.dropMode,
+        pcFinderSolutionLimit: pcFinder.solutionLimit,
+        pcFinderTimeLimitSec: pcFinder.timeLimitSec,
     });
 };

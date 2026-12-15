@@ -1,0 +1,232 @@
+import { Piece, Rotation } from '../../enums';
+import { Field } from '../../fumen/field';
+import { Page } from '../../fumen/types';
+import {
+    buildPcFinderOrigin, buildPcFinderRequest, PcFinderPlanInput, resolvePcFinderNodeId, resolvePcFinderPlan,
+} from '../plan';
+import { defaultPcFinderOptions } from '../state';
+
+const FLAGS = { lock: true, mirror: false, colorize: true, rise: false, quiz: false };
+
+// Rows 0 and 1 filled except for the four leftmost columns: two pieces clear them
+const board = (): Field => {
+    const field = new Field({});
+    for (let y = 0; y < 2; y += 1) {
+        for (let x = 4; x < 10; x += 1) {
+            field.setToPlayField(x + y * 10, Piece.Gray);
+        }
+    }
+    return field;
+};
+
+const page = (text: string, extra: Partial<Page> = {}): Page => ({
+    index: 0,
+    field: { obj: board() },
+    comment: { text },
+    flags: { ...FLAGS, quiz: text.startsWith('#Q=') },
+    ...extra,
+});
+
+const input = (overrides: Partial<PcFinderPlanInput> = {}): PcFinderPlanInput => ({
+    pages: [page('')],
+    pageIndex: 0,
+    nodeId: null,
+    rotationSystem: 'srs',
+    options: { ...defaultPcFinderOptions, lines: 2 },
+    queueText: 'OO',
+    holdPiece: null,
+    holdTouched: false,
+    ...overrides,
+});
+
+describe('resolvePcFinderPlan', () => {
+    test('a typed fixed queue runs as one queue cut to the length that matters', () => {
+        const plan = resolvePcFinderPlan(input({ queueText: 'OOTIL' }));
+
+        expect(plan.error).toBeNull();
+        expect(plan.inputKind).toBe('fixed');
+        expect(plan.required).toBe(2);
+        expect(plan.available).toBe(5);
+        expect(plan.total).toBe(1);
+        expect(plan.warning).toBe(false);
+        // With Hold, one draw beyond the two placed pieces still matters
+        expect(plan.queues).toEqual({ kind: 'fixed', draws: [Piece.O, Piece.O, Piece.T] });
+        expect(plan.queueLabel).toBe('OOTIL');
+    });
+
+    test('without Hold only the placed pieces matter and the hold piece is ignored', () => {
+        const plan = resolvePcFinderPlan(input({
+            queueText: 'OOT',
+            holdPiece: Piece.I,
+            holdTouched: true,
+            options: { ...defaultPcFinderOptions, lines: 2, useHold: false },
+        }));
+
+        expect(plan.required).toBe(2);
+        expect(plan.queues).toEqual({ kind: 'fixed', draws: [Piece.O, Piece.O] });
+        expect(plan.queueLabel).toBe('OOT');
+    });
+
+    test('a hold piece counts as one piece when Hold is used', () => {
+        const plan = resolvePcFinderPlan(input({ queueText: 'O', holdPiece: Piece.O, holdTouched: true }));
+
+        expect(plan.error).toBeNull();
+        expect(plan.hold).toBe(Piece.O);
+        expect(plan.required).toBe(1);
+        expect(plan.queueLabel).toBe('[O] O');
+    });
+
+    test('a pattern counts its queues without expanding them', () => {
+        const plan = resolvePcFinderPlan(input({ queueText: '[OIT]p3' }));
+
+        expect(plan.error).toBeNull();
+        expect(plan.inputKind).toBe('pattern');
+        expect(plan.total).toBe(6);
+        expect(plan.queues).toEqual({ kind: 'pattern', pattern: '[OIT]P3', length: 3 });
+    });
+
+    test('reports a queue that is too short, a syntax error and too many queues', () => {
+        expect(resolvePcFinderPlan(input({ queueText: 'O' })).error)
+            .toEqual({ code: 'short', required: 2, available: 1 });
+        expect(resolvePcFinderPlan(input({ queueText: '[O' })).error).toMatchObject({ code: 'syntax' });
+
+        const empty = [page('', { field: { obj: new Field({}) } })];
+        const tooMany = resolvePcFinderPlan(input({
+            pages: empty, queueText: '*p7,*p4', options: { ...defaultPcFinderOptions, lines: 4 },
+        }));
+        expect(tooMany.error).toEqual({ code: 'tooMany', total: 5040 * 840 });
+
+        const warned = resolvePcFinderPlan(input({
+            pages: empty, queueText: '*p7,TIO,[SZ]p1', options: { ...defaultPcFinderOptions, lines: 4 },
+        }));
+        expect(warned.error).toBeNull();
+        expect(warned.total).toBe(10080);
+        expect(warned.warning).toBe(true);
+    });
+
+    test('an empty input uses the page queue and needs one', () => {
+        expect(resolvePcFinderPlan(input({ queueText: '' })).error).toEqual({ code: 'needQueue' });
+
+        const plan = resolvePcFinderPlan(input({ queueText: '', pages: [page('#Q=[I](O)O')] }));
+        expect(plan.error).toBeNull();
+        expect(plan.inputKind).toBe('page');
+        expect(plan.hold).toBe(Piece.I);
+        expect(plan.holdFromInput).toBe(false);
+        expect(plan.queueLabel).toBe('[I] OO');
+    });
+
+    test('the HOLD field overrides the page hold once touched, even when emptied', () => {
+        const pages = [page('#Q=[I](O)O')];
+
+        expect(resolvePcFinderPlan(input({ pages, queueText: 'OO' })).hold).toBe(Piece.I);
+        expect(resolvePcFinderPlan(input({ pages, queueText: 'OO', holdTouched: true })).hold).toBeNull();
+        expect(resolvePcFinderPlan(input({
+            pages, queueText: 'OO', holdTouched: true, holdPiece: Piece.T,
+        })).hold).toBe(Piece.T);
+    });
+
+    test('a hold written in the queue text wins over the HOLD field', () => {
+        const plan = resolvePcFinderPlan(input({ queueText: '#Q=[T](O)O', holdPiece: Piece.I, holdTouched: true }));
+
+        expect(plan.hold).toBe(Piece.T);
+        expect(plan.holdFromInput).toBe(true);
+    });
+
+    test('reports Classic and a blocked board before the queue', () => {
+        expect(resolvePcFinderPlan(input({ rotationSystem: 'classic', queueText: 'O' })).error)
+            .toEqual({ code: 'classic' });
+        expect(resolvePcFinderPlan(input({ pages: [page('', { flags: { ...FLAGS, rise: true } })] })).error)
+            .toEqual({ code: 'blocked', reason: 'rise' });
+        expect(resolvePcFinderPlan(input({ options: { ...defaultPcFinderOptions, lines: 1 } })).error)
+            .toEqual({ code: 'blocked', reason: 'aboveLines' });
+        // A syntax error is still shown with a blocked board: it is about the input, not the page
+        expect(resolvePcFinderPlan(input({ rotationSystem: 'classic', queueText: '[' })).error)
+            .toMatchObject({ code: 'syntax' });
+    });
+});
+
+describe('buildPcFinderOrigin and buildPcFinderRequest', () => {
+    test('build what the worker needs from a runnable plan', () => {
+        const planInput = input({
+            queueText: 'OOT',
+            rotationSystem: 'srsPlus',
+            options: { ...defaultPcFinderOptions, lines: 2, dropMode: 'hard', timeLimitSec: 30, solutionLimit: 100 },
+        });
+        const plan = resolvePcFinderPlan(planInput);
+        const origin = buildPcFinderOrigin(plan, planInput)!;
+
+        expect(origin).toMatchObject({
+            pageIndex: 0, kind: 'none', inputKind: 'fixed', hold: null, queueLabel: 'OOT',
+            // The untouched HOLD field follows the page, so the page queue is part of the origin
+            rotationSystem: 'srsPlus', includesPageQueue: true, removesOriginPiece: false,
+        });
+        expect(buildPcFinderRequest(plan, origin, 3, 1000)).toEqual({
+            runId: 3,
+            memoLimit: 1000,
+            rows: [1008, 1008],
+            hold: 0,
+            queues: { kind: 'fixed', draws: [Piece.O, Piece.O, Piece.T] },
+            rotationSystem: 'srsPlus',
+            use180: true,
+            softdrop: false,
+            useHold: true,
+            solutionLimit: 100,
+            timeLimitMs: 30000,
+            enumerateTimeLimitMs: 30000,
+        });
+    });
+
+    test('180 is only used with SRS+', () => {
+        const planInput = input();
+        const plan = resolvePcFinderPlan(planInput);
+        const origin = buildPcFinderOrigin(plan, planInput)!;
+        expect(buildPcFinderRequest(plan, origin, 1, 1)!.use180).toBe(false);
+    });
+
+    test('give nothing for a plan that cannot run', () => {
+        const planInput = input({ queueText: 'O' });
+        expect(buildPcFinderOrigin(resolvePcFinderPlan(planInput), planInput)).toBeNull();
+    });
+
+    test('the origin covers the page queue whenever part of the input came from it', () => {
+        const pages = [page('#Q=[I](O)O')];
+        const fromPage = input({ pages, queueText: '' });
+        expect(buildPcFinderOrigin(resolvePcFinderPlan(fromPage), fromPage)!.includesPageQueue).toBe(true);
+
+        // Typed queue, but the HOLD field still shows the page hold
+        const pageHold = input({ pages, queueText: 'OO' });
+        expect(buildPcFinderOrigin(resolvePcFinderPlan(pageHold), pageHold)!.includesPageQueue).toBe(true);
+
+        const typedHold = input({ pages, queueText: 'OO', holdTouched: true });
+        expect(buildPcFinderOrigin(resolvePcFinderPlan(typedHold), typedHold)!.includesPageQueue).toBe(false);
+
+        const written = input({ pages, queueText: '[T](O)O' });
+        expect(buildPcFinderOrigin(resolvePcFinderPlan(written), written)!.includesPageQueue).toBe(false);
+    });
+
+    test('a floating piece with Lock on is reported as removed on import', () => {
+        const pages = [page('', { piece: { type: Piece.T, rotation: Rotation.Spawn, coordinate: { x: 4, y: 18 } } })];
+        const planInput = input({ pages });
+        const origin = buildPcFinderOrigin(resolvePcFinderPlan(planInput), planInput)!;
+        expect(origin.kind).toBe('pending');
+        expect(origin.removesOriginPiece).toBe(true);
+    });
+});
+
+describe('resolvePcFinderNodeId', () => {
+    const nodes = [
+        { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['a'] },
+        { id: 'a', parentId: 'v', pageIndex: 0, childrenIds: ['b'] },
+        { id: 'b', parentId: 'a', pageIndex: 1, childrenIds: [] },
+    ];
+
+    test('is null while Tree mode is off or has no nodes', () => {
+        expect(resolvePcFinderNodeId({ nodes, enabled: false, rootId: 'v', activeNodeId: 'a' }, 0)).toBeNull();
+        expect(resolvePcFinderNodeId({ enabled: true, nodes: [], rootId: null, activeNodeId: null }, 0)).toBeNull();
+    });
+
+    test('prefers the active node when it is on the page, else the node of the page', () => {
+        expect(resolvePcFinderNodeId({ nodes, enabled: true, rootId: 'v', activeNodeId: 'b' }, 1)).toBe('b');
+        expect(resolvePcFinderNodeId({ nodes, enabled: true, rootId: 'v', activeNodeId: 'b' }, 0)).toBe('a');
+    });
+});

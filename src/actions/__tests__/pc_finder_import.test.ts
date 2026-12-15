@@ -678,6 +678,38 @@ describe('importPcFinderSolutions', () => {
         expect(redone.tree.activeNodeId).toBe(after.tree.activeNodeId);
     });
 
+    test('undo with Tree switched on but no nodes yet leaves a tree with a virtual root', () => {
+        const pages = [keyPage(0, 'a'), refPage(1, 0, { piece: lockedL })];
+        const state = createState(pages, 'OO', { enabled: true, nodes: [], rootId: null, activeNodeId: null });
+
+        const after = run(state);
+        const task = (global as any).__tasks[0];
+        const undone = viaHistory(after, task.revert(after.fumen.pages));
+
+        expect(undone.fumen.pages).toHaveLength(2);
+        expect(undone.tree.enabled).toBe(true);
+        expect(undone.tree.rootId).not.toBeNull();
+        expect(undone.tree.nodes.find((node: any) => node.id === undone.tree.rootId).pageIndex).toBe(-1);
+        expect(undone.tree.nodes.filter((node: any) => 0 <= node.pageIndex)).toHaveLength(2);
+        const active = undone.tree.nodes.find((node: any) => node.id === undone.tree.activeNodeId);
+        expect(active.pageIndex).toBe(0);
+    });
+
+    test('forgets the rotation evidence and the last INPUT placement of the origin piece', () => {
+        const pages = [keyPage(0, 'a'), refPage(1, 0, { piece: lockedL })];
+        const base = createState(pages, 'OO');
+        const state = {
+            ...base,
+            events: { ...base.events, lastPieceManipulation: { kind: 'rotate' }, lastInputPlacement: { index: 0 } },
+        };
+
+        const after = run(state);
+
+        expect(after.events.lastPieceManipulation).toBeUndefined();
+        expect(after.events.lastInputPlacement).toBeUndefined();
+        expect(after.events.inferences).toEqual([]);
+    });
+
     test('drops a SPAWN mino pick that was waiting on the origin page', () => {
         const pages = [keyPage(0, 'a'), refPage(1, 0, { piece: lockedL })];
         const state = { ...createState(pages, 'OO'), editorUi: { pickArmed: true } };

@@ -191,9 +191,13 @@ export const memento = (() => {
 
     const isStandalone = (task: HistoryTask | undefined): boolean => task !== undefined && task.standalone === true;
 
-    // The nearest standalone task under the top, not crossing a load (a fixed task) or a spawn
+    // The nearest standalone task under the top, not crossing a load (a fixed task) or a spawn. Index 0
+    // counts too: stopping there keeps the task itself, which is where grouped redo starts from.
     const lastStandaloneBelow = (top: number): number | undefined => {
-        for (let i = top - 1; 1 <= i; i -= 1) {
+        if (top < 0 || undoQueue[top].fixed) {
+            return undefined;
+        }
+        for (let i = top - 1; 0 <= i; i -= 1) {
             if (isStandalone(undoQueue[i])) {
                 return i;
             }

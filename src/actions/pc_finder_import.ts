@@ -86,14 +86,17 @@ const lostInputSnapshots = (
     if (!before.pages.some(page => page.internal?.inputReplayContext !== undefined)) {
         return false;
     }
-    const skippedBefore = embedInputSnapshotsInPages(before.pages, { rotationSystem, tree: before.tree }).skipped;
-    const skippedAfter = embedInputSnapshotsInPages(after.pages, { rotationSystem, tree: after.tree }).skipped;
+    const skippedOf = ({ pages, tree }: { pages: Page[], tree: SerializedTree | null }) => (
+        new Set(embedInputSnapshotsInPages(pages, { rotationSystem, tree }).skipped)
+    );
+    const skippedBefore = skippedOf(before);
+    const skippedAfter = skippedOf(after);
     return before.pages.some((page, index) => {
         const mapped = after.pages[toAfter[index]];
         return page.internal?.inputReplayContext !== undefined
-            && skippedBefore.indexOf(index) === -1
+            && !skippedBefore.has(index)
             && mapped !== undefined && mapped.internal?.inputReplayContext !== undefined
-            && skippedAfter.indexOf(toAfter[index]) !== -1;
+            && skippedAfter.has(toAfter[index]);
     });
 };
 
@@ -352,6 +355,22 @@ const treeStateOf = (state: Readonly<State>): HistoryTreeState => ({
     activeNodeId: state.tree.activeNodeId,
 });
 
+// The tree the undo restores. Tree mode switched on without nodes yet gets the tree the import itself
+// starts from, so that the undo leaves a tree with a virtual root as the #TREE= snapshots used to
+const undoTreeStateOf = (tree: HistoryTreeState, pages: Page[], index: number): HistoryTreeState => {
+    if (!tree.enabled || hasTreeData(tree)) {
+        return tree;
+    }
+    const built = ensureVirtualRootOf(tree, pages);
+    const active = findNodeByPageIndex(built, index);
+    return {
+        enabled: true,
+        nodes: built.nodes,
+        rootId: built.rootId,
+        activeNodeId: active !== undefined ? active.id : null,
+    };
+};
+
 // Why the import cannot start now; null when it can
 export const pcFinderImportBlock = (state: Readonly<State>): 'running' | 'ai' | 'noSelection' | null => {
     const run = state.pcFinder.run;
@@ -402,7 +421,11 @@ const importInto = (state: State): NextState => {
     // their references and the removed origin piece however many pages had to be given their own values.
     // The tree is kept as it is rather than through #TREE=, which would trim the first comment.
     const task = toSnapshotTask(
-        { pages: prevPages.map(toPrimitivePage), index: prevIndex, tree: prevTree },
+        {
+            pages: prevPages.map(toPrimitivePage),
+            index: prevIndex,
+            tree: undoTreeStateOf(prevTree, prevPages, prevIndex),
+        },
         { pages: next.pages.map(toPrimitivePage), index: next.currentIndex, tree: next.tree },
     );
     const imported = next.tree.enabled ? solutions.length : 1;
@@ -422,6 +445,8 @@ const importInto = (state: State): NextState => {
                 rootId: next.tree.rootId,
                 activeNodeId: next.tree.activeNodeId,
             },
+            // The rotation evidence and the last INPUT placement belong to the piece on the origin page
+            events: { ...state.events, lastInputPlacement: undefined, lastPieceManipulation: undefined },
         }),
         // A SPAWN mino pick belongs to the page it started on; the import moves away without leaving it
         actions.cancelSpawnMinoPick(),

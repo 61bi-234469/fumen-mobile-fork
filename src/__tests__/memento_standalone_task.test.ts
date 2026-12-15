@@ -105,6 +105,42 @@ describe('standalone history tasks', () => {
         expect(log).toEqual(['replay:moveA', 'replay:insert', 'replay:spawnI']);
     });
 
+    test('a grouped undo of a load undoes only the load, even with an import before it', async () => {
+        for (const currentPieceSpawned of [true, false]) {
+            const memento = loadMemento();
+            const log: string[] = [];
+            memento.register(createTask('base', log));
+            memento.register(createTask('import', log, { standalone: true }));
+            memento.register(createTask('edit', log));
+            memento.register(createLoadTask('load', log));
+
+            await memento.undoToPieceSpawn(pages, { currentPieceSpawned });
+            expect(log).toEqual(['revert:load']);
+        }
+    });
+
+    test('an import that became the oldest entry still bounds a grouped undo and redo', async () => {
+        const memento = loadMemento();
+        const log: string[] = [];
+        memento.register(createTask('base', log));
+        memento.register(createTask('import', log, { standalone: true }));
+        for (let index = 0; index < 198; index += 1) {
+            memento.register(createTask(`edit${index}`, log));
+        }
+        // The history keeps 200 entries: this drops 'base' and leaves the import at index 0
+        memento.register(createTask('spawnI', log), ...spawn);
+
+        await memento.undoToPieceSpawn(pages, { currentPieceSpawned: true });
+        expect(log).toHaveLength(199);
+        expect(log[0]).toBe('revert:spawnI');
+        expect(log[198]).toBe('revert:edit0');
+
+        log.length = 0;
+        await memento.redoToPieceSpawn(pages);
+        expect(log).toHaveLength(199);
+        expect(log[198]).toBe('replay:spawnI');
+    });
+
     test('without a standalone task, a grouped undo with no earlier spawn still undoes one step', async () => {
         const memento = loadMemento();
         const log: string[] = [];

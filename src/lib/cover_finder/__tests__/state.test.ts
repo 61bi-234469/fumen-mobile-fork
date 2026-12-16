@@ -1,0 +1,111 @@
+import { Field } from '../../fumen/field';
+import {
+    applyCoverResponse, cancelCoverRun, CoverRunOrigin, coverFinderRuntime, defaultCoverFinderOptions,
+    initialCoverFinderState, normalizeCoverFinderOptions, resetCoverFinderStateForNewDocument, sortCoverSetups,
+    startCoverRun,
+} from '../state';
+import { CoverDelta } from '../types';
+
+const origin = (count: number): CoverRunOrigin => ({
+    signature: 's',
+    includesPageQueue: false,
+    selection: { source: 'colored', pagesEnd: null, rangeAll: true, rangeStart: 0, rangeEnd: 0, mirror: 'off' },
+    pageIndex: 0,
+    nodeId: null,
+    baseField: new Field({}),
+    targets: Array.from({ length: count }, (_, index) => ({
+        label: { kind: 'page' as const, page: index, mirror: false },
+        preview: new Field({}),
+        canDrawDiagram: true,
+        pieceCount: 1,
+        pieces: 'O',
+        mirrorOf: null,
+    })),
+    inputKind: 'pattern',
+    hold: null,
+    queueLabel: '*p7',
+    options: defaultCoverFinderOptions,
+    rotationSystem: 'srs',
+});
+
+const delta = (overrides: Partial<CoverDelta>): CoverDelta => ({
+    total: 10,
+    processed: 4,
+    unionSuccess: 3,
+    unionFail: 1,
+    setupSuccess: [3, 1],
+    groupSuccess: [3],
+    newFailQueues: ['ZZZ'],
+    newRepresentatives: [],
+    ...overrides,
+});
+
+describe('normalizeCoverFinderOptions', () => {
+    test('keeps known values and replaces the rest with defaults', () => {
+        expect(normalizeCoverFinderOptions({
+            useHold: false, use180: false, dropMode: 'hard', mirror: 'only', timeLimitSec: 30,
+        })).toEqual({ useHold: false, use180: false, dropMode: 'hard', mirror: 'only', timeLimitSec: 30 });
+        expect(normalizeCoverFinderOptions({ mirror: 'both' as any, timeLimitSec: 7, useHold: 'x' as any }))
+            .toEqual(defaultCoverFinderOptions);
+    });
+});
+
+describe('a run', () => {
+    test('progress, then done, keeps the counts and adds fail queues and representatives', () => {
+        let run = startCoverRun(5, origin(2), 10, 1000);
+        expect(run.setups).toEqual([{ success: 0 }, { success: 0 }]);
+        run = applyCoverResponse(run, { runId: 5, type: 'prepared', states: [3, 4], buildable: [true, false] }, 1100);
+        expect(run.setups[1]).toEqual({ success: 0, states: 4, buildable: false });
+        run = applyCoverResponse(run, {
+            runId: 5, type: 'progress',
+            ...delta({ newRepresentatives: [{ setup: 0, hold: 0, queue: 'O', steps: [] }] }),
+        }, 1200);
+        expect(run.status).toBe('running');
+        expect(run.setups[0].representative!.queue).toBe('O');
+        run = applyCoverResponse(run, {
+            runId: 5, type: 'done', ...delta({ processed: 10, newFailQueues: ['SSS'] }),
+        }, 1500);
+        expect(run.status).toBe('done');
+        expect(run.failQueues).toEqual(['ZZZ', 'SSS']);
+        expect(run.elapsedMs).toBe(500);
+        expect(run.setups[0].representative).toBeDefined();
+    });
+
+    test('a stop keeps the reason, an error keeps the message, a cancel only applies while running', () => {
+        const run = startCoverRun(1, origin(2), 10, 0);
+        expect(applyCoverResponse(run, { runId: 1, type: 'stopped', reason: 'time', ...delta({}) }, 10).stopReason)
+            .toBe('time');
+        expect(applyCoverResponse(run, { runId: 1, type: 'error', message: 'x' }, 10))
+            .toMatchObject({ status: 'failed', errorMessage: 'x' });
+        const cancelled = cancelCoverRun(run, 20);
+        expect(cancelled).toMatchObject({ status: 'stopped', stopReason: 'cancel', elapsedMs: 20 });
+        expect(cancelCoverRun(cancelled, 30)).toBe(cancelled);
+    });
+
+    test('sorts by rate with ties in input order', () => {
+        const run = { ...startCoverRun(1, origin(3), 10, 0), setups: [{ success: 2 }, { success: 5 }, { success: 2 }] };
+        expect(sortCoverSetups(run, 'rate')).toEqual([1, 0, 2]);
+        expect(sortCoverSetups(run, 'input')).toEqual([0, 1, 2]);
+    });
+});
+
+describe('a new document', () => {
+    test('stops the run, clears the input and makes late messages stale', () => {
+        const stop = jest.fn();
+        const clear = jest.fn();
+        coverFinderRuntime.stop = stop;
+        coverFinderRuntime.clearCaches = clear;
+        const coverFinder = {
+            ...initialCoverFinderState,
+            input: { ...initialCoverFinderState.input, queueText: '*p7' },
+            run: startCoverRun(4, origin(1), 1, 0),
+        };
+        const next = resetCoverFinderStateForNewDocument({ coverFinder })!.coverFinder;
+        expect(stop).toHaveBeenCalled();
+        expect(clear).toHaveBeenCalled();
+        expect(next.run).toMatchObject({ status: 'idle', runId: 5 });
+        expect(next.input).toBe(initialCoverFinderState.input);
+        expect(next.options).toBe(coverFinder.options);
+        expect(resetCoverFinderStateForNewDocument({ coverFinder: initialCoverFinderState })).toBeUndefined();
+    });
+});

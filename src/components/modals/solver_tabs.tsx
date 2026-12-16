@@ -70,7 +70,9 @@ export const SolverModal: Component<SolverModalProps> = (props, children) => {
                  datatest={MODAL_DATATEST[props.active]}
                  role="dialog" aria-label={i18n.Solver.OpenLabel()}
                  oncreate={create} onupdate={sync} ondestroy={destroy}
-                 style={style({ width: '92%', maxWidth: px(840), height: 'min(680px, 88%)', maxHeight: '88%' })}>
+                 style={style({
+                     width: '92%', maxWidth: px(840), height: 'min(680px, 88%)', maxHeight: '88%', overflow: 'clip',
+                 })}>
                 {children}
             </div>
         </div>
@@ -79,7 +81,7 @@ export const SolverModal: Component<SolverModalProps> = (props, children) => {
 
 export const SolverContent: Component<SolverTabsProps> = (props, children) => (
     <div key="solver-content" className="modal-content" style={style({
-        color: '#333', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: '0',
+        color: '#333', display: 'flex', flexDirection: 'column', overflow: 'clip', padding: '0',
     })}>
         <SolverTabs {...props} />
         {children}
@@ -136,7 +138,7 @@ const SolverTabs: Component<SolverTabsProps> = ({ active, running: runningOf, on
                             justifyContent: 'center',
                             lineHeight: '1.2',
                             minWidth: '0',
-                            padding: '7px 8px 6px',
+                            padding: '7px 3px 6px',
                             textAlign: 'center',
                         })}
                         onclick={(event: MouseEvent) => {
@@ -166,9 +168,7 @@ const SolverTabs: Component<SolverTabsProps> = ({ active, running: runningOf, on
                               style={style({
                                   fontSize: px(10),
                                   maxWidth: '100%',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
+                                  whiteSpace: 'normal',
                               })}>{captionOf(tool)}</span>
                     </a>
                 );

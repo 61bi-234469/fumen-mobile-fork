@@ -235,6 +235,8 @@ export const view: View<State, Actions> = (state, actions) => {
                 canClearComment,
                 actions,
                 currentQueueState,
+                result: state.coldClear.result,
+                guideLineColor: state.fumen.guideLineColor,
                 queueInputMode: state.editorUi.queueInputMode,
                 engine: resolveAiEngine(state.coldClear.engine),
                 engineSwitchable: availableAiEngines().length > 1,

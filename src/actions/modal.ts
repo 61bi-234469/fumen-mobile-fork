@@ -1,7 +1,7 @@
 import { closePageStripState, NextState, sequence } from './commons';
 import { action } from '../actions';
 import { SolverTool, State, UserSettingsTab } from '../states';
-import { coldClearActions } from './cold_clear';
+import { coldClearActions, isCurrentColdClearResult } from './cold_clear';
 import { pcFinderActions } from './pc_finder';
 import { coverFinderActions } from './cover_finder';
 import { persistViewSettings } from './view_settings';
@@ -90,9 +90,12 @@ export const modalActions: Readonly<ModalActions> = {
         if (state.editorUi !== undefined && state.editorUi.solverTool !== 'ai') {
             persistViewSettings(state, { solverTool: 'ai' });
         }
+        const { result } = state.coldClear;
+        const resume = result && isCurrentColdClearResult(state, result);
         return sequence(state, [
-            // スポーンミノがあればカレント枠に反映してから開く
-            coldClearActions.seedQueuePreviewFromSpawnedPiece(),
+            // Switching back from another solver must not edit the queue under a preview.
+            result && !resume ? coldClearActions.dismissColdClearResult() : undefined,
+            resume ? undefined : coldClearActions.seedQueuePreviewFromSpawnedPiece(),
             nextState => ({
                 ...closePageStripState(nextState),
                 modal: {
@@ -154,6 +157,7 @@ export const modalActions: Readonly<ModalActions> = {
             return undefined;
         }
         return {
+            coldClear: { ...state.coldClear, result: null },
             modal: {
                 ...state.modal,
                 coldClearMenu: false,

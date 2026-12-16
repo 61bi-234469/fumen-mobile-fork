@@ -373,6 +373,16 @@ const getInitialScreen = (): Screens => {
 };
 
 // Immutableにする
+export interface ColdClearResult {
+    kind: 'single' | 'top3' | 'placed';
+    pages: Page[];
+    pageIndex: number;
+    originPages: Page[];
+    index: number;
+    selected: boolean[];
+    rank?: string;
+}
+
 export interface State {
     field: Block[];
     sentLine: Block[];
@@ -566,7 +576,8 @@ export interface State {
         isRunning: boolean;
         abortRequested: boolean;
         runId: number;
-        runType: 'single' | 'top3' | 'placed';
+        runType: ColdClearResult['kind'];
+        result: ColdClearResult | null;
         targetNodeId: string | null;
         progress: { current: number; total: number } | null;
         topBranchCount: number;
@@ -798,6 +809,7 @@ export const initState: Readonly<State> = {
         abortRequested: false,
         runId: 0,
         runType: 'single',
+        result: null,
         targetNodeId: null,
         progress: null,
         topBranchCount: 5,

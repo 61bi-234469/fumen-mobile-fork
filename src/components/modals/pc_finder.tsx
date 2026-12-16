@@ -24,6 +24,7 @@ import { i18n } from '../../locales/keys';
 import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
+import { PatternQueue } from './solver_queue';
 import { SolverContent, SolverFooter, SolverModal } from './solver_tabs';
 
 interface PcFinderModalProps {
@@ -239,14 +240,6 @@ const queueOf = (solution: PcFinderSolution): string => (
     solution.hold !== 0 ? `[${pcFinderPieceLetter(solution.hold)}] ${solution.queue}` : solution.queue
 );
 
-const appendPatternToken = (current: string, token: string): string => {
-    const trimmed = current.trim();
-    if (trimmed === '') {
-        return token;
-    }
-    return trimmed.endsWith(',') ? `${trimmed}${token}` : `${trimmed},${token}`;
-};
-
 const labelStyle = style({ color: MUTED_COLOR, fontSize: px(12), lineHeight: px(16) });
 const rowStyle = style({ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(10), marginTop: px(8) });
 const selectStyle = style({ display: 'block', fontSize: px(13), height: px(30), margin: '0', width: 'auto' });
@@ -418,13 +411,6 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         }
         return null;
     })();
-    const presetChips: { key: string; label: string; token: string }[] = [];
-    if (neededCount !== null && 1 <= neededCount && neededCount < 7) {
-        presetChips.push({ key: 'need', label: `*p${neededCount}`, token: `*p${neededCount}` });
-    }
-    presetChips.push({ key: 'p7', label: '*p7', token: '*p7' });
-    presetChips.push({ key: 'bag', label: '*!', token: '*!' });
-
     const setupSummaryText = (() => {
         const parts: string[] = [
             `Lines ${options.lines}`,
@@ -620,91 +606,12 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             </div>
                         ) : undefined as any}
 
-                        <div key="queue-wrap" style={style({ marginTop: px(8) })}>
-                            <div key="queue-head" style={style({
-                                alignItems: 'center', display: 'flex', justifyContent: 'space-between',
-                            })}>
-                                <span key="label" style={labelStyle}>{i18n.PcFinder.Queue()}</span>
-                                <a href="#" key="help-toggle" datatest="btn-pc-finder-queue-help"
-                                   aria-expanded={ui.helpOpen ? 'true' : 'false'}
-                                   style={style({ color: EDITOR_ACTIVE_COLOR, fontSize: px(11) })}
-                                   onclick={prevent(() => actions.setPcFinderUi({ helpOpen: !ui.helpOpen }))}>
-                                    {`? ${i18n.PcFinder.QueueHelpToggle()}`}
-                                </a>
-                            </div>
-                            <div key="queue-input-row" style={style({ position: 'relative' })}>
-                                <input key="field" type="text" datatest="input-pc-finder-queue"
-                                       autocomplete="off" autocapitalize="characters" spellcheck={false}
-                                       placeholder={i18n.PcFinder.QueuePlaceholder()} title={i18n.PcFinder.QueueHelp()}
-                                       value={pcFinder.input.queueText} disabled={running}
-                                       style={style({
-                                           boxSizing: 'border-box', fontFamily: 'monospace', height: px(32),
-                                           margin: '0', paddingRight: pcFinder.input.queueText !== '' ? px(26) : '0',
-                                       })}
-                                       onkeydown={(event: KeyboardEvent) => {
-                                           if (event.key === 'Enter' && canRun) {
-                                               event.preventDefault();
-                                               actions.startPcFinderSearch();
-                                           }
-                                       }}
-                                       oninput={(event: Event) => actions.setPcFinderQueueText({
-                                           text: (event.target as HTMLInputElement).value,
-                                       })}/>
-                                {pcFinder.input.queueText !== '' && !running ? (
-                                    <a href="#" key="clear" datatest="btn-pc-finder-queue-clear"
-                                       aria-label={i18n.PcFinder.QueueClear()}
-                                       style={style({
-                                           alignItems: 'center', color: '#777', display: 'flex', fontSize: px(16),
-                                           height: px(28), justifyContent: 'center', position: 'absolute',
-                                           right: '0', top: '2px', width: px(24),
-                                       })}
-                                       onclick={prevent(() => actions.setPcFinderQueueText({ text: '' }))}>
-                                        ×
-                                    </a>
-                                ) : undefined as any}
-                            </div>
-
-                            {ui.helpOpen ? (
-                                <div key="help-box" datatest="pc-finder-queue-help-box" style={style({
-                                    background: '#f5f5f5', border: 'solid 1px #e0e0e0', borderRadius: px(4),
-                                    color: '#444', fontSize: px(11), lineHeight: px(16), marginTop: px(4),
-                                    padding: '4px 8px',
-                                })}>
-                                    {i18n.PcFinder.QueueHelp()}
-                                </div>
-                            ) : undefined as any}
-
-                            <div key="presets" style={style({
-                                alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(4), marginTop: px(4),
-                            })}>
-                                {pageQueue !== null && pageQueue.draws.length > 0 ? (
-                                    <a href="#" key="use-page-queue" datatest="btn-pc-finder-use-page-queue"
-                                       style={chipStyle(false, running)}
-                                       onclick={prevent(() => {
-                                           if (!running) {
-                                               actions.setPcFinderQueueText({
-                                                   text: pcFinderQueueText(pageQueue.draws),
-                                               });
-                                           }
-                                       })}>
-                                        {i18n.PcFinder.UsePageQueue()}
-                                    </a>
-                                ) : undefined as any}
-                                {presetChips.map(chip => (
-                                    <a href="#" key={chip.key} datatest={`btn-pc-finder-preset-${chip.key}`}
-                                       style={chipStyle(false, running)}
-                                       onclick={prevent(() => {
-                                           if (!running) {
-                                               actions.setPcFinderQueueText({
-                                                   text: appendPatternToken(pcFinder.input.queueText, chip.token),
-                                               });
-                                           }
-                                       })}>
-                                        {chip.label}
-                                    </a>
-                                ))}
-                            </div>
-
+                        <PatternQueue tool="pc" value={pcFinder.input.queueText}
+                                      pageQueue={pageQueue ? pcFinderQueueText(pageQueue.draws) : ''}
+                                      neededCount={neededCount} running={running} helpOpen={ui.helpOpen}
+                                      toggleHelp={() => actions.setPcFinderUi({ helpOpen: !ui.helpOpen })}
+                                      onInput={text => actions.setPcFinderQueueText({ text })}
+                                      onRun={canRun ? () => actions.startPcFinderSearch() : undefined}>
                             <div key="hint" datatest="pc-finder-hint"
                                  data-error={inputError !== null ? inputError.code : ''}
                                  style={style({
@@ -713,7 +620,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                  })}>
                                 {hint.text}
                             </div>
-                        </div>
+                        </PatternQueue>
                     </div>
 
                     <div key="options" style={sectionStyle}>

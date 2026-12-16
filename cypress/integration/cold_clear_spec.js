@@ -178,7 +178,7 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
     });
 
-    it('closes modal after placed-score evaluation completes', () => {
+    it('previews the placed score and writes it only after import', () => {
         visit({ mode: 'edit', lng: 'en' });
 
         operations.mode.comment.open();
@@ -196,11 +196,9 @@ describe('Cold Clear menu', () => {
 
         cy.get(datatest('btn-cold-clear-evaluate-placed-spawn-score')).click();
 
-        // Observe the persistent tree control's running state before waiting
-        // for the modal component to be removed.
-        cy.get(datatest('btn-tree-ai-menu'), { timeout: 15000 })
-            .should('have.attr', 'data-cold-clear-running', '1');
-        cy.get(datatest('mdl-cold-clear-menu'), { timeout: 15000 }).should('not.exist');
+        operations.aiMenu.waitForResult('placed');
+        cy.get(datatest('ai-result-viewer')).should('contain', 'Score');
+        operations.aiMenu.importResult();
         // A placed-score run returns to the editor PAINT tray so the score comment
         // remains visible after the evaluation finishes.
         cy.get(datatest('btn-paint-mode'), { timeout: 15000 })
@@ -209,6 +207,39 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('text-comment'), { timeout: 15000 })
             .invoke('val')
             .should('match', /^score=/);
+    });
+
+    it('returns to setup or closes a branch preview without changing the fumen', () => {
+        visit({ mode: 'edit', lng: 'en' });
+        operations.mode.comment.open();
+        cy.get(datatest('text-comment')).clear().type('#Q=[](T)SILZJO').blur();
+        ensureTreeGraphView();
+        cy.get(datatest('btn-tree-ai-menu')).click();
+        cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+        operations.aiMenu.waitForResult('top3');
+        cy.get(datatest('btn-ai-result-back')).click();
+        cy.get(datatest('input-cold-clear-queue')).should('have.value', 'SILZJO');
+        cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+        operations.aiMenu.waitForResult('top3');
+        cy.get(datatest('btn-cold-clear-menu-close')).click();
+        cy.get('[datatest^="tree-node-"]').should('have.length', 1);
+    });
+
+    it('imports a single candidate from the editor and undoes Tree activation with the import', () => {
+        cy.viewport(320, 568);
+        visit({ mode: 'edit', lng: 'en' });
+        operations.mode.comment.open();
+        cy.get(datatest('text-comment')).clear().type('#Q=[](T)SILZJO').blur();
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+        operations.aiMenu.waitForResult('top3');
+        cy.get(datatest('btn-ai-result-select-all')).click();
+        cy.get(datatest('btn-ai-result-select')).click();
+        operations.aiMenu.importResult();
+        cy.get('[datatest^="tree-node-"]').should('have.length', 2);
+        cy.get(datatest('btn-undo')).click();
+        cy.get('[title="Enable tree mode"]').should('be.visible');
+        cy.get('[datatest^="list-view-item-"]').should('have.length', 1);
     });
 
     it('allows editing top branch count and disables it while search runs', () => {
@@ -232,6 +263,7 @@ describe('Cold Clear menu', () => {
     });
 
     it('offers buttons to set the queue and turn Lock on when the search cannot start', () => {
+        cy.viewport(320, 568);
         visit({ mode: 'edit', lng: 'en', flagsHidden: false });
         operations.mode.flags.open();
         operations.mode.flags.lockToOff();
@@ -246,7 +278,17 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('btn-cold-clear-setup-queue')).click();
         cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
         cy.get(datatest('mdl-input-window')).should('not.exist');
-        cy.get(datatest('input-cold-clear-queue')).should('be.focused');
+        cy.get(datatest('input-cold-clear-queue')).should('be.focused').and('be.visible');
+        cy.get('[datatest^="btn-cold-clear-queue-add-"]').should(($buttons) => {
+            expect($buttons).to.have.length(7);
+            expect(new Set(Array.from($buttons, button => button.getBoundingClientRect().top)).size).to.equal(1);
+        });
+        cy.get(datatest('solver-tabs')).should(($tabs) => {
+            const tabs = $tabs[0].getBoundingClientRect();
+            const modal = $tabs.closest('.modal')[0].getBoundingClientRect();
+            expect(tabs.top).to.be.closeTo(modal.top, 1);
+            expect(tabs.top).to.be.at.least(0);
+        });
     });
 
     describe('Sold Slear engine', () => {
@@ -331,8 +373,13 @@ describe('Cold Clear menu', () => {
             operations.aiMenu.switchEngineTo('soldSlear');
 
             cy.get(datatest('btn-cold-clear-sequence-search')).click();
-            cy.get(datatest('btn-ai-engine-switch')).should('have.attr', 'aria-disabled', 'true');
-            cy.get(datatest('mdl-cold-clear-menu'), { timeout: 30000 }).should('not.exist');
+            operations.aiMenu.waitForResult('single');
+            cy.get('[datatest^="tree-node-"]').should('have.length', 1);
+            cy.get(datatest('btn-ai-result-next')).click();
+            cy.get(datatest('ai-result-viewer')).should('have.attr', 'data-index', '1');
+            cy.get(datatest('btn-ai-result-prev')).click();
+            cy.get(datatest('ai-result-viewer')).should('have.attr', 'data-index', '0');
+            operations.aiMenu.importResult();
 
             // current + NEXT 4 個 → 最大 4 手（最後の 1 個は NEXT が無いので置かない。HOLD を使えば減る）
             cy.get('[datatest^="tree-node-"]', { timeout: 30000 })
@@ -350,7 +397,15 @@ describe('Cold Clear menu', () => {
             cy.get(datatest('input-cold-clear-top-branch-count')).clear().type('18').blur();
             cy.get(datatest('btn-cold-clear-top-branches-search')).click();
 
-            cy.get(datatest('mdl-cold-clear-menu'), { timeout: 30000 }).should('not.exist');
+            operations.aiMenu.waitForResult('top3');
+            cy.get(datatest('btn-ai-result-branch')).should('have.length', 18).eq(1).click();
+            cy.get(datatest('ai-result-viewer')).should('have.attr', 'data-index', '1');
+            cy.get(datatest('btn-ai-result-select-all')).click();
+            cy.get(datatest('btn-ai-result-import')).should('be.disabled');
+            cy.get(datatest('btn-ai-result-select')).click();
+            cy.get(datatest('btn-ai-result-import')).should('be.enabled');
+            cy.get(datatest('btn-ai-result-select-all')).click();
+            operations.aiMenu.importResult();
             cy.get('[datatest^="tree-node-"]', { timeout: 30000 }).should('have.length', 19);
         });
 
@@ -369,15 +424,20 @@ describe('Cold Clear menu', () => {
             operations.aiMenu.switchEngineTo('soldSlear');
             cy.get(datatest('btn-cold-clear-evaluate-placed-spawn-score')).click();
 
-            cy.contains('.toast', /Sold Slear: (rank \d+ of \d+ candidates|not among the \d+ candidates)/,
-                { timeout: 30000 }).should('be.visible').invoke('text').then((toast) => {
-                cy.get(datatest('mdl-cold-clear-menu'), { timeout: 15000 }).should('not.exist');
-                // 候補内ならスコアを書き、候補外ならコメントを書き換えない
-                cy.get(datatest('text-comment'), { timeout: 15000 }).invoke('val').should(
-                    /rank \d+ of/.test(toast) ? 'match' : 'not.match',
-                    /rank \d+ of/.test(toast) ? /^score=-?\d+\.\d{2} \| #Q=\[\]\(T\)IOLJSZ$/ : /score=|outsideTop=/,
-                );
-            });
+            cy.contains('[datatest="ai-result-rank"], .toast',
+                /Sold Slear: (rank \d+ of \d+ candidates|not among the \d+ candidates)/, { timeout: 30000 })
+                .then(($message) => {
+                    if ($message.is('.toast')) {
+                        cy.get(datatest('btn-cold-clear-menu-close')).click();
+                        cy.get(datatest('btn-back-to-editor')).click();
+                        cy.get(datatest('text-comment')).invoke('val').should('not.match', /score=|outsideTop=/);
+                        return;
+                    }
+                    operations.aiMenu.waitForResult('placed');
+                    operations.aiMenu.importResult();
+                    cy.get(datatest('text-comment')).invoke('val')
+                        .should('match', /^score=-?\d+\.\d{2} \| #Q=\[\]\(T\)IOLJSZ$/);
+                });
         });
 
         it('recomputes the INPUT guide after switching engines', () => {

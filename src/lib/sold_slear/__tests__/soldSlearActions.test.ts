@@ -236,7 +236,9 @@ describe('Sold Slear in the Cold Clear actions', () => {
                 s2: { spin: 'none', identity: 'id' },
             },
         })(running);
-        coldClearActions.stopColdClearSearch()(running);
+        const partial = coldClearActions.stopColdClearSearch()(running);
+        expect(addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...running, ...partial });
 
         const page = addColdClearBranches.mock.calls[0][0].pages[0];
         expect(page.comment.text).toBe('score=12.00 | b2b=4 | #Q=[](T)SZ');
@@ -253,7 +255,7 @@ describe('Sold Slear in the Cold Clear actions', () => {
             changeToTreeViewScreen: jest.fn(),
         } as any);
         const running = makeState({ runId, commentText: comment, isRunning: true, runType: 'top3' });
-        coldClearActions.onColdClearTopMovesResult({
+        const preview = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [
                 { hold: false, piece: 2, rotation: 0, x: 4, y: 0, score: -110.5 },
@@ -261,14 +263,15 @@ describe('Sold Slear in the Cold Clear actions', () => {
             ],
         })(running);
 
-        const pages = addColdClearBranches.mock.calls[0][0].pages;
+        expect(addColdClearBranches).not.toHaveBeenCalled();
+        const pages = preview!.coldClear!.result!.pages;
         expect(pages.map((page: any) => page.comment.text)).toEqual([
             'score=-110.50 | b2b=2 | #Q=[](T)SZ',
             'score=-112.25 | b2b=2 | #Q=[](T)SZ',
         ]);
     });
 
-    test('reports the placed piece rank by toast and writes its score with the B2B level', () => {
+    test('previews the placed piece rank before importing its score with the B2B level', () => {
         const piece = { type: Piece.T, rotation: Rotation.Spawn, coordinate: { x: 4, y: 0 } };
         const comment = 'b2b=3 | #Q=[](T)SZ';
         const start = coldClearActions.evaluatePlacedSpawnMinoScore()(makeState({
@@ -287,14 +290,16 @@ describe('Sold Slear in the Cold Clear actions', () => {
         coldClearActions.onColdClearInitDone({ runId })(running);
         expect(lastWrapper().requestTopMoves).toHaveBeenCalledWith(5000);
 
-        coldClearActions.onColdClearTopMovesResult({
+        const preview = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [
                 { hold: false, piece: 2, rotation: 0, x: 1, y: 0, score: 3.25 },
                 { hold: false, piece: 2, rotation: 0, x: 4, y: 0, score: -1.5 },
             ],
         })(running);
-        expect((global as any).M.toast).toHaveBeenCalledWith(expect.objectContaining({ html: 'rank 2/2' }));
+        expect(preview?.coldClear?.result?.rank).toBe('rank 2/2');
+        expect(setCommentText).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...running, ...preview });
         expect(setCommentText).toHaveBeenCalledWith({ pageIndex: 0, text: 'score=-1.50 | b2b=3 | #Q=[](T)SZ' });
     });
 
@@ -316,14 +321,12 @@ describe('Sold Slear in the Cold Clear actions', () => {
             } as any);
             const running = makeState({ piece, runId, commentText: comment, isRunning: true, runType: 'placed' });
             coldClearActions.onColdClearInitDone({ runId })(running);
-            coldClearActions.onColdClearTopMovesResult({ runId, results })(running);
+            return coldClearActions.onColdClearTopMovesResult({ runId, results })(running)?.coldClear?.result?.rank;
         };
         const move = (x: number, score: number) => ({ x, score, hold: false, piece: 2, rotation: 0, y: 0 });
 
-        run([move(4, -5), move(1, -2), move(7, -3)]);
-        expect((global as any).M.toast).toHaveBeenCalledWith(expect.objectContaining({ html: 'rank 3/3' }));
-        run([move(1, -5), move(7, -2), move(4, -2)]);
-        expect((global as any).M.toast).toHaveBeenCalledWith(expect.objectContaining({ html: 'rank 1/3' }));
+        expect(run([move(4, -5), move(1, -2), move(7, -3)])).toBe('rank 3/3');
+        expect(run([move(1, -5), move(7, -2), move(4, -2)])).toBe('rank 1/3');
     });
 
     test('leaves the comment alone when the placed piece is not among the candidates', () => {
@@ -343,10 +346,11 @@ describe('Sold Slear in the Cold Clear actions', () => {
         const running = makeState({ piece, runId, commentText: comment, isRunning: true, runType: 'placed' });
         coldClearActions.onColdClearInitDone({ runId })(running);
 
-        coldClearActions.onColdClearTopMovesResult({
+        const preview = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 2, rotation: 0, x: 1, y: 0, score: 3.25 }],
         })(running);
+        expect(preview?.coldClear?.result).toBeNull();
         expect((global as any).M.toast).toHaveBeenCalledWith(expect.objectContaining({ html: 'outside 1' }));
         expect(setCommentText).not.toHaveBeenCalled();
     });

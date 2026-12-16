@@ -446,6 +446,33 @@ describe('copyTreeNode', () => {
 });
 
 describe('addColdClearBranches', () => {
+    test('imports a sequence with Tree off and restores the original mode in one undo', () => {
+        const state = createBaseState();
+        state.tree = { ...state.tree, enabled: false, nodes: [], rootId: null, activeNodeId: null };
+        const { registerHistoryTask } = require('../memento').mementoActions;
+        registerHistoryTask.mockClear();
+        const page = {
+            index: 0, field: { obj: new Field({}) }, flags: { ...defaultFlags }, comment: { text: 'move' },
+        };
+        const next = treeOperationActions.addColdClearBranches({
+            parentNodeId: null, pages: [page, page], focusFirstAdded: true, addAsChildChain: true,
+        })(state);
+        expect(next.tree.enabled).toBe(true);
+        expect(next.fumen.currentIndex).toBe(2);
+        expect(findNode(next.tree, next.tree.activeNodeId)?.pageIndex).toBe(2);
+        expect(findNodeByPageIndex(next.tree, 3)?.parentId).toBe(next.tree.activeNodeId);
+        expect(registerHistoryTask).toHaveBeenCalledTimes(1);
+        const task = registerHistoryTask.mock.calls[0][0].task;
+        const undo = task.revert(next.fumen.pages);
+        expect(undo.treeDisabled).toBe(true);
+        expect(undo.index).toBe(1);
+        expect(undo.pages.map(toPrimitivePage)).toEqual(state.fumen.pages.map(toPrimitivePage));
+        const redo = task.replay(undo.pages);
+        expect(redo.treeDisabled).toBe(false);
+        expect(redo.index).toBe(2);
+        expect(redo.pages).toHaveLength(4);
+    });
+
     test('detaches working data from supplied pages and other copies of the same page', () => {
         const state = createBaseState();
         const supplied: Page = {

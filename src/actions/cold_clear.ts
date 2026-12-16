@@ -2,7 +2,7 @@ import { FieldConstants, Piece, Screens, isMinoPiece } from '../lib/enums';
 import type { action } from '../actions';
 import type { TreeOperationActions } from './tree_operations';
 import { NextState, sequence } from './commons';
-import { InputGuideUnavailableReason, State } from '../states';
+import { ColdClearResult, InputGuideUnavailableReason, State } from '../states';
 import { Page, Move } from '../lib/fumen/types';
 import { Field } from '../lib/fumen/field';
 import { Quiz } from '../lib/fumen/quiz';
@@ -80,11 +80,12 @@ import { analysisScoresOf } from '../lib/sold_slear/convert';
 
 declare const M: any;
 
-type RunType = 'single' | 'top3' | 'placed';
+type RunType = ColdClearResult['kind'];
 
 interface SessionBase {
     runId: number;
     runType: RunType;
+    targetPageIndex: number;
     engine: AiEngineId;
     wrapper: ColdClearWrapper;
     weightsPreset: number;
@@ -99,7 +100,6 @@ interface SessionBase {
 
 interface SingleRunSession extends SessionBase {
     runType: 'single';
-    targetNodeId: TreeNodeId;
     resultPages: Page[];
     field: Field;
     hold: Piece | null;
@@ -116,7 +116,6 @@ interface SingleRunSession extends SessionBase {
 
 interface Top3RunSession extends SessionBase {
     runType: 'top3';
-    targetNodeId: TreeNodeId;
     field: Field;
     hold: Piece | null;
     current: Piece;
@@ -131,8 +130,6 @@ interface Top3RunSession extends SessionBase {
 
 interface PlacedRunSession extends SessionBase {
     runType: 'placed';
-    targetNodeId: TreeNodeId;
-    targetPageIndex: number;
     placedPiece: Move;
     field: Field;
     initialThinkMs: number;
@@ -239,6 +236,10 @@ export interface ColdClearActions {
     commitColdClearQueueComment: () => action;
     clearCommentForColdClearQueue: () => action;
     stopColdClearSearch: () => action;
+    viewColdClearPage: (data: { index: number }) => action;
+    selectColdClearBranches: (data: { index?: number, selected: boolean }) => action;
+    dismissColdClearResult: () => action;
+    importColdClearResult: () => action;
     onColdClearMoveResult: (data: { runId: number, result: CCMoveResult }) => action;
     onColdClearTopMovesResult: (data: { runId: number, results: CCMove[] }) => action;
     onColdClearInitDone: (data: { runId: number }) => action;
@@ -1600,72 +1601,50 @@ const emitFinish = (runId: number) => {
     }
 };
 
-const moveToEditorPaintMenu = () => {
-    if (appActions) {
-        appActions.changeToDrawerScreen({});
-        appActions.changeToDrawingToolMode();
-    }
+const finishSearch = (
+    state: Readonly<State>, session: RunSession, pages: Page[] = [], rank?: string,
+): NextState => {
+    currentSession = null;
+    terminateSession(session);
+    const pageIndex = session.targetPageIndex;
+    const result: ColdClearResult | null = pages.length === 0 ? null : {
+        pageIndex, pages, rank, kind: session.runType, index: 0,
+        originPages: state.fumen.pages,
+        selected: pages.map(() => true),
+    };
+    return {
+        coldClear: {
+            ...state.coldClear,
+            result,
+            isRunning: false,
+            abortRequested: false,
+            progress: null,
+            targetNodeId: null,
+            queuePreview: null,
+        },
+    };
 };
 
-function finishSingleSearch(runId: number) {
-    const session = currentSession;
-    if (!session || session.runId !== runId || session.runType !== 'single') {
-        return;
-    }
-
-    currentSession = null;
-    terminateSession(session);
-
+const finishSingleSearch = (state: Readonly<State>, session: SingleRunSession): NextState => {
     if (session.resultPages.length === 0) {
-        M.toast({ html: i18n.ColdClear.NoMoveFound(), classes: 'top-toast', displayLength: 1500 });
-    } else if (appActions) {
-        appActions.addColdClearBranches({
-            parentNodeId: session.targetNodeId,
-            pages: session.resultPages,
-            focusFirstAdded: true,
-            addAsChildChain: true,
-        });
-        emitFinish(runId);
-        appActions.changeToTreeViewScreen();
-        return;
+        showToast(i18n.ColdClear.NoMoveFound());
     }
+    return finishSearch(state, session, session.resultPages);
+};
 
-    emitFinish(runId);
-}
+const previewPlacedScore = (
+    state: Readonly<State>, session: PlacedRunSession, text: string, rank?: string,
+): NextState => finishSearch(state, session, [{
+    index: 0,
+    field: { obj: session.field.copy() },
+    piece: session.placedPiece,
+    flags: state.fumen.pages[session.targetPageIndex].flags,
+    comment: { text },
+}], rank);
 
-function finishTop3Search(runId: number) {
-    const session = currentSession;
-    if (!session || session.runId !== runId || session.runType !== 'top3') {
-        return;
-    }
-
-    currentSession = null;
-    terminateSession(session);
-    emitFinish(runId);
-}
-
-function finishPlacedSpawnEvaluation(
-    runId: number,
-    showNoResultToast: boolean,
-    moveToPieceMenu: boolean = true,
-) {
-    const session = currentSession;
-    if (!session || session.runId !== runId || session.runType !== 'placed') {
-        return;
-    }
-
-    currentSession = null;
-    terminateSession(session);
-
-    if (showNoResultToast) {
-        M.toast({ html: i18n.ColdClear.CannotEvaluatePlacedSpawn(), classes: 'top-toast', displayLength: 1500 });
-    }
-
-    emitFinish(runId);
-    if (moveToPieceMenu) {
-        moveToEditorPaintMenu();
-    }
-}
+export const isCurrentColdClearResult = (state: Readonly<State>, result: ColdClearResult): boolean => (
+    state.fumen.currentIndex === result.pageIndex && state.fumen.pages === result.originPages
+);
 
 const buildPlacedSpawnInitMessage = (session: PlacedRunSession): CCInitMessage => {
     const ccField = fieldToCC(session.field);
@@ -1762,7 +1741,6 @@ const buildSessionQueueComment = (
 function finishSoldSlearPlacedEvaluation(
     state: Readonly<State>, session: PlacedRunSession, results: CCMove[],
 ): NextState {
-    const runId = session.runId;
     const placedIndex = findPlacedIndexByKey(results, toOccupiedCellKey(session.placedPiece));
     const nextComment = placedIndex < 0 ? null : buildPlacedSpawnScoredQueueComment(
         results[placedIndex].score,
@@ -1774,42 +1752,14 @@ function finishSoldSlearPlacedEvaluation(
         session.queueSuffix,
     );
     const rank = placedIndex < 0 ? null : analysisScoresOf(results, placedIndex)?.rank ?? placedIndex + 1;
-    terminateSession(session);
-    currentSession = null;
-
-    M.toast({
-        html: rank === null
-            ? i18n.ColdClear.SoldSlearPlacedOutside(results.length)
-            : i18n.ColdClear.SoldSlearPlacedRank(rank, results.length),
-        classes: 'top-toast',
-        displayLength: 2500,
-    });
-
-    if (!appActions) {
-        emitFinish(runId);
-        return undefined;
+    const message = rank === null
+        ? i18n.ColdClear.SoldSlearPlacedOutside(results.length)
+        : i18n.ColdClear.SoldSlearPlacedRank(rank, results.length);
+    if (nextComment === null) {
+        showToast(message, 2500);
+        return finishSearch(state, session);
     }
-    const runtimeActions = appActions;
-    return sequence(state, [
-        () => {
-            if (nextComment !== null) {
-                runtimeActions.setCommentText({ pageIndex: session.targetPageIndex, text: nextComment });
-            }
-            return undefined;
-        },
-        () => {
-            runtimeActions.coldClearFinishSearch(runId);
-            return undefined;
-        },
-        () => {
-            runtimeActions.changeToDrawerScreen({});
-            return undefined;
-        },
-        () => {
-            runtimeActions.changeToDrawingToolMode();
-            return undefined;
-        },
-    ]);
+    return previewPlacedScore(state, session, nextComment, message);
 }
 
 function handleWorkerMessage(runId: number, msg: WorkerResponse) {
@@ -2109,13 +2059,12 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             showSearchValidationError(resolved.error ?? 'targetNotFound');
             return clearQueuePreviewIfNeeded(state);
         }
-        const { field, page, parsed, searchQueue, target, tree } = resolved.input;
+        const { field, page, parsed, searchQueue, target } = resolved.input;
         const settings = effectiveAiSettings(state);
         if (isSoldSlearQueueTooShort(settings.engine, searchQueue)) {
             M.toast({ html: i18n.ColdClear.SoldSlearNeedsNext(), classes: 'top-toast', displayLength: 1500 });
             return clearQueuePreviewIfNeeded(state);
         }
-        const shouldEnableTree = !state.tree.enabled;
 
         terminateInputGuideSession();
         if (currentSession) {
@@ -2136,7 +2085,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             wrapper: new ColdClearWrapper(settings.engine),
             initDone: false,
             incoming: incomingForPage(page),
-            targetNodeId: target.nodeId,
+            targetPageIndex: target.pageIndex,
             resultPages: [],
             hold: searchQueue.hold,
             current: searchQueue.current,
@@ -2161,18 +2110,12 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         startWorkerSession(session, buildSingleInitMessage(session), () => session.resultPages.length > 0);
 
         return {
-            tree: shouldEnableTree ? {
-                ...state.tree,
-                enabled: true,
-                nodes: tree.nodes,
-                rootId: tree.rootId,
-                activeNodeId: target.nodeId,
-            } : state.tree,
             coldClear: {
                 ...state.coldClear,
                 runId,
                 runType: 'single',
                 targetNodeId: target.nodeId,
+                result: null,
                 isRunning: true,
                 abortRequested: false,
                 progress: { current: 0, total: session.totalMoves },
@@ -2199,13 +2142,12 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             showSearchValidationError(resolved.error ?? 'targetNotFound');
             return clearQueuePreviewIfNeeded(state);
         }
-        const { field, page, parsed, searchQueue, tree, target } = resolved.input;
+        const { field, page, parsed, searchQueue, target } = resolved.input;
         const settings = effectiveAiSettings(state);
         if (isSoldSlearQueueTooShort(settings.engine, searchQueue)) {
             M.toast({ html: i18n.ColdClear.SoldSlearNeedsNext(), classes: 'top-toast', displayLength: 1500 });
             return clearQueuePreviewIfNeeded(state);
         }
-        const shouldEnableTree = !state.tree.enabled;
 
         terminateInputGuideSession();
         if (currentSession) {
@@ -2231,7 +2173,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             wrapper: new ColdClearWrapper(settings.engine),
             initDone: false,
             incoming: incomingForPage(page),
-            targetNodeId: target.nodeId,
+            targetPageIndex: target.pageIndex,
             hold: searchQueue.hold,
             current: searchQueue.current,
             queue: searchQueue.queue,
@@ -2272,18 +2214,12 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         startWorkerSession(session, initMsg, () => false);
 
         return {
-            tree: shouldEnableTree ? {
-                ...state.tree,
-                enabled: true,
-                nodes: tree.nodes,
-                rootId: tree.rootId,
-                activeNodeId: target.nodeId,
-            } : state.tree,
             coldClear: {
                 ...state.coldClear,
                 runId,
                 runType: 'top3',
                 targetNodeId: target.nodeId,
+                result: null,
                 isRunning: true,
                 abortRequested: false,
                 progress: { current: 0, total: 1 },
@@ -2498,7 +2434,6 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         }
 
         const {
-            tree,
             target,
             parsed,
             page,
@@ -2529,7 +2464,6 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             wrapper: new ColdClearWrapper(settings.engine),
             initDone: false,
             incoming: incomingForPage(page),
-            targetNodeId: target.nodeId,
             targetPageIndex: target.pageIndex,
             field: preLockField.copy(),
             initialThinkMs: settings.thinkMs,
@@ -2556,23 +2490,12 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         startWorkerSession(session, buildPlacedSpawnInitMessage(session), () => false);
 
         return {
-            tree: state.tree.enabled
-                ? {
-                    ...state.tree,
-                    activeNodeId: target.nodeId,
-                }
-                : {
-                    ...state.tree,
-                    enabled: true,
-                    nodes: tree.nodes,
-                    rootId: tree.rootId,
-                    activeNodeId: target.nodeId,
-                },
             coldClear: {
                 ...state.coldClear,
                 runId,
                 runType: 'placed',
                 targetNodeId: target.nodeId,
+                result: null,
                 isRunning: true,
                 abortRequested: false,
                 progress: { current: 0, total: 1 },
@@ -3160,31 +3083,65 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         };
     },
 
-    stopColdClearSearch: () => (state): NextState => {
-        if (!state.coldClear.isRunning) {
-            return undefined;
-        }
+    viewColdClearPage: ({ index }) => (state): NextState => {
+        const result = state.coldClear.result;
+        if (!result || !result.pages[index]) return undefined;
+        return { coldClear: { ...state.coldClear, result: { ...result, index } } };
+    },
 
-        const runId = state.coldClear.runId;
-        const session = currentSession;
-        if (session && session.runId === runId) {
-            if (session.runType === 'single') {
-                finishSingleSearch(runId);
-            } else if (session.runType === 'top3') {
-                finishTop3Search(runId);
-            } else {
-                finishPlacedSpawnEvaluation(runId, false, false);
+    selectColdClearBranches: ({ index, selected }) => (state): NextState => {
+        const result = state.coldClear.result;
+        if (!result || result.kind !== 'top3') return undefined;
+        const selection = result.selected.map((value, i) => index === undefined || i === index ? selected : value);
+        return { coldClear: { ...state.coldClear, result: { ...result, selected: selection } } };
+    },
+
+    dismissColdClearResult: () => state => ({
+        coldClear: { ...state.coldClear, result: null },
+    }),
+
+    importColdClearResult: () => (state): NextState => {
+        const { result, isRunning } = state.coldClear;
+        if (!result || isRunning || !appActions) return undefined;
+        if (!isCurrentColdClearResult(state, result)) {
+            showToast(i18n.PcFinder.Import.OriginChanged());
+            return coldClearActions.dismissColdClearResult()(state);
+        }
+        if (result.kind === 'placed') {
+            const text = result.pages[0].comment.text;
+            if (text === undefined) return undefined;
+            appActions.setCommentText({ text, pageIndex: result.pageIndex });
+            appActions.changeToDrawerScreen({});
+            appActions.changeToDrawingToolMode();
+        } else {
+            const pages = result.pages.filter((_, index) => result.selected[index]);
+            const target = state.tree.enabled ? resolveTargetNode(state) : null;
+            if ((state.tree.enabled && !target) || pages.length === 0) return undefined;
+            appActions.addColdClearBranches({
+                pages,
+                parentNodeId: target?.nodeId ?? null,
+                focusFirstAdded: true,
+                addAsChildChain: result.kind === 'single',
+            });
+            appActions.changeToTreeViewScreen();
+            if (result.kind === 'top3') {
+                showToast(i18n.ColdClear.TopBranchesAdded(pages.length));
             }
         }
-
         return {
-            coldClear: {
-                ...state.coldClear,
-                runId,
-                isRunning: false,
-                abortRequested: true,
-                progress: null,
-            },
+            modal: { ...state.modal, coldClearMenu: false },
+            coldClear: { ...state.coldClear, result: null },
+        };
+    },
+
+    stopColdClearSearch: () => (state): NextState => {
+        if (!state.coldClear.isRunning) return undefined;
+        const session = currentSession;
+        if (session && session.runId === state.coldClear.runId) {
+            return finishSearch(state, session, session.runType === 'single' ? session.resultPages : []);
+        }
+        return {
+            coldClear: { ...state.coldClear, isRunning: false, abortRequested: true, progress: null },
         };
     },
 
@@ -3241,21 +3198,18 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         const session = currentSession;
 
         if (state.coldClear.abortRequested) {
-            finishSingleSearch(runId);
-            return undefined;
+            return finishSingleSearch(state, session);
         }
 
         const move = toMove(result);
         if (!move) {
-            finishSingleSearch(runId);
-            return undefined;
+            return finishSingleSearch(state, session);
         }
 
         const queueTransition = resolveMoveQueueTransition(
             session.hold, session.current, session.queue, result.hold);
         if (!queueTransition || queueTransition.placement.current !== move.type) {
-            finishSingleSearch(runId);
-            return undefined;
+            return finishSingleSearch(state, session);
         }
 
         // 結果ページには設置前のキュー状態を書き込む (page.piece がそのページのカレントミノに対応する)
@@ -3306,8 +3260,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
 
         if (queueTransition.next.current === null || session.resultPages.length >= session.totalMoves
             || isSoldSlearQueueTooShort(session.engine, session)) {
-            finishSingleSearch(runId);
-            return undefined;
+            return finishSingleSearch(state, session);
         }
         session.current = queueTransition.next.current;
 
@@ -3338,8 +3291,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             const session = currentSession;
 
             if (state.coldClear.abortRequested) {
-                finishPlacedSpawnEvaluation(runId, false, false);
-                return undefined;
+                return finishSearch(state, session);
             }
 
             if (session.engine === 'soldSlear') {
@@ -3363,33 +3315,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
                     session.queueSuffix,
                 );
 
-                terminateSession(session);
-                currentSession = null;
-
-                if (!appActions) {
-                    emitFinish(runId);
-                    return undefined;
-                }
-                const runtimeActions = appActions;
-
-                return sequence(state, [
-                    () => {
-                        runtimeActions.setCommentText({ pageIndex: session.targetPageIndex, text: outsideTopComment });
-                        return undefined;
-                    },
-                    () => {
-                        runtimeActions.coldClearFinishSearch(runId);
-                        return undefined;
-                    },
-                    () => {
-                        runtimeActions.changeToDrawerScreen({});
-                        return undefined;
-                    },
-                    () => {
-                        runtimeActions.changeToDrawingToolMode();
-                        return undefined;
-                    },
-                ]);
+                return previewPlacedScore(state, session, outsideTopComment);
             }
 
             const nextComment = buildPlacedSpawnScoredQueueComment(
@@ -3402,37 +3328,10 @@ export const coldClearActions: Readonly<ColdClearActions> = {
                 session.queueSuffix,
             );
             if (nextComment === null) {
-                finishPlacedSpawnEvaluation(runId, true);
-                return undefined;
+                showToast(i18n.ColdClear.CannotEvaluatePlacedSpawn());
+                return finishSearch(state, session);
             }
-
-            terminateSession(session);
-            currentSession = null;
-
-            if (!appActions) {
-                emitFinish(runId);
-                return undefined;
-            }
-            const runtimeActions = appActions;
-
-            return sequence(state, [
-                () => {
-                    runtimeActions.setCommentText({ pageIndex: session.targetPageIndex, text: nextComment });
-                    return undefined;
-                },
-                () => {
-                    runtimeActions.coldClearFinishSearch(runId);
-                    return undefined;
-                },
-                () => {
-                    runtimeActions.changeToDrawerScreen({});
-                    return undefined;
-                },
-                () => {
-                    runtimeActions.changeToDrawingToolMode();
-                    return undefined;
-                },
-            ]);
+            return previewPlacedScore(state, session, nextComment);
         }
 
         if (currentSession.runType !== 'top3') {
@@ -3440,23 +3339,9 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         }
 
         const session = currentSession;
-
-        if (state.coldClear.abortRequested) {
-            finishTop3Search(runId);
-            return undefined;
-        }
-
-        const tree = getTreeForState(state);
-        const targetNode = findNode(tree, session.targetNodeId);
-        if (!targetNode || isVirtualNode(targetNode)) {
-            finishTop3Search(runId);
-            return undefined;
-        }
-
-        const parentPage = state.fumen.pages[targetNode.pageIndex];
-        if (!parentPage) {
-            finishTop3Search(runId);
-            return undefined;
+        const parentPage = state.fumen.pages[session.targetPageIndex];
+        if (state.coldClear.abortRequested || !parentPage) {
+            return finishSearch(state, session);
         }
 
         const candidatePages: Page[] = [];
@@ -3492,7 +3377,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
                 queueTransition.placement.queue,
             );
             candidatePages.push({
-                index: 0,
+                index: candidatePages.length,
                 field: { obj: displayField },
                 piece: move,
                 comment: { text: candidateComment },
@@ -3504,76 +3389,28 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         });
 
         if (candidatePages.length === 0) {
-            finishTop3Search(runId);
-            M.toast({ html: i18n.ColdClear.NoMoveFound(), classes: 'top-toast', displayLength: 1500 });
-            return undefined;
+            showToast(i18n.ColdClear.NoMoveFound());
         }
-
-        terminateSession(session);
-        currentSession = null;
-
-        M.toast({
-            html: i18n.ColdClear.TopBranchesAdded(candidatePages.length),
-            classes: 'top-toast',
-            displayLength: 1500,
-        });
-
-        if (!appActions) {
-            return undefined;
-        }
-        const runtimeActions = appActions;
-
-        return sequence(state, [
-            () => {
-                runtimeActions.addColdClearBranches({
-                    parentNodeId: session.targetNodeId,
-                    pages: candidatePages,
-                    focusFirstAdded: true,
-                });
-                return undefined;
-            },
-            () => {
-                runtimeActions.coldClearFinishSearch(runId);
-                return undefined;
-            },
-            () => {
-                runtimeActions.changeToTreeViewScreen();
-                return undefined;
-            },
-        ]);
+        return finishSearch(state, session, candidatePages);
     },
 
     onColdClearNoMove: ({ runId }) => (state): NextState => {
-        if (!state.coldClear.isRunning || state.coldClear.runId !== runId) {
+        const session = currentSession;
+        if (!state.coldClear.isRunning || state.coldClear.runId !== runId || session?.runId !== runId) {
             return undefined;
         }
-
-        if (currentSession && currentSession.runId === runId && currentSession.runType === 'placed') {
-            finishPlacedSpawnEvaluation(runId, true);
-            return undefined;
-        }
-
-        if (currentSession && currentSession.runId === runId && currentSession.runType === 'top3') {
-            finishTop3Search(runId);
-            M.toast({ html: i18n.ColdClear.NoMoveFound(), classes: 'top-toast', displayLength: 1500 });
-            return undefined;
-        }
-
-        finishSingleSearch(runId);
-        return undefined;
+        if (session.runType === 'single') return finishSingleSearch(state, session);
+        showToast(session.runType === 'placed'
+            ? i18n.ColdClear.CannotEvaluatePlacedSpawn() : i18n.ColdClear.NoMoveFound());
+        return finishSearch(state, session);
     },
 
     onColdClearSequenceDone: ({ runId }) => (state): NextState => {
-        if (!state.coldClear.isRunning || state.coldClear.runId !== runId) {
+        if (!state.coldClear.isRunning || state.coldClear.runId !== runId
+            || currentSession?.runId !== runId || currentSession.runType !== 'single') {
             return undefined;
         }
-
-        if (!currentSession || currentSession.runId !== runId || currentSession.runType !== 'single') {
-            return undefined;
-        }
-
-        finishSingleSearch(runId);
-        return undefined;
+        return finishSingleSearch(state, currentSession);
     },
 
     onColdClearError: ({ runId, error }) => (state): NextState => {
@@ -3596,15 +3433,8 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             && session.resultPages.length > 0;
 
         if (hasPartialResults) {
-            finishSingleSearch(runId);
-
-            M.toast({
-                html: i18n.ColdClear.WorkerErrorPartialSaved(session.resultPages.length),
-                classes: 'top-toast',
-                displayLength: 2500,
-            });
-
-            return undefined;
+            showToast(i18n.ColdClear.WorkerErrorPartial(session.resultPages.length), 2500);
+            return finishSingleSearch(state, session);
         }
 
         if (currentSession && currentSession.runId === runId) {
@@ -3612,13 +3442,9 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             currentSession = null;
         }
 
-        M.toast({
-            html: initialOfflineFailure
-                ? i18n.ColdClear.InitialUseRequiresOnline()
-                : `${i18n.ColdClear.WorkerError()}: ${error && error.trim() !== '' ? error : 'unknown error'}`,
-            classes: 'top-toast',
-            displayLength: 2500,
-        });
+        showToast(initialOfflineFailure
+            ? i18n.ColdClear.InitialUseRequiresOnline()
+            : `${i18n.ColdClear.WorkerError()}: ${error && error.trim() !== '' ? error : 'unknown error'}`, 2500);
 
         emitFinish(runId);
 
@@ -3630,10 +3456,6 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             return undefined;
         }
         return {
-            modal: {
-                ...state.modal,
-                coldClearMenu: false,
-            },
             coldClear: {
                 ...state.coldClear,
                 isRunning: false,

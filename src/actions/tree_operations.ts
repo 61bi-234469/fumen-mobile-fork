@@ -303,7 +303,7 @@ export interface TreeOperationActions {
     // Add page respecting tree mode
     addPageInTreeMode: (data?: { parentNodeId?: TreeNodeId }) => action;
     addColdClearBranches: (data: {
-        parentNodeId: TreeNodeId;
+        parentNodeId: TreeNodeId | null;
         pages: Page[];
         focusFirstAdded?: boolean;
         addAsChildChain?: boolean;
@@ -1272,18 +1272,22 @@ export const treeOperationActions: Readonly<TreeOperationActions> = {
         focusFirstAdded = false,
         addAsChildChain = false,
     }) => withSettledEditorPage((state): NextState => {
-        if (!state.tree.enabled || pages.length === 0) return undefined;
+        if (pages.length === 0 || state.tree.enabled !== (parentNodeId !== null)) return undefined;
 
-        const tree = getOrCreateTree(state);
-        const parentNode = findNode(tree, parentNodeId);
+        // A search does not enable Tree. Create it only on import, in the same undo step.
+        const tree = state.tree.enabled ? getOrCreateTree(state) : createTreeFromPages(state.fumen.pages);
+        const parentNode = parentNodeId === null
+            ? findNodeByPageIndex(tree, state.fumen.currentIndex) : findNode(tree, parentNodeId);
         if (!parentNode || isVirtualNode(parentNode)) return undefined;
 
-        const prevSnapshot = createSnapshot(tree, state.fumen.pages, state.fumen.currentIndex);
+        const prevSnapshot = state.tree.enabled
+            ? createSnapshot(tree, state.fumen.pages, state.fumen.currentIndex)
+            : createTreelessSnapshot(state.fumen.pages, state.fumen.currentIndex);
 
         let newTree = tree;
         const newPages = [...state.fumen.pages];
         let firstAddedNodeId: TreeNodeId | null = null;
-        let currentParentId = parentNodeId;
+        let currentParentId = parentNode.id;
 
         pages.forEach((page) => {
             const newPageIndex = newPages.length;
@@ -1303,27 +1307,18 @@ export const treeOperationActions: Readonly<TreeOperationActions> = {
             : state.tree.activeNodeId;
         // Resolved against the pre-normalize tree: normalize only renumbers pageIndex values,
         // it never changes node ids/parentage, so this matches resolving against normalized.tree.
-        const nextActiveNodeId = resolveActiveNodeId(newTree, preferredActiveNodeId);
+        const nextActiveNodeId = resolveActiveNodeId(newTree, preferredActiveNodeId) ?? parentNode.id;
 
-        // currentIndex/activeNodeId fed into the shared normalize step intentionally stay the
-        // *previous* active node (matching the pre-refactor behavior), then the result's
-        // tree.activeNodeId is overridden below to the freshly resolved nextActiveNodeId.
-        const result = commitTreeOperation(state, {
+        return commitTreeOperation({
+            ...state,
+            tree: { ...state.tree, enabled: true },
+        }, {
             prevSnapshot,
             tree: newTree,
             pages: newPages,
-            currentIndex: state.fumen.currentIndex,
-            activeNodeId: state.tree.activeNodeId,
+            currentIndex: findNode(newTree, nextActiveNodeId)?.pageIndex ?? state.fumen.currentIndex,
+            activeNodeId: nextActiveNodeId,
         });
-        if (!result || !result.tree) return result;
-
-        return {
-            ...result,
-            tree: {
-                ...result.tree,
-                activeNodeId: nextActiveNodeId,
-            },
-        };
     }),
 
     /**

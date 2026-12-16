@@ -991,6 +991,16 @@ export const operations = {
     },
     // AI モーダル。見出しのエンジン名をタップすると Cold Clear / Sold Slear を切り替える
     aiMenu: {
+        waitForResult: (kind) => {
+            cy.get(datatest('ai-result-viewer'), { timeout: 30000 }).should('have.attr', 'data-kind', kind);
+            cy.get(datatest('ai-result-board')).should('be.visible').and(($img) => {
+                expect($img[0].naturalWidth).to.be.greaterThan(0);
+            });
+        },
+        importResult: () => {
+            cy.get(datatest('btn-ai-result-import')).should('be.enabled').click();
+            cy.get(datatest('mdl-cold-clear-menu')).should('not.exist');
+        },
         switchEngineTo: (engine) => {
             cy.get(datatest('btn-ai-engine-switch')).then(($button) => {
                 if ($button.attr('data-engine') !== engine) {

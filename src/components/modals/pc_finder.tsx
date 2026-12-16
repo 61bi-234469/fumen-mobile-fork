@@ -1028,7 +1028,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     <div key="queues">
                         {i18n.PcFinder.Progress.Queues(count(done), count(run.total))}
                         {' · '}
-                        {i18n.PcFinder.Progress.Elapsed(Math.floor(run.elapsedMs / 1000))}
+                        {i18n.PcFinder.Progress.Elapsed(run.elapsedMs)}
                     </div>
                     <div key="counts" style={labelStyle}>
                         {i18n.PcFinder.Progress.Counts(count(run.success), count(run.fail), count(run.total - done))}

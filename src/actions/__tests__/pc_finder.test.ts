@@ -162,7 +162,7 @@ describe('pc finder actions', () => {
         onMessage(response);
         expect(mockMain.onPcFinderMessage).toHaveBeenCalledWith({ response });
 
-        jest.advanceTimersByTime(2000);
+        jest.advanceTimersByTime(100);
         expect(mockMain.tickPcFinderClock).toHaveBeenCalledTimes(2);
     });
 

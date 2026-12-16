@@ -801,7 +801,9 @@ export const i18n = {
             Counts: (success: string, fail: string, pending: string) =>
                 t('PcFinder.Progress.Counts', { success, fail, pending }),
             Solutions: (count: string) => t('PcFinder.Progress.Solutions', { count }),
-            Elapsed: (seconds: number) => t('PcFinder.Progress.Elapsed', { seconds }),
+            // Truncated to hundredths so the shown time never runs ahead of the clock
+            Elapsed: (ms: number) =>
+                t('PcFinder.Progress.Elapsed', { seconds: (Math.floor(ms / 10) / 100).toFixed(2) }),
         },
         Result: {
             Basis: (page: number, kind: string, queue: string) => t('PcFinder.Result.Basis', { page, kind, queue }),

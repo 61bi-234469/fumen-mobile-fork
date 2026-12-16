@@ -862,7 +862,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     <div key="queues">
                         {i18n.PcFinder.Progress.Queues(count(run.processed), count(run.total))}
                         {' · '}
-                        {i18n.PcFinder.Progress.Elapsed(Math.floor(run.elapsedMs / 1000))}
+                        {i18n.PcFinder.Progress.Elapsed(run.elapsedMs)}
                     </div>
                     <div key="counts" style={labelStyle}>
                         {i18n.PcFinder.Progress.Counts(

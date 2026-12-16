@@ -50,7 +50,8 @@ const getWorker = (): CoverFinderWorkerWrapper => {
     return worker;
 };
 
-const CLOCK_INTERVAL_MS = 1000;
+// Short enough that the hundredths of the shown elapsed time keep moving
+const CLOCK_INTERVAL_MS = 50;
 let clock: ReturnType<typeof setInterval> | null = null;
 
 const stopRuntime = (): void => {

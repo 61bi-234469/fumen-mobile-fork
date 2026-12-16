@@ -47,6 +47,8 @@ import { imagePreviewActions, ImagePreviewActions } from './actions/image_previe
 import { imageImportActions, ImageImportActions } from './actions/image_import';
 import { pcFinderActions, PcFinderActions } from './actions/pc_finder';
 import { pcFinderImportActions, PcFinderImportActions } from './actions/pc_finder_import';
+import { coverFinderActions, CoverFinderActions } from './actions/cover_finder';
+import { coverFinderImportActions, CoverFinderImportActions } from './actions/cover_finder_import';
 import { isValidSdf, millisecondsToFrames, registerPieceDragGuard } from './lib/piece_das';
 import { isValidSpawnRotationMode } from './lib/spawn_rotation';
 import { restoreViewSettings } from './actions/restore_view_settings';
@@ -82,7 +84,9 @@ export type Actions = AnimationActions
     & ImagePreviewActions
     & ImageImportActions
     & PcFinderActions
-    & PcFinderImportActions;
+    & PcFinderImportActions
+    & CoverFinderActions
+    & CoverFinderImportActions;
 
 export const actions: Readonly<Actions> = {
     ...animationActions,
@@ -110,6 +114,8 @@ export const actions: Readonly<Actions> = {
     ...imageImportActions,
     ...pcFinderActions,
     ...pcFinderImportActions,
+    ...coverFinderActions,
+    ...coverFinderImportActions,
 };
 
 // Current state getter for shortcut handlers

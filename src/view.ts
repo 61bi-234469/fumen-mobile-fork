@@ -22,6 +22,9 @@ import {
     resolveCurrentPcFinderOriginStatus, resolveCurrentPcFinderPlan, resolveCurrentPcFinderValidLines,
 } from './actions/pc_finder';
 import { pcFinderImportBlock } from './actions/pc_finder_import';
+import { CoverFinderModal } from './components/modals/cover_finder';
+import { resolveCurrentCoverOriginStatus, resolveCurrentCoverPlan } from './actions/cover_finder';
+import { coverImportBlock } from './actions/cover_finder_import';
 import { describeInputState, resolveInputShareContext } from './lib/input_snapshot';
 import { resolveInputRulesPreset } from './lib/input_stats';
 import { ColdClearMenuModal } from './components/modals/cold_clear_menu';
@@ -198,7 +201,28 @@ export const view: View<State, Actions> = (state, actions) => {
             displayWidth: state.display.width,
             isEditorScreen: state.mode.screen === Screens.Editor,
             aiRunning: state.coldClear.isRunning,
-        }) : state.modal.coldClearMenu ? (() => {
+            coverRunning: state.coverFinder.run.status === 'running',
+        }) : state.modal.coverFinder ? (() => {
+            // Solved once per render: the origin status and the import check reuse it
+            const plan = resolveCurrentCoverPlan(state);
+            const originStatus = resolveCurrentCoverOriginStatus(state, plan);
+            return CoverFinderModal({
+                actions,
+                plan,
+                originStatus,
+                coverFinder: state.coverFinder,
+                pageIndex: state.fumen.currentIndex,
+                pageCount: state.fumen.pages.length,
+                rotationSystem: state.mode.rotationSystem,
+                treeEnabled: state.tree.enabled,
+                importBlock: coverImportBlock(state, originStatus.kind === 'match'),
+                guideLineColor: state.fumen.guideLineColor,
+                displayWidth: state.display.width,
+                isEditorScreen: state.mode.screen === Screens.Editor,
+                aiRunning: state.coldClear.isRunning,
+                pcRunning: state.pcFinder.run.status === 'running',
+            });
+        })() : state.modal.coldClearMenu ? (() => {
             const searchBlockedByHoldQueue = isColdClearSearchBlockedByHoldQueue(state);
             const canSequenceSearch = !searchBlockedByHoldQueue && canStartColdClearSequenceSearch(state);
             const canTopBranchesSearch = !searchBlockedByHoldQueue && canStartColdClearTopBranchesSearch(state);
@@ -220,6 +244,7 @@ export const view: View<State, Actions> = (state, actions) => {
                 ),
                 isRunning: state.coldClear.isRunning,
                 pcRunning: state.pcFinder.run.status === 'running',
+                coverRunning: state.coverFinder.run.status === 'running',
                 progress: state.coldClear.progress,
                 topBranchCount: state.coldClear.topBranchCount,
                 holdAllowed: state.coldClear.holdAllowed,

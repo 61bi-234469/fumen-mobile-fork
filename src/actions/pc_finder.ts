@@ -123,7 +123,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         }
         return {
             ...closePageStripState(state),
-            modal: { ...state.modal, coldClearMenu: false, pcFinder: true },
+            modal: { ...state.modal, coldClearMenu: false, pcFinder: true, coverFinder: false },
             ...(state.editorUi !== undefined
                 ? { editorUi: { ...state.editorUi, solverTool: 'pc' as SolverTool } }
                 : {}),

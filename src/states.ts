@@ -12,6 +12,7 @@ import type { SoldSlearBudgetId } from './lib/sold_slear/budget';
 import type { DetectedGrid } from './lib/clipboard_parser/types';
 import { DEFAULT_SPAWN_ROTATION, SpawnRotationMode } from './lib/spawn_rotation';
 import { initialPcFinderState, PcFinderState } from './lib/pc_finder/state';
+import { CoverFinderState, initialCoverFinderState } from './lib/cover_finder/state';
 
 export type PaletteShortcuts = {
     [key in 'I' | 'L' | 'O' | 'Z' | 'T' | 'J' | 'S' | 'Empty' | 'Gray' | 'Comp']: string;
@@ -105,7 +106,7 @@ export interface ImageImportState {
 // 'play'＝テトリス操作重視（HOLD/NEXTキュー表示）
 export type PieceLayoutMode = 'play' | 'select';
 export type QueueInputMode = 'slots' | 'quiz';
-export type SolverTool = 'ai' | 'pc';
+export type SolverTool = 'ai' | 'pc' | 'cover';
 
 export interface InputSavedState {
     field: Field;
@@ -411,6 +412,7 @@ export interface State {
         imagePreview: boolean;
         imageImport: boolean;
         pcFinder: boolean;
+        coverFinder: boolean;
     };
     temporary: {
         userSettings: {
@@ -589,6 +591,7 @@ export interface State {
         };
     };
     pcFinder: PcFinderState;
+    coverFinder: CoverFinderState;
     version: string;
     platform: Platforms;
 }
@@ -651,6 +654,7 @@ export const initState: Readonly<State> = {
         imagePreview: false,
         imageImport: false,
         pcFinder: false,
+        coverFinder: false,
     },
     temporary: {
         userSettings: {
@@ -815,6 +819,7 @@ export const initState: Readonly<State> = {
         },
     },
     pcFinder: initialPcFinderState,
+    coverFinder: initialCoverFinderState,
     version: VERSION,
     platform: getPlatform(),
 };

@@ -39,9 +39,11 @@ interface PcFinderModalProps {
     displayWidth: number;
     isEditorScreen: boolean;
     aiRunning: boolean;
+    coverRunning: boolean;
     actions: {
         closePcFinderModal: () => void;
         openColdClearMenuModal: () => void;
+        openCoverFinderModal: () => void;
         setPcFinderOptions: (data: Partial<PcFinderOptions>) => void;
         setPcFinderQueueText: (data: { text: string }) => void;
         setPcFinderHoldPiece: (data: { piece: Piece | null }) => void;
@@ -294,7 +296,11 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
             return;
         }
         close();
-        actions.openColdClearMenuModal();
+        if (tool === 'cover') {
+            actions.openCoverFinderModal();
+        } else {
+            actions.openColdClearMenuModal();
+        }
     };
 
     const prevent = (handler: () => void) => (event: Event) => {
@@ -1512,7 +1518,8 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
 
     return (
         <SolverModal active="pc" aiRunning={props.aiRunning} onClose={close}>
-                <SolverContent active="pc" aiRunning={props.aiRunning} pcRunning={running} onSelect={switchSolver}>
+                <SolverContent active="pc" onSelect={switchSolver}
+                               running={{ ai: props.aiRunning, pc: running, cover: props.coverRunning }}>
 
                     <div key="body" style={wide ? style({
                         display: 'flex',

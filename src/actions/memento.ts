@@ -3,6 +3,7 @@ import { action, actions, main } from '../actions';
 import { memento } from '../memento';
 import { HistoryTask, HistoryTreeState } from '../history_task';
 import { resetPcFinderStateForNewDocument } from '../lib/pc_finder/state';
+import { resetCoverFinderStateForNewDocument } from '../lib/cover_finder/state';
 import { Page } from '../lib/fumen/types';
 import { State } from '../states';
 import {
@@ -241,6 +242,7 @@ export const mementoActions: Readonly<MementoActions> = {
             () => ({ tree: treeStateWithLock }),
             // A search result belongs to the document it was computed for
             newState => (documentReplaced ? resetPcFinderStateForNewDocument(newState) : undefined),
+            newState => (documentReplaced ? resetCoverFinderStateForNewDocument(newState) : undefined),
             newState => ({ events: { ...newState.events, lastInputPlacement: undefined } }),
             saveToMemento,
         ]);

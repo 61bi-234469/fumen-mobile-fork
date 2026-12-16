@@ -1,6 +1,7 @@
 import { ViewSettings } from '../memento';
 import { State } from '../states';
 import type { PcFinderOptions } from '../lib/pc_finder/state';
+import type { CoverFinderOptions } from '../lib/cover_finder/state';
 
 interface ViewSettingsRestorationActions {
     setListViewTrimTopBlank: (data: { enabled: boolean; persist: false }) => void;
@@ -30,6 +31,7 @@ interface ViewSettingsRestorationActions {
     setReplayAnalysisThinkMs: (data: { thinkMs: number; persist: false }) => void;
     setTreeState: (data: Partial<State['tree']>) => void;
     setPcFinderOptions: (data: Partial<PcFinderOptions> & { persist: false }) => void;
+    setCoverFinderOptions: (data: Partial<CoverFinderOptions> & { persist: false }) => void;
 }
 
 export const restoreViewSettings = (
@@ -146,6 +148,26 @@ export const restoreViewSettings = (
     }
     if (Object.keys(pcFinder).length > 0) {
         actions.setPcFinderOptions({ ...pcFinder, persist: false });
+    }
+
+    const coverFinder: Partial<CoverFinderOptions> = {};
+    if (settings.coverFinderUseHold !== undefined) {
+        coverFinder.useHold = settings.coverFinderUseHold;
+    }
+    if (settings.coverFinderUse180 !== undefined) {
+        coverFinder.use180 = settings.coverFinderUse180;
+    }
+    if (settings.coverFinderDropMode !== undefined) {
+        coverFinder.dropMode = settings.coverFinderDropMode;
+    }
+    if (settings.coverFinderMirror !== undefined) {
+        coverFinder.mirror = settings.coverFinderMirror;
+    }
+    if (settings.coverFinderTimeLimitSec !== undefined) {
+        coverFinder.timeLimitSec = settings.coverFinderTimeLimitSec;
+    }
+    if (Object.keys(coverFinder).length > 0) {
+        actions.setCoverFinderOptions({ ...coverFinder, persist: false });
     }
 
     const tree: Partial<State['tree']> = {};

@@ -3,6 +3,7 @@ import { action } from '../actions';
 import { SolverTool, State, UserSettingsTab } from '../states';
 import { coldClearActions } from './cold_clear';
 import { pcFinderActions } from './pc_finder';
+import { coverFinderActions } from './cover_finder';
 import { persistViewSettings } from './view_settings';
 import { revokeImagePreviewResources } from '../lib/image_preview_resources';
 import { revokeImageImportResources } from '../lib/image_import_resources';
@@ -98,6 +99,7 @@ export const modalActions: Readonly<ModalActions> = {
                     ...nextState.modal,
                     coldClearMenu: true,
                     pcFinder: false,
+                    coverFinder: false,
                 },
                 ...(nextState.editorUi !== undefined
                     ? { editorUi: { ...nextState.editorUi, solverTool: 'ai' as SolverTool } }
@@ -126,9 +128,14 @@ export const modalActions: Readonly<ModalActions> = {
                 ? data.tool
                 : state.pcFinder?.run?.status === 'running'
                     ? 'pc'
-                    : (state.editorUi?.solverTool ?? 'ai');
+                    : state.coverFinder?.run?.status === 'running'
+                        ? 'cover'
+                        : (state.editorUi?.solverTool ?? 'ai');
         if (target === 'pc') {
             return pcFinderActions.openPcFinderModal()(state);
+        }
+        if (target === 'cover') {
+            return coverFinderActions.openCoverFinderModal()(state);
         }
         return modalActions.openColdClearMenuModal()(state);
     },
@@ -169,6 +176,7 @@ export const modalActions: Readonly<ModalActions> = {
                 imagePreview: false,
                 imageImport: false,
                 pcFinder: false,
+                coverFinder: false,
             },
             temporary: {
                 ...state.temporary,

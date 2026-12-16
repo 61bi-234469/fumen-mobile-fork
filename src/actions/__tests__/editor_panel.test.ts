@@ -112,6 +112,11 @@ describe('editorPanelActions', () => {
                 pcFinderTspinLines: 0,
                 pcFinderTspinMini: true,
                 pcFinderConditionTimeLimitSec: 180,
+                coverFinderUseHold: true,
+                coverFinderUse180: true,
+                coverFinderDropMode: 'soft',
+                coverFinderMirror: 'off',
+                coverFinderTimeLimitSec: 60,
             });
         });
 

@@ -414,6 +414,20 @@ export const operations = {
                 });
                 cy.get(datatest('mdl-pc-finder')).should('be.visible');
             },
+            openCoverFinder: ({ home = true } = {}) => {
+                if (home) {
+                    operations.mode.tools.home();
+                } else {
+                    closeInspectorIfOpen();
+                }
+                cy.get(datatest('btn-cold-clear')).click();
+                cy.get(datatest('tab-solver-cover')).should('be.visible').then(($tab) => {
+                    if ($tab.attr('aria-selected') !== 'true') {
+                        cy.wrap($tab).click();
+                    }
+                });
+                cy.get(datatest('mdl-cover-finder')).should('be.visible');
+            },
         },
         // SPAWNミノ⇄ペイントの相互変換。方向はボタンの data-direction に出るので、
         // 押す前に「どちらへ変換されるか」をspec側から検証できる。
@@ -1214,6 +1228,52 @@ export const operations = {
         close: () => {
             cy.get(datatest('btn-pc-finder-close')).click();
             cy.get(datatest('mdl-pc-finder')).should('not.exist');
+        },
+    },
+    // セットアップの成功率（解析ハブの Cover タブ）
+    coverFinder: {
+        setSource: (source) => {
+            cy.get(datatest('select-cover-finder-source')).select(source);
+            cy.get(datatest('select-cover-finder-source')).should('have.value', source);
+        },
+        setQueue: (text) => {
+            const input = cy.get(datatest('input-cover-finder-queue')).clear();
+            if (text !== '') {
+                input.type(text, { parseSpecialCharSequences: false });
+            }
+            cy.get(datatest('input-cover-finder-queue')).should('have.value', text);
+        },
+        setIncludeSteps: (enabled) => {
+            const target = cy.get(datatest('checkbox-cover-finder-include-steps'));
+            if (enabled) {
+                target.check();
+            } else {
+                target.uncheck();
+            }
+        },
+        run: () => {
+            cy.get(datatest('btn-cover-finder-run')).should('have.attr', 'aria-disabled', 'false').click();
+        },
+        // 探索は Worker で走るので、終わりの表示を待つ
+        waitDone: ({ timeout = 60000 } = {}) => {
+            cy.get(datatest('cover-finder-status'), { timeout }).should('have.attr', 'data-status', 'done');
+        },
+        previewSetup: (index) => {
+            cy.get(datatest(`cover-finder-setup-${index}`)).scrollIntoView().click();
+            cy.get(datatest(`cover-finder-setup-${index}`)).should('have.attr', 'data-previewed', 'true');
+            cy.get(datatest('cover-finder-setup-detail')).should('be.visible');
+        },
+        selectSetup: (index) => {
+            cy.get(datatest(`checkbox-cover-finder-setup-${index}`)).scrollIntoView().click();
+            cy.get(datatest(`cover-finder-setup-${index}`)).should('have.attr', 'data-selected', 'true');
+        },
+        importSelected: () => {
+            cy.get(datatest('btn-cover-finder-import')).should('have.attr', 'aria-disabled', 'false').click();
+            cy.get(datatest('mdl-cover-finder')).should('not.exist');
+        },
+        close: () => {
+            cy.get(datatest('btn-cover-finder-close')).click();
+            cy.get(datatest('mdl-cover-finder')).should('not.exist');
         },
     },
     // INPUT State シート（左枠ステータスから開く。共有URLのコピー）

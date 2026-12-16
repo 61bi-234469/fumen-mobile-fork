@@ -4,6 +4,7 @@ import { TreeOperationScope } from '../lib/fumen/tree_types';
 import { AI_ENGINE_DEFAULT, AiEngineId, isAiEngineId, isSoldSlearAvailable } from '../lib/ai_engine';
 import { SoldSlearBudgetId } from '../lib/sold_slear/budget';
 import { defaultPcFinderOptions, PcFinderOptions } from '../lib/pc_finder/state';
+import { CoverFinderOptions, defaultCoverFinderOptions } from '../lib/cover_finder/state';
 
 type ViewSettingsOverrides = Partial<{
     trimTopBlank: boolean;
@@ -35,6 +36,7 @@ type ViewSettingsOverrides = Partial<{
     replayAnalysisThinkMs: number;
     replaySoldSlearBudget: SoldSlearBudgetId;
     pcFinderOptions: PcFinderOptions;
+    coverFinderOptions: CoverFinderOptions;
 }>;
 
 // サイトデータをブロックしたブラウザでは localStorage の getter 自体が例外になるため、
@@ -114,6 +116,7 @@ const persistedAiEngine = (state: Readonly<State>): string => {
 export const persistViewSettings = (state: Readonly<State>, overrides: ViewSettingsOverrides = {}) => {
     if (!isStorageAvailable()) return;
     const pcFinder = overrides.pcFinderOptions ?? state.pcFinder?.options ?? defaultPcFinderOptions;
+    const coverFinder = overrides.coverFinderOptions ?? state.coverFinder?.options ?? defaultCoverFinderOptions;
     localStorageWrapper.saveViewSettings({
         trimTopBlank: overrides.trimTopBlank ?? state.listView.trimTopBlank,
         shortenUrls: overrides.shortenUrls ?? state.listView.shortenUrls,
@@ -161,5 +164,10 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         pcFinderTspinLines: pcFinder.tspinLines,
         pcFinderTspinMini: pcFinder.tspinMini,
         pcFinderConditionTimeLimitSec: pcFinder.conditionTimeLimitSec,
+        coverFinderUseHold: coverFinder.useHold,
+        coverFinderUse180: coverFinder.use180,
+        coverFinderDropMode: coverFinder.dropMode,
+        coverFinderMirror: coverFinder.mirror,
+        coverFinderTimeLimitSec: coverFinder.timeLimitSec,
     });
 };

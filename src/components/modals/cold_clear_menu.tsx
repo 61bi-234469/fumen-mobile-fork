@@ -60,6 +60,7 @@ interface ColdClearMenuModalProps {
     rotationSystemMismatch: boolean;
     isRunning: boolean;
     pcRunning: boolean;
+    coverRunning: boolean;
     progress: { current: number; total: number } | null;
     topBranchCount: number;
     holdAllowed: boolean;
@@ -79,6 +80,7 @@ interface ColdClearMenuModalProps {
     actions: {
         closeColdClearMenuModal: () => void;
         openPcFinderModal: () => void;
+        openCoverFinderModal: () => void;
         changeLockFlag: (data: { index: number; enable: boolean }) => void;
         startColdClearSearch: () => void;
         startColdClearTopThreeSearch: () => void;
@@ -140,6 +142,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         rotationSystemMismatch,
         isRunning,
         pcRunning,
+        coverRunning,
         progress,
         topBranchCount,
         holdAllowed,
@@ -166,9 +169,13 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     };
 
     const switchSolver = (tool: SolverTool) => {
-        if (!isRunning && tool === 'pc') {
+        if (!isRunning && tool !== 'ai') {
             actions.commitColdClearQueueComment();
-            actions.openPcFinderModal();
+            if (tool === 'pc') {
+                actions.openPcFinderModal();
+            } else {
+                actions.openCoverFinderModal();
+            }
         }
     };
 
@@ -591,7 +598,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
 
     return (
         <SolverModal active="ai" aiRunning={isRunning} onClose={closeMenu}>
-                <SolverContent active="ai" aiRunning={isRunning} pcRunning={pcRunning} onSelect={switchSolver}>
+                <SolverContent active="ai" onSelect={switchSolver}
+                               running={{ ai: isRunning, pc: pcRunning, cover: coverRunning }}>
                     <div key="cold-clear-menu-body" style={bodyStyle} ondestroy={() => coldClearQuizInput.clearAll()}>
                         <h4 key="cold-clear-menu-title" style={headerStyle}>
                         {engineSwitchable

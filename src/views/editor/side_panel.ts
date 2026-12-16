@@ -75,6 +75,10 @@ const tabButton = (
     }, label);
 };
 
+const isFinderRunning = (state: State): boolean => (
+    state.pcFinder.run.status === 'running' || state.coverFinder.run.status === 'running'
+);
+
 const renderListTab = (state: State, actions: Actions, size: PanelSize) => {
     return ListViewGrid({
         trimTopBlank: state.listView.trimTopBlank,
@@ -446,7 +450,7 @@ const renderPanelContent = (
                 PANEL_FLOATING_BOTTOM_OFFSET + PANEL_FAB_SIZE + PANEL_FAB_OFFSET,
                 false,
                 true,
-                state.coldClear.isRunning || state.pcFinder.run.status === 'running',
+                state.coldClear.isRunning || isFinderRunning(state),
             ),
             onclick: () => actions.openSolverModal(),
         }, [
@@ -454,7 +458,7 @@ const renderPanelContent = (
                 className: 'material-icons',
                 style: style({ fontSize: px(20) }),
             }, state.coldClear.isRunning ? 'stop'
-                : state.pcFinder.run.status === 'running' ? 'hourglass_top' : SOLVER_ICON),
+                : isFinderRunning(state) ? 'hourglass_top' : SOLVER_ICON),
         ])] : []),
     ]);
 };

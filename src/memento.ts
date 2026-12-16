@@ -13,6 +13,7 @@ import isBoolean from 'lodash/isBoolean';
 import isNumber from 'lodash/isNumber';
 import isString from 'lodash/isString';
 import type { PcFinderConditionKind, PcFinderDropMode } from './lib/pc_finder/state';
+import type { CoverMirror } from './lib/cover_finder/targets';
 import { showToast } from './lib/toast';
 import { i18n } from './locales/keys';
 
@@ -431,6 +432,11 @@ export interface ViewSettings {
     pcFinderTspinLines: number;
     pcFinderTspinMini: boolean;
     pcFinderConditionTimeLimitSec: number;
+    coverFinderUseHold: boolean;
+    coverFinderUse180: boolean;
+    coverFinderDropMode: PcFinderDropMode;
+    coverFinderMirror: CoverMirror;
+    coverFinderTimeLimitSec: number;
 }
 
 const safer = {
@@ -466,7 +472,7 @@ const safer = {
         return value === 'slots' || value === 'quiz' ? value : undefined;
     },
     solverTool: (value: any): SolverTool | undefined => {
-        return value === 'ai' || value === 'pc' ? value : undefined;
+        return value === 'ai' || value === 'pc' || value === 'cover' ? value : undefined;
     },
     treeOperationScope: (value: any): TreeOperationScope | undefined => {
         return value === 'node' || value === 'subtree' || value === 'descendants' ? value : undefined;
@@ -646,6 +652,14 @@ export const localStorageWrapper = {
             pcFinderTspinLines: safer.number(obj.pcFinderTspinLines),
             pcFinderTspinMini: safer.boolean(obj.pcFinderTspinMini),
             pcFinderConditionTimeLimitSec: safer.number(obj.pcFinderConditionTimeLimitSec),
+            // 値の範囲は復元側（normalizeCoverFinderOptions）で丸める
+            coverFinderUseHold: safer.boolean(obj.coverFinderUseHold),
+            coverFinderUse180: safer.boolean(obj.coverFinderUse180),
+            coverFinderDropMode: obj.coverFinderDropMode === 'soft' || obj.coverFinderDropMode === 'hard'
+                ? obj.coverFinderDropMode : undefined,
+            coverFinderMirror: ['off', 'include', 'only'].indexOf(obj.coverFinderMirror) !== -1
+                ? obj.coverFinderMirror : undefined,
+            coverFinderTimeLimitSec: safer.number(obj.coverFinderTimeLimitSec),
         };
     },
 };

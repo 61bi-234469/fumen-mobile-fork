@@ -6,21 +6,35 @@ import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 
 interface SolverTabsProps {
     active: SolverTool;
-    aiRunning: boolean;
-    pcRunning: boolean;
+    // Whether each tool has a search running; the AI one also locks switching
+    running: { [tool in SolverTool]: boolean };
     onSelect: (tool: SolverTool) => void;
 }
 
-const TOOLS: SolverTool[] = ['ai', 'pc'];
+const TOOLS: SolverTool[] = ['ai', 'pc', 'cover'];
 
-const labelOf = (tool: SolverTool): string => (
-    tool === 'ai' ? i18n.Solver.Tabs.Ai() : i18n.Solver.Tabs.Pc()
-);
+const labelOf = (tool: SolverTool): string => {
+    switch (tool) {
+    case 'ai': return i18n.Solver.Tabs.Ai();
+    case 'pc': return i18n.Solver.Tabs.Pc();
+    default: return i18n.Solver.Tabs.Cover();
+    }
+};
 
-// One line saying what the tool does, so the two unrelated tools are told apart at a glance.
-const captionOf = (tool: SolverTool): string => (
-    tool === 'ai' ? i18n.Solver.Tabs.AiCaption() : i18n.Solver.Tabs.PcCaption()
-);
+// One line saying what the tool does, so the unrelated tools are told apart at a glance.
+const captionOf = (tool: SolverTool): string => {
+    switch (tool) {
+    case 'ai': return i18n.Solver.Tabs.AiCaption();
+    case 'pc': return i18n.Solver.Tabs.PcCaption();
+    default: return i18n.Solver.Tabs.CoverCaption();
+    }
+};
+
+const MODAL_DATATEST: { [tool in SolverTool]: string } = {
+    ai: 'mdl-cold-clear-menu',
+    pc: 'mdl-pc-finder',
+    cover: 'mdl-cover-finder',
+};
 
 declare const M: any;
 
@@ -53,7 +67,7 @@ export const SolverModal: Component<SolverModalProps> = (props, children) => {
     return (
         <div key="solver-modal-top">
             <div key="solver-modal" className="modal modal-fixed-footer"
-                 datatest={props.active === 'ai' ? 'mdl-cold-clear-menu' : 'mdl-pc-finder'}
+                 datatest={MODAL_DATATEST[props.active]}
                  role="dialog" aria-label={i18n.Solver.OpenLabel()}
                  oncreate={create} onupdate={sync} ondestroy={destroy}
                  style={style({ width: '92%', maxWidth: px(840), height: 'min(680px, 88%)', maxHeight: '88%' })}>
@@ -80,8 +94,8 @@ export const SolverFooter: Component = (_, children) => (
     </div>
 );
 
-const SolverTabs: Component<SolverTabsProps> = ({ active, aiRunning, pcRunning, onSelect }) => {
-    const isRunning = (tool: SolverTool): boolean => (tool === 'ai' ? aiRunning : pcRunning);
+const SolverTabs: Component<SolverTabsProps> = ({ active, running: runningOf, onSelect }) => {
+    const aiRunning = runningOf.ai;
 
     return (
         <div
@@ -98,7 +112,7 @@ const SolverTabs: Component<SolverTabsProps> = ({ active, aiRunning, pcRunning, 
                 const selected = tool === active;
                 // Cold Clear does not allow closing its modal while running, so keep switching locked too.
                 const disabled = !selected && aiRunning;
-                const running = isRunning(tool);
+                const running = runningOf[tool];
                 return (
                     <a
                         href="#"

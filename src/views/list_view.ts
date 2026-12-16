@@ -612,7 +612,8 @@ export const view: View<State, Actions> = (state, actions) => {
     const settingsOpened = state.listView.settingsOpened;
     const treeAiButtonBottom = TOOLS_HEIGHT + floatingBottomOffset + settingsButtonSize + 12;
 
-    const solverRunning = state.coldClear.isRunning || state.pcFinder.run.status === 'running';
+    const finderRunning = state.pcFinder.run.status === 'running' || state.coverFinder.run.status === 'running';
+    const solverRunning = state.coldClear.isRunning || finderRunning;
     const treeAiButtonStyle = style({
         position: 'fixed',
         bottom: px(treeAiButtonBottom),
@@ -1117,7 +1118,7 @@ export const view: View<State, Actions> = (state, actions) => {
                 className: 'material-icons',
                 style: style({ fontSize: px(24) }),
             }, state.coldClear.isRunning ? 'stop'
-                : state.pcFinder.run.status === 'running' ? 'hourglass_top' : SOLVER_ICON),
+                : finderRunning ? 'hourglass_top' : SOLVER_ICON),
         ])] : []),
 
     ]);

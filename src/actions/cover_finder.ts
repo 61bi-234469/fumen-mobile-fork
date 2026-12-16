@@ -1,0 +1,298 @@
+import { action, actions, main } from '../actions';
+import { closePageStripState, NextState, sequence } from './commons';
+import { SolverTool, State } from '../states';
+import { i18n } from '../locales/keys';
+import { Piece } from '../lib/enums';
+import { copyTextToClipboard } from '../lib/clipboard_copy';
+import { showToast } from '../lib/toast';
+import { resolvePcFinderNodeId } from '../lib/pc_finder/plan';
+import { PC_FINDER_IMPORT_LIMIT, PC_FINDER_MEMO_LIMIT_LARGE, PC_FINDER_MEMO_LIMIT_SMALL } from '../lib/pc_finder/types';
+import {
+    buildCoverOrigin, buildCoverRequest, CoverOriginStatus, CoverPlan, CoverPlanInput, resolveCoverOriginStatus,
+    resolveCoverPlan,
+} from '../lib/cover_finder/plan';
+import {
+    applyCoverResponse, cancelCoverRun, CoverFinderInput, CoverFinderOptions, coverFinderRuntime, CoverFinderState,
+    CoverUiState, defaultCoverUiState, normalizeCoverFinderOptions, startCoverRun,
+} from '../lib/cover_finder/state';
+import { clearCoverThumbnailPages } from '../lib/cover_finder/thumbnails';
+import { CoverResponse } from '../lib/cover_finder/types';
+import type { CoverFinderWorkerWrapper } from '../lib/cover_finder/CoverFinderWorkerWrapper';
+import { persistViewSettings } from './view_settings';
+
+export interface CoverFinderActions {
+    openCoverFinderModal: () => action;
+    closeCoverFinderModal: () => action;
+    setCoverFinderOptions: (data: Partial<CoverFinderOptions> & { persist?: boolean }) => action;
+    setCoverFinderInput: (data: Partial<CoverFinderInput>) => action;
+    setCoverFinderHoldPiece: (data: { piece: Piece | null }) => action;
+    resetCoverFinderHoldPiece: () => action;
+    setCoverFinderUi: (data: Partial<CoverUiState>) => action;
+    startCoverFinderSearch: (data?: { confirmed?: boolean }) => action;
+    cancelCoverFinderWarning: () => action;
+    stopCoverFinderSearch: () => action;
+    onCoverFinderMessage: (data: { response: CoverResponse }) => action;
+    tickCoverFinderClock: () => action;
+    toggleCoverFinderSetup: (data: { index: number }) => action;
+    selectAllCoverFinderSetups: () => action;
+    previewCoverFinderSetup: (data: { index: number | null }) => action;
+    copyCoverFinderFailQueues: () => action;
+    returnToCoverFinderOrigin: () => action;
+}
+
+// The wrapper uses import.meta, which only the bundler understands; loading it on first use keeps
+// every module that merely imports these actions loadable elsewhere
+let worker: CoverFinderWorkerWrapper | null = null;
+const getWorker = (): CoverFinderWorkerWrapper => {
+    if (worker === null) {
+        const { CoverFinderWorkerWrapper: wrapperClass } = require('../lib/cover_finder/CoverFinderWorkerWrapper');
+        worker = new wrapperClass() as CoverFinderWorkerWrapper;
+    }
+    return worker;
+};
+
+const CLOCK_INTERVAL_MS = 1000;
+let clock: ReturnType<typeof setInterval> | null = null;
+
+const stopRuntime = (): void => {
+    if (worker !== null) {
+        worker.terminate();
+    }
+    if (clock !== null) {
+        clearInterval(clock);
+        clock = null;
+    }
+};
+coverFinderRuntime.stop = stopRuntime;
+coverFinderRuntime.clearCaches = clearCoverThumbnailPages;
+
+const resolveMemoLimit = (): number => {
+    const memory = typeof navigator !== 'undefined' ? (navigator as any).deviceMemory : undefined;
+    return typeof memory === 'number' && memory >= 8 ? PC_FINDER_MEMO_LIMIT_LARGE : PC_FINDER_MEMO_LIMIT_SMALL;
+};
+
+export const toCoverPlanInput = (state: Readonly<State>): CoverPlanInput => ({
+    pages: state.fumen.pages,
+    pageIndex: state.fumen.currentIndex,
+    tree: state.tree,
+    rotationSystem: state.mode.rotationSystem,
+    options: state.coverFinder.options,
+    input: state.coverFinder.input,
+});
+
+// Resolved once per render of the modal and passed down. Not cached across renders: pages are edited in
+// place, so the same array can hold a different document the next time
+export const resolveCurrentCoverPlan = (state: Readonly<State>): CoverPlan => resolveCoverPlan(toCoverPlanInput(state));
+
+export const resolveCurrentCoverOriginStatus = (state: Readonly<State>, plan?: CoverPlan): CoverOriginStatus => (
+    resolveCoverOriginStatus(
+        {
+            pages: state.fumen.pages,
+            pageIndex: state.fumen.currentIndex,
+            tree: state.tree,
+            rotationSystem: state.mode.rotationSystem,
+        },
+        state.coverFinder.run.origin,
+        plan,
+    )
+);
+
+const uiOf = (state: Readonly<State>): CoverUiState => state.coverFinder.ui ?? defaultCoverUiState;
+
+const withCover = (state: Readonly<State>, coverFinder: Partial<CoverFinderState>): NextState => ({
+    coverFinder: { ...state.coverFinder, ...coverFinder },
+});
+
+const isRunning = (state: Readonly<State>): boolean => state.coverFinder.run.status === 'running';
+
+export const coverFinderActions: Readonly<CoverFinderActions> = {
+    openCoverFinderModal: () => (state): NextState => {
+        if (state.editorUi !== undefined && state.editorUi.solverTool !== 'cover') {
+            persistViewSettings(state, { solverTool: 'cover' });
+        }
+        return {
+            ...closePageStripState(state),
+            modal: { ...state.modal, coldClearMenu: false, pcFinder: false, coverFinder: true },
+            ...(state.editorUi !== undefined
+                ? { editorUi: { ...state.editorUi, solverTool: 'cover' as SolverTool } }
+                : {}),
+            ...(state.coverFinder.run.status === 'idle' && uiOf(state).setupCollapsed
+                ? withCover(state, { ui: { ...uiOf(state), setupCollapsed: false } })
+                : {}),
+        };
+    },
+    // Closing does not stop a running search; reopening shows its progress or its result
+    closeCoverFinderModal: () => (state): NextState => ({
+        modal: { ...state.modal, coverFinder: false },
+        ...withCover(state, { warning: null }),
+    }),
+    setCoverFinderOptions: data => (state): NextState => {
+        if (isRunning(state)) {
+            return undefined;
+        }
+        const { persist, ...changes } = data;
+        const options = normalizeCoverFinderOptions({ ...state.coverFinder.options, ...changes });
+        if (persist !== false) {
+            persistViewSettings(state, { coverFinderOptions: options });
+        }
+        return withCover(state, { options, warning: null });
+    },
+    setCoverFinderInput: changes => (state): NextState => {
+        if (isRunning(state)) {
+            return undefined;
+        }
+        return withCover(state, { input: { ...state.coverFinder.input, ...changes }, warning: null });
+    },
+    setCoverFinderHoldPiece: ({ piece }) => (state): NextState => {
+        if (isRunning(state)) {
+            return undefined;
+        }
+        return withCover(state, {
+            input: { ...state.coverFinder.input, holdPiece: piece, holdTouched: true },
+            warning: null,
+        });
+    },
+    resetCoverFinderHoldPiece: () => (state): NextState => {
+        if (isRunning(state) || !state.coverFinder.input.holdTouched) {
+            return undefined;
+        }
+        return withCover(state, {
+            input: { ...state.coverFinder.input, holdPiece: null, holdTouched: false },
+            warning: null,
+        });
+    },
+    setCoverFinderUi: changes => (state): NextState => withCover(state, { ui: { ...uiOf(state), ...changes } }),
+    startCoverFinderSearch: (data = {}) => (state): NextState => {
+        if (isRunning(state)) {
+            return undefined;
+        }
+        const input = toCoverPlanInput(state);
+        const plan = resolveCoverPlan(input);
+        const origin = buildCoverOrigin(plan, input);
+        if (origin === null || plan.total === null) {
+            return undefined;
+        }
+        if (plan.warning && data.confirmed !== true) {
+            return withCover(state, { warning: plan.total });
+        }
+        const runId = state.coverFinder.run.runId + 1;
+        const request = buildCoverRequest(plan, origin, runId, resolveMemoLimit());
+        if (request === null) {
+            return undefined;
+        }
+        stopRuntime();
+        clearCoverThumbnailPages();
+        const now = Date.now();
+        const run = startCoverRun(runId, origin, plan.total, now);
+        const nextUi: CoverUiState = {
+            ...uiOf(state), setupCollapsed: true, failsOpen: false, previewSetup: null, stepIndex: -1,
+        };
+        const startError = getWorker().start(request, response => main.onCoverFinderMessage({ response }));
+        if (startError !== null) {
+            // The run never started: show it as failed instead of leaving it running with no worker
+            stopRuntime();
+            return withCover(state, {
+                warning: null,
+                ui: nextUi,
+                run: applyCoverResponse(run, { runId, message: startError, type: 'error' }, now),
+            });
+        }
+        clock = setInterval(() => main.tickCoverFinderClock(), CLOCK_INTERVAL_MS);
+        return withCover(state, { run, warning: null, ui: nextUi });
+    },
+    cancelCoverFinderWarning: () => (state): NextState => (
+        state.coverFinder.warning === null ? undefined : withCover(state, { warning: null })
+    ),
+    stopCoverFinderSearch: () => (state): NextState => {
+        if (!isRunning(state)) {
+            return undefined;
+        }
+        stopRuntime();
+        return withCover(state, { run: cancelCoverRun(state.coverFinder.run, Date.now()) });
+    },
+    onCoverFinderMessage: ({ response }) => (state): NextState => {
+        const run = state.coverFinder.run;
+        // Messages of an earlier run, or arriving after a stop, must never touch the current result
+        if (run.status !== 'running' || response.runId !== run.runId) {
+            return undefined;
+        }
+        const next = applyCoverResponse(run, response, Date.now());
+        if (next.status !== 'running') {
+            stopRuntime();
+            if (!state.modal.coverFinder) {
+                showToast(next.status === 'failed'
+                    ? i18n.CoverFinder.Toast.Failed() : i18n.CoverFinder.Toast.Finished());
+            }
+        }
+        return withCover(state, { run: next });
+    },
+    tickCoverFinderClock: () => (state): NextState => {
+        const run = state.coverFinder.run;
+        if (run.status !== 'running') {
+            return undefined;
+        }
+        return withCover(state, { run: { ...run, elapsedMs: Date.now() - run.startedAt } });
+    },
+    toggleCoverFinderSetup: ({ index }) => (state): NextState => {
+        const run = state.coverFinder.run;
+        const setup = run.setups[index];
+        // A setup no queue built has no sequence to import
+        if (setup === undefined || setup.representative === undefined) {
+            return undefined;
+        }
+        let selected: number[];
+        if (run.selected.indexOf(index) !== -1) {
+            selected = run.selected.filter(value => value !== index);
+        } else if (!state.tree.enabled) {
+            selected = [index];
+        } else if (run.selected.length >= PC_FINDER_IMPORT_LIMIT) {
+            showToast(i18n.CoverFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT));
+            return undefined;
+        } else {
+            selected = run.selected.concat([index]);
+        }
+        return withCover(state, { run: { ...run, selected } });
+    },
+    selectAllCoverFinderSetups: () => (state): NextState => {
+        const run = state.coverFinder.run;
+        if (!state.tree.enabled) {
+            return undefined;
+        }
+        const selectable = run.setups
+            .map((setup, index) => (setup.representative !== undefined ? index : -1))
+            .filter(index => index >= 0);
+        const all = selectable.length > 0 && selectable.every(index => run.selected.indexOf(index) !== -1);
+        const selected = all ? [] : selectable.slice(0, PC_FINDER_IMPORT_LIMIT);
+        return withCover(state, { run: { ...run, selected } });
+    },
+    previewCoverFinderSetup: ({ index }) => (state): NextState => {
+        if (index !== null && state.coverFinder.run.setups[index] === undefined) {
+            return undefined;
+        }
+        return withCover(state, { ui: { ...uiOf(state), previewSetup: index, stepIndex: -1 } });
+    },
+    copyCoverFinderFailQueues: () => (state): NextState => {
+        const fails = state.coverFinder.run.failQueues;
+        if (fails.length === 0) {
+            return undefined;
+        }
+        copyTextToClipboard(fails.join('\n')).then((copied) => {
+            showToast(copied ? i18n.CoverFinder.Toast.FailsCopied(fails.length) : i18n.CoverFinder.Toast.CopyFailed());
+        });
+        return undefined;
+    },
+    returnToCoverFinderOrigin: () => (state): NextState => {
+        const status = resolveCurrentCoverOriginStatus(state);
+        if (status.kind !== 'moved') {
+            return undefined;
+        }
+        if (status.nodeId !== null && state.tree.enabled) {
+            return sequence(state, [actions.selectTreeNode({ nodeId: status.nodeId })]);
+        }
+        return sequence(state, [actions.openPage({ index: status.pageIndex })]);
+    },
+};
+
+export const coverFinderNodeId = (state: Readonly<State>): string | null => (
+    resolvePcFinderNodeId(state.tree, state.fumen.currentIndex)
+);

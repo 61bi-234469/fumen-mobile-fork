@@ -721,7 +721,8 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
             : [stackedCellContent('play-stack', PLAY_ICON, i18n.EditorUi.PieceLayoutPlay(), cellHeight)],
     });
 
-    const solverRunning = state.coldClear.isRunning || state.pcFinder.run.status === 'running';
+    const finderRunning = state.pcFinder.run.status === 'running' || state.coverFinder.run.status === 'running';
+    const solverRunning = state.coldClear.isRunning || finderRunning;
     const coldClearCell = toolCell({
         key: 'btn-cold-clear', datatest: 'btn-cold-clear', label: i18n.Solver.OpenLabel(),
         height: cellHeight, status: solverRunning,

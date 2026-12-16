@@ -251,7 +251,7 @@ const assertPlayRailArrangement = () => {
     // Playの2分割セルは、ラベルが収まる幅のときだけアイコンの下に文字を出す
     [
         ['btn-piece-layout', 'INPUT'],
-        ['btn-cold-clear', 'AI·PC'],
+        ['btn-cold-clear', 'SOLVE'],
         ['btn-paint-mode', 'PAINT'],
         ['btn-select-mode', 'SELECT'],
     ].forEach(([selector, label]) => {
@@ -523,7 +523,7 @@ describe('Editor UI final concept', () => {
         assertRailLabelsFitOrHidden();
         [
             ['btn-piece-layout', 'INPUT'],
-            ['btn-cold-clear', 'AI·PC'],
+            ['btn-cold-clear', 'SOLVE'],
         ].forEach(([selector, label]) => {
             cy.get(datatest(selector)).should('contain.text', label);
         });
@@ -1555,7 +1555,7 @@ describe('Bottom bar', () => {
         cy.get(datatest('replay-screen')).should('exist');
     });
 
-    it('keeps one AI·PC dialog mounted and remembers the active tool', () => {
+    it('keeps one SOLVE dialog mounted and remembers the active tool', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit' });
 
@@ -1563,9 +1563,10 @@ describe('Bottom bar', () => {
         cy.get(datatest('mdl-cold-clear-menu')).should('be.visible')
             .and('have.class', 'modal-fixed-footer');
         cy.get(datatest('tab-solver-ai')).should('have.attr', 'aria-selected', 'true');
-        // 各タブは名前の下に一行の説明を持ち、別物の2ツールを見分けられるようにする
+        // 各タブは名前の下に一行の説明を持ち、別物の3ツールを見分けられるようにする
         cy.get(datatest('tab-solver-ai-caption')).should('be.visible').and('have.text', 'Suggest next moves');
         cy.get(datatest('tab-solver-pc-caption')).should('be.visible').and('have.text', 'Find perfect clears');
+        cy.get(datatest('tab-solver-cover-caption')).should('be.visible').and('have.text', 'Setup success rate');
         cy.get(`${datatest('btn-cold-clear')} .material-icons`).should('have.text', 'tips_and_updates');
         cy.get(datatest('mdl-cold-clear-menu')).then(([aiEl]) => {
             const aiRect = aiEl.getBoundingClientRect();
@@ -1585,6 +1586,13 @@ describe('Bottom bar', () => {
         operations.pcFinder.close();
         cy.get(datatest('btn-cold-clear')).click();
         cy.get(datatest('mdl-pc-finder')).should('be.visible');
+
+        cy.get(datatest('tab-solver-cover')).click();
+        cy.get(datatest('mdl-cover-finder')).should('be.visible');
+        cy.get(datatest('tab-solver-cover')).should('have.attr', 'aria-selected', 'true');
+        operations.coverFinder.close();
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('mdl-cover-finder')).should('be.visible');
 
         cy.get(datatest('tab-solver-ai')).click();
         cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');

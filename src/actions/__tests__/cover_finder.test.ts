@@ -1,0 +1,158 @@
+/**
+ * @jest-environment jsdom
+ */
+import { Piece } from '../../lib/enums';
+import { Field } from '../../lib/fumen/field';
+import { initialCoverFinderState } from '../../lib/cover_finder/state';
+
+const mockMain = {
+    onCoverFinderMessage: jest.fn(),
+    tickCoverFinderClock: jest.fn(),
+};
+const mockActions = {
+    openPage: jest.fn((data: { index: number }) => (state: any) => ({
+        fumen: { ...state.fumen, currentIndex: data.index },
+    })),
+    selectTreeNode: jest.fn(() => () => undefined),
+};
+jest.mock('../../actions', () => ({ actions: mockActions, main: mockMain }));
+
+// The real wrapper uses import.meta, which only the bundler understands
+const mockWorker = {
+    start: jest.fn((..._args: any[]): string | null => null),
+    terminate: jest.fn(),
+};
+jest.mock('../../lib/cover_finder/CoverFinderWorkerWrapper', () => ({
+    CoverFinderWorkerWrapper: jest.fn().mockImplementation(() => mockWorker),
+}));
+
+const mockSaveViewSettings = jest.fn();
+jest.mock('../../memento', () => ({
+    localStorageWrapper: {
+        saveViewSettings: (...args: any[]) => mockSaveViewSettings(...args),
+        loadViewSettings: () => ({}),
+    },
+}));
+
+const mockShowToast = jest.fn();
+jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToast(...args) }));
+
+const mockCopy = jest.fn((text: string) => Promise.resolve(true));
+jest.mock('../../lib/clipboard_copy', () => ({ copyTextToClipboard: (text: string) => mockCopy(text) }));
+
+// tslint:disable-next-line:no-var-requires
+const { coverFinderActions } = require('../cover_finder');
+
+// Two O pieces colored in the 4x2 hole left of the gray cells
+const coloredBoard = (): Field => {
+    const field = new Field({});
+    for (let y = 0; y < 2; y += 1) {
+        for (let x = 0; x < 10; x += 1) {
+            field.setToPlayField(x + y * 10, x < 4 ? Piece.O : Piece.Gray);
+        }
+    }
+    return field;
+};
+
+const createState = (queueText = 'OO'): any => ({
+    fumen: {
+        pages: [{
+            index: 0, field: { obj: coloredBoard() }, comment: { text: '' },
+            flags: { lock: false, mirror: false, colorize: true, rise: false, quiz: false },
+        }],
+        currentIndex: 0,
+    },
+    mode: { rotationSystem: 'srs' },
+    modal: { coldClearMenu: false, pcFinder: true, coverFinder: false },
+    tree: { enabled: false, nodes: [], rootId: null, activeNodeId: null },
+    listView: {},
+    editorPanel: {},
+    editorUi: { solverTool: 'pc' },
+    coldClear: { isRunning: false },
+    replay: { analysis: { status: 'idle' } },
+    coverFinder: { ...initialCoverFinderState, input: { ...initialCoverFinderState.input, queueText } },
+});
+
+const apply = (state: any, result: any): any => (result === undefined ? state : { ...state, ...result });
+const dispatch = (state: any, name: string, data?: any): any => apply(state, coverFinderActions[name](data)(state));
+
+const delta = (overrides: any = {}): any => ({
+    runId: 1, total: 1, processed: 1, unionSuccess: 1, unionFail: 0, setupSuccess: [1], groupSuccess: [1],
+    newFailQueues: [], newRepresentatives: [{ setup: 0, hold: 0, queue: 'OO', steps: [] }], ...overrides,
+});
+
+describe('cover finder actions', () => {
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.clearAllMocks();
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    test('opening lowers the other solver flags and remembers the tool', () => {
+        const state = dispatch(createState(), 'openCoverFinderModal');
+        expect(state.modal).toEqual({ coldClearMenu: false, pcFinder: false, coverFinder: true });
+        expect(state.editorUi.solverTool).toBe('cover');
+        expect(mockSaveViewSettings.mock.calls[0][0].solverTool).toBe('cover');
+    });
+
+    test('options are normalized and saved apart from the PC finder ones', () => {
+        const state = dispatch(createState(), 'setCoverFinderOptions', { mirror: 'include', timeLimitSec: 7 });
+        expect(state.coverFinder.options.mirror).toBe('include');
+        expect(state.coverFinder.options.timeLimitSec).toBe(60);
+        const saved = mockSaveViewSettings.mock.calls[0][0];
+        expect(saved.coverFinderMirror).toBe('include');
+        expect(saved.pcFinderLines).toBeDefined();
+    });
+
+    test('a search starts the worker, takes its own messages and ignores stale ones', () => {
+        let state = dispatch(createState(), 'startCoverFinderSearch');
+        expect(state.coverFinder.run.status).toBe('running');
+        expect(state.coverFinder.run.runId).toBe(1);
+        const request = mockWorker.start.mock.calls[0][0] as any;
+        expect(request.setups).toHaveLength(1);
+        expect(request.queues).toEqual({ kind: 'fixed', draws: [Piece.O, Piece.O] });
+
+        expect(dispatch(state, 'onCoverFinderMessage', { response: { ...delta(), runId: 9, type: 'done' } }))
+            .toBe(state);
+        state = dispatch(state, 'onCoverFinderMessage', { response: { ...delta(), type: 'done' } });
+        expect(state.coverFinder.run.status).toBe('done');
+        expect(mockWorker.terminate).toHaveBeenCalled();
+        // A message after the end changes nothing
+        expect(dispatch(state, 'onCoverFinderMessage', { response: { ...delta(), type: 'progress' } })).toBe(state);
+    });
+
+    test('stopping keeps the partial result', () => {
+        let state = dispatch(createState(), 'startCoverFinderSearch');
+        state = dispatch(state, 'stopCoverFinderSearch');
+        expect(state.coverFinder.run).toMatchObject({ status: 'stopped', stopReason: 'cancel' });
+    });
+
+    test('only setups with a sequence can be selected, one at a time without the tree', () => {
+        let state = dispatch(createState(), 'startCoverFinderSearch');
+        state = dispatch(state, 'onCoverFinderMessage', { response: { ...delta(), type: 'done' } });
+        state = dispatch(state, 'toggleCoverFinderSetup', { index: 0 });
+        expect(state.coverFinder.run.selected).toEqual([0]);
+        state = dispatch(state, 'toggleCoverFinderSetup', { index: 0 });
+        expect(state.coverFinder.run.selected).toEqual([]);
+        const noSequence = {
+            ...state,
+            coverFinder: {
+                ...state.coverFinder,
+                run: { ...state.coverFinder.run, setups: [{ success: 0 }] },
+            },
+        };
+        expect(dispatch(noSequence, 'toggleCoverFinderSetup', { index: 0 })).toBe(noSequence);
+    });
+
+    test('copies every fail queue', async () => {
+        let state = dispatch(createState(), 'startCoverFinderSearch');
+        state = dispatch(state, 'onCoverFinderMessage', {
+            response: { ...delta({ newFailQueues: ['ZZ', 'SS'], newRepresentatives: [] }), type: 'done' },
+        });
+        dispatch(state, 'copyCoverFinderFailQueues');
+        expect(mockCopy).toHaveBeenCalledWith('ZZ\nSS');
+    });
+});

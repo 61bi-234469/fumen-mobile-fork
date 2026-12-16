@@ -28,6 +28,7 @@ const createActions = () => ({
     setReplaySoldSlearBudget: jest.fn(),
     setTreeState: jest.fn(),
     setPcFinderOptions: jest.fn(),
+    setCoverFinderOptions: jest.fn(),
 });
 
 describe('restoreViewSettings', () => {
@@ -124,6 +125,25 @@ describe('restoreViewSettings', () => {
         restoreViewSettings(actions, { pcFinderLines: 3 });
 
         expect(actions.setPcFinderOptions).toHaveBeenCalledWith({ lines: 3, persist: false });
+    });
+
+    test('restores the Cover finder options apart from the PC finder ones', () => {
+        const actions = createActions();
+
+        restoreViewSettings(actions, {
+            solverTool: 'cover',
+            coverFinderUseHold: false,
+            coverFinderUse180: false,
+            coverFinderDropMode: 'hard',
+            coverFinderMirror: 'include',
+            coverFinderTimeLimitSec: 30,
+        });
+
+        expect(actions.setSolverTool).toHaveBeenCalledWith({ tool: 'cover', persist: false });
+        expect(actions.setCoverFinderOptions).toHaveBeenCalledWith({
+            useHold: false, use180: false, dropMode: 'hard', mirror: 'include', timeLimitSec: 30, persist: false,
+        });
+        expect(actions.setPcFinderOptions).not.toHaveBeenCalled();
     });
 
     test('does not dispatch actions for missing settings', () => {

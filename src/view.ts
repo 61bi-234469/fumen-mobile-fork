@@ -81,6 +81,10 @@ export const view: View<State, Actions> = (state, actions) => {
             actions,
             version: state.version,
             screen: state.mode.screen,
+            isInputMode: state.mode.screen === Screens.Editor
+                && state.editorUi.primaryTool === 'piece'
+                && state.editorUi.pieceLayout === 'play',
+            replayLoaded: state.replay.ir !== undefined,
             maxPage: state.fumen.maxPage,
             treeEnabled: state.tree.enabled,
             treeViewMode: state.tree.viewMode,
@@ -132,6 +136,7 @@ export const view: View<State, Actions> = (state, actions) => {
             exportShowComments: state.listView.exportShowComments,
             imageOptionsOpen: state.listView.exportImageOptionsOpen,
             otherSitesOpen: state.listView.exportOtherSitesOpen,
+            replayLoaded: state.replay.ir !== undefined,
         }) : undefined as any,
 
         state.modal.imagePreview && state.temporary.imagePreview ? ImagePreviewModal({
@@ -192,9 +197,8 @@ export const view: View<State, Actions> = (state, actions) => {
             guideLineColor: state.fumen.guideLineColor,
             displayWidth: state.display.width,
             isEditorScreen: state.mode.screen === Screens.Editor,
-        }) : undefined as any,
-
-        state.modal.coldClearMenu ? (() => {
+            aiRunning: state.coldClear.isRunning,
+        }) : state.modal.coldClearMenu ? (() => {
             const searchBlockedByHoldQueue = isColdClearSearchBlockedByHoldQueue(state);
             const canSequenceSearch = !searchBlockedByHoldQueue && canStartColdClearSequenceSearch(state);
             const canTopBranchesSearch = !searchBlockedByHoldQueue && canStartColdClearTopBranchesSearch(state);
@@ -215,6 +219,7 @@ export const view: View<State, Actions> = (state, actions) => {
                     resolveAiEngine(state.coldClear.engine), state.mode.rotationSystem,
                 ),
                 isRunning: state.coldClear.isRunning,
+                pcRunning: state.pcFinder.run.status === 'running',
                 progress: state.coldClear.progress,
                 topBranchCount: state.coldClear.topBranchCount,
                 holdAllowed: state.coldClear.holdAllowed,

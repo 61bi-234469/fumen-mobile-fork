@@ -105,6 +105,7 @@ export interface ImageImportState {
 // 'play'＝テトリス操作重視（HOLD/NEXTキュー表示）
 export type PieceLayoutMode = 'play' | 'select';
 export type QueueInputMode = 'slots' | 'quiz';
+export type SolverTool = 'ai' | 'pc';
 
 export interface InputSavedState {
     field: Field;
@@ -550,6 +551,7 @@ export interface State {
         infinitePieceQueue: boolean;
         pieceLayout: PieceLayoutMode;
         queueInputMode: QueueInputMode;
+        solverTool: SolverTool;
         inputSavedState: InputSavedState | null;
         bottomSlot: 'sentLine' | 'tray';
         spawnMinoToggle: SpawnMinoToggleState;
@@ -574,7 +576,7 @@ export interface State {
         // エディタ AI とリプレイ解析で共有するエンジン選択
         engine: AiEngineId;
         soldSlearBudget: SoldSlearBudgetId;
-        queuePreview: { pageIndex: number; text: string; historyKey?: string } | null;
+        queuePreview: { pageIndex: number; text: string; historyKey?: string; seeded?: boolean } | null;
         inputGuide: {
             enabled: boolean;
             status: 'idle' | 'thinking' | 'ready' | 'unavailable';
@@ -774,6 +776,7 @@ export const initState: Readonly<State> = {
         infinitePieceQueue: false,
         pieceLayout: 'select',
         queueInputMode: 'slots',
+        solverTool: 'ai',
         inputSavedState: null,
         bottomSlot: 'tray',
         spawnMinoToggle: initialSpawnMinoToggleState,
@@ -823,11 +826,9 @@ export const resources = {
         listViewReplace: undefined as any,
         listViewMenu: undefined as any,
         treeDisableConfirm: undefined as any,
-        coldClearMenu: undefined as any,
         inputWindow: undefined as any,
         imagePreview: undefined as any,
         imageImport: undefined as any,
-        pcFinder: undefined as any,
     },
     konva: createKonvaObjects(),
     comment: undefined as ({ text: string, pageIndex: number } | undefined),

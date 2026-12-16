@@ -41,6 +41,7 @@ const clearSevenBagGrayWorkingData = (page: Page): Page => {
 export interface ScreenActions {
     changeToReaderScreen: () => action;
     changeToDrawerScreen: (data: { refresh?: boolean }) => action;
+    changeToInputScreen: () => action;
     changeToListViewScreen: () => action;
     changeToTreeViewScreen: () => action;
     changeToDrawingToolMode: () => action;
@@ -110,6 +111,20 @@ export const modeActions: Readonly<ScreenActions> = {
             actions.setListViewSettingsOpened({ opened: false }),
             animationActions.pauseAnimation(),
             refresh ? actions.changeToDrawingToolMode() : undefined,
+        ]);
+    },
+    changeToInputScreen: () => (state): NextState => {
+        if (state.mode.screen === Screens.Editor) {
+            return sequence(state, [
+                actions.removeUnsettledItems(),
+                actions.selectPieceLayout({ layout: 'play' }),
+            ]);
+        }
+        return sequence(state, [
+            actions.removeUnsettledItems(),
+            actions.reopenCurrentPage(),
+            actions.selectPieceLayout({ layout: 'play' }),
+            actions.changeToDrawerScreen({ refresh: false }),
         ]);
     },
     changeToListViewScreen: () => (state): NextState => {

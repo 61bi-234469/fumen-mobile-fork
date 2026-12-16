@@ -18,7 +18,7 @@ import {
 } from './responsive_layout';
 import {
     EDITOR_ACTIVE_TEXT_COLOR, EDITOR_RAIL_DIVIDER_COLOR, EDITOR_RAIL_FRAME_COLOR, EDITOR_RAIL_FRAME_RADIUS,
-    editorControlStateStyle, EditorControlState,
+    editorControlStateStyle, EditorControlState, SOLVER_ICON,
 } from './editor_control_style';
 import { measureTextWidth } from '../../lib/text_measure';
 
@@ -721,15 +721,16 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
             : [stackedCellContent('play-stack', PLAY_ICON, i18n.EditorUi.PieceLayoutPlay(), cellHeight)],
     });
 
+    const solverRunning = state.coldClear.isRunning || state.pcFinder.run.status === 'running';
     const coldClearCell = toolCell({
-        key: 'btn-cold-clear', datatest: 'btn-cold-clear', label: i18n.ColdClear.MenuButtonLabel(),
-        height: cellHeight, status: state.coldClear.isRunning,
-        onpress: actions.openColdClearMenuModal,
+        key: 'btn-cold-clear', datatest: 'btn-cold-clear', label: i18n.Solver.OpenLabel(),
+        height: cellHeight, status: solverRunning,
+        onpress: () => actions.openSolverModal(),
         children: [
             ...(compactPairedCell
-                ? [icon(state.coldClear.isRunning ? 'hourglass_top' : 'auto_fix_high', iconSize)]
+                ? [icon(solverRunning ? 'hourglass_top' : SOLVER_ICON, iconSize)]
                 : [stackedCellContent('ai-stack',
-                    state.coldClear.isRunning ? 'hourglass_top' : 'auto_fix_high', 'AI', cellHeight)]),
+                    solverRunning ? 'hourglass_top' : SOLVER_ICON, railLabels.Solve(), cellHeight)]),
             ...(state.coldClear.progress ? [span({
                 key: 'progress-badge',
                 style: style({

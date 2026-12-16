@@ -174,6 +174,7 @@ export const resources = {
         // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
         RailLabel: {
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
+            Solve: 'AI·PC',
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
         },
         Settings: '設定', More: 'その他', Add: '追加', Insert: '挿入', Copy: 'コピー', Cut: '切り取り',
@@ -231,11 +232,13 @@ export const resources = {
     },
     Menu: {
         Sections: {
+            Screens: '画面',
             Page: 'ページ',
             General: 'ツール',
             View: '表示',
         },
         Buttons: {
+            Input: 'INPUT',
             Image: 'Image',
             Thumbnails: 'Thumbnails',
         },
@@ -277,7 +280,7 @@ export const resources = {
         Title: 'TETR.IO Replay',
         ShortLabel: 'Replay',
         OpenMenu: 'TETR.IO Replayを開く (.ttrm)',
-        ReturnToReplay: '読み込み中のTETR.IO Replayに戻る',
+        ReturnToReplay: 'TETR.IO Replayに戻る',
         InputOpenLabel: 'TETR.IO',
         InputOpenSubFull: 'Open .ttrm',
         InputOpenSubShort: '.ttrm',
@@ -667,6 +670,15 @@ export const resources = {
         SoldSlearBudgetStandard: '標準',
         SoldSlearBudgetStandardDetail: '標準（2,048・常に同じ手）',
         SoldSlearBudgetTime: '{{ms}}ms',
+    },
+    Solver: {
+        OpenLabel: 'AIとPC Finder',
+        Tabs: {
+            Ai: 'AI',
+            Pc: 'PC Finder',
+            AiCaption: '次の手を提案',
+            PcCaption: 'パフェ手順を探索',
+        },
     },
     PcFinder: {
         Section: '探索',

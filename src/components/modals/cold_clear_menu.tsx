@@ -1,6 +1,6 @@
 import { Component, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
-import { QueueInputMode, resources, UserSettingsTab } from '../../states';
+import { QueueInputMode, SolverTool, UserSettingsTab } from '../../states';
 import { Piece } from '../../lib/enums';
 import { i18n } from '../../locales/keys';
 import {
@@ -36,6 +36,7 @@ import {
 import { AiEngineId, aiEngineCapabilities } from '../../lib/ai_engine';
 import { aiEngineDisplayName } from '../../lib/ai_engine_label';
 import { budgetMillisOf, SOLD_SLEAR_BUDGET_IDS, SoldSlearBudgetId } from '../../lib/sold_slear/budget';
+import { SolverContent, SolverFooter, SolverModal } from './solver_tabs';
 
 declare const M: any;
 
@@ -58,6 +59,7 @@ interface ColdClearMenuModalProps {
     // エンジンが前提にするキックテーブルと違うときに注意と設定への導線を出す（aiEngineRotationMismatch）
     rotationSystemMismatch: boolean;
     isRunning: boolean;
+    pcRunning: boolean;
     progress: { current: number; total: number } | null;
     topBranchCount: number;
     holdAllowed: boolean;
@@ -76,6 +78,7 @@ interface ColdClearMenuModalProps {
     canClearComment: boolean;
     actions: {
         closeColdClearMenuModal: () => void;
+        openPcFinderModal: () => void;
         changeLockFlag: (data: { index: number; enable: boolean }) => void;
         startColdClearSearch: () => void;
         startColdClearTopThreeSearch: () => void;
@@ -136,6 +139,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         soldSlearBudget,
         rotationSystemMismatch,
         isRunning,
+        pcRunning,
         progress,
         topBranchCount,
         holdAllowed,
@@ -154,71 +158,35 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         actions,
     },
 ) => {
-    const syncRunningState = (element: HTMLDivElement) => {
-        element.dataset.coldClearRunning = isRunning ? '1' : '0';
-    };
-
-    const close = () => {
-        const modal = resources.modals.coldClearMenu;
-        if (modal !== undefined) {
-            modal.close();
-        }
-    };
-
-    const destroy = () => {
-        resources.modals.coldClearMenu = undefined;
-    };
-
     const closeMenu = () => {
-        if (isRunning) {
-            return;
+        if (!isRunning) {
+            actions.commitColdClearQueueComment();
+            actions.closeColdClearMenuModal();
         }
-        actions.commitColdClearQueueComment();
-        actions.closeColdClearMenuModal();
-        close();
-        destroy();
     };
 
-    const oncreate = (element: HTMLDivElement) => {
-        coldClearQuizInput.clearAll();
-        syncRunningState(element);
-        const instance = M.Modal.init(element, {
-            onCloseStart: () => {
-                if (element.dataset.coldClearRunning === '1') {
-                    const modal = resources.modals.coldClearMenu;
-                    if (modal) {
-                        setTimeout(() => modal.open(), 0);
-                    }
-                    return;
-                }
-                actions.commitColdClearQueueComment();
-                actions.closeColdClearMenuModal();
-                destroy();
-            },
-        });
-
-        instance.open();
-        resources.modals.coldClearMenu = instance;
+    const switchSolver = (tool: SolverTool) => {
+        if (!isRunning && tool === 'pc') {
+            actions.commitColdClearQueueComment();
+            actions.openPcFinderModal();
+        }
     };
 
-    const ondestroy = () => {
-        coldClearQuizInput.clearAll();
-        close();
-        destroy();
-    };
-
-    const contentStyle = style({
-        padding: '0px',
+    const bodyStyle = style({
+        flex: '1 1 auto',
+        minHeight: '0',
+        overflowY: 'auto',
+        paddingBottom: px(12),
     });
     const sectionStyle = style({
         margin: '0px',
-        padding: `${px(10)} ${px(20)} 0px ${px(20)}`,
+        padding: `${px(10)} ${px(16)} 0px ${px(16)}`,
     });
     const headerStyle = style({
         margin: '0px',
-        padding: `${px(14)} ${px(20)}`,
+        padding: `${px(10)} ${px(16)}`,
         borderBottom: '1px solid #eee',
-        fontSize: px(20),
+        fontSize: px(16),
     });
     const engineSwitchStyle = style({
         alignItems: 'center',
@@ -234,7 +202,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     const capabilities = aiEngineCapabilities(engine);
     const progressStyle = style({
         margin: '0px',
-        padding: `${px(10)} ${px(20)} 0px ${px(20)}`,
+        padding: `${px(10)} ${px(16)} 0px ${px(20)}`,
         color: '#666',
         fontSize: px(12),
     });
@@ -622,17 +590,10 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     ];
 
     return (
-        <div key="cold-clear-menu-modal-top">
-            <div
-                key="mdl-cold-clear-menu"
-                datatest="mdl-cold-clear-menu"
-                className="modal bottom-sheet"
-                oncreate={oncreate}
-                onupdate={syncRunningState}
-                ondestroy={ondestroy}
-            >
-                <div key="cold-clear-menu-content" className="modal-content" style={contentStyle}>
-                    <h4 key="cold-clear-menu-title" style={headerStyle}>
+        <SolverModal active="ai" aiRunning={isRunning} onClose={closeMenu}>
+                <SolverContent active="ai" aiRunning={isRunning} pcRunning={pcRunning} onSelect={switchSolver}>
+                    <div key="cold-clear-menu-body" style={bodyStyle} ondestroy={() => coldClearQuizInput.clearAll()}>
+                        <h4 key="cold-clear-menu-title" style={headerStyle}>
                         {engineSwitchable
                             ? <a
                                 href="#"
@@ -1573,15 +1534,17 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             />
                         </div>
                     </div>
-                </div>
+                    </div>
+                </SolverContent>
 
-                <div key="cold-clear-menu-footer" className="modal-footer">
+                <SolverFooter>
                     <a
                         href="#"
                         key="btn-cold-clear-menu-close"
                         datatest="btn-cold-clear-menu-close"
                         className="waves-effect waves-teal btn-flat"
                         disabled={isRunning}
+                        style={style({ margin: '0', padding: '0 10px' })}
                         onclick={(event: MouseEvent) => {
                             event.preventDefault();
                             closeMenu();
@@ -1589,8 +1552,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                     >
                         {i18n.ColdClear.CloseButton()}
                     </a>
-                </div>
-            </div>
-        </div>
+                </SolverFooter>
+        </SolverModal>
     );
 };

@@ -781,8 +781,9 @@ describe('Menu sheet', () => {
                     .filter(name => sectionOrder.includes(name));
                 expect(sections).to.deep.equal(sectionOrder);
             });
-            // モード切替は見出しを持たず、その他の見出しはシート名と重ならない「Tools」にする
-            cy.get(datatest('menu-section-mode-heading')).should('not.exist');
+            cy.get(datatest('menu-section-mode-heading')).should('have.text', 'Screens');
+            cy.get(datatest('menu-section-mode')).find(datatest('btn-input-screen')).should('exist');
+            cy.get(datatest('menu-section-mode')).find(datatest('btn-replay-screen')).should('exist');
             cy.get(datatest('menu-section-general-heading')).should('have.text', 'Tools');
             ['btn-new-fumen', 'btn-list-menu-import', 'btn-list-menu-export'].forEach((name) => {
                 cy.get(datatest('menu-section-page')).find(datatest(name)).should('exist');
@@ -822,5 +823,39 @@ describe('Menu sheet', () => {
         cy.get(datatest('btn-list-view')).click();
         cy.get(datatest('list-view-tools')).should('be.visible');
         assertMenuSheet({ thumbnails: false });
+    });
+
+    it('switches to INPUT mode and Replay from the Menu sheet', () => {
+        cy.viewport(1000, 760);
+        visit({ reload: true, mode: 'edit', fumen: 'v115@vhAAgH' });
+        operations.menu.open();
+        cy.get(datatest('btn-input-screen')).click();
+        cy.get(datatest('piece-queue-hold')).should('be.visible');
+
+        // INPUT 中は Menu から Edit へ戻せ、INPUT 自身は隠れる
+        operations.menu.open();
+        cy.get(datatest('btn-input-screen')).should('not.exist');
+        cy.get(datatest('btn-writable')).click();
+        cy.get(datatest('piece-queue-hold')).should('not.exist');
+
+        operations.menu.open();
+        cy.get(datatest('btn-input-screen')).then(([input]) => {
+            cy.get(datatest('btn-replay-screen')).should(([replay]) => {
+                expect(replay.getBoundingClientRect().top).to.be.closeTo(input.getBoundingClientRect().top, 1);
+            });
+        });
+        cy.get(datatest('btn-replay-screen')).closest('a')
+            .should('contain.text', 'TETR.IO Replay');
+        cy.get(datatest('btn-replay-screen')).click();
+        cy.get(datatest('replay-screen')).should('exist');
+    });
+
+    it('offers TETR.IO Replay (.ttrm) from the Import modal as well', () => {
+        visit({ reload: true, mode: 'edit', fumen: 'v115@vhAAgH' });
+        cy.get(datatest('btn-editor-import')).click();
+        cy.get(datatest('section-import-replay')).should('be.visible')
+            .and('contain.text', 'TETR.IO Replay');
+        cy.get(datatest('btn-import-replay')).click();
+        cy.get(datatest('replay-screen')).should('exist');
     });
 });

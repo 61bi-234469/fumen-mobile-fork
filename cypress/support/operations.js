@@ -399,10 +399,19 @@ export const operations = {
                 cy.get(datatest('overlay-utils')).should('not.exist');
                 cy.wait(100);
             },
-            // PIECE で操作中のミノを残したいときは home: false で開く
+            // AI·PC ハブからパフェ探索を開く。PIECE で操作中のミノを残したいときは home: false
             openPcFinder: ({ home = true } = {}) => {
-                operations.mode.utils.open({ home });
-                cy.get(datatest('btn-pc-finder')).click();
+                if (home) {
+                    operations.mode.tools.home();
+                } else {
+                    closeInspectorIfOpen();
+                }
+                cy.get(datatest('btn-cold-clear')).click();
+                cy.get(datatest('tab-solver-pc')).should('be.visible').then(($tab) => {
+                    if ($tab.attr('aria-selected') !== 'true') {
+                        cy.wrap($tab).click();
+                    }
+                });
                 cy.get(datatest('mdl-pc-finder')).should('be.visible');
             },
         },
@@ -1005,10 +1014,10 @@ export const operations = {
         },
     },
     replay: {
-        // Utils メニューから Replay 画面を開く（Editor / ListView から）
+        // Menu シートから Replay 画面を開く（どの画面からでも到達可能）
         open: () => {
-            operations.mode.utils.open();
-            cy.get(datatest('btn-open-replay')).click();
+            operations.menu.open();
+            cy.get(datatest('btn-replay-screen')).click();
             cy.get(datatest('replay-screen')).should('exist');
         },
         // .ttrm ファイルの投入。fileOrOptions は selectFile() にそのまま渡す

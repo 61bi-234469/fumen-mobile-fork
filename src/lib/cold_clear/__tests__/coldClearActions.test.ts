@@ -2968,7 +2968,19 @@ describe('coldClearActions run isolation', () => {
         expect(result.coldClear.queuePreview).toEqual({
             pageIndex: 0,
             text: '#Q=[S](T)IOL',
+            seeded: true,
         });
+
+        // Unedited seeded preview is discarded on commit without mutating the page comment
+        const seededState = {
+            ...state,
+            coldClear: {
+                ...state.coldClear,
+                queuePreview: result.coldClear.queuePreview,
+            },
+        };
+        const committed = coldClearActions.commitColdClearQueueComment()(seededState) as any;
+        expect(committed?.coldClear?.queuePreview).toBeNull();
     });
 
     test('seedQueuePreviewFromSpawnedPiece does nothing when current already matches', () => {

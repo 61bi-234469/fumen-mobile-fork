@@ -180,6 +180,7 @@ export const i18n = {
             Add: () => t('EditorUi.RailLabel.Add'), Insert: () => t('EditorUi.RailLabel.Insert'),
             Copy: () => t('EditorUi.RailLabel.Copy'), Cut: () => t('EditorUi.RailLabel.Cut'),
             Utils: () => t('EditorUi.RailLabel.Utils'), Flags: () => t('EditorUi.RailLabel.Flags'),
+            Solve: () => t('EditorUi.RailLabel.Solve'),
             Piece: () => t('EditorUi.RailLabel.Piece'), Select: () => t('EditorUi.RailLabel.Select'),
             Paint: () => t('EditorUi.RailLabel.Paint'),
         },
@@ -252,6 +253,7 @@ export const i18n = {
         Title: () => t('Menu.Title'),
         Build: (version: string) => t('Menu.Build', { version }),
         Sections: {
+            Screens: () => t('Menu.Sections.Screens'),
             Page: () => t('Menu.Sections.Page'),
             General: () => t('Menu.Sections.General'),
             View: () => t('Menu.Sections.View'),
@@ -261,6 +263,7 @@ export const i18n = {
             Tree: () => t('Menu.Buttons.Tree'),
             Readonly: () => t('Menu.Buttons.Readonly'),
             Writable: () => t('Menu.Buttons.Writable'),
+            Input: () => t('Menu.Buttons.Input'),
             FirstPage: () => t('Menu.Buttons.FirstPage'),
             LastPage: () => t('Menu.Buttons.LastPage'),
             New: () => t('Menu.Buttons.New'),
@@ -702,6 +705,15 @@ export const i18n = {
         SoldSlearBudgetStandard: () => t('ColdClear.SoldSlearBudgetStandard'),
         SoldSlearBudgetStandardDetail: () => t('ColdClear.SoldSlearBudgetStandardDetail'),
         SoldSlearBudgetTime: (ms: number) => t('ColdClear.SoldSlearBudgetTime', { ms }),
+    },
+    Solver: {
+        OpenLabel: () => t('Solver.OpenLabel'),
+        Tabs: {
+            Ai: () => t('Solver.Tabs.Ai'),
+            Pc: () => t('Solver.Tabs.Pc'),
+            AiCaption: () => t('Solver.Tabs.AiCaption'),
+            PcCaption: () => t('Solver.Tabs.PcCaption'),
+        },
     },
     PcFinder: {
         Section: () => t('PcFinder.Section'),

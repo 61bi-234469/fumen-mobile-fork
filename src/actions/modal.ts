@@ -1,7 +1,9 @@
 import { closePageStripState, NextState, sequence } from './commons';
 import { action } from '../actions';
-import { State, UserSettingsTab } from '../states';
+import { SolverTool, State, UserSettingsTab } from '../states';
 import { coldClearActions } from './cold_clear';
+import { pcFinderActions } from './pc_finder';
+import { persistViewSettings } from './view_settings';
 import { revokeImagePreviewResources } from '../lib/image_preview_resources';
 import { revokeImageImportResources } from '../lib/image_import_resources';
 
@@ -12,6 +14,8 @@ export interface ModalActions {
     openListViewMenuModal: (data?: { initialTab?: 'export' | 'import' }) => action;
     openTreeDisableConfirmModal: () => action;
     openColdClearMenuModal: () => action;
+    openSolverModal: (data?: { tool?: SolverTool }) => action;
+    setSolverTool: (data: { tool: SolverTool; persist?: boolean }) => action;
     closeMenuModal: () => action;
     closeUserSettingsModal: () => action;
     closeListViewReplaceModal: () => action;
@@ -82,6 +86,9 @@ export const modalActions: Readonly<ModalActions> = {
     },
     openTreeDisableConfirmModal: () => setModal('treeDisableConfirm', true),
     openColdClearMenuModal: () => (state): NextState => {
+        if (state.editorUi !== undefined && state.editorUi.solverTool !== 'ai') {
+            persistViewSettings(state, { solverTool: 'ai' });
+        }
         return sequence(state, [
             // スポーンミノがあればカレント枠に反映してから開く
             coldClearActions.seedQueuePreviewFromSpawnedPiece(),
@@ -90,9 +97,40 @@ export const modalActions: Readonly<ModalActions> = {
                 modal: {
                     ...nextState.modal,
                     coldClearMenu: true,
+                    pcFinder: false,
                 },
+                ...(nextState.editorUi !== undefined
+                    ? { editorUi: { ...nextState.editorUi, solverTool: 'ai' as SolverTool } }
+                    : {}),
             }),
         ]);
+    },
+    setSolverTool: ({ tool, persist = true }) => (state): NextState => {
+        if (state.editorUi === undefined || state.editorUi.solverTool === tool) {
+            return undefined;
+        }
+        if (persist) {
+            persistViewSettings(state, { solverTool: tool });
+        }
+        return {
+            editorUi: {
+                ...state.editorUi,
+                solverTool: tool,
+            },
+        };
+    },
+    openSolverModal: (data = {}) => (state): NextState => {
+        const target: SolverTool = state.coldClear.isRunning
+            ? 'ai'
+            : data.tool !== undefined
+                ? data.tool
+                : state.pcFinder?.run?.status === 'running'
+                    ? 'pc'
+                    : (state.editorUi?.solverTool ?? 'ai');
+        if (target === 'pc') {
+            return pcFinderActions.openPcFinderModal()(state);
+        }
+        return modalActions.openColdClearMenuModal()(state);
     },
     closeListViewMenuModal: () => (state): NextState => ({
         modal: {

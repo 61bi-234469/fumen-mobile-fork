@@ -5,7 +5,7 @@ import { SerializedTree, TreeOperationScope, TreeViewMode, VIRTUAL_PAGE_INDEX } 
 import { createTreeFromPages, embedTreeInPages, extractTreeFromPages } from './lib/fumen/tree_utils';
 import { encodeSync } from './lib/fumen/fumen';
 import { createAutosaveScheduler } from './lib/autosave_scheduler';
-import { EditorSidePanelTab, PieceLayoutMode, QueueInputMode, RotationSystem } from './states';
+import { EditorSidePanelTab, PieceLayoutMode, QueueInputMode, RotationSystem, SolverTool } from './states';
 import { InitialScreenSetting, initialScreenSettingFrom } from './lib/initial_screen';
 import { isValidSpawnRotationMode, SpawnRotationMode } from './lib/spawn_rotation';
 // Per-method imports keep the full Lodash build out of the vendor bundle.
@@ -406,6 +406,7 @@ export interface ViewSettings {
     editorSidePanelWidth: number | null;
     pieceLayout: PieceLayoutMode;
     queueInputMode: QueueInputMode;
+    solverTool: SolverTool;
     coldClearTopBranchCount: number;
     coldClearHoldAllowed: boolean;
     coldClearSpeculate: boolean;
@@ -463,6 +464,9 @@ const safer = {
     },
     queueInputMode: (value: any): QueueInputMode | undefined => {
         return value === 'slots' || value === 'quiz' ? value : undefined;
+    },
+    solverTool: (value: any): SolverTool | undefined => {
+        return value === 'ai' || value === 'pc' ? value : undefined;
     },
     treeOperationScope: (value: any): TreeOperationScope | undefined => {
         return value === 'node' || value === 'subtree' || value === 'descendants' ? value : undefined;
@@ -613,6 +617,7 @@ export const localStorageWrapper = {
                 : safer.number(obj.editorSidePanelWidth),
             pieceLayout: safer.pieceLayout(obj.pieceLayout),
             queueInputMode: safer.queueInputMode(obj.queueInputMode),
+            solverTool: safer.solverTool(obj.solverTool),
             coldClearTopBranchCount: safer.number(obj.coldClearTopBranchCount),
             coldClearHoldAllowed: safer.boolean(obj.coldClearHoldAllowed),
             coldClearSpeculate: safer.boolean(obj.coldClearSpeculate),

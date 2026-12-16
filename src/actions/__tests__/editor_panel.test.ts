@@ -87,6 +87,7 @@ describe('editorPanelActions', () => {
                 editorSidePanelWidth: null,
                 pieceLayout: 'select',
                 queueInputMode: 'slots',
+                solverTool: 'ai',
                 coldClearTopBranchCount: 5,
                 coldClearHoldAllowed: true,
                 coldClearSpeculate: true,

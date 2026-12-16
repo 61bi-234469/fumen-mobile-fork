@@ -172,6 +172,7 @@
         // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
         RailLabel: {
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
+            Solve: 'AI·PC',
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
         },
         Settings: 'Settings', More: 'More', Add: 'Add', Insert: 'Insert', Copy: 'Copy', Cut: 'Cut',
@@ -230,6 +231,7 @@
         Title: 'Menu',
         Build: 'build {{version}}',
         Sections: {
+            Screens: 'Screens',
             Page: 'Page',
             General: 'Tools',
             View: 'View',
@@ -239,6 +241,7 @@
             Tree: 'Tree',
             Readonly: 'Readonly',
             Writable: 'Edit',
+            Input: 'INPUT',
             FirstPage: 'FirstPage',
             LastPage: 'LastPage',
             New: 'New',
@@ -285,8 +288,8 @@
     Replay: {
         Title: 'TETR.IO Replay',
         ShortLabel: 'Replay',
-        OpenMenu: 'Open TETR.IO replay (.ttrm)',
-        ReturnToReplay: 'Return to TETR.IO replay',
+        OpenMenu: 'Open TETR.IO Replay (.ttrm)',
+        ReturnToReplay: 'Return to TETR.IO Replay',
         InputOpenLabel: 'TETR.IO',
         InputOpenSubFull: 'Open .ttrm',
         InputOpenSubShort: '.ttrm',
@@ -675,9 +678,18 @@
         SoldSlearBudgetStandardDetail: 'Standard (2,048, same move every time)',
         SoldSlearBudgetTime: '{{ms}}ms',
     },
+    Solver: {
+        OpenLabel: 'AI and PC Finder',
+        Tabs: {
+            Ai: 'AI',
+            Pc: 'PC Finder',
+            AiCaption: 'Suggest next moves',
+            PcCaption: 'Find perfect clears',
+        },
+    },
     PcFinder: {
         Section: 'Search',
-        Open: 'PC finder',
+        Open: 'PC Finder',
         Title: 'PC finder',
         Close: 'Close',
         Origin: {

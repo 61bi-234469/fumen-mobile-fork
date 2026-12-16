@@ -910,13 +910,11 @@ describe('TETR.IO Replay', () => {
         operations.inputReplay.action().should('have.text', '');
     });
 
-    it('opens Replay from the shortcut above the INPUT NEXT queue', () => {
+    it('shows the Replay return shortcut above the INPUT NEXT queue only while a replay is loaded', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit', mobile: false });
         operations.mode.piece.openWithQueues();
-        cy.get(datatest('btn-open-replay-input'))
-            .should('be.visible')
-            .and('have.attr', 'data-replay-loaded', 'false');
+        cy.get(datatest('btn-open-replay-input')).should('not.exist');
 
         startPlayingOnPC();
 

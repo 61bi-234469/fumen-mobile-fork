@@ -1,6 +1,6 @@
 import { action, actions, main } from '../actions';
 import { closePageStripState, NextState, sequence } from './commons';
-import { State } from '../states';
+import { SolverTool, State } from '../states';
 import { i18n } from '../locales/keys';
 import { Piece } from '../lib/enums';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
@@ -117,13 +117,21 @@ const withPcFinder = (state: Readonly<State>, pcFinder: Partial<PcFinderState>):
 const isRunning = (state: Readonly<State>): boolean => state.pcFinder.run.status === 'running';
 
 export const pcFinderActions: Readonly<PcFinderActions> = {
-    openPcFinderModal: () => (state): NextState => ({
-        ...closePageStripState(state),
-        modal: { ...state.modal, pcFinder: true },
-        ...(state.pcFinder.run.status === 'idle' && uiOf(state).setupCollapsed
-            ? withPcFinder(state, { ui: { ...uiOf(state), setupCollapsed: false } })
-            : {}),
-    }),
+    openPcFinderModal: () => (state): NextState => {
+        if (state.editorUi !== undefined && state.editorUi.solverTool !== 'pc') {
+            persistViewSettings(state, { solverTool: 'pc' });
+        }
+        return {
+            ...closePageStripState(state),
+            modal: { ...state.modal, coldClearMenu: false, pcFinder: true },
+            ...(state.editorUi !== undefined
+                ? { editorUi: { ...state.editorUi, solverTool: 'pc' as SolverTool } }
+                : {}),
+            ...(state.pcFinder.run.status === 'idle' && uiOf(state).setupCollapsed
+                ? withPcFinder(state, { ui: { ...uiOf(state), setupCollapsed: false } })
+                : {}),
+        };
+    },
     // Closing does not stop a running search; reopening shows its progress or its result
     closePcFinderModal: () => (state): NextState => ({
         modal: { ...state.modal, pcFinder: false },

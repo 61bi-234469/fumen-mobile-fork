@@ -2908,6 +2908,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             && currentPreview.pageIndex === pageIndex
             && currentPreview.text === nextText
             && currentPreview.historyKey === historyKey
+            && !currentPreview.seeded
         ) {
             return undefined;
         }
@@ -3023,13 +3024,26 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             return undefined;
         }
 
-        return coldClearActions.previewColdClearQueueComment({
+        const previewed = coldClearActions.previewColdClearQueueComment({
             hold: queueState.hold,
             current: page.piece.type,
             queue: queueState.queue,
             b2b: queueState.b2bLevel,
             combo: queueState.combo,
         })(state);
+        if (previewed?.coldClear?.queuePreview) {
+            return {
+                ...previewed,
+                coldClear: {
+                    ...previewed.coldClear,
+                    queuePreview: {
+                        ...previewed.coldClear.queuePreview,
+                        seeded: true,
+                    },
+                },
+            };
+        }
+        return previewed;
     },
 
     // カレントが空のままでもNEXTが残っていれば、その先頭をカレントへ繰り上げてスポーンする。
@@ -3081,6 +3095,16 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         const preview = state.coldClear.queuePreview;
         if (!preview) {
             return undefined;
+        }
+
+        // 開いたときに自動反映しただけのプレビューは、未編集のまま閉じてもページコメントを書き換えない
+        if (preview.seeded) {
+            return {
+                coldClear: {
+                    ...state.coldClear,
+                    queuePreview: null,
+                },
+            };
         }
 
         const resolution = resolveCommentFromPage(state.fumen.pages, preview.pageIndex);

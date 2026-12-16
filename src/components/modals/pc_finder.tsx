@@ -21,11 +21,10 @@ import {
 } from '../../lib/pc_finder/types';
 import { generateThumbnail } from '../../lib/thumbnail';
 import { i18n } from '../../locales/keys';
-import { resources, RotationSystem, UserSettingsTab } from '../../states';
+import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
-
-declare const M: any;
+import { SolverContent, SolverFooter, SolverModal } from './solver_tabs';
 
 interface PcFinderModalProps {
     pcFinder: PcFinderState;
@@ -39,8 +38,10 @@ interface PcFinderModalProps {
     guideLineColor: boolean;
     displayWidth: number;
     isEditorScreen: boolean;
+    aiRunning: boolean;
     actions: {
         closePcFinderModal: () => void;
+        openColdClearMenuModal: () => void;
         setPcFinderOptions: (data: Partial<PcFinderOptions>) => void;
         setPcFinderQueueText: (data: { text: string }) => void;
         setPcFinderHoldPiece: (data: { piece: Piece | null }) => void;
@@ -286,28 +287,14 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
     const hasRun = run.status !== 'idle' && origin !== undefined;
     const wide = hasRun && props.displayWidth >= WIDE_LAYOUT_MIN_WIDTH;
 
-    const destroy = () => {
-        const modal = resources.modals.pcFinder;
-        resources.modals.pcFinder = undefined;
-        if (modal !== undefined) {
-            modal.close();
+    const close = actions.closePcFinderModal;
+
+    const switchSolver = (tool: SolverTool) => {
+        if (tool === 'pc') {
+            return;
         }
-    };
-
-    const close = () => {
-        actions.closePcFinderModal();
-        destroy();
-    };
-
-    const oncreate = (element: HTMLDivElement) => {
-        const instance = M.Modal.init(element, {
-            onCloseStart: () => {
-                resources.modals.pcFinder = undefined;
-                actions.closePcFinderModal();
-            },
-        });
-        instance.open();
-        resources.modals.pcFinder = instance;
+        close();
+        actions.openColdClearMenuModal();
     };
 
     const prevent = (handler: () => void) => (event: Event) => {
@@ -1524,33 +1511,8 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
     const prioritizeImport = hasRun && !running && run.solutions.length > 0 && props.originStatus.kind === 'match';
 
     return (
-        <div key="pc-finder-modal-top">
-            <div key="mdl-pc-finder" datatest="mdl-pc-finder" className="modal modal-fixed-footer"
-                 oncreate={oncreate} ondestroy={destroy}
-                 style={style({
-                     height: wide ? `min(${px(680)}, 88%)` : `min(${px(640)}, 85%)`,
-                     maxHeight: wide ? '88%' : '85%',
-                     maxWidth: wide ? px(840) : px(480),
-                     width: '92%',
-                 })}>
-                <div key="modal-content" className="modal-content" style={style({
-                    color: '#333',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    overflow: 'hidden',
-                    padding: '0',
-                })}>
-                    <div key="header" style={style({
-                        background: '#fff',
-                        borderBottom: 'solid 1px #eee',
-                        flexShrink: 0,
-                        fontSize: px(18),
-                        fontWeight: '500',
-                        lineHeight: px(24),
-                        padding: '10px 16px',
-                    })}>
-                        {i18n.PcFinder.Title()}
-                    </div>
+        <SolverModal active="pc" aiRunning={props.aiRunning} onClose={close}>
+                <SolverContent active="pc" aiRunning={props.aiRunning} pcRunning={running} onSelect={switchSolver}>
 
                     <div key="body" style={wide ? style({
                         display: 'flex',
@@ -1619,15 +1581,9 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             </div>
                         </div>
                     ) : undefined as any}
-                </div>
+                </SolverContent>
 
-                <div key="modal-footer" className="modal-footer" style={style({
-                    alignItems: 'center',
-                    display: 'flex',
-                    gap: px(6),
-                    justifyContent: 'space-between',
-                    padding: '6px 12px',
-                })}>
+                <SolverFooter>
                     <a href="#" key="btn-close" datatest="btn-pc-finder-close"
                        className="waves-effect waves-teal btn-flat"
                        style={style({ margin: '0', padding: '0 10px' })}
@@ -1676,8 +1632,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             </a>
                         )}
                     </div>
-                </div>
-            </div>
-        </div>
+                </SolverFooter>
+        </SolverModal>
     );
 };

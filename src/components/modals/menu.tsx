@@ -11,6 +11,8 @@ declare const M: any;
 interface MenuProps {
     version: string;
     screen: Screens;
+    isInputMode: boolean;
+    replayLoaded: boolean;
     maxPage: number;
     treeEnabled: boolean;
     treeViewMode: TreeViewMode;
@@ -18,8 +20,10 @@ interface MenuProps {
         closeMenuModal: () => void;
         changeToReaderScreen: () => void;
         changeToDrawerScreen: (data: { refresh?: boolean }) => void;
+        changeToInputScreen: () => void;
         changeToListViewScreen: () => void;
         changeToTreeViewScreen: () => void;
+        openReplayScreen: () => void;
         setTreeViewMode: (data: { mode: TreeViewMode }) => void;
         removeUnsettledItems: () => void;
         loadNewFumen: () => void;
@@ -35,7 +39,7 @@ interface MenuProps {
 
 export const MenuModal: Component<MenuProps> = (
     {
-        version, screen, maxPage, treeEnabled, treeViewMode, actions,
+        version, screen, isInputMode, replayLoaded, maxPage, treeEnabled, treeViewMode, actions,
     },
 ) => {
     const oncreate = (element: HTMLDivElement) => {
@@ -71,7 +75,7 @@ export const MenuModal: Component<MenuProps> = (
                            }}>{i18n.Menu.Buttons.Readonly()}</SettingButton>
             : undefined,
 
-        screen !== Screens.Editor ?
+        screen !== Screens.Editor || isInputMode ?
             <SettingButton key="btn-writable" datatest="btn-writable" href="#"
                            icons={[{ name: 'mode_edit', size: 31.25 }]}
                            onclick={() => {
@@ -101,6 +105,27 @@ export const MenuModal: Component<MenuProps> = (
                                actions.changeToTreeViewScreen();
                                actions.closeMenuModal();
                            }}>{i18n.Menu.Buttons.Tree()}</SettingButton>
+            : undefined,
+
+        !isInputMode ?
+            <SettingButton key="btn-input-screen" datatest="btn-input-screen" href="#"
+                           icons={[{ name: 'keyboard', size: 30 }]}
+                           onclick={() => {
+                               actions.changeToInputScreen();
+                               actions.closeMenuModal();
+                           }}>{i18n.Menu.Buttons.Input()}</SettingButton>
+            : undefined,
+
+        screen !== Screens.Replay ?
+            <SettingButton key="btn-replay-screen" datatest="btn-replay-screen" href="#"
+                           icons={[{ name: 'movie', size: 30 }]}
+                           wrapLabel={true}
+                           title={replayLoaded ? i18n.Replay.ReturnToReplay() : i18n.Replay.OpenMenu()}
+                           onclick={() => {
+                               actions.removeUnsettledItems();
+                               actions.closeMenuModal();
+                               actions.openReplayScreen();
+                           }}>{i18n.Replay.Title()}</SettingButton>
             : undefined,
     ];
 
@@ -225,7 +250,8 @@ export const MenuModal: Component<MenuProps> = (
                         {i18n.Menu.Title()}
                     </div>
 
-                    <MenuSection key="menu-section-mode" datatest="menu-section-mode">
+                    <MenuSection key="menu-section-mode" datatest="menu-section-mode"
+                                 label={i18n.Menu.Sections.Screens()}>
                         {modeButtons}
                     </MenuSection>
 
@@ -286,7 +312,7 @@ const MenuSection: Component<MenuSectionProps & { children?: any }> = ({ key, da
             flexDirection: 'row',
             flexWrap: 'wrap',
             justifyContent: 'start',
-            alignItems: 'center',
+            alignItems: 'flex-start',
         })}>
             {children}
         </div>
@@ -301,17 +327,19 @@ interface SettingButtonProps {
     datatest: string;
     textSize?: number;
     enable?: boolean;
+    title?: string;
+    wrapLabel?: boolean;
 }
 
 export const SettingButton: ComponentWithText<SettingButtonProps> = (
-    { href = '#', key, onclick, icons, datatest, textSize = 13, enable = true }, showName,
+    { href = '#', key, onclick, icons, datatest, textSize = 13, enable = true, title, wrapLabel }, showName,
 ) => {
     const iconsElements = icons.map(icon => (
         <Icon key={`${key}-icon-${icon.name}`} classNames={enable ? [] : ['disabled']} iconSize={icon.size}>
             {icon.name}
         </Icon>
     ));
-    return <a key={key} href={href} aria-disabled={enable ? undefined : 'true'}
+    return <a key={key} href={href} title={title} aria-label={title} aria-disabled={enable ? undefined : 'true'}
               onclick={onclick !== undefined ? (event: MouseEvent) => {
                   onclick(event);
                   event.stopPropagation();
@@ -348,7 +376,8 @@ export const SettingButton: ComponentWithText<SettingButtonProps> = (
                  textAlign: 'center',
                  fontSize: px(textSize),
                  color: enable ? '#333' : '#bdbdbd',
-                 whiteSpace: 'nowrap',
+                 maxWidth: wrapLabel ? px(60) : undefined,
+                 whiteSpace: wrapLabel ? 'normal' : 'nowrap',
              })}>
             {showName}
         </div>

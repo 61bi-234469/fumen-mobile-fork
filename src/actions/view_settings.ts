@@ -1,4 +1,4 @@
-import { EditorSidePanelTab, PieceLayoutMode, QueueInputMode, State } from '../states';
+import { EditorSidePanelTab, PieceLayoutMode, QueueInputMode, SolverTool, State } from '../states';
 import { localStorageWrapper } from '../memento';
 import { TreeOperationScope } from '../lib/fumen/tree_types';
 import { AI_ENGINE_DEFAULT, AiEngineId, isAiEngineId, isSoldSlearAvailable } from '../lib/ai_engine';
@@ -20,6 +20,7 @@ type ViewSettingsOverrides = Partial<{
     editorSidePanelWidth: number | null;
     pieceLayout: PieceLayoutMode;
     queueInputMode: QueueInputMode;
+    solverTool: SolverTool;
     coldClearTopBranchCount: number;
     coldClearHoldAllowed: boolean;
     coldClearSpeculate: boolean;
@@ -129,6 +130,7 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
             ? overrides.editorSidePanelWidth : state.editorPanel.width,
         pieceLayout: overrides.pieceLayout ?? state.editorUi.pieceLayout,
         queueInputMode: overrides.queueInputMode ?? state.editorUi.queueInputMode ?? 'slots',
+        solverTool: overrides.solverTool ?? state.editorUi.solverTool ?? 'ai',
         coldClearTopBranchCount: overrides.coldClearTopBranchCount ?? state.coldClear.topBranchCount,
         coldClearHoldAllowed: overrides.coldClearHoldAllowed ?? state.coldClear.holdAllowed,
         coldClearSpeculate: overrides.coldClearSpeculate ?? state.coldClear.speculate,

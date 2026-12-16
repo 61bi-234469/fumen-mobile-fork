@@ -13,6 +13,7 @@ const createActions = () => ({
     setEditorSidePanelWidth: jest.fn(),
     changePieceLayout: jest.fn(),
     setQueueInputMode: jest.fn(),
+    setSolverTool: jest.fn(),
     setColdClearTopBranchCount: jest.fn(),
     setColdClearHoldAllowed: jest.fn(),
     setColdClearSpeculate: jest.fn(),
@@ -48,6 +49,7 @@ describe('restoreViewSettings', () => {
             editorSidePanelWidth: 320,
             pieceLayout: 'play',
             queueInputMode: 'quiz',
+            solverTool: 'pc',
             coldClearTopBranchCount: 7,
             coldClearHoldAllowed: false,
             coldClearSpeculate: false,
@@ -84,6 +86,7 @@ describe('restoreViewSettings', () => {
         expect(actions.setEditorSidePanelWidth).toHaveBeenCalledWith({ width: 320, persist: false });
         expect(actions.changePieceLayout).toHaveBeenCalledWith({ layout: 'play', persist: false });
         expect(actions.setQueueInputMode).toHaveBeenCalledWith({ mode: 'quiz', persist: false });
+        expect(actions.setSolverTool).toHaveBeenCalledWith({ tool: 'pc', persist: false });
         expect(actions.setColdClearTopBranchCount).toHaveBeenCalledWith({ count: 7, persist: false });
         expect(actions.setColdClearHoldAllowed).toHaveBeenCalledWith({ holdAllowed: false, persist: false });
         expect(actions.setColdClearSpeculate).toHaveBeenCalledWith({ speculate: false, persist: false });

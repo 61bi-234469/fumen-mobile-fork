@@ -9,6 +9,8 @@ export const EDITOR_DANGER_COLOR = '#c62828';
 export const EDITOR_RAIL_FRAME_COLOR = '#333';
 export const EDITOR_RAIL_DIVIDER_COLOR = '#e0e0e0';
 export const EDITOR_RAIL_FRAME_RADIUS = 4;
+// AI・PC Finder共通の入口アイコン。虫眼鏡はコメント置換（find_replace）と紛れるので使わない
+export const SOLVER_ICON = 'tips_and_updates';
 
 export type EditorControlState = 'idle' | 'active' | 'palette' | 'status' | 'danger';
 

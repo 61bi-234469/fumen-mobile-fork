@@ -77,8 +77,6 @@ const INPUT_AI_ENGINE_ROW_HEIGHT = 13;
 const INPUT_AI_ENGINE_FULL_NAME_MIN_WIDTH: Record<AiEngineId, number> = { coldClear: 66, soldSlear: 80 };
 // リプレイボタンの下段サブ行の高さ（AI ガイドのエンジン名行と揃える）
 const REPLAY_SUB_ROW_HEIGHT = INPUT_AI_ENGINE_ROW_HEIGHT;
-// 「Open .ttrm」が 1 行に収まる列幅。これより細い列では「.ttrm」へ短縮する
-const REPLAY_OPEN_FULL_SUB_MIN_WIDTH = 76;
 const REPLAY_LOADED_ACCENT_COLOR = '#00796b';
 const REPLAY_LOADED_TEXT_COLOR = '#00695c';
 const REPLAY_LOADED_BACKGROUND = '#e0f2f1';
@@ -383,32 +381,30 @@ export const pieceQueueOverlays = ({
     const replayMainHeight = replaySubVisible ? replaySlotHeight - REPLAY_SUB_ROW_HEIGHT : replaySlotHeight;
     const replayIconVisible = replayMainHeight >= 22;
     const replayBadgeVisible = replaySlotHeight >= 34 && width >= 54;
-    const replayTitle = replayLoaded ? i18n.Replay.ReturnToReplay() : i18n.Replay.OpenMenu();
-    const replayMainLabel = replayLoaded ? i18n.Replay.ShortLabel() : i18n.Replay.InputOpenLabel();
-    const replaySubLabel = replayLoaded
-        ? i18n.Replay.InputOpenLabel()
-        : width >= REPLAY_OPEN_FULL_SUB_MIN_WIDTH
-            ? i18n.Replay.InputOpenSubFull()
-            : i18n.Replay.InputOpenSubShort();
+    const replayTitle = i18n.Replay.ReturnToReplay();
+    const replayMainLabel = i18n.Replay.ShortLabel();
+    const replaySubLabel = i18n.Replay.InputOpenLabel();
     const replayLaunchSlot = div({
         key: 'piece-queue-replay-slot',
+        'aria-hidden': replayLoaded ? undefined : 'true',
         style: style({
             alignItems: 'center',
             display: 'flex',
             height: px(ceilingOffset),
             justifyContent: 'center',
             left: '0',
+            pointerEvents: replayLoaded ? undefined : 'none',
             position: 'absolute',
             top: '0',
             width: px(width),
         }),
-    }, [button({
+    }, replayLoaded ? [button({
         key: 'btn-open-replay-input',
         datatest: 'btn-open-replay-input',
         type: 'button',
         title: replayTitle,
         'aria-label': replayTitle,
-        'data-replay-loaded': replayLoaded ? 'true' : 'false',
+        'data-replay-loaded': 'true',
         onclick: (event: MouseEvent) => {
             openReplay();
             event.preventDefault();
@@ -417,13 +413,11 @@ export const pieceQueueOverlays = ({
         onpointerdown: (event: PointerEvent) => event.stopPropagation(),
         style: style({
             alignItems: 'stretch',
-            background: replayLoaded ? REPLAY_LOADED_BACKGROUND : '#fafafa',
-            border: `1px solid ${replayLoaded ? REPLAY_LOADED_ACCENT_COLOR : '#333'}`,
-            boxShadow: replayLoaded
-                ? `inset 0 2px 0 ${REPLAY_LOADED_ACCENT_COLOR}, 0 2px 5px rgba(0, 0, 0, .16)`
-                : '0 2px 5px rgba(0, 0, 0, .16)',
+            background: REPLAY_LOADED_BACKGROUND,
+            border: `1px solid ${REPLAY_LOADED_ACCENT_COLOR}`,
+            boxShadow: `inset 0 2px 0 ${REPLAY_LOADED_ACCENT_COLOR}, 0 2px 5px rgba(0, 0, 0, .16)`,
             boxSizing: 'border-box',
-            color: replayLoaded ? REPLAY_LOADED_TEXT_COLOR : '#333',
+            color: REPLAY_LOADED_TEXT_COLOR,
             cursor: 'pointer',
             display: 'flex',
             flexDirection: 'column',
@@ -444,7 +438,7 @@ export const pieceQueueOverlays = ({
             'aria-hidden': 'true',
             className: 'notranslate material-icons',
             style: style({
-                color: replayLoaded ? REPLAY_LOADED_ACCENT_COLOR : '#757575',
+                color: REPLAY_LOADED_ACCENT_COLOR,
                 fontSize: px(9),
                 lineHeight: '1',
                 pointerEvents: 'none',
@@ -467,7 +461,7 @@ export const pieceQueueOverlays = ({
                 justifyContent: 'center',
                 minHeight: '0',
                 overflow: 'hidden',
-                padding: replayLoaded ? '3px 2px 1px' : '2px 2px 1px',
+                padding: '3px 2px 1px',
                 width: '100%',
             }),
         }, [
@@ -479,7 +473,7 @@ export const pieceQueueOverlays = ({
                     fontSize: px(Math.max(12, Math.min(18, replayMainHeight * .48))),
                     lineHeight: '1',
                 }),
-            }, replayLoaded ? 'movie' : 'folder_open')] : []),
+            }, 'movie')] : []),
             span({
                 key: 'btn-open-replay-input-label',
                 style: style({
@@ -494,13 +488,13 @@ export const pieceQueueOverlays = ({
             key: 'btn-open-replay-input-sub',
             style: style({
                 alignItems: 'center',
-                background: replayLoaded ? 'rgba(0, 121, 107, .08)' : '#f3f3f3',
-                borderTop: `1px dashed ${replayLoaded ? REPLAY_LOADED_DIVIDER_COLOR : '#9e9e9e'}`,
+                background: 'rgba(0, 121, 107, .08)',
+                borderTop: `1px dashed ${REPLAY_LOADED_DIVIDER_COLOR}`,
                 boxSizing: 'border-box',
-                color: replayLoaded ? REPLAY_LOADED_TEXT_COLOR : '#555',
+                color: REPLAY_LOADED_TEXT_COLOR,
                 display: 'flex',
                 flex: '0 0 auto',
-                fontSize: px(width >= REPLAY_OPEN_FULL_SUB_MIN_WIDTH ? 9 : 8),
+                fontSize: px(8),
                 fontWeight: '700',
                 height: px(REPLAY_SUB_ROW_HEIGHT),
                 justifyContent: 'center',
@@ -511,7 +505,7 @@ export const pieceQueueOverlays = ({
                 width: '100%',
             }),
         }, replaySubLabel)] : []),
-    ])]);
+    ])] : []);
 
     const inputGuideStatusText = inputAiGuideStatusText(inputAiGuide);
     const inputGuideTitle = !inputAiGuide.enabled

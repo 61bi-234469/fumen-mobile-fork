@@ -1,0 +1,164 @@
+import { h } from 'hyperapp';
+import { Component, px, style } from '../../lib/types';
+import { i18n } from '../../locales/keys';
+import { SolverTool } from '../../states';
+import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
+
+interface SolverTabsProps {
+    active: SolverTool;
+    aiRunning: boolean;
+    pcRunning: boolean;
+    onSelect: (tool: SolverTool) => void;
+}
+
+const TOOLS: SolverTool[] = ['ai', 'pc'];
+
+const labelOf = (tool: SolverTool): string => (
+    tool === 'ai' ? i18n.Solver.Tabs.Ai() : i18n.Solver.Tabs.Pc()
+);
+
+// One line saying what the tool does, so the two unrelated tools are told apart at a glance.
+const captionOf = (tool: SolverTool): string => (
+    tool === 'ai' ? i18n.Solver.Tabs.AiCaption() : i18n.Solver.Tabs.PcCaption()
+);
+
+declare const M: any;
+
+interface SolverModalProps {
+    active: SolverTool;
+    aiRunning: boolean;
+    onClose: () => void;
+}
+
+// Hyperapp keeps this element mounted across tabs. Refresh the dismiss handler
+// so Escape and backdrop clicks always close the active tool.
+export const SolverModal: Component<SolverModalProps> = (props, children) => {
+    const sync = (element: HTMLDivElement) => {
+        const modal = M.Modal.getInstance(element);
+        modal.options.dismissible = !props.aiRunning;
+        modal.options.onCloseStart = props.onClose;
+    };
+    const create = (element: HTMLDivElement) => {
+        const modal = M.Modal.init(element);
+        sync(element);
+        modal.open();
+    };
+    const destroy = (element: HTMLDivElement) => {
+        const modal = M.Modal.getInstance(element);
+        modal.options.onCloseStart = undefined;
+        modal.options.dismissible = true;
+        modal.close();
+        modal.destroy();
+    };
+    return (
+        <div key="solver-modal-top">
+            <div key="solver-modal" className="modal modal-fixed-footer"
+                 datatest={props.active === 'ai' ? 'mdl-cold-clear-menu' : 'mdl-pc-finder'}
+                 role="dialog" aria-label={i18n.Solver.OpenLabel()}
+                 oncreate={create} onupdate={sync} ondestroy={destroy}
+                 style={style({ width: '92%', maxWidth: px(840), height: 'min(680px, 88%)', maxHeight: '88%' })}>
+                {children}
+            </div>
+        </div>
+    );
+};
+
+export const SolverContent: Component<SolverTabsProps> = (props, children) => (
+    <div key="solver-content" className="modal-content" style={style({
+        color: '#333', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: '0',
+    })}>
+        <SolverTabs {...props} />
+        {children}
+    </div>
+);
+
+export const SolverFooter: Component = (_, children) => (
+    <div key="solver-footer" className="modal-footer" style={style({
+        alignItems: 'center', display: 'flex', gap: px(6), justifyContent: 'space-between', padding: '6px 12px',
+    })}>
+        {children}
+    </div>
+);
+
+const SolverTabs: Component<SolverTabsProps> = ({ active, aiRunning, pcRunning, onSelect }) => {
+    const isRunning = (tool: SolverTool): boolean => (tool === 'ai' ? aiRunning : pcRunning);
+
+    return (
+        <div
+            key="solver-tabs"
+            datatest="solver-tabs"
+            role="tablist"
+            style={style({
+                borderBottom: 'solid 1px #ddd',
+                display: 'flex',
+                flexShrink: 0,
+            })}
+        >
+            {TOOLS.map((tool) => {
+                const selected = tool === active;
+                // Cold Clear does not allow closing its modal while running, so keep switching locked too.
+                const disabled = !selected && aiRunning;
+                const running = isRunning(tool);
+                return (
+                    <a
+                        href="#"
+                        key={`tab-solver-${tool}`}
+                        datatest={`tab-solver-${tool}`}
+                        role="tab"
+                        aria-selected={selected ? 'true' : 'false'}
+                        aria-disabled={disabled ? 'true' : 'false'}
+                        style={style({
+                            alignItems: 'center',
+                            borderBottom: selected
+                                ? `solid 2px ${EDITOR_ACTIVE_COLOR}`
+                                : 'solid 2px transparent',
+                            color: selected ? EDITOR_ACTIVE_COLOR : disabled ? '#bdbdbd' : '#666',
+                            cursor: disabled ? 'default' : 'pointer',
+                            display: 'flex',
+                            flex: 1,
+                            flexDirection: 'column',
+                            fontSize: px(13),
+                            gap: px(2),
+                            justifyContent: 'center',
+                            lineHeight: '1.2',
+                            minWidth: '0',
+                            padding: '7px 8px 6px',
+                            textAlign: 'center',
+                        })}
+                        onclick={(event: MouseEvent) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (selected || disabled) {
+                                return;
+                            }
+                            onSelect(tool);
+                        }}
+                    >
+                        <span key={`tab-solver-${tool}-title`} style={style({
+                            alignItems: 'center',
+                            display: 'flex',
+                            fontWeight: selected ? 'bold' : 'normal',
+                            gap: px(5),
+                            whiteSpace: 'nowrap',
+                        })}>
+                            <span key={`tab-solver-${tool}-label`}>{labelOf(tool)}</span>
+                            {running ? (
+                                <i className="material-icons notranslate" aria-hidden="true"
+                                   datatest={`tab-solver-${tool}-running`}
+                                   style={style({ fontSize: px(14), lineHeight: '1' })}>hourglass_top</i>
+                            ) : undefined as any}
+                        </span>
+                        <span key={`tab-solver-${tool}-caption`} datatest={`tab-solver-${tool}-caption`}
+                              style={style({
+                                  fontSize: px(10),
+                                  maxWidth: '100%',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                              })}>{captionOf(tool)}</span>
+                    </a>
+                );
+            })}
+        </div>
+    );
+};

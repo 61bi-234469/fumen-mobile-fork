@@ -43,6 +43,7 @@ describe('view settings tree operation scope migration', () => {
             editorSidePanelWidth: null,
             pieceLayout: 'play',
             queueInputMode: 'quiz',
+            solverTool: 'pc',
             coldClearTopBranchCount: 3,
             coldClearHoldAllowed: true,
             coldClearSpeculate: true,
@@ -78,6 +79,7 @@ describe('view settings tree operation scope migration', () => {
         expect(saved.exportShowComments).toBe(false);
         expect(saved.pieceLayout).toBe('play');
         expect(saved.queueInputMode).toBe('quiz');
+        expect(saved.solverTool).toBe('pc');
         expect(saved.coldClearInputGuideEnabled).toBe(true);
         expect(saved.aiEngine).toBe('soldSlear');
         expect(saved.soldSlearBudget).toBe('t500');
@@ -85,6 +87,7 @@ describe('view settings tree operation scope migration', () => {
         expect(saved.buttonDropMovesSubtree).toBeUndefined();
         expect(localStorageWrapper.loadViewSettings().pieceLayout).toBe('play');
         expect(localStorageWrapper.loadViewSettings().queueInputMode).toBe('quiz');
+        expect(localStorageWrapper.loadViewSettings().solverTool).toBe('pc');
         expect(localStorageWrapper.loadViewSettings()).toMatchObject({
             pcFinderLines: 6,
             pcFinderUseHold: false,

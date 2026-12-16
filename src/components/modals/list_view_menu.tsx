@@ -21,8 +21,10 @@ interface ListViewMenuModalProps {
     exportShowComments: boolean;
     imageOptionsOpen: boolean;
     otherSitesOpen: boolean;
+    replayLoaded: boolean;
     actions: {
         closeListViewMenuModal: () => void;
+        openReplayScreen: () => void;
         setListViewImportText: (data: { text: string }) => void;
         importPagesFromClipboard: (data: { mode: 'import' | 'add' }) => void;
         importPagesFromText: (data: { text: string; mode: 'import' | 'add' }) => void;
@@ -68,6 +70,7 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
         exportShowComments,
         imageOptionsOpen,
         otherSitesOpen,
+        replayLoaded,
         actions,
     },
 ) => {
@@ -518,6 +521,18 @@ export const ListViewMenuModal: Component<ListViewMenuModalProps> = (
                         {isAppendMode
                             ? i18n.ListViewMenu.Buttons.ImportTextAppend()
                             : i18n.ListViewMenu.Buttons.ImportTextReplace()}
+                    </a>
+                </div>
+            </div>
+            <div key="section-import-replay" datatest="section-import-replay" style={sectionStyle}>
+                <div style={sectionHeadingStyle}>{i18n.Replay.Title()}</div>
+                <div style={rowStyle}>
+                    <a href="#" key="btn-import-replay" datatest="btn-import-replay"
+                       style={outlineButtonStyle}
+                       className="waves-effect btn-flat"
+                       onclick={runAndClose(() => actions.openReplayScreen())}>
+                        <Icon key="btn-import-replay-icon" iconSize={18}>movie</Icon>
+                        {replayLoaded ? i18n.Replay.ReturnToReplay() : i18n.Replay.OpenMenu()}
                     </a>
                 </div>
             </div>

@@ -413,20 +413,21 @@ describe('PC finder', () => {
             box.solNextLeft = Math.round($el[0].getBoundingClientRect().left);
         });
 
-        // Stepping from All -> Step 1 / 2 and toggling import selection must not shift the viewer or buttons
+        // Stepping from All -> Step 1 / 2 and toggling import selection must not shift the viewer or buttons.
+        // 1px of slack absorbs subpixel rounding on CI; a real shift is a whole line or button wide
         cy.get(datatest('btn-pc-finder-step-next')).click();
         cy.get(datatest('btn-pc-finder-detail-select')).click();
         cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'true');
         cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
             const rect = $el[0].getBoundingClientRect();
-            expect(Math.round(rect.top)).to.eq(box.top);
-            expect(Math.round(rect.height)).to.eq(box.height);
+            expect(rect.top).to.be.closeTo(box.top, 1);
+            expect(rect.height).to.be.closeTo(box.height, 1);
         });
         cy.get(datatest('btn-pc-finder-step-next')).then(($el) => {
-            expect(Math.round($el[0].getBoundingClientRect().left)).to.eq(box.stepNextLeft);
+            expect($el[0].getBoundingClientRect().left).to.be.closeTo(box.stepNextLeft, 1);
         });
         cy.get(datatest('btn-pc-finder-next-solution')).then(($el) => {
-            expect(Math.round($el[0].getBoundingClientRect().left)).to.eq(box.solNextLeft);
+            expect($el[0].getBoundingClientRect().left).to.be.closeTo(box.solNextLeft, 1);
         });
 
         // Switching to solution 1 (different text length with HOLD ->) keeps the viewer aligned
@@ -437,11 +438,11 @@ describe('PC finder', () => {
         cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'true');
         cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
             const rect = $el[0].getBoundingClientRect();
-            expect(Math.round(rect.top)).to.eq(box.top);
-            expect(Math.round(rect.height)).to.eq(box.height);
+            expect(rect.top).to.be.closeTo(box.top, 1);
+            expect(rect.height).to.be.closeTo(box.height, 1);
         });
         cy.get(datatest('btn-pc-finder-next-solution')).then(($el) => {
-            expect(Math.round($el[0].getBoundingClientRect().left)).to.eq(box.solNextLeft);
+            expect($el[0].getBoundingClientRect().left).to.be.closeTo(box.solNextLeft, 1);
         });
     });
 });

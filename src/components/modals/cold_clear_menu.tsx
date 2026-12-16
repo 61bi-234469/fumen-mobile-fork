@@ -109,7 +109,6 @@ type MenuItem = {
     mode: ColdClearResult['kind'];
     datatest: string;
     title: string;
-    badge?: { datatest: string; text: string };
     run: () => void;
 };
 
@@ -210,7 +209,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         margin: `${px(8)} 0px`,
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        justifyContent: 'flex-start',
         gap: px(12),
     });
     const labelStyle = style({
@@ -219,6 +218,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         fontSize: px(13),
         fontWeight: 700,
     });
+    const settingLabel = style({ ...labelStyle, flex: '0 1 108px' });
+    const branchColor = mode === 'top3' ? '#374151' : '#757575';
     const descriptionStyle = style({
         margin: `${px(2)} 0px 0px 0px`,
         color: '#6b7280',
@@ -246,7 +247,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         margin: '0px',
     });
     const menuListStyle = style({
-        display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: px(6), padding: '10px 16px 0',
+        display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 100px))', gap: px(6), padding: '10px 16px 0',
     });
     const summaryStyle = style({
         margin: `${px(6)} 0px`,
@@ -341,7 +342,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         alignItems: 'center',
         display: 'flex',
         gap: px(4),
-        justifyContent: 'space-between',
+        justifyContent: 'flex-start',
         flexWrap: 'wrap',
     });
     const queueToolbarButtonStyle = (active: boolean, disabled = false) => style({
@@ -471,7 +472,6 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         {
             mode: 'top3', datatest: 'btn-cold-clear-top-branches-search',
             title: i18n.ColdClear.TopBranchesSearchLabel(), run: actions.startColdClearTopThreeSearch,
-            badge: { datatest: 'badge-cold-clear-top-branch-count', text: `×${effectiveTopBranchCount}` },
         },
         {
             mode: 'placed', datatest: 'btn-cold-clear-evaluate-placed-spawn-score',
@@ -491,7 +491,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                     {!result || wide ? (
                 <div key="cold-clear-menu-body" style={bodyStyle} ondestroy={() => coldClearQuizInput.clearAll()}>
                     <label key="engine" style={style({ ...rowStyle, margin: '10px 16px 0' })}>
-                        <span style={labelStyle}>{i18n.ColdClear.EngineLabel()}</span>
+                        <span style={settingLabel}>{i18n.ColdClear.EngineLabel()}</span>
                         <select className="browser-default" datatest="select-ai-engine" style={selectStyle}
                                 value={engine} disabled={isRunning || analyzing || engines.length < 2}
                                 onchange={(event: Event) => actions.setAiEngine({
@@ -544,7 +544,6 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                     style={itemStyle(mode === item.mode)} aria-pressed={mode === item.mode ? 'true' : 'false'}
                                     onclick={() => actions.selectColdClearMode({ mode: item.mode })}>
                                 {item.title}
-                                {item.badge ? <span datatest={item.badge.datatest}>{item.badge.text}</span> : undefined}
                             </button>
                         ))}
                         {warning ? <p role="status" style={style({ ...menuItemWarningStyle, gridColumn: '1 / -1' })}>
@@ -1188,7 +1187,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             : undefined}
 
                         {capabilities.holdToggle ? <div key="cold-clear-hold-allowed-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.HoldAllowedLabel()}</p>
+                            <p style={settingLabel}>{i18n.ColdClear.HoldAllowedLabel()}</p>
                             <label>
                                 <input
                                     datatest="toggle-cold-clear-hold-allowed"
@@ -1256,7 +1255,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         </div>
 
                         {engine === 'soldSlear' ? <div key="sold-slear-budget-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.SoldSlearBudgetLabel()}</p>
+                            <p style={settingLabel}>{i18n.ColdClear.SoldSlearBudgetLabel()}</p>
                             <select
                                 key="select-sold-slear-budget"
                                 datatest="select-sold-slear-budget"
@@ -1280,7 +1279,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         </div> : undefined}
 
                         {engine !== 'soldSlear' ? <div key="cold-clear-think-time-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.ThinkTimeLabel()}</p>
+                            <p style={settingLabel}>{i18n.ColdClear.ThinkTimeLabel()}</p>
                             <select
                                 key="select-cold-clear-think-time"
                                 datatest="select-cold-clear-think-time"
@@ -1303,7 +1302,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         </div> : undefined}
 
                         {capabilities.weightsPreset ? <div key="cold-clear-weights-preset-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.WeightsPresetLabel()}</p>
+                            <p style={settingLabel}>{i18n.ColdClear.WeightsPresetLabel()}</p>
                             <select
                                 key="select-cold-clear-weights-preset"
                                 datatest="select-cold-clear-weights-preset"
@@ -1323,7 +1322,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         </div> : undefined}
 
                         {capabilities.speculateToggle ? <div key="cold-clear-speculate-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.SpeculateLabel()}</p>
+                            <p style={settingLabel}>{i18n.ColdClear.SpeculateLabel()}</p>
                             <label>
                                 <input
                                     datatest="toggle-cold-clear-speculate"
@@ -1345,7 +1344,9 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             : undefined}
 
                         <div key="cold-clear-top-branch-count-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.TopBranchCountLabel()}</p>
+                            <p style={style({ ...settingLabel, color: branchColor })}>
+                                {i18n.ColdClear.TopBranchCountLabel()}
+                            </p>
                             <input
                                 key="input-cold-clear-top-branch-count"
                                 datatest="input-cold-clear-top-branch-count"
@@ -1357,7 +1358,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                 disabled={isRunning}
                                 oninput={onInputTopBranchCount}
                                 onchange={commitTopBranchCount}
-                                style={numberInputStyle}
+                                style={style({ ...numberInputStyle, color: branchColor })}
                             />
                         </div>
                     </div>

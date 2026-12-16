@@ -266,11 +266,11 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('input-cold-clear-top-branch-count')).scrollIntoView()
             .should('be.visible').and('not.be.disabled');
 
-        cy.get(datatest('badge-cold-clear-top-branch-count')).should('have.text', '×5');
+        cy.get(datatest('input-cold-clear-top-branch-count')).should('have.css', 'color', 'rgb(117, 117, 117)');
         cy.get(datatest('input-cold-clear-top-branch-count')).clear().type('7').blur();
         cy.get(datatest('input-cold-clear-top-branch-count')).should('have.value', '7');
-        cy.get(datatest('badge-cold-clear-top-branch-count')).should('have.text', '×7');
-        cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+        cy.get(datatest('btn-cold-clear-top-branches-search')).should('not.contain', '×').click();
+        cy.get(datatest('input-cold-clear-top-branch-count')).should('have.css', 'color', 'rgb(55, 65, 81)');
         cy.get(datatest('btn-ai-run')).should('be.enabled').click();
 
         cy.get(datatest('input-cold-clear-top-branch-count')).should('be.disabled');

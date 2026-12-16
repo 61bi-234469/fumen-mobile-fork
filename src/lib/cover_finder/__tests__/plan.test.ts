@@ -42,6 +42,10 @@ describe('resolveCoverPlan', () => {
         expect(plan.selection.source).toBe('colored');
         expect(plan.autoSource).toBe(true);
         expect(plan.maxPieces).toBe(2);
+        // A chosen source keeps what Auto would pick, for the Auto choice's label
+        const chosen = resolveCoverPlan(planInput(pages, { input: withQueue('*p7', { source: 'multiPage' }) }));
+        expect(chosen.selection.source).toBe('multiPage');
+        expect(chosen.autoResolved).toBe('colored');
         // Hold on and no piece in hold: one draw beyond the placements still matters
         expect(plan.required).toBe(2);
         expect(plan.total).toBe(7 * 6 * 5);
@@ -93,7 +97,7 @@ describe('origin and request', () => {
         const origin = buildCoverOrigin(plan, input)!;
         expect(origin.targets.map(t => t.pieces)).toEqual(['L', 'J']);
         const request = buildCoverRequest(plan, origin, 3, 1000)!;
-        expect(request.groups).toEqual([0, 1]);
+        expect(request.groups).toEqual([1, 2]);
         expect(request.setups.length).toBe(2);
         expect(request.use180).toBe(false);
         expect(request.softdrop).toBe(true);

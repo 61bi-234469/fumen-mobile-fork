@@ -970,6 +970,7 @@ export const i18n = {
             Single: () => t('CoverFinder.Rate.Single'),
             Possible: () => t('CoverFinder.Rate.Possible'),
             Impossible: () => t('CoverFinder.Rate.Impossible'),
+            Groups: (normal: string, mirror: string) => t('CoverFinder.Rate.Groups', { normal, mirror }),
         },
         Sort: {
             Label: () => t('CoverFinder.Sort.Label'),

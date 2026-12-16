@@ -13,7 +13,8 @@ export interface CoverRequest {
     // 23 rows, lowest first; bit x is column x
     baseRows: number[];
     setups: { placements: CoverPlacement[] }[];
-    // Group of each setup (0 the setups as given, 1 their mirrors); a union rate is kept per group too
+    // Groups of each setup as bits (bit 0 the setups as given, bit 1 their mirrors); a union rate is kept
+    // per group too
     groups: number[];
     hold: Piece | 0;
     queues: PcFinderQueues;

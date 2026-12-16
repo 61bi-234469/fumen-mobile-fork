@@ -5,7 +5,6 @@ import { i18n } from '../locales/keys';
 import { Piece } from '../lib/enums';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
 import { showToast } from '../lib/toast';
-import { resolvePcFinderNodeId } from '../lib/pc_finder/plan';
 import { PC_FINDER_IMPORT_LIMIT, PC_FINDER_MEMO_LIMIT_LARGE, PC_FINDER_MEMO_LIMIT_SMALL } from '../lib/pc_finder/types';
 import {
     buildCoverOrigin, buildCoverRequest, CoverOriginStatus, CoverPlan, CoverPlanInput, resolveCoverOriginStatus,
@@ -292,7 +291,3 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         return sequence(state, [actions.openPage({ index: status.pageIndex })]);
     },
 };
-
-export const coverFinderNodeId = (state: Readonly<State>): string | null => (
-    resolvePcFinderNodeId(state.tree, state.fumen.currentIndex)
-);

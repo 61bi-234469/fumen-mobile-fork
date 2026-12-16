@@ -38,6 +38,11 @@ const fieldPages = (field: Field): Page[] => [{
 export const coverRunGeneration = (runId: number): string => `run:${runId}`;
 export const coverPlanGeneration = (signature: string): string => `plan:${signature}`;
 
+// Every cell's piece, garbage row included, so recolouring the origin board also renews its picture
+export const coverFieldKey = (field: Field): string => (
+    `${field.toPlayFieldPieces().join('')}:${field.toSentLintPieces().join('')}`
+);
+
 export const getCoverFieldPages = (generation: string, key: string, field: Field): Page[] => {
     const pages = generationOf(generation);
     const cacheKey = `field:${key}`;

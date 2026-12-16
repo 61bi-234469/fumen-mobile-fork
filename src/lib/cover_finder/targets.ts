@@ -30,6 +30,9 @@ export type CoverTargetLabel =
     | { kind: 'page'; page: number; mirror: boolean }
     | { kind: 'path'; from: number; to: number; mirror: boolean };
 
+export const COVER_GROUP_NORMAL = 1;
+export const COVER_GROUP_MIRROR = 2;
+
 export interface CoverTarget {
     // Sorted placement ids joined by `|`; equal ids are the same setup
     id: string;
@@ -41,6 +44,9 @@ export interface CoverTarget {
     preview: Field;
     // Every tracked row is a row of the origin board, so one page can show the whole setup
     canDrawDiagram: boolean;
+    // Groups the setup stands for: bit 0 the setups as given, bit 1 their mirrors (include mode).
+    // A setup merged with a duplicate stands for the groups of both
+    groups: number;
 }
 
 export interface CoverTargets {
@@ -521,7 +527,9 @@ export const resolveCoverTargets = (input: CoverTargetInput): CoverTargets => {
     expanded.forEach((entry, index) => {
         const id = coverSetupId(entry.built.placements);
         const known = indexOfId.get(id);
+        const group = input.mirror === 'include' && entry.label.mirror ? COVER_GROUP_MIRROR : COVER_GROUP_NORMAL;
         if (known !== undefined) {
+            targets[known] = { ...targets[known], groups: targets[known].groups | group };
             duplicates.push(entry.label);
             remap.set(index, known);
             return;
@@ -535,6 +543,7 @@ export const resolveCoverTargets = (input: CoverTargetInput): CoverTargets => {
             mirrorOf: entry.mirrorOf !== null ? remap.get(entry.mirrorOf)! : null,
             preview: entry.built.preview,
             canDrawDiagram: entry.built.canDrawDiagram,
+            groups: group,
         });
     });
 

@@ -63,6 +63,17 @@ describe('runCoverSearch', () => {
         expect(reps[1].steps.map((s: any) => s.piece)).toEqual([Piece.I, Piece.T]);
     });
 
+    test('a setup in both groups counts toward both union rates', () => {
+        const done = last(run(request({
+            setups: [{ placements: [I_FLAT] }, { placements: [O_FLOATING] }],
+            groups: [3, 2],
+            queues: { kind: 'pattern', pattern: '[IO]p1', length: 1 },
+            useHold: false,
+        })));
+        expect(done.unionSuccess).toBe(1);
+        expect(done.groupSuccess).toEqual([1, 1]);
+    });
+
     test('hold lets a later I go first', () => {
         const done = last(run(request({ queues: { kind: 'fixed', draws: [Piece.T, Piece.I] } })));
         expect(done.setupSuccess).toEqual([1]);

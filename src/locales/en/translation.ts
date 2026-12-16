@@ -937,6 +937,7 @@
             Single: 'Cover',
             Possible: 'Can be built',
             Impossible: 'Cannot be built',
+            Groups: 'Normal {{normal}}% · Mirror {{mirror}}%',
         },
         Sort: {
             Label: 'Sort',

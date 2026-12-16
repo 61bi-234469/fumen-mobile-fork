@@ -14,7 +14,7 @@ import {
 } from '../../lib/cover_finder/state';
 import { CoverMirror, CoverSource, CoverTargetLabel } from '../../lib/cover_finder/targets';
 import {
-    coverPlanGeneration, coverRunGeneration, getCoverFieldPages, getCoverStepPages,
+    coverFieldKey, coverPlanGeneration, coverRunGeneration, getCoverFieldPages, getCoverStepPages,
 } from '../../lib/cover_finder/thumbnails';
 import { COVER_MAX_PIECES, COVER_MAX_SETUPS, CoverRepresentative } from '../../lib/cover_finder/types';
 import { generateThumbnail } from '../../lib/thumbnail';
@@ -339,7 +339,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         value: index, label: i18n.CoverFinder.Target.PageNumber(index + 1),
     }));
 
-    const planGeneration = coverPlanGeneration(`${props.pageIndex}:${targets.baseRows.join('.')}`);
+    const planGeneration = coverPlanGeneration(`${props.pageIndex}:${coverFieldKey(targets.baseField)}`);
     const baseThumbSrc = generateThumbnail(
         getCoverFieldPages(planGeneration, 'base', targets.baseField), 0, props.guideLineColor, true,
     );
@@ -395,7 +395,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                             choices: [{
                                 value: 'auto',
                                 label: i18n.CoverFinder.Target.Auto(
-                                    coverSourceName(input.source === null ? source : 'colored'),
+                                    coverSourceName(props.plan.autoResolved),
                                 ),
                             }].concat(COVER_SOURCES.map(item => ({
                                 value: item,
@@ -707,6 +707,11 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         const rotation = rotationSystemLabel(origin.rotationSystem)
             + (with180 ? ` ${i18n.PcFinder.Result.With180()}` : '');
         const single = origin.targets.length === 1;
+        // Mirror Include also rates the setups as given and their mirrors apart, once every queue is decided
+        const groupRates = origin.options.mirror === 'include' && origin.inputKind === 'pattern'
+            && rate.key === 'final' && run.groupSuccess.length === 2
+            ? { normal: percent(run.groupSuccess[0], run.total), mirror: percent(run.groupSuccess[1], run.total) }
+            : null;
         const selectable = run.setups.filter(setup => setup.representative !== undefined).length;
         const allSelected = selectable > 0 && run.selected.length >= Math.min(selectable, PC_FINDER_IMPORT_LIMIT);
 
@@ -870,6 +875,11 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                      style={style({ color: '#333', fontSize: px(17), fontWeight: 'bold', marginTop: px(6) })}>
                     {`${single ? i18n.CoverFinder.Rate.Single() : i18n.CoverFinder.Rate.Union()}: ${rate.text}`}
                 </div>
+                {groupRates !== null ? (
+                    <div key="group-rates" datatest="cover-finder-group-rates" style={labelStyle}>
+                        {i18n.CoverFinder.Rate.Groups(groupRates.normal, groupRates.mirror)}
+                    </div>
+                ) : undefined as any}
 
                 <div key="import-hint" style={style({ color: MUTED_COLOR, fontSize: px(12), marginTop: px(6) })}>
                     {importHint}

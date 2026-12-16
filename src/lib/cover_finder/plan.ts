@@ -41,6 +41,8 @@ export interface CoverPlan {
     selection: CoverTargetSelection;
     // The source was picked from the page rather than by the user
     autoSource: boolean;
+    // What Auto picks on this page, shown in the Auto choice even while another source is chosen
+    autoResolved: CoverSource;
     targets: CoverTargets;
     nodeId: string | null;
     inputKind: PcFinderInputKind | null;
@@ -63,11 +65,13 @@ const formatQueue = (hold: Piece | null, text: string): string => (
 
 export const resolveCoverSelection = (
     pages: Page[], pageIndex: number, tree: PcFinderTreeRef, input: CoverFinderInput, options: CoverFinderOptions,
-): { selection: CoverTargetSelection; autoSource: boolean } => {
+): { selection: CoverTargetSelection; autoSource: boolean; autoResolved: CoverSource } => {
     const autoSource = input.source === null;
-    const source: CoverSource = input.source !== null ? input.source : resolveCoverAutoSource(pages, pageIndex, tree);
+    const autoResolved = resolveCoverAutoSource(pages, pageIndex, tree);
+    const source: CoverSource = input.source !== null ? input.source : autoResolved;
     return {
         autoSource,
+        autoResolved,
         selection: {
             source,
             pagesEnd: input.pagesEnd,
@@ -85,7 +89,9 @@ const targetsOf = (
 
 export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
     const { options, pages, pageIndex, tree } = input;
-    const { selection, autoSource } = resolveCoverSelection(pages, pageIndex, tree, input.input, options);
+    const { selection, autoSource, autoResolved } = resolveCoverSelection(
+        pages, pageIndex, tree, input.input, options,
+    );
     const targets = targetsOf(pages, pageIndex, tree, selection);
     const parsed: ParsedPcFinderInput = parsePcFinderInput(input.input.queueText);
     const pageHold = targets.pageQueue !== null ? targets.pageQueue.hold : null;
@@ -93,6 +99,7 @@ export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
     const plan: CoverPlan = {
         selection,
         autoSource,
+        autoResolved,
         targets,
         maxPieces,
         nodeId: resolvePcFinderNodeId(tree, pageIndex),
@@ -227,7 +234,7 @@ export const buildCoverRequest = (
         memoLimit,
         baseRows: coverFieldRows(plan.targets.baseField),
         setups: plan.targets.targets.map(target => ({ placements: target.placements })),
-        groups: plan.targets.targets.map(target => (target.label.mirror && options.mirror === 'include' ? 1 : 0)),
+        groups: plan.targets.targets.map(target => target.groups),
         hold: plan.hold !== null ? plan.hold : 0,
         queues: plan.queues,
         rotationSystem: origin.rotationSystem,

@@ -145,6 +145,24 @@ describe('Cover engine', () => {
         expect(steps[1].y).toBe(0);
     });
 
+    test('an I that clears four rows of garbage still leaves room for the pieces after it', () => {
+        // Rows 0-3 are full but for column 9: the upright I clears all four, then the O sits on the new floor
+        const base = Array.from({ length: 23 }, (_, r) => (r < 4 ? 0x1FF : 0));
+        const rules: RefRules = { rotationSystem: 'srs', use180: false, softdrop: true };
+        const io = [Piece.I, Piece.O];
+        for (const oCells of [[40, 41, 50, 51], [48, 49, 58, 59]]) {
+            const setup: CoverPlacement[] = [
+                { piece: Piece.I, cells: [9, 19, 29, 39] },
+                { piece: Piece.O, cells: oCells },
+            ];
+            const graph = buildCoverGraph(base, setup, new CoverBoard(rules));
+            expect(graph.buildable).toBe(true);
+            const walker = new CoverWalker(graph, 0, false, context());
+            expect(walker.canBuild(0, io, new CoverSuffixes(1024).intern(io))).toBe(true);
+            expect(refCanBuild(base, setup, 0, io, false, rules)).toBe(true);
+        }
+    });
+
     test('an unbuildable setup has no finishing path', () => {
         // An O floating in the air can never rest there
         const base = Array.from({ length: 23 }, () => 0);

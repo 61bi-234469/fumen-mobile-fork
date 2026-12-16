@@ -930,6 +930,7 @@ export const resources = {
             Single: 'Cover',
             Possible: '組める',
             Impossible: '組めない',
+            Groups: 'Normal {{normal}}% · Mirror {{mirror}}%',
         },
         Sort: {
             Label: '並び順',

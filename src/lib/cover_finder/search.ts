@@ -6,6 +6,7 @@ import { PcFinderStep, pcFinderQueueText } from '../pc_finder/types';
 import { CoverBoard } from './board';
 import { buildCoverGraph, CoverGraph, CoverSuffixes, CoverWalkContext, CoverWalker } from './engine';
 import { CoverMemo } from './memo';
+import { COVER_GROUP_NORMAL } from './targets';
 import { COVER_MEMORY, COVER_TIMEOUT, CoverDelta, CoverRepresentative, CoverRequest, CoverResponse } from './types';
 
 export interface CoverSearchHooks {
@@ -64,7 +65,7 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
     let unionSuccess = 0;
     let unionFail = 0;
     const setupSuccess: number[] = request.setups.map(() => 0);
-    const groupCount = request.groups.reduce((max, group) => Math.max(max, group + 1), 1);
+    const groupCount = request.groups.reduce((max, groups) => Math.max(max, 32 - Math.clz32(groups)), 1);
     const groupSuccess: number[] = Array.from({ length: groupCount }, () => 0);
     const hasRepresentative: boolean[] = request.setups.map(() => false);
     let pendingFails: string[] = [];
@@ -143,7 +144,10 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
         success.forEach((built, s) => {
             if (built) {
                 setupSuccess[s] += 1;
-                groupBuilt[request.groups[s] || 0] = true;
+                const groups = request.groups[s] !== undefined ? request.groups[s] : COVER_GROUP_NORMAL;
+                for (let group = 0; group < groupCount; group += 1) {
+                    if ((groups >> group) & 1) groupBuilt[group] = true;
+                }
                 any = true;
             }
         });

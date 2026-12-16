@@ -283,6 +283,7 @@ describe('mirror', () => {
         expect(targets.targets.length).toBe(2);
         expect(targets.targets[1].mirrorOf).toBe(0);
         expect(targets.targets[1].label.mirror).toBe(true);
+        expect(targets.targets.map(t => t.groups)).toEqual([1, 2]);
         expect(cellsOf(targets, 1)).toEqual([`${Piece.J}:7.8.9.17`]);
         expect(targets.targets[1].preview.get(7, 1)).toBe(Piece.J);
     });
@@ -298,6 +299,19 @@ describe('mirror', () => {
         const targets = resolve(pages, { mirror: 'include' });
         expect(targets.targets.length).toBe(1);
         expect(targets.duplicates.length).toBe(1);
+        // The one setup left stands for both groups, so the Mirror rate is not left empty
+        expect(targets.targets[0].groups).toBe(3);
+    });
+
+    test('a page that mirrors another page keeps both groups whole', () => {
+        const pages = buildPages([
+            { lock: false, field: fieldOf('__L_______', 'LLL_______') },
+            { lock: false, field: fieldOf('_______J__', '_______JJJ') },
+        ]);
+        const targets = resolve(pages, { source: 'multiPage', mirror: 'include' });
+        // L, mirror(L) = J; J is a duplicate of mirror(L) and mirror(J) of L
+        expect(targets.targets.length).toBe(2);
+        expect(targets.targets.map(t => t.groups)).toEqual([3, 3]);
     });
 
     test('an asymmetric origin board cannot be mirrored', () => {

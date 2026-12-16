@@ -81,8 +81,14 @@ export const buildCoverGraph = (
 ): CoverGraph => {
     const n = placements.length;
     const full = (1 << n) - 1;
-    // Every four placements fill at most 16 cells, so 4n / 10 rows can clear at most
-    const trackedCount = COVER_HEIGHT + Math.floor(4 * n / COVER_WIDTH) + 1;
+    // A cleared row holds 10 filled cells, from the origin's garbage or the placements, and one placement
+    // clears at most 4 rows: each clear needs one more tracked row above the screen
+    let baseCells = 0;
+    for (const row of baseRows) {
+        for (let bits = row; bits !== 0; bits &= bits - 1) baseCells += 1;
+    }
+    const maxCleared = Math.min(4 * n, Math.floor((baseCells + 4 * n) / COVER_WIDTH));
+    const trackedCount = COVER_HEIGHT + maxCleared;
     const edges = new Map<number, CoverEdge[]>();
     const seen = new Uint8Array(1 << n);
     const order: number[] = [0];

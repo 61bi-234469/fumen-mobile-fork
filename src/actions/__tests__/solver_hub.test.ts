@@ -14,13 +14,16 @@ jest.mock('../../lib/image_import_resources', () => ({ revokeImageImportResource
 
 import { modalActions } from '../modal';
 import { initialPcFinderState } from '../../lib/pc_finder/state';
+import { initialCoverFinderState } from '../../lib/cover_finder/state';
 import type { State } from '../../states';
 import { persistViewSettings } from '../view_settings';
 
 const makeState = (overrides: {
-    solverTool?: 'ai' | 'pc';
+    solverTool?: 'ai' | 'pc' | 'cover';
     aiRunning?: boolean;
     pcRunning?: boolean;
+    coverRunning?: boolean;
+    coverOpen?: boolean;
 } = {}): State => ({
     pageStrip: { open: false },
     modal: {
@@ -34,6 +37,7 @@ const makeState = (overrides: {
         imagePreview: false,
         imageImport: false,
         pcFinder: false,
+        coverFinder: overrides.coverOpen ?? false,
     },
     editorUi: {
         solverTool: overrides.solverTool ?? 'ai',
@@ -46,6 +50,13 @@ const makeState = (overrides: {
         run: {
             ...initialPcFinderState.run,
             status: overrides.pcRunning ? 'running' : 'idle',
+        },
+    },
+    coverFinder: {
+        ...initialCoverFinderState,
+        run: {
+            ...initialCoverFinderState.run,
+            status: overrides.coverRunning ? 'running' : 'idle',
         },
     },
 } as unknown as State);
@@ -79,6 +90,26 @@ describe('solver hub modalActions', () => {
         );
         expect(result?.modal?.pcFinder).toBe(true);
         expect(result?.modal?.coldClearMenu).toBe(false);
+    });
+
+    test('a running Cover search opens its tab, after a running PC search and before the remembered tool', () => {
+        const cover = modalActions.openSolverModal()(makeState({ solverTool: 'ai', coverRunning: true }));
+        expect(cover?.modal).toMatchObject({ coldClearMenu: false, pcFinder: false, coverFinder: true });
+
+        const pc = modalActions.openSolverModal()(
+            makeState({ solverTool: 'cover', pcRunning: true, coverRunning: true }),
+        );
+        expect(pc?.modal).toMatchObject({ coldClearMenu: false, pcFinder: true, coverFinder: false });
+
+        const remembered = modalActions.openSolverModal()(makeState({ solverTool: 'cover' }));
+        expect(remembered?.modal).toMatchObject({ coldClearMenu: false, pcFinder: false, coverFinder: true });
+    });
+
+    test('opening PC Finder or the AI menu lowers the Cover flag', () => {
+        const pc = modalActions.openSolverModal({ tool: 'pc' })(makeState({ solverTool: 'cover', coverOpen: true }));
+        expect(pc?.modal).toMatchObject({ pcFinder: true, coverFinder: false });
+        const ai = modalActions.openSolverModal({ tool: 'ai' })(makeState({ solverTool: 'cover', coverOpen: true }));
+        expect(ai?.modal).toMatchObject({ coldClearMenu: true, coverFinder: false });
     });
 
     test('explicit tool overrides idle remembered tool and persists solverTool', () => {

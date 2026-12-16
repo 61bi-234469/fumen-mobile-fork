@@ -1,14 +1,16 @@
 /**
  * @jest-environment jsdom
  */
-import { Piece } from '../../lib/enums';
+import { Piece, Screens } from '../../lib/enums';
 import { Field } from '../../lib/fumen/field';
 import { Page } from '../../lib/fumen/types';
 import { PageFieldOperation, Pages, resolvePageCommentText } from '../../lib/pages';
+import { calculateTreeLayout } from '../../lib/fumen/tree_utils';
 import { buildCoverOrigin, buildCoverRequest, CoverPlanInput, resolveCoverPlan } from '../../lib/cover_finder/plan';
 import { runCoverSearch } from '../../lib/cover_finder/search';
 import {
-    applyCoverResponse, CoverRun, defaultCoverFinderOptions, initialCoverFinderInput, startCoverRun,
+    applyCoverResponse, CoverRun, defaultCoverFinderOptions, initialCoverFinderInput, initialCoverFinderState,
+    startCoverRun,
 } from '../../lib/cover_finder/state';
 import { CoverResponse } from '../../lib/cover_finder/types';
 
@@ -16,12 +18,20 @@ jest.mock('../../actions', () => {
     const noop = () => () => undefined;
     return {
         actions: {
-            registerHistoryTask: noop,
+            registerHistoryTask: ({ task }: any) => (state: any) => {
+                (global as any).__tasks.push(task);
+                return undefined;
+            },
             reopenCurrentPage: noop,
+            openPage: ({ index }: any) => (state: any) => ({ fumen: { ...state.fumen, currentIndex: index } }),
             commitRectSelection: noop,
             removeUnsettledItems: noop,
             commitCommentText: noop,
             cancelSpawnMinoPick: noop,
+            setHistoryCount: noop,
+            setPages: ({ pages }: any) => (state: any) => ({
+                fumen: { ...state.fumen, pages, maxPage: pages.length },
+            }),
         },
         main: {},
     };
@@ -38,10 +48,26 @@ jest.mock('../../states', () => ({
 
 jest.mock('../../env', () => ({ PageEnv: { Version: 'test', Debug: false } }));
 
-jest.mock('../../lib/toast', () => ({ showToast: jest.fn() }));
+jest.mock('../cold_clear', () => ({
+    getCurrentColdClearQueueComment: () => null,
+    getColdClearQueueCommentAt: () => null,
+}));
+
+jest.mock('../../lib/cold_clear/ColdClearWrapper', () => ({
+    ColdClearWrapper: jest.fn().mockImplementation(() => ({})),
+}));
+
+const mockShowToast = jest.fn();
+jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToast(...args) }));
+
+(global as any).__tasks = [];
 
 // tslint:disable-next-line:no-var-requires
-const { buildCoverFinderImport, coverImportBlock, coverResultComment } = require('../cover_finder_import');
+const {
+    buildCoverFinderImport, coverFinderImportActions, coverImportBlock, coverResultComment,
+} = require('../cover_finder_import');
+// tslint:disable-next-line:no-var-requires
+const { mementoActions } = require('../memento');
 
 const FLAGS = { lock: false, mirror: false, colorize: true, rise: false, quiz: false };
 const NO_TREE = { enabled: false, nodes: [], rootId: null, activeNodeId: null };
@@ -236,5 +262,106 @@ describe('coverImportBlock', () => {
         const edited = [editedPage()];
         expect(coverImportBlock(stateOf(selected, edited))).toBe('originChanged');
         expect(coverImportBlock(stateOf(selected, pages), true)).toBeNull();
+    });
+});
+
+describe('importCoverFinderSetups', () => {
+    const createState = (run: CoverRun, pages: Page[], ui = {}): any => ({
+        coverFinder: {
+            ...initialCoverFinderState,
+            run: { ...run, selected: [0] },
+            ui: { ...initialCoverFinderState.ui, ...ui },
+        },
+        fumen: { pages, currentIndex: 0, maxPage: pages.length, guideLineColor: true },
+        mode: { screen: Screens.Editor, rotationSystem: 'srs', pageRotationLimit: 0 },
+        modal: { coverFinder: true },
+        tree: { ...NO_TREE, viewMode: 0, dragState: {}, scale: 1, grayAfterLineClear: false, operationScope: 'node' },
+        coldClear: { isRunning: false },
+        replay: { analysis: { status: 'idle' } },
+        events: { inferences: [] },
+        history: { undoCount: 0, redoCount: 0 },
+    });
+
+    const viaHistory = (state: any, step: any): any => ({
+        ...state,
+        ...mementoActions.loadPagesViaHistory({ ...step, undoCount: 0, redoCount: 0 })(state),
+    });
+
+    beforeEach(() => {
+        (global as any).__tasks.length = 0;
+        mockShowToast.mockClear();
+    });
+
+    test('commits once, closes the dialog and can be undone and redone in one step', () => {
+        const pages = [twoOPage()];
+        const state = createState(solve(pages, 0, 'OO'), pages, { importIncludeSteps: true });
+        const after = { ...state, ...coverFinderImportActions.importCoverFinderSetups()(state) };
+        expect(after.fumen.pages).toHaveLength(3);
+        expect(after.modal.coverFinder).toBe(false);
+        const tasks = (global as any).__tasks;
+        expect(tasks).toHaveLength(1);
+        expect(mockShowToast).toHaveBeenCalledTimes(1);
+
+        const undone = viaHistory(after, tasks[0].revert(after.fumen.pages));
+        expect(undone.fumen.pages).toHaveLength(1);
+        expect(fieldText(undone.fumen.pages, 0)).toBe(fieldText(pages, 0));
+        const redone = viaHistory(undone, tasks[0].replay(undone.fumen.pages));
+        expect(redone.fumen.pages).toHaveLength(3);
+    });
+
+    test('a setup that only fits after a line clear cannot be imported as a diagram', () => {
+        const pages = [twoOPage()];
+        const run = solve(pages, 0, 'OO');
+        const tall = {
+            ...run,
+            origin: { ...run.origin!, targets: run.origin!.targets.map(t => ({ ...t, canDrawDiagram: false })) },
+        };
+        const state = createState(tall, pages, { importIncludeSteps: false });
+        expect(coverImportBlock(state)).toBe('diagram');
+        expect(coverFinderImportActions.importCoverFinderSetups()(state)).toBeUndefined();
+        expect((global as any).__tasks).toHaveLength(0);
+        // The steps still import: every page shows the board as it is then
+        expect(coverImportBlock(createState(tall, pages, { importIncludeSteps: true }))).toBeNull();
+    });
+});
+
+describe('linear lane', () => {
+    test('result-only setups line up to the right of the origin on one lane', () => {
+        const first = coloredField([1008, 1008], [[Piece.O, [0, 1, 10, 11]]]);
+        const second = coloredField([1008, 1008], [[Piece.O, [2, 3, 12, 13]]]);
+        const pages = [pageOf(0, first), pageOf(1, second)];
+        const tree = {
+            enabled: true,
+            nodes: [
+                { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['a'] },
+                { id: 'a', parentId: 'v', pageIndex: 0, childrenIds: [] },
+                { id: 'b', parentId: 'v', pageIndex: 1, childrenIds: [] },
+            ],
+            rootId: 'v',
+            activeNodeId: 'a',
+        };
+        const input: CoverPlanInput = {
+            pages, tree, pageIndex: 0, rotationSystem: 'srs', options: defaultCoverFinderOptions,
+            input: { ...initialCoverFinderInput, source: 'multiPage', queueText: '*p7' },
+        };
+        const plan = resolveCoverPlan(input);
+        const origin = buildCoverOrigin(plan, input)!;
+        let run = startCoverRun(1, origin, plan.total!, 0);
+        runCoverSearch(buildCoverRequest(plan, origin, 1, 2000000)!, {
+            now: () => 0, post: (response) => { run = applyCoverResponse(run, response, 0); },
+        });
+        const result = buildCoverFinderImport({
+            run, pages, tree, selected: [0, 1], currentIndex: 0, rotationSystem: 'srs', pageRotationLimit: 0,
+            includeSteps: false, linearLane: true,
+        });
+        expect(result.ok).toBe(true);
+        const nodes = result.candidate.tree.nodes;
+        const originNode = nodes.find((node: any) => node.pageIndex === 0);
+        const firstNode = nodes.find((node: any) => node.id === originNode.childrenIds[0]);
+        expect(originNode.childrenIds).toHaveLength(1);
+        expect(firstNode.childrenIds).toHaveLength(1);
+        const layout = calculateTreeLayout({ nodes, rootId: result.candidate.tree.rootId, version: 2 as const });
+        expect(layout.positions.get(firstNode.id)).toEqual({ x: 1, y: 0 });
+        expect(layout.positions.get(firstNode.childrenIds[0])).toEqual({ x: 2, y: 0 });
     });
 });

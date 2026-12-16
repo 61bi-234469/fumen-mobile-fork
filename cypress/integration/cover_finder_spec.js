@@ -9,6 +9,8 @@ const MULTI_FUMEN = 'v115@RhRpBeF8RpBeF8JeAglRhxSRpFexSRpPeAg0AA';
 const AMBIGUOUS_FUMEN = 'v115@9gzhFezhFezhFezhPeAgl';
 // Two upright I pieces and two O pieces in a 4x4 hole
 const HEAVY_FUMEN = 'v115@9gxhRpF8xhRpF8xhRpF8xhRpF8JeAgl';
+// A colored L on the floor of an empty board, so Mirror can be included
+const MIRROR_FUMEN = 'v115@ThglGeilQeAgl';
 // Tree: the origin page has two branches, each placing one O in the 4x2 hole
 const TREE_FUMEN = 'v115@VhF8DeF8JeAg02AFLLwCSIMSAT2J8DJzF7BTPvtCXP?vtCX1bxEBNv3B3GF7BNzttCX1bxEJN/mClcJSAT2AAAvhAT?JYAARhxSHexSReTKYAA';
 
@@ -72,6 +74,19 @@ describe('Cover finder', () => {
         cy.get('.toast').should('contain.text', 'queue(s)');
     });
 
+    it('rates the setups as given and their mirrors apart when Mirror is included', () => {
+        visit({ mode: 'edit', fumen: MIRROR_FUMEN });
+        operations.mode.utils.openCoverFinder();
+        cy.get(datatest('select-cover-finder-mirror')).select('include');
+        cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '2');
+        operations.coverFinder.setQueue('*p7');
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('have.attr', 'data-rate', 'final');
+        cy.get(datatest('cover-finder-group-rates')).invoke('text')
+            .should('match', /^Normal \d+\.\d{2}% · Mirror \d+\.\d{2}%$/);
+    });
+
     it('explains setups and options that cannot be used', () => {
         visit({ mode: 'edit', fumen: COLORED_FUMEN });
         operations.mode.utils.openCoverFinder();
@@ -90,11 +105,19 @@ describe('Cover finder', () => {
     it('keeps searching after the dialog is closed and reports the end', () => {
         visit({ mode: 'edit', fumen: HEAVY_FUMEN });
         // A small search ends within a frame, so hold the worker's replies until the dialog is closed
+        const held = [];
+        let released = false;
         cy.window().then((win) => {
             const NativeWorker = win.Worker;
             win.Worker = class extends NativeWorker {
                 set onmessage(handler) {
-                    super.onmessage = event => win.setTimeout(() => handler(event), 1500);
+                    super.onmessage = (event) => {
+                        if (released) {
+                            handler(event);
+                        } else {
+                            held.push(() => handler(event));
+                        }
+                    };
                 }
             };
         });
@@ -103,6 +126,10 @@ describe('Cover finder', () => {
         operations.coverFinder.run();
         operations.coverFinder.close();
         cy.get(`${datatest('btn-cold-clear')} .material-icons`).should('have.text', 'hourglass_top');
+        cy.window().then((win) => {
+            released = true;
+            held.splice(0).forEach(deliver => win.setTimeout(deliver, 0));
+        });
         cy.get('.toast', { timeout: 30000 }).should('contain.text', 'The setup rate search finished.');
         cy.get(`${datatest('btn-cold-clear')} .material-icons`).should('not.have.text', 'hourglass_top');
 

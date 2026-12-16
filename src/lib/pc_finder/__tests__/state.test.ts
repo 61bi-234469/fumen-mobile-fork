@@ -107,10 +107,12 @@ describe('applyPcFinderResponse', () => {
         }), 1000);
         run = applyPcFinderResponse(run, delta({
             type: 'done', enumeration: 'complete', success: 4, queueCounts: { a: 1, b: 3, c: 1 },
+            minimal: { ids: ['b', 'a'], optimal: true },
         }), 1000);
         expect(run.solutions.map(item => item.id)).toEqual(['b', 'a', 'c']);
         expect(run).toMatchObject({ status: 'done', rateFinal: true, enumeration: 'complete' });
         expect(run.queueCounts).toEqual({ a: 1, b: 3, c: 1 });
+        expect(run.minimal).toEqual({ ids: ['b', 'a'], optimal: true });
     });
 
     test('a list cut short keeps the order found and has no shares', () => {
@@ -120,6 +122,7 @@ describe('applyPcFinderResponse', () => {
         run = applyPcFinderResponse(run, delta({ type: 'done', enumeration: 'limit', success: 4 }), 1000);
         expect(run.solutions.map(item => item.id)).toEqual(['c', 'a']);
         expect(run.queueCounts).toBeUndefined();
+        expect(run.minimal).toBeUndefined();
         expect(run.enumeration).toBe('limit');
     });
 

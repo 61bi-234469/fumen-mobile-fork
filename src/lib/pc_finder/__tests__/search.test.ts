@@ -113,6 +113,36 @@ describe('pc finder search', () => {
         expect(new Set(ids).size).toBe(ids.length);
     });
 
+    test('a complete enumeration sends the smallest set of solutions that covers every successful queue', () => {
+        const responses = collect({});
+        const done = responses[responses.length - 1];
+        const reached: Set<string>[] = [];
+        for (const draws of queues()) {
+            const engine = newEngine();
+            if (!engine.canClear(ROWS, 4, 0, draws)) {
+                continue;
+            }
+            const ids = new Set<string>();
+            engine.enumerate(ROWS, 4, 0, draws, (id) => {
+                ids.add(id);
+            });
+            reached.push(ids);
+        }
+        const coversAll = (ids: string[]) => reached.every(queue => ids.some(id => queue.has(id)));
+        if (done.type !== 'done' || done.minimal === undefined) {
+            throw new Error('no minimal set');
+        }
+        expect(done.minimal.optimal).toBe(true);
+        expect(coversAll(done.minimal.ids)).toBe(true);
+        const all = solutionsOf(responses).map(solution => solution.id);
+        for (let mask = 1; mask < 1 << all.length; mask += 1) {
+            const subset = all.filter((_, index) => (mask & (1 << index)) !== 0);
+            if (subset.length < done.minimal.ids.length) {
+                expect(coversAll(subset)).toBe(false);
+            }
+        }
+    });
+
     test('every solution carries a sequence that matches its queue', () => {
         for (const solution of solutionsOf(collect({}))) {
             expect(solution.steps.length).toBe(4);
@@ -131,6 +161,7 @@ describe('pc finder search', () => {
         expect(done).toMatchObject({ type: 'done', enumeration: 'limit' });
         if (done.type === 'done' && reference.type === 'done') {
             expect(done.queueCounts).toBeUndefined();
+            expect(done.minimal).toBeUndefined();
             expect(done.success).toBe(reference.success);
             expect(done.fail).toBe(reference.fail);
         }

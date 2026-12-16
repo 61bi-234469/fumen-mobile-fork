@@ -1,4 +1,5 @@
 import { Piece, Rotation } from '../enums';
+import type { PcFinderMinimal } from './minimal';
 
 export type PcFinderRotationSystem = 'srs' | 'srsPlus';
 
@@ -94,6 +95,8 @@ export type PcFinderResponse =
         runId: number;
         enumeration: PcFinderEnumeration;
         queueCounts?: { [solutionId: string]: number };
+        // Only with a complete enumeration
+        minimal?: PcFinderMinimal;
     } & PcFinderDelta)
     | ({ type: 'stopped'; runId: number; reason: 'time' | 'memory' } & PcFinderDelta)
     | { type: 'error'; runId: number; message: string };

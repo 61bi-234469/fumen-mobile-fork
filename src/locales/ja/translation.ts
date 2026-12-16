@@ -817,6 +817,10 @@ export const resources = {
         },
         Filter: {
             HideEarlyPc: '途中 PC を隠す',
+            Minimal: '最小解 ({{count}})',
+            MinimalHint: '成功するミノ順をすべてカバーできる、最も少ない解の組み合わせだけを表示します',
+            MinimalNote: 'この {{count}} 個の解で、成功するミノ順をすべてカバーできます。',
+            MinimalNotProven: '時間内に最小であることを確認できなかったため、より少ない組み合わせがある可能性があります。',
             UsesPiece: '含むミノ',
             SelectAll: '全件選択 ({{count}})',
             SelectAllLimit: '全件選択 (最大 {{limit}})',

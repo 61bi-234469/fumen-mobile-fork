@@ -824,6 +824,10 @@
         },
         Filter: {
             HideEarlyPc: 'Hide Early PC',
+            Minimal: 'Minimal ({{count}})',
+            MinimalHint: 'Show only the fewest solutions that together cover every successful queue',
+            MinimalNote: 'These {{count}} solutions together cover every successful queue.',
+            MinimalNotProven: 'The search ran out of time before proving this is the smallest set, so a smaller one may exist.',
             UsesPiece: 'Includes',
             SelectAll: 'Select all ({{count}})',
             SelectAllLimit: 'Select all (max {{limit}})',

@@ -734,9 +734,16 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         </div>
     );
 
-    // Filter solutions (early PC + piece subset) shared between the list and viewer
+    // Filter solutions (minimal set, or early PC + piece subset) shared between the list and viewer
     const filterLetters = ui.pieceFilter.map(pcFinderPieceLetter);
+    const minimal = hasRun && origin !== undefined && origin.inputKind === 'pattern' && run.minimal !== undefined
+        && run.minimal.ids.length > 0 && run.solutions.length > 1 ? run.minimal : undefined;
+    const minimalOnly = minimal !== undefined && ui.minimalOnly;
+    const minimalIds = new Set(minimalOnly && minimal !== undefined ? minimal.ids : []);
     const filtered = hasRun ? run.solutions.filter((solution) => {
+        if (minimalOnly) {
+            return minimalIds.has(solution.id);
+        }
         if (ui.hideEarlyPc && solution.hasEarlyPc) {
             return false;
         }
@@ -747,7 +754,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         }
         return true;
     }) : [];
-    const isFiltered = ui.hideEarlyPc || filterLetters.length > 0;
+    const isFiltered = minimalOnly || ui.hideEarlyPc || filterLetters.length > 0;
     const previewed = hasRun && ui.previewId !== null
         ? run.solutions.find(solution => solution.id === ui.previewId)
         : undefined;
@@ -780,7 +787,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
             const next = exists
                 ? ui.pieceFilter.filter(item => item !== piece)
                 : ui.pieceFilter.concat([piece]);
-            actions.setPcFinderUi({ pieceFilter: next });
+            actions.setPcFinderUi({ pieceFilter: next, minimalOnly: false });
         };
 
         const importCheckbox = (config: {
@@ -1016,15 +1023,29 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                 ) : undefined as any}
 
                 {0 < run.solutions.length
-                    && (hasAnyEarlyPc || showPieceFilter || props.treeEnabled || run.selectedIds.length > 0) ? (
+                    && (minimal !== undefined || hasAnyEarlyPc || showPieceFilter || props.treeEnabled
+                        || run.selectedIds.length > 0) ? (
                     <div key="filter-bar" style={style({
                         alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(4), marginTop: px(8),
                     })}>
+                        {minimal !== undefined ? (
+                            <a href="#" key="minimal" datatest="btn-pc-finder-filter-minimal"
+                               aria-pressed={minimalOnly ? 'true' : 'false'}
+                               title={i18n.PcFinder.Filter.MinimalHint()}
+                               style={chipStyle(minimalOnly)}
+                               onclick={prevent(() => actions.setPcFinderUi(minimalOnly
+                                   ? { minimalOnly: false }
+                                   : { minimalOnly: true, hideEarlyPc: false, pieceFilter: [] }))}>
+                                {i18n.PcFinder.Filter.Minimal(minimal.ids.length)}
+                            </a>
+                        ) : undefined as any}
                         {hasAnyEarlyPc ? (
                             <a href="#" key="hide-early" datatest="btn-pc-finder-filter-no-early"
                                aria-pressed={ui.hideEarlyPc ? 'true' : 'false'}
                                style={chipStyle(ui.hideEarlyPc)}
-                               onclick={prevent(() => actions.setPcFinderUi({ hideEarlyPc: !ui.hideEarlyPc }))}>
+                               onclick={prevent(() => actions.setPcFinderUi({
+                                   hideEarlyPc: !ui.hideEarlyPc, minimalOnly: false,
+                               }))}>
                                 {i18n.PcFinder.Filter.HideEarlyPc()}
                             </a>
                         ) : undefined as any}
@@ -1083,6 +1104,15 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                 ) : undefined as any}
                             </span>
                         ) : undefined as any}
+                    </div>
+                ) : undefined as any}
+
+                {minimalOnly && minimal !== undefined ? (
+                    <div key="minimal-note" datatest="pc-finder-minimal-note"
+                         data-optimal={minimal.optimal ? 'true' : 'false'}
+                         style={style({ color: MUTED_COLOR, fontSize: px(12), marginTop: px(6) })}>
+                        {i18n.PcFinder.Filter.MinimalNote(minimal.ids.length)}
+                        {minimal.optimal ? '' : ` ${i18n.PcFinder.Filter.MinimalNotProven()}`}
                     </div>
                 ) : undefined as any}
 

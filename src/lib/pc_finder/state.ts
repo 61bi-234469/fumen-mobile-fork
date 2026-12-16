@@ -2,6 +2,7 @@
 // Kept free of the worker wrapper so that widely imported action modules can use it.
 import { Piece } from '../enums';
 import { Field } from '../fumen/field';
+import { PcFinderMinimal } from './minimal';
 import { PcFinderOriginKind } from './start';
 import { PcFinderResponse, PcFinderRotationSystem, PcFinderSolution } from './types';
 
@@ -114,6 +115,8 @@ export interface PcFinderRun {
     solutions: PcFinderSolution[];
     enumeration: PcFinderListStatus;
     queueCounts?: { [solutionId: string]: number };
+    // The fewest solutions that clear every successful queue; only after a complete enumeration
+    minimal?: PcFinderMinimal;
     selectedIds: string[];
     shownCount: number;
     errorMessage?: string;
@@ -129,6 +132,8 @@ export interface PcFinderUiState {
     stepIndex: number;
     hideEarlyPc: boolean;
     pieceFilter: Piece[];
+    // Lists only the minimal solution set; the other filters are off while it is on
+    minimalOnly: boolean;
     openTreeAfterImport: boolean;
     importIncludeSteps: boolean;
     importLinearLane: boolean;
@@ -145,6 +150,7 @@ export const defaultPcFinderUiState: PcFinderUiState = {
     stepIndex: -1,
     hideEarlyPc: false,
     pieceFilter: [],
+    minimalOnly: false,
     openTreeAfterImport: false,
     importIncludeSteps: false,
     importLinearLane: false,
@@ -251,6 +257,7 @@ export const applyPcFinderResponse = (run: PcFinderRun, response: PcFinderRespon
             rateFinal: true,
             enumeration: response.enumeration,
             queueCounts: sorted ? counts : undefined,
+            minimal: sorted ? response.minimal : undefined,
             solutions: sorted && counts !== undefined ? sortByCount(solutions, counts) : solutions,
         };
     }
@@ -299,6 +306,7 @@ export const resetPcFinderForNewDocument = (pcFinder: PcFinderState): PcFinderSt
             stepIndex: -1,
             hideEarlyPc: false,
             pieceFilter: [],
+            minimalOnly: false,
         },
     };
 };

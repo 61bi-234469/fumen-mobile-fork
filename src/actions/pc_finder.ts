@@ -225,6 +225,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             stepIndex: -1,
             hideEarlyPc: false,
             pieceFilter: [],
+            minimalOnly: false,
         };
         const startError = getWorker().start(request, response => main.onPcFinderMessage({ response }));
         if (startError !== null) {

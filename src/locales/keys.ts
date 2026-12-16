@@ -858,6 +858,10 @@ export const i18n = {
         },
         Filter: {
             HideEarlyPc: () => t('PcFinder.Filter.HideEarlyPc'),
+            Minimal: (count: number) => t('PcFinder.Filter.Minimal', { count }),
+            MinimalHint: () => t('PcFinder.Filter.MinimalHint'),
+            MinimalNote: (count: number) => t('PcFinder.Filter.MinimalNote', { count }),
+            MinimalNotProven: () => t('PcFinder.Filter.MinimalNotProven'),
             UsesPiece: () => t('PcFinder.Filter.UsesPiece'),
             SelectAll: (count: number) => t('PcFinder.Filter.SelectAll', { count }),
             SelectAllLimit: (limit: number) => t('PcFinder.Filter.SelectAllLimit', { limit }),

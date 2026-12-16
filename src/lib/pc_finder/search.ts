@@ -4,6 +4,7 @@ import { Piece } from '../enums';
 import {
     PC_FINDER_MEMORY, PC_FINDER_SEEN_LIMIT, PC_FINDER_SUFFIX_LIMIT, PC_FINDER_TIMEOUT, PcFinderEngine, PcFinderFound,
 } from './engine';
+import { findPcFinderMinimal, PcFinderMinimal } from './minimal';
 import { expandPcFinderPattern, parsePcFinderPattern } from './pattern';
 import {
     PcFinderDelta, PcFinderEnumeration, PcFinderRequest, PcFinderResponse, PcFinderSolution, PcFinderStep,
@@ -16,6 +17,8 @@ export interface PcFinderSearchHooks {
 }
 
 const PROGRESS_INTERVAL_MS = 200;
+// Budget of the minimal set search once the enumeration is complete
+export const PC_FINDER_MINIMAL_TIME_LIMIT_MS = 5000;
 
 type StopReason = 'time' | 'memory';
 
@@ -186,8 +189,10 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
     hooks.post({ runId, type: 'rateDone', ...flush() });
     lastPost = hooks.now();
 
-    const finish = (enumeration: PcFinderEnumeration, queueCounts?: { [solutionId: string]: number }): void => {
-        hooks.post({ runId, enumeration, queueCounts, type: 'done', ...flush() });
+    const finish = (
+        enumeration: PcFinderEnumeration, queueCounts?: { [solutionId: string]: number }, minimal?: PcFinderMinimal,
+    ): void => {
+        hooks.post({ runId, enumeration, queueCounts, minimal, type: 'done', ...flush() });
     };
 
     if (listStop !== undefined) {
@@ -195,7 +200,7 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
         return;
     }
     if (success === 0) {
-        finish('complete', {});
+        finish('complete', {}, { ids: [], optimal: true });
         return;
     }
     if (isFull()) {
@@ -206,8 +211,11 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
     // Phase 2: every solution of every successful queue, until the list is full or time runs out
     engine.deadline = hooks.now() + request.enumerateTimeLimitMs;
     const queueCounts: { [solutionId: string]: number } = {};
+    // The successful queues each solution clears, by their index in successQueues
+    const coverage = new Map<string, number[]>();
     try {
-        for (const draws of successQueues) {
+        for (let queueIndex = 0; queueIndex < successQueues.length; queueIndex += 1) {
+            const draws = successQueues[queueIndex];
             const inThisQueue = new Set<string>();
             const completed = engine.enumerate(rows, h, hold, draws, (id, earlyPc, steps) => {
                 if (!solutions.has(id) && isFull()) {
@@ -220,6 +228,12 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
                 if (!inThisQueue.has(id)) {
                     inThisQueue.add(id);
                     queueCounts[id] = (queueCounts[id] || 0) + 1;
+                    const covered = coverage.get(id);
+                    if (covered === undefined) {
+                        coverage.set(id, [queueIndex]);
+                    } else {
+                        covered.push(queueIndex);
+                    }
                 }
                 return false;
             });
@@ -237,5 +251,11 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
         finish(reason);
         return;
     }
-    finish('complete', queueCounts);
+    const entries: { id: string; queues: number[] }[] = [];
+    coverage.forEach((queueIndices, id) => entries.push({ id, queues: queueIndices }));
+    const minimal = findPcFinderMinimal(entries, {
+        now: hooks.now,
+        deadline: hooks.now() + PC_FINDER_MINIMAL_TIME_LIMIT_MS,
+    });
+    finish('complete', queueCounts, minimal);
 };

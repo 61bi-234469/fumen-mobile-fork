@@ -652,7 +652,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         </i>
                                         <span>{i18n.PieceQueue.QuizModeLabel()}</span>
                                     </button>
-                                    <div style={style({ display: 'flex', gap: px(6) })}>
+                                    <div style={style({ display: 'flex', marginLeft: 'auto', gap: px(6) })}>
                                         <button
                                             key="btn-cold-clear-queue-paste"
                                             datatest="btn-cold-clear-queue-paste"

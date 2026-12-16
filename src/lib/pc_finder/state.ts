@@ -2,6 +2,7 @@
 // Kept free of the worker wrapper so that widely imported action modules can use it.
 import { Piece } from '../enums';
 import { Field } from '../fumen/field';
+import { initialSolverQueueInput, SolverQueueInput, SolverQueueSlot } from '../solver_queue';
 import { PcFinderMinimal } from './minimal';
 import { PcFinderOriginKind } from './start';
 import { PcFinderResponse, PcFinderRotationSystem, PcFinderSolution } from './types';
@@ -139,6 +140,8 @@ export interface PcFinderUiState {
     importLinearLane: boolean;
     // Page index where manual queue/hold input was last edited; null when following the current page
     inputOriginPageIndex: number | null;
+    // Slot the piece buttons fill in the Slots notation; 'next' when unset
+    queueSlotFocus?: SolverQueueSlot;
 }
 
 export const defaultPcFinderUiState: PcFinderUiState = {
@@ -159,13 +162,7 @@ export const defaultPcFinderUiState: PcFinderUiState = {
 
 export interface PcFinderState {
     options: PcFinderOptions;
-    input: {
-        // Empty means: use the page queue
-        queueText: string;
-        holdPiece: Piece | null;
-        // False until the user edits the HOLD field; until then it shows the origin's hold piece
-        holdTouched: boolean;
-    };
+    input: SolverQueueInput;
     // Number of queues waiting for the user to confirm a large search
     warning: number | null;
     run: PcFinderRun;
@@ -193,7 +190,7 @@ export const idlePcFinderRun = (runId: number): PcFinderRun => ({
 
 export const initialPcFinderState: PcFinderState = {
     options: defaultPcFinderOptions,
-    input: { queueText: '', holdPiece: null, holdTouched: false },
+    input: initialSolverQueueInput,
     warning: null,
     run: idlePcFinderRun(0),
     ui: defaultPcFinderUiState,

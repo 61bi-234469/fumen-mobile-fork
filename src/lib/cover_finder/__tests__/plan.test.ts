@@ -5,7 +5,8 @@ import { TreeNode } from '../../fumen/tree_types';
 import { recomputeQuizFlags } from '../../pages';
 import { PcFinderTreeRef } from '../../pc_finder/plan';
 import {
-    buildCoverOrigin, buildCoverRequest, CoverPlanInput, resolveCoverOriginStatus, resolveCoverPlan,
+    buildCoverOrigin, buildCoverRequest, coverConditionCanApply, CoverPlanInput, resolveCoverOriginStatus,
+    resolveCoverPlan,
 } from '../plan';
 import { defaultCoverFinderOptions, initialCoverFinderInput } from '../state';
 
@@ -22,17 +23,24 @@ const page = (index: number, field: Field, comment = '', piece?: Move): Page => 
 const NO_TREE: PcFinderTreeRef = { enabled: false, nodes: [], rootId: null, activeNodeId: null };
 
 // Two pieces on the floor, the I upright at the right; any 2 draws starting with one of them can build it
+// An empty queue: the plan falls back to the page queue (the modal starts with *p7)
+const pageQueueInput = { ...initialCoverFinderInput, queueText: '' };
+
 const planInput = (pages: Page[], overrides: Partial<CoverPlanInput> = {}): CoverPlanInput => ({
     pages: recomputeQuizFlags(pages),
     pageIndex: 0,
     tree: NO_TREE,
     rotationSystem: 'srs',
     options: defaultCoverFinderOptions,
-    input: initialCoverFinderInput,
+    input: pageQueueInput,
     ...overrides,
 });
 
 const withQueue = (queueText: string, extra = {}) => ({ ...initialCoverFinderInput, queueText, ...extra });
+
+test('the modal starts with the *p7 pattern', () => {
+    expect(initialCoverFinderInput).toMatchObject({ queueFormat: 'pattern', queueText: '*p7', quizText: '' });
+});
 
 describe('resolveCoverPlan', () => {
     test('a pattern gives the count of queues and the draws come from the largest setup', () => {
@@ -152,9 +160,71 @@ test('a placed origin piece is part of the page sequence', () => {
         piece: { type: Piece.I, rotation: Rotation.Spawn, coordinate: { x: 4, y: 0 } },
         flags: { lock: true, mirror: false, colorize: true, rise: false, quiz: false },
     };
-    const plan = resolveCoverPlan(planInput([p0, p1], { input: { ...initialCoverFinderInput, source: 'pages' } }));
+    const plan = resolveCoverPlan(planInput([p0, p1], { input: { ...pageQueueInput, source: 'pages' } }));
     expect(plan.error).toBeNull();
     expect(plan.maxPieces).toBe(2);
     // The queue before the origin piece, which the first placement uses
     expect(plan.queues).toEqual({ kind: 'fixed', draws: [Piece.O, Piece.I, Piece.T] });
+});
+
+describe('the condition', () => {
+    const withCondition = (condition: 'none' | 'tspin' | 'quad' | 'b2b', extra = {}) => ({
+        ...defaultCoverFinderOptions, condition, ...extra,
+    });
+
+    test('T-Spin and Quad are refused when no setup can meet them; B2B always applies', () => {
+        // Two pieces on the floor that clear nothing
+        const pages = [page(0, fieldOf('OO________', 'OO________', '____IIII__'))];
+        const planWith = (condition: 'none' | 'tspin' | 'quad' | 'b2b') => resolveCoverPlan(planInput(pages, {
+            input: withQueue('*p7'), options: withCondition(condition),
+        }));
+        expect(planWith('tspin').error).toEqual({ code: 'conditionUnreachable', condition: 'tspin' });
+        expect(planWith('quad').error).toEqual({ code: 'conditionUnreachable', condition: 'quad' });
+        expect(planWith('b2b').error).toBeNull();
+        expect(planWith('b2b').conditionUnreachable).toBe(0);
+        expect(planWith('none').conditionUnreachable).toBe(0);
+    });
+
+    test('a setup whose I clears four rows can meet Quad', () => {
+        const pages = [page(0, fieldOf('XXXXXXXXX_', 'XXXXXXXXXI', 'XXXXXXXXXI', 'XXXXXXXXXI', 'XXXXXXXXXI'))];
+        const plan = resolveCoverPlan(planInput(pages, { input: withQueue('*p7'), options: withCondition('quad') }));
+        expect(plan.error).toBeNull();
+        expect(plan.conditionUnreachable).toBe(0);
+        expect(resolveCoverPlan(planInput(pages, {
+            input: withQueue('*p7'), options: withCondition('tspin'),
+        })).error).toEqual({ code: 'conditionUnreachable', condition: 'tspin' });
+    });
+
+    test('the necessary check counts the piece and the rows its placements complete', () => {
+        const rows = Array.from({ length: 23 }, () => 0);
+        rows[0] = 1023 & ~(1 << 4);
+        rows[1] = 1023 & ~(0b111 << 3);
+        const tsd = [{ piece: Piece.T, cells: [4, 13, 14, 15] }];
+        expect(coverConditionCanApply(rows, tsd, { kind: 'tspin', lines: 0, mini: true })).toBe(true);
+        expect(coverConditionCanApply(rows, tsd, { kind: 'tspin', lines: 2, mini: true })).toBe(true);
+        expect(coverConditionCanApply(rows, tsd, { kind: 'tspin', lines: 3, mini: true })).toBe(false);
+        expect(coverConditionCanApply(rows, tsd, { kind: 'quad' })).toBe(false);
+        expect(coverConditionCanApply(rows, tsd, { kind: 'b2b' })).toBe(true);
+        // A setup without a T cannot make a T-Spin, however many rows it clears
+        const ofI = [{ piece: Piece.I, cells: [4, 13, 14, 15] }];
+        expect(coverConditionCanApply(rows, ofI, { kind: 'tspin', lines: 0, mini: true })).toBe(false);
+    });
+
+    test('the request carries the condition; the origin keeps it with the options', () => {
+        const input = planInput([page(0, fieldOf('__L_______', 'LLL_______'))], {
+            input: withQueue('*p7'), options: withCondition('tspin', { tspinLines: 2, tspinMini: false }),
+        });
+        const plan = resolveCoverPlan(input);
+        // An L setup has no T: refused before it runs
+        expect(plan.error).toEqual({ code: 'conditionUnreachable', condition: 'tspin' });
+        const b2bInput = { ...input, options: withCondition('b2b') };
+        const b2bPlan = resolveCoverPlan(b2bInput);
+        const origin = buildCoverOrigin(b2bPlan, b2bInput)!;
+        expect(origin.options.condition).toBe('b2b');
+        expect(buildCoverRequest(b2bPlan, origin, 1, 1000)!.condition).toEqual({ kind: 'b2b' });
+        const plainInput = { ...input, options: defaultCoverFinderOptions };
+        const plainPlan = resolveCoverPlan(plainInput);
+        const plainRequest = buildCoverRequest(plainPlan, buildCoverOrigin(plainPlan, plainInput)!, 1, 1000)!;
+        expect(plainRequest.condition).toEqual({ kind: 'none' });
+    });
 });

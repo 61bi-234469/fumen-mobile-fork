@@ -169,5 +169,8 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         coverFinderDropMode: coverFinder.dropMode,
         coverFinderMirror: coverFinder.mirror,
         coverFinderTimeLimitSec: coverFinder.timeLimitSec,
+        coverFinderCondition: coverFinder.condition,
+        coverFinderTspinLines: coverFinder.tspinLines,
+        coverFinderTspinMini: coverFinder.tspinMini,
     });
 };

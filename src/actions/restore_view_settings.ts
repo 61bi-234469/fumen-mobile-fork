@@ -166,6 +166,15 @@ export const restoreViewSettings = (
     if (settings.coverFinderTimeLimitSec !== undefined) {
         coverFinder.timeLimitSec = settings.coverFinderTimeLimitSec;
     }
+    if (settings.coverFinderCondition !== undefined) {
+        coverFinder.condition = settings.coverFinderCondition;
+    }
+    if (settings.coverFinderTspinLines !== undefined) {
+        coverFinder.tspinLines = settings.coverFinderTspinLines as CoverFinderOptions['tspinLines'];
+    }
+    if (settings.coverFinderTspinMini !== undefined) {
+        coverFinder.tspinMini = settings.coverFinderTspinMini;
+    }
     if (Object.keys(coverFinder).length > 0) {
         actions.setCoverFinderOptions({ ...coverFinder, persist: false });
     }

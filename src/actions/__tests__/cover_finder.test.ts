@@ -90,7 +90,7 @@ const dispatch = (state: any, name: string, data?: any): any => apply(state, cov
 
 const delta = (overrides: any = {}): any => ({
     runId: 1, total: 1, processed: 1, unionSuccess: 1, unionFail: 0, setupSuccess: [1], groupSuccess: [1],
-    newFailQueues: [], newRepresentatives: [{ setup: 0, hold: 0, queue: 'OO', steps: [] }], ...overrides,
+    plainUnionSuccess: 1, setupPlainSuccess: [1], newFailQueues: [], newRepresentatives: [{ setup: 0, hold: 0, queue: 'OO', steps: [] }], ...overrides,
 });
 
 describe('cover finder actions', () => {
@@ -117,6 +117,19 @@ describe('cover finder actions', () => {
         const saved = mockSaveViewSettings.mock.calls[0][0];
         expect(saved.coverFinderMirror).toBe('include');
         expect(saved.pcFinderLines).toBeDefined();
+    });
+
+    test('the condition is kept and saved apart from the PC finder condition', () => {
+        const state = dispatch(createState(), 'setCoverFinderOptions', {
+            condition: 'tspin', tspinLines: 2, tspinMini: false,
+        });
+        expect(state.coverFinder.options).toMatchObject({ condition: 'tspin', tspinLines: 2, tspinMini: false });
+        const saved = mockSaveViewSettings.mock.calls[0][0];
+        expect(saved).toMatchObject({
+            coverFinderCondition: 'tspin', coverFinderTspinLines: 2, coverFinderTspinMini: false,
+        });
+        // The PC finder keeps its own condition
+        expect(saved.pcFinderCondition).toBe('none');
     });
 
     test('a search starts the worker, takes its own messages and ignores stale ones', () => {
@@ -181,7 +194,7 @@ describe('cover finder actions', () => {
         expect(state.coverFinder.ui.inputOriginPageIndex).toBe(1);
 
         state = dispatch(state, 'resetCoverFinderInput');
-        expect(state.coverFinder.input).toMatchObject({ queueText: '', holdPiece: null, holdTouched: false });
+        expect(state.coverFinder.input).toMatchObject({ queueText: '*p7', holdPiece: null, holdTouched: false });
         expect(state.coverFinder.ui.inputOriginPageIndex).toBeNull();
 
         state = dispatch(state, 'setCoverFinderInput', { queueText: 'OO' });

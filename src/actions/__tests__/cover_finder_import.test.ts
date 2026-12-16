@@ -171,6 +171,13 @@ describe('buildCoverFinderImport', () => {
         // The completed setup: both O pieces on the board, nothing cleared
         expect(fieldText(next, 1, PageFieldOperation.Command)).toBe(fieldText(pages, 0));
         expect(coverResultComment({ ...run, status: 'stopped' }, 0)).toBe('');
+        // A conditional run names its condition, in the same words in every language
+        const withOptions = (options: object) => ({
+            ...run, origin: { ...run.origin!, options: { ...run.origin!.options, ...options } },
+        });
+        expect(coverResultComment(withOptions({ condition: 'b2b' }), 0)).toMatch(/^Cover \(B2B\) \d+\.\d{2}%$/);
+        expect(coverResultComment(withOptions({ condition: 'tspin', tspinLines: 2 }), 0)).toMatch(/^Cover \(TSD\) /);
+        expect(coverResultComment(withOptions({ condition: 'tspin', tspinLines: 0 }), 0)).toMatch(/^Cover \(T-Spin\) /);
     });
 
     test('refuses when the pages changed after the search', () => {

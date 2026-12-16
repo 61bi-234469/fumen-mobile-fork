@@ -64,7 +64,10 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
     let processed = 0;
     let unionSuccess = 0;
     let unionFail = 0;
+    let plainUnionSuccess = 0;
     const setupSuccess: number[] = request.setups.map(() => 0);
+    const setupPlainSuccess: number[] = request.setups.map(() => 0);
+    const conditional = request.condition !== undefined && request.condition.kind !== 'none';
     const groupCount = request.groups.reduce((max, groups) => Math.max(max, 32 - Math.clz32(groups)), 1);
     const groupSuccess: number[] = Array.from({ length: groupCount }, () => 0);
     const hasRepresentative: boolean[] = request.setups.map(() => false);
@@ -74,8 +77,9 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
 
     const flush = (): CoverDelta => {
         const delta: CoverDelta = {
-            total, processed, unionSuccess, unionFail,
+            total, processed, unionSuccess, unionFail, plainUnionSuccess,
             setupSuccess: setupSuccess.slice(),
+            setupPlainSuccess: setupPlainSuccess.slice(),
             groupSuccess: groupSuccess.slice(),
             newFailQueues: pendingFails,
             newRepresentatives: pendingRepresentatives,
@@ -108,24 +112,30 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
         stop(reason);
         return;
     }
+    const rules = { condition: request.condition, srsPlus: request.rotationSystem === 'srsPlus' };
+    const walkers = graphs.map((graph, index) => new CoverWalker(graph, index, request.useHold, context, rules));
     hooks.post({
         runId,
         type: 'prepared',
         states: graphs.map(graph => graph.states),
         buildable: graphs.map(graph => graph.buildable),
+        conditionReachable: walkers.map(walker => walker.conditionReachable),
     });
-
-    const walkers = graphs.map((graph, index) => new CoverWalker(graph, index, request.useHold, context));
     const suffixes = new CoverSuffixes(SUFFIX_LIMIT);
 
     for (const draws of queues) {
         // A queue counts only once every setup has its verdict; one cut short is in no count
         const success: boolean[] = [];
+        const plainSuccess: boolean[] = [];
         const found: CoverRepresentative[] = [];
         try {
             const suffixIds = suffixes.intern(draws);
             for (let s = 0; s < setupCount; s += 1) {
-                const built = walkers[s].canBuild(hold, draws, suffixIds);
+                // The plain walk first: a queue that cannot build the setup at all cannot meet the condition,
+                // and a met condition continues in the plain walk's memo entries
+                const plain = walkers[s].canBuild(hold, draws, suffixIds, true);
+                const built = plain && (!conditional || walkers[s].canBuild(hold, draws, suffixIds));
+                plainSuccess.push(plain);
                 success.push(built);
                 if (built && !hasRepresentative[s]) {
                     const steps: PcFinderStep[] = walkers[s].witness(hold, draws, suffixIds);
@@ -154,6 +164,10 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
         groupBuilt.forEach((built, group) => {
             if (built) groupSuccess[group] += 1;
         });
+        plainSuccess.forEach((built, s) => {
+            if (built) setupPlainSuccess[s] += 1;
+        });
+        if (plainSuccess.some(built => built)) plainUnionSuccess += 1;
         if (any) {
             unionSuccess += 1;
         } else {

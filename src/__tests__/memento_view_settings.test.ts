@@ -72,6 +72,9 @@ describe('view settings tree operation scope migration', () => {
             coverFinderDropMode: 'hard',
             coverFinderMirror: 'include',
             coverFinderTimeLimitSec: 30,
+            coverFinderCondition: 'tspin',
+            coverFinderTspinLines: 3,
+            coverFinderTspinMini: false,
         });
 
         const saved = JSON.parse(localStorage.getItem('view-settings@1')!);
@@ -109,6 +112,9 @@ describe('view settings tree operation scope migration', () => {
             coverFinderDropMode: 'hard',
             coverFinderMirror: 'include',
             coverFinderTimeLimitSec: 30,
+            coverFinderCondition: 'tspin',
+            coverFinderTspinLines: 3,
+            coverFinderTspinMini: false,
         });
     });
 
@@ -116,6 +122,7 @@ describe('view settings tree operation scope migration', () => {
         localStorage.setItem('view-settings@1', JSON.stringify({
             solverTool: 'cover', coverFinderUseHold: 1, coverFinderUse180: 'no', coverFinderDropMode: 'fast',
             coverFinderMirror: 'both', coverFinderTimeLimitSec: '60',
+            coverFinderCondition: 'allspin', coverFinderTspinLines: '2', coverFinderTspinMini: 0,
         }));
         const loaded = localStorageWrapper.loadViewSettings();
         expect(loaded.solverTool).toBe('cover');
@@ -124,6 +131,9 @@ describe('view settings tree operation scope migration', () => {
         expect(loaded.coverFinderDropMode).toBeUndefined();
         expect(loaded.coverFinderMirror).toBeUndefined();
         expect(loaded.coverFinderTimeLimitSec).toBeUndefined();
+        expect(loaded.coverFinderCondition).toBeUndefined();
+        expect(loaded.coverFinderTspinLines).toBeUndefined();
+        expect(loaded.coverFinderTspinMini).toBeUndefined();
     });
 
     test('drops PC finder options of the wrong type so the defaults stay in effect', () => {

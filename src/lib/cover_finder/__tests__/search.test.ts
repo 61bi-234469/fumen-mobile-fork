@@ -47,6 +47,7 @@ describe('runCoverSearch', () => {
         }));
         expect(responses[0]).toEqual({
             runId: 7, type: 'prepared', states: expect.any(Array), buildable: [true, true, false],
+            conditionReachable: [true, true, false],
         });
         const done = last(responses);
         expect(done.type).toBe('done');
@@ -123,5 +124,50 @@ describe('runCoverSearch', () => {
     test('an invalid pattern is reported as an error', () => {
         const error = last(run(request({ queues: { kind: 'pattern', pattern: '[', length: 2 } })));
         expect(error.type).toBe('error');
+    });
+});
+
+describe('runCoverSearch with a condition', () => {
+    // A well in column 0, four rows deep: an upright I clears all four (a Quad); a flat I in row 4 clears nothing
+    const wellRows = (): number[] => {
+        const rows = Array.from({ length: 23 }, () => 0);
+        for (let y = 0; y < 4; y += 1) rows[y] = 1023 & ~1;
+        return rows;
+    };
+    const WELL_I: CoverPlacement = { piece: Piece.I, cells: [0, 10, 20, 30] };
+    const O_ON_STACK: CoverPlacement = { piece: Piece.O, cells: [41, 42, 51, 52] };
+
+    test('counts a queue only when the setup meets the condition, and the plain counts apart', () => {
+        const responses = run(request({
+            baseRows: wellRows(),
+            // Setup 0 makes the Quad; setup 1 is an O on the stack, built but never a Quad
+            setups: [{ placements: [WELL_I] }, { placements: [O_ON_STACK] }],
+            queues: { kind: 'pattern', pattern: '[IO]p2', length: 2 },
+            condition: { kind: 'quad' },
+            rotationSystem: 'srs',
+            use180: false,
+            useHold: false,
+        }));
+        expect(responses[0]).toMatchObject({ type: 'prepared', conditionReachable: [true, false] });
+        const done = last(responses);
+        expect(done.type).toBe('done');
+        // IO and OI: the I first makes the Quad; the O first builds setup 1 only
+        expect(done.setupSuccess).toEqual([1, 0]);
+        expect(done.setupPlainSuccess).toEqual([1, 1]);
+        expect(done.unionSuccess).toBe(1);
+        expect(done.plainUnionSuccess).toBe(2);
+        expect(done.unionFail).toBe(1);
+        const fails = responses.flatMap((r: any) => r.newFailQueues || []);
+        expect(fails).toEqual(['OI']);
+        const reps = responses.flatMap((r: any) => r.newRepresentatives || []);
+        expect(reps).toHaveLength(1);
+        expect(reps[0].setup).toBe(0);
+        expect(reps[0].steps[0]).toMatchObject({ piece: Piece.I, cleared: 4 });
+    });
+
+    test('without a condition the plain counts equal the counts', () => {
+        const done = last(run(request({ queues: { kind: 'pattern', pattern: '[IO]p2', length: 2 } })));
+        expect(done.plainUnionSuccess).toBe(done.unionSuccess);
+        expect(done.setupPlainSuccess).toEqual(done.setupSuccess);
     });
 });

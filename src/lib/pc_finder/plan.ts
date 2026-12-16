@@ -5,7 +5,8 @@ import { Page } from '../fumen/types';
 import { TreeNode } from '../fumen/tree_types';
 import { findNode, findNodeByPageIndex } from '../fumen/tree_utils';
 import {
-    countPcFinderPattern, ParsedPcFinderInput, parsePcFinderInput, patternDrawLength, resolvePcFinderLength,
+    countPcFinderPattern, ParsedPcFinderInput, parsePcFinderFixedInput, parsePcFinderInput, patternDrawLength,
+    resolvePcFinderLength,
 } from './pattern';
 import { buildPcFinderSignature, PcFinderBlockReason, PcFinderStart, resolvePcFinderStart } from './start';
 import { PcFinderInputKind, PcFinderOptions, PcFinderRunOrigin, pcFinderTimeLimitSec } from './state';
@@ -30,6 +31,8 @@ export interface PcFinderPlanInput {
     rotationSystem: 'classic' | 'srs' | 'srsPlus';
     options: PcFinderOptions;
     queueText: string;
+    // 'fixed' reads queueText as one queue (slots / quiz); omitted, a pattern is accepted too
+    queueFormat?: 'fixed' | 'pattern';
     holdPiece: Piece | null;
     holdTouched: boolean;
 }
@@ -84,7 +87,10 @@ export const pcFinderConditionBlock = (
     return null;
 };
 
-export const pcFinderConditionOf = (options: PcFinderOptions): PcFinderCondition => {
+// Cover passes its own options, which carry the same three fields
+export const pcFinderConditionOf = (
+    options: Pick<PcFinderOptions, 'condition' | 'tspinLines' | 'tspinMini'>,
+): PcFinderCondition => {
     switch (options.condition) {
     case 'tspin': return { kind: 'tspin', lines: options.tspinLines, mini: options.tspinMini };
     case 'quad': return { kind: 'quad' };
@@ -100,7 +106,8 @@ const formatQueue = (hold: Piece | null, text: string): string => (
 export const resolvePcFinderPlan = (input: PcFinderPlanInput): PcFinderPlan => {
     const { options } = input;
     const start = resolvePcFinderStart(input.pages, input.pageIndex, options.lines);
-    const parsed: ParsedPcFinderInput = parsePcFinderInput(input.queueText);
+    const parsed: ParsedPcFinderInput = input.queueFormat === 'fixed'
+        ? parsePcFinderFixedInput(input.queueText) : parsePcFinderInput(input.queueText);
     const pageHold = start.pageQueue !== null ? start.pageQueue.hold : null;
     const fieldHold = input.holdTouched ? input.holdPiece : pageHold;
     const plan: PcFinderPlan = {

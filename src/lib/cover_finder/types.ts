@@ -1,5 +1,5 @@
 import { Piece } from '../enums';
-import { PcFinderQueues, PcFinderRotationSystem, PcFinderStep } from '../pc_finder/types';
+import { PcFinderCondition, PcFinderQueues, PcFinderRotationSystem, PcFinderStep } from '../pc_finder/types';
 
 // One placement of a setup. cells: tracked row * 10 + column, sorted, four of them. Tracked rows 0-22 are the
 // origin board's rows; rows filled in above it after a clear are numbered 23, 24, ... in the order they appear
@@ -18,6 +18,8 @@ export interface CoverRequest {
     groups: number[];
     hold: Piece | 0;
     queues: PcFinderQueues;
+    // The PC finder's conditions, met by the setup's own placements; omitted means none
+    condition?: PcFinderCondition;
     rotationSystem: PcFinderRotationSystem;
     use180: boolean;
     softdrop: boolean;
@@ -41,6 +43,9 @@ export interface CoverDelta {
     unionSuccess: number;
     unionFail: number;
     setupSuccess: number[];
+    // The same counts without the condition; equal to unionSuccess and setupSuccess when there is none
+    plainUnionSuccess: number;
+    setupPlainSuccess: number[];
     // Queues some setup of the group builds, per group
     groupSuccess: number[];
     newFailQueues: string[];
@@ -48,7 +53,8 @@ export interface CoverDelta {
 }
 
 export type CoverResponse =
-    | { type: 'prepared'; runId: number; states: number[]; buildable: boolean[] }
+    // conditionReachable: some order of the setup meets the condition, whatever the queue
+    | { type: 'prepared'; runId: number; states: number[]; buildable: boolean[]; conditionReachable: boolean[] }
     | ({ type: 'progress'; runId: number } & CoverDelta)
     | ({ type: 'done'; runId: number } & CoverDelta)
     | ({ type: 'stopped'; runId: number; reason: 'time' | 'memory' } & CoverDelta)

@@ -42,6 +42,8 @@ describe('PC finder', () => {
         expectPages('1 / 1');
 
         operations.mode.utils.openPcFinder();
+        // The input starts as *p7; an empty input uses the page queue
+        operations.pcFinder.setQueue('');
         cy.get(datatest('select-pc-finder-hold-piece')).find('option[value="none"]').should('have.text', 'Empty');
         cy.get(datatest('pc-finder-hint')).should('contain.text', 'Pieces needed: 2');
         operations.pcFinder.run();
@@ -246,6 +248,7 @@ describe('PC finder', () => {
     it('finds a T-spin perfect clear, and INPUT counts the imported T as a TSD', () => {
         visit({ mode: 'edit', fumen: TSD_FUMEN });
         operations.mode.utils.openPcFinder();
+        operations.pcFinder.setQueue('');
         operations.pcFinder.setLines(3);
         operations.pcFinder.setCondition('tspin');
         // A conditional search has its own time limit shown in the summary and expanded Limits section
@@ -280,6 +283,7 @@ describe('PC finder', () => {
     it('offers only the conditions the settings allow and tells the plain verdict apart', () => {
         visit({ mode: 'edit', fumen: TSD_FUMEN });
         operations.mode.utils.openPcFinder();
+        operations.pcFinder.setQueue('');
         operations.pcFinder.setLines(3);
         // Spins need soft drop. The reason shows before any condition is picked
         cy.get(`${datatest('select-pc-finder-condition')} option[value="allspin"]`).should('not.exist');
@@ -304,6 +308,31 @@ describe('PC finder', () => {
         cy.get(datatest('pc-finder-rate')).should('have.attr', 'data-rate', 'conditionUnmet');
         cy.get(datatest('pc-finder-pc-rate')).should('contain.text', 'PC possible');
         cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'true');
+    });
+
+    it('switches the queue between Slots, Quiz and Pattern, each keeping its own text', () => {
+        visit({ mode: 'edit', fumen: TSD_FUMEN });
+        operations.mode.utils.openPcFinder();
+        cy.get(datatest('select-pc-finder-queue-format')).should('have.value', 'pattern');
+        cy.get(datatest('input-pc-finder-queue')).should('have.value', '*p7');
+
+        // Slots carry their own hold, so the HOLD option is hidden
+        cy.get(datatest('select-pc-finder-queue-format')).select('slots');
+        cy.get(datatest('select-pc-finder-hold-piece')).should('not.exist');
+        cy.get(datatest('input-pc-finder-queue-hold')).click();
+        cy.get(datatest('btn-pc-finder-queue-add-T')).click();
+        cy.get(datatest('input-pc-finder-queue-next')).click();
+        cy.get(datatest('btn-pc-finder-queue-add-I')).click();
+        cy.get(datatest('btn-pc-finder-queue-add-O')).click();
+        cy.get(datatest('input-pc-finder-queue-hold')).should('have.value', 'T');
+        cy.get(datatest('input-pc-finder-queue-next')).should('have.value', 'IO');
+
+        // Quiz shows the same queue; the pattern is kept apart
+        cy.get(datatest('select-pc-finder-queue-format')).select('quiz');
+        cy.get(datatest('input-pc-finder-quiz')).should('have.value', '#Q=[T]()IO');
+        cy.get(datatest('select-pc-finder-queue-format')).select('pattern');
+        cy.get(datatest('input-pc-finder-queue')).should('have.value', '*p7');
+        cy.get(datatest('select-pc-finder-hold-piece')).should('exist');
     });
 
     it('offers quick fixes, input helpers, step preview, return-to-origin, and inline Tree enable', () => {

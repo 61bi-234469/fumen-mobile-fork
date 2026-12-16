@@ -41,6 +41,37 @@ const input = (overrides: Partial<PcFinderPlanInput> = {}): PcFinderPlanInput =>
 });
 
 describe('resolvePcFinderPlan', () => {
+    test('the slots / quiz notation reads one queue whose hold comes from the queue itself', () => {
+        const plan = resolvePcFinderPlan(input({
+            queueText: '#Q=[T](O)O', queueFormat: 'fixed', holdPiece: Piece.I, holdTouched: true,
+        }));
+
+        expect(plan.error).toBeNull();
+        expect(plan.inputKind).toBe('fixed');
+        expect(plan.hold).toBe(Piece.T);
+        expect(plan.holdFromInput).toBe(true);
+        expect(plan.queues).toEqual({ kind: 'fixed', draws: [Piece.O, Piece.O] });
+    });
+
+    test('a quiz without [H] starts with an empty hold rather than the HOLD option', () => {
+        const plan = resolvePcFinderPlan(input({ queueText: 'OOT', queueFormat: 'fixed' }));
+
+        expect(plan.hold).toBeNull();
+        expect(plan.holdFromInput).toBe(true);
+    });
+
+    test('a pattern typed into the slots / quiz notation is a syntax error', () => {
+        expect(resolvePcFinderPlan(input({ queueText: '*p7', queueFormat: 'fixed' })).error)
+            .toEqual({ code: 'syntax', position: 0 });
+    });
+
+    test('an empty slots / quiz input falls back to the page queue', () => {
+        const plan = resolvePcFinderPlan(input({ pages: [page('#Q=[](O)O')], queueText: '', queueFormat: 'fixed' }));
+
+        expect(plan.error).toBeNull();
+        expect(plan.inputKind).toBe('page');
+    });
+
     test('a typed fixed queue runs as one queue cut to the length that matters', () => {
         const plan = resolvePcFinderPlan(input({ queueText: 'OOTIL' }));
 

@@ -690,6 +690,26 @@ export const resources = {
             LockedWhileAiRuns: 'AI の探索中は切り替えられません',
         },
     },
+    SolverQueue: {
+        Title: 'Queue',
+        FormatLabel: 'キューの形式',
+        Format: {
+            Slots: 'スロット',
+            Quiz: 'クイズ (#Q=)',
+            Pattern: 'パターン (*p7)',
+        },
+        Paste: 'クリップボードのキューを貼り付け',
+        Copy: 'キューをコピー',
+        Copied: 'キューをコピーしました: {{queue}}',
+        CopyFailed: 'キューをコピーできませんでした',
+        PatternPasted: 'パターンを貼り付けました: {{pattern}}',
+        InvalidPaste: 'キューやパターンとして読み取れませんでした',
+        PatternPlaceholder: '例: *p7、[IOT]p2、*!',
+        Draw: 'ランダム生成',
+        DrawHint: 'パターンから 1 通りをランダムに選び、CURRENT と NEXT に入れます（HOLD はそのまま）。',
+        Drawn: 'パターンから生成しました: {{queue}}',
+        InvalidPattern: 'パターンとして読み取れませんでした',
+    },
     PcFinder: {
         Section: '探索',
         Open: 'パフェ探索',
@@ -924,6 +944,15 @@ export const resources = {
             Include: 'Include',
             Only: 'Only',
         },
+        Condition: {
+            NoteTSpin: 'セットアップ自身の設置に T-Spin 消去が含まれる場合だけ、組めたと数えます。',
+            NoteQuad: 'セットアップ自身の設置に Quad が含まれる場合だけ、組めたと数えます。',
+            NoteB2bSrs: 'セットアップのどの設置も B2B を切らない場合だけ、組めたと数えます（消去はすべて T-Spin か Quad）。ラインを消さないセットアップは満たします。',
+            NoteB2bSrsPlus: 'セットアップのどの設置も B2B を切らない場合だけ、組めたと数えます（消去はすべてスピン［All-Mini を含む］、Quad、PC のいずれか）。ラインを消さないセットアップは満たします。',
+            UnreachableTSpin: 'この条件を満たせる候補がありません。T と、自身の設置で消えるラインが必要です。',
+            UnreachableQuad: 'この条件を満たせる候補がありません。I と、自身の設置で消える 4 ラインが必要です。',
+            SomeUnreachable: '{{count}} 件の候補はどの順でも条件を満たせないため、失敗として数えます。',
+        },
         Label: {
             Page: '{{page}} ページ目',
             Path: '{{from}}→{{to}} ページ目',
@@ -932,6 +961,7 @@ export const resources = {
         Setup: {
             Pieces: '{{count}} 手',
             Unbuildable: '組めない',
+            ConditionUnreachable: '条件を満たせない',
             Preview: '候補 {{number}} をプレビュー',
             ToggleSelect: '候補 {{number}} を取り込み対象にする',
             NoSequence: 'この候補を組めるミノ順はありません。',
@@ -944,6 +974,7 @@ export const resources = {
             Single: 'Cover',
             Possible: '組める',
             Impossible: '組めない',
+            ConditionUnmet: '組めるが条件を満たさない',
             Groups: 'Normal {{normal}}% · Mirror {{mirror}}%',
         },
         Sort: {
@@ -953,6 +984,8 @@ export const resources = {
         },
         Fails: {
             Title: 'どの候補でも組めないミノ順: {{count}} 本',
+            TitleCondition: '条件付きでどの候補も組めないミノ順: {{count}} 本',
+            PlainBuild: 'うち条件なしなら組める: {{count}} 本',
         },
         Result: {
             Basis: '{{page}} ページ目（{{source}}）・{{queue}}',

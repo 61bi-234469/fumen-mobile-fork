@@ -4,21 +4,23 @@ import { Piece } from '../enums';
 import { Page } from '../fumen/types';
 import { findNode } from '../fumen/tree_utils';
 import {
-    countPcFinderPattern, ParsedPcFinderInput, parsePcFinderInput, patternDrawLength, resolvePcFinderLength,
+    countPcFinderPattern, ParsedPcFinderInput, parsePcFinderFixedInput, parsePcFinderInput, patternDrawLength,
+    resolvePcFinderLength,
 } from '../pc_finder/pattern';
-import { PcFinderTreeRef, resolvePcFinderNodeId } from '../pc_finder/plan';
+import { pcFinderConditionOf, PcFinderTreeRef, resolvePcFinderNodeId } from '../pc_finder/plan';
 import { PcFinderInputKind } from '../pc_finder/state';
 import {
-    PC_FINDER_QUEUE_LIMIT, PC_FINDER_QUEUE_WARNING, PcFinderQueues, PcFinderRotationSystem, pcFinderPieceLetter,
-    pcFinderQueueText,
+    PC_FINDER_QUEUE_LIMIT, PC_FINDER_QUEUE_WARNING, PcFinderCondition, PcFinderQueues, PcFinderRotationSystem,
+    pcFinderPieceLetter, pcFinderQueueText,
 } from '../pc_finder/types';
+import { solverPlanQueueOf } from '../solver_queue';
 import {
     CoverFinderInput, CoverFinderOptions, CoverRunOrigin, CoverRunTarget, CoverTargetSelection,
 } from './state';
 import {
     coverFieldRows, CoverSource, CoverTargetError, CoverTargets, resolveCoverAutoSource, resolveCoverTargets,
 } from './targets';
-import { CoverRequest } from './types';
+import { COVER_FULL_ROW, COVER_HEIGHT, COVER_WIDTH, CoverPlacement, CoverRequest } from './types';
 
 export type CoverPlanError =
     | CoverTargetError
@@ -26,7 +28,8 @@ export type CoverPlanError =
     | { code: 'needQueue' }
     | { code: 'syntax'; position: number }
     | { code: 'short'; required: number; available: number }
-    | { code: 'tooMany'; total: number };
+    | { code: 'tooMany'; total: number }
+    | { code: 'conditionUnreachable'; condition: 'tspin' | 'quad' };
 
 export interface CoverPlanInput {
     pages: Page[];
@@ -57,7 +60,37 @@ export interface CoverPlan {
     warning: boolean;
     queues: PcFinderQueues | null;
     queueLabel: string;
+    // Setups that cannot meet the chosen condition in any order (no T / I, or too few cleared lines)
+    conditionUnreachable: number;
 }
+
+// Necessary for the setup to meet a T-spin or Quad condition in some order: the piece is in the setup and its
+// placements complete enough rows (a T-spin clears 1-3, a Quad 4, at once). B2B holds for a setup that clears
+// nothing, so it always can apply; the exact verdict per order is the engine's
+export const coverConditionCanApply = (
+    baseRows: number[], placements: CoverPlacement[], condition: PcFinderCondition,
+): boolean => {
+    if (condition.kind !== 'tspin' && condition.kind !== 'quad') {
+        return true;
+    }
+    const piece = condition.kind === 'tspin' ? Piece.T : Piece.I;
+    if (placements.every(placement => placement.piece !== piece)) {
+        return false;
+    }
+    const added: { [row: number]: number } = {};
+    for (const placement of placements) {
+        for (const cell of placement.cells) {
+            const row = Math.floor(cell / COVER_WIDTH);
+            added[row] = (added[row] || 0) | (1 << (cell % COVER_WIDTH));
+        }
+    }
+    const cleared = Object.keys(added).filter((key) => {
+        const row = Number(key);
+        return ((row < COVER_HEIGHT ? baseRows[row] : 0) | added[row]) === COVER_FULL_ROW;
+    }).length;
+    const needed = condition.kind === 'quad' ? 4 : Math.max(1, condition.lines);
+    return needed <= cleared;
+};
 
 const formatQueue = (hold: Piece | null, text: string): string => (
     hold !== null ? `[${pcFinderPieceLetter(hold)}] ${text}` : text
@@ -93,7 +126,9 @@ export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
         pages, pageIndex, tree, input.input, options,
     );
     const targets = targetsOf(pages, pageIndex, tree, selection);
-    const parsed: ParsedPcFinderInput = parsePcFinderInput(input.input.queueText);
+    const queue = solverPlanQueueOf(input.input);
+    const parsed: ParsedPcFinderInput = queue.queueFormat === 'fixed'
+        ? parsePcFinderFixedInput(queue.queueText) : parsePcFinderInput(queue.queueText);
     const pageHold = targets.pageQueue !== null ? targets.pageQueue.hold : null;
     const maxPieces = targets.targets.reduce((max, target) => Math.max(max, target.placements.length), 0);
     const plan: CoverPlan = {
@@ -104,7 +139,7 @@ export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
         maxPieces,
         nodeId: resolvePcFinderNodeId(tree, pageIndex),
         inputKind: null,
-        hold: input.input.holdTouched ? input.input.holdPiece : pageHold,
+        hold: queue.holdTouched ? queue.holdPiece : pageHold,
         holdFromInput: false,
         available: null,
         required: null,
@@ -113,6 +148,7 @@ export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
         warning: false,
         queues: null,
         queueLabel: '',
+        conditionUnreachable: 0,
     };
     const fail = (error: CoverPlanError): CoverPlan => ({ ...plan, error });
 
@@ -129,6 +165,13 @@ export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
     }
     if (targets.error !== null) {
         return fail(targets.error);
+    }
+    const condition = pcFinderConditionOf(options);
+    plan.conditionUnreachable = targets.targets
+        .filter(target => !coverConditionCanApply(targets.baseRows, target.placements, condition)).length;
+    if ((condition.kind === 'tspin' || condition.kind === 'quad') && targets.targets.length > 0
+        && plan.conditionUnreachable === targets.targets.length) {
+        return fail({ code: 'conditionUnreachable', condition: condition.kind });
     }
     if (parsed.kind === 'page' && targets.pageQueue === null) {
         return fail({ code: 'needQueue' });
@@ -203,7 +246,7 @@ export const buildCoverOrigin = (plan: CoverPlan, input: CoverPlanInput): CoverR
         return null;
     }
     const rotationSystem: PcFinderRotationSystem = input.rotationSystem;
-    const includesPageQueue = usesPageQueue(plan, input.input.holdTouched);
+    const includesPageQueue = usesPageQueue(plan, solverPlanQueueOf(input.input).holdTouched);
     return {
         rotationSystem,
         includesPageQueue,
@@ -237,6 +280,7 @@ export const buildCoverRequest = (
         groups: plan.targets.targets.map(target => target.groups),
         hold: plan.hold !== null ? plan.hold : 0,
         queues: plan.queues,
+        condition: pcFinderConditionOf(options),
         rotationSystem: origin.rotationSystem,
         use180: origin.rotationSystem === 'srsPlus' && options.use180,
         softdrop: options.dropMode === 'soft',

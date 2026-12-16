@@ -697,6 +697,26 @@
             LockedWhileAiRuns: 'Stop the AI search to switch tools',
         },
     },
+    SolverQueue: {
+        Title: 'Queue',
+        FormatLabel: 'Queue format',
+        Format: {
+            Slots: 'Slots',
+            Quiz: 'Quiz (#Q=)',
+            Pattern: 'Pattern (*p7)',
+        },
+        Paste: 'Paste queue from clipboard',
+        Copy: 'Copy queue',
+        Copied: 'Copied the queue: {{queue}}',
+        CopyFailed: 'Could not copy the queue',
+        PatternPasted: 'Pasted the pattern: {{pattern}}',
+        InvalidPaste: 'Could not read a queue or pattern',
+        PatternPlaceholder: 'e.g. *p7, [IOT]p2, *!',
+        Draw: 'Draw',
+        DrawHint: 'Picks one queue at random from the pattern into CURRENT and NEXT (HOLD stays).',
+        Drawn: 'Drew from the pattern: {{queue}}',
+        InvalidPattern: 'Could not read the pattern',
+    },
     PcFinder: {
         Section: 'Search',
         Open: 'PC Finder',
@@ -931,6 +951,15 @@
             Include: 'Include',
             Only: 'Only',
         },
+        Condition: {
+            NoteTSpin: 'A queue counts only when the setup\'s own placements include the T-Spin clear.',
+            NoteQuad: 'A queue counts only when the setup\'s own placements include a Quad.',
+            NoteB2bSrs: 'A queue counts only when no placement of the setup breaks B2B: every clear is a T-Spin or a Quad. A setup that clears no lines meets it.',
+            NoteB2bSrsPlus: 'A queue counts only when no placement of the setup breaks B2B: every clear is a spin (All-Mini included), a Quad or a perfect clear. A setup that clears no lines meets it.',
+            UnreachableTSpin: 'No setup can meet this condition: each needs a T and enough lines cleared by its own placements.',
+            UnreachableQuad: 'No setup can meet this condition: each needs an I and four lines cleared by its own placements.',
+            SomeUnreachable: '{{count}} setup(s) cannot meet the condition in any order and count as failing.',
+        },
         Label: {
             Page: 'Page {{page}}',
             Path: 'Pages {{from}}→{{to}}',
@@ -939,6 +968,7 @@
         Setup: {
             Pieces: '{{count}} pieces',
             Unbuildable: 'Cannot be built',
+            ConditionUnreachable: 'Condition unreachable',
             Preview: 'Preview setup {{number}}',
             ToggleSelect: 'Select setup {{number}} for import',
             NoSequence: 'No queue builds this setup.',
@@ -951,6 +981,7 @@
             Single: 'Cover',
             Possible: 'Can be built',
             Impossible: 'Cannot be built',
+            ConditionUnmet: 'Can be built, but not with the condition',
             Groups: 'Normal {{normal}}% · Mirror {{mirror}}%',
         },
         Sort: {
@@ -960,6 +991,8 @@
         },
         Fails: {
             Title: 'Queues no setup builds: {{count}}',
+            TitleCondition: 'Queues no setup builds with the condition: {{count}}',
+            PlainBuild: '{{count}} of them build a setup without the condition',
         },
         Result: {
             Basis: 'Page {{page}} ({{source}}) · {{queue}}',

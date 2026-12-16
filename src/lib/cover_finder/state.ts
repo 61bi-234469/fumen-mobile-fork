@@ -2,8 +2,12 @@
 // Kept free of the worker wrapper so that widely imported action modules can use it.
 import { Piece } from '../enums';
 import { Field } from '../fumen/field';
-import { PcFinderDropMode, PcFinderInputKind, PC_FINDER_TIME_LIMITS } from '../pc_finder/state';
+import {
+    PC_FINDER_CONDITIONS, PC_FINDER_TIME_LIMITS, PcFinderConditionKind, PcFinderDropMode, PcFinderInputKind,
+    PcFinderTspinLines,
+} from '../pc_finder/state';
 import { PcFinderRotationSystem } from '../pc_finder/types';
+import { SOLVER_DEFAULT_PATTERN, SolverQueueInput, SolverQueueSlot } from '../solver_queue';
 import { CoverMirror, CoverSource, CoverTargetLabel } from './targets';
 import { CoverRepresentative, CoverResponse } from './types';
 
@@ -13,6 +17,11 @@ export interface CoverFinderOptions {
     dropMode: PcFinderDropMode;
     mirror: CoverMirror;
     timeLimitSec: number;
+    // The PC finder's condition, met by the setup's own placements
+    condition: PcFinderConditionKind;
+    // 0 accepts any T-spin clear
+    tspinLines: PcFinderTspinLines;
+    tspinMini: boolean;
 }
 
 export const COVER_MIRRORS: CoverMirror[] = ['off', 'include', 'only'];
@@ -25,6 +34,9 @@ export const defaultCoverFinderOptions: CoverFinderOptions = {
     dropMode: 'soft',
     mirror: 'off',
     timeLimitSec: 60,
+    condition: 'none',
+    tspinLines: 0,
+    tspinMini: true,
 };
 
 export const normalizeCoverFinderOptions = (options: Partial<CoverFinderOptions>): CoverFinderOptions => {
@@ -37,10 +49,15 @@ export const normalizeCoverFinderOptions = (options: Partial<CoverFinderOptions>
             ? options.mirror as CoverMirror : base.mirror,
         timeLimitSec: PC_FINDER_TIME_LIMITS.indexOf(options.timeLimitSec as number) !== -1
             ? options.timeLimitSec as number : base.timeLimitSec,
+        condition: PC_FINDER_CONDITIONS.indexOf(options.condition as PcFinderConditionKind) !== -1
+            ? options.condition as PcFinderConditionKind : base.condition,
+        tspinLines: [0, 1, 2, 3].indexOf(options.tspinLines as number) !== -1
+            ? options.tspinLines as PcFinderTspinLines : base.tspinLines,
+        tspinMini: typeof options.tspinMini === 'boolean' ? options.tspinMini : base.tspinMini,
     };
 };
 
-export interface CoverFinderInput {
+export interface CoverFinderInput extends SolverQueueInput {
     // null: picked from the current page
     source: CoverSource | null;
     // Last page of the page sequence; null for its default end
@@ -49,10 +66,6 @@ export interface CoverFinderInput {
     // Page indices of the multi-page range
     rangeStart: number;
     rangeEnd: number;
-    // Empty means: use the page queue
-    queueText: string;
-    holdPiece: Piece | null;
-    holdTouched: boolean;
 }
 
 export const initialCoverFinderInput: CoverFinderInput = {
@@ -61,7 +74,9 @@ export const initialCoverFinderInput: CoverFinderInput = {
     rangeAll: true,
     rangeStart: 0,
     rangeEnd: 0,
-    queueText: '',
+    queueText: SOLVER_DEFAULT_PATTERN,
+    quizText: '',
+    queueFormat: 'pattern',
     holdPiece: null,
     holdTouched: false,
 };
@@ -103,7 +118,11 @@ export interface CoverRunOrigin {
 
 export interface CoverRunSetup {
     success: number;
+    // Queues that build the setup without the condition; equal to success when there is none
+    plainSuccess: number;
     buildable?: boolean;
+    // Some order of the setup meets the condition, whatever the queue
+    conditionReachable?: boolean;
     states?: number;
     representative?: CoverRepresentative;
 }
@@ -121,6 +140,8 @@ export interface CoverRun {
     processed: number;
     unionSuccess: number;
     unionFail: number;
+    // Queues some setup builds without the condition; equal to unionSuccess when there is none
+    plainUnionSuccess: number;
     groupSuccess: number[];
     setups: CoverRunSetup[];
     failQueues: string[];
@@ -144,6 +165,8 @@ export interface CoverUiState {
     importLinearLane: boolean;
     // Page the manual queue / hold was typed on; it is kept when moving to another page
     inputOriginPageIndex: number | null;
+    // Slot the piece buttons fill in the Slots notation; 'next' when unset
+    queueSlotFocus?: SolverQueueSlot;
 }
 
 export const defaultCoverUiState: CoverUiState = {
@@ -177,6 +200,7 @@ export const idleCoverRun = (runId: number): CoverRun => ({
     processed: 0,
     unionSuccess: 0,
     unionFail: 0,
+    plainUnionSuccess: 0,
     groupSuccess: [],
     setups: [],
     failQueues: [],
@@ -197,7 +221,7 @@ export const startCoverRun = (runId: number, origin: CoverRunOrigin, total: numb
     total,
     status: 'running',
     startedAt: now,
-    setups: origin.targets.map(() => ({ success: 0 })),
+    setups: origin.targets.map(() => ({ success: 0, plainSuccess: 0 })),
 });
 
 // Applies one worker message. The caller has already checked that the run is running and the id matches
@@ -211,12 +235,17 @@ export const applyCoverResponse = (run: CoverRun, response: CoverResponse, now: 
             ...run,
             elapsedMs,
             setups: run.setups.map((setup, index) => ({
-                ...setup, buildable: response.buildable[index], states: response.states[index],
+                ...setup,
+                buildable: response.buildable[index],
+                states: response.states[index],
+                conditionReachable: response.conditionReachable[index],
             })),
         };
     }
     let setups = run.setups.map((setup, index) => (
-        setup.success === response.setupSuccess[index] ? setup : { ...setup, success: response.setupSuccess[index] }
+        setup.success === response.setupSuccess[index] && setup.plainSuccess === response.setupPlainSuccess[index]
+            ? setup
+            : { ...setup, success: response.setupSuccess[index], plainSuccess: response.setupPlainSuccess[index] }
     ));
     if (response.newRepresentatives.length > 0) {
         setups = setups.slice();
@@ -233,6 +262,7 @@ export const applyCoverResponse = (run: CoverRun, response: CoverResponse, now: 
         processed: response.processed,
         unionSuccess: response.unionSuccess,
         unionFail: response.unionFail,
+        plainUnionSuccess: response.plainUnionSuccess,
         groupSuccess: response.groupSuccess,
         failQueues: response.newFailQueues.length > 0 ? run.failQueues.concat(response.newFailQueues) : run.failQueues,
     };
@@ -242,6 +272,11 @@ export const applyCoverResponse = (run: CoverRun, response: CoverResponse, now: 
     default: return { ...next, status: 'done' };
     }
 };
+
+// Listed failures (queues no setup builds with the condition) that some setup builds without it
+export const coverPlainBuildFails = (run: Pick<CoverRun, 'unionSuccess' | 'plainUnionSuccess'>): number => (
+    run.plainUnionSuccess - run.unionSuccess
+);
 
 export const cancelCoverRun = (run: CoverRun, now: number): CoverRun => {
     if (run.status !== 'running') {

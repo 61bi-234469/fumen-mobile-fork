@@ -543,12 +543,35 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('text-comment')).should('have.value', '#Q=[Z](L)');
     });
 
+    it('draws a queue from a pattern in the AI menu, keeping B2B and Combo', () => {
+        visit({ mode: 'edit', lng: 'en' });
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
+
+        cy.get(datatest('select-cold-clear-queue-format')).should('have.value', 'slots')
+            .scrollIntoView().select('pattern');
+        cy.get(datatest('input-cold-clear-pattern')).should('have.value', '*p7');
+        cy.get(datatest('toggle-cold-clear-queue-b2b')).should('exist');
+        cy.get(datatest('input-cold-clear-queue-combo')).should('exist');
+        cy.get(datatest('btn-cold-clear-pattern-draw')).click();
+        cy.get(datatest('txt-cold-clear-pattern-queue')).invoke('text').then((text) => {
+            const match = /^#Q=\[\]\(([IOTLJSZ])\)([IOTLJSZ]{6})$/.exec(text);
+            expect(match, text).to.not.equal(null);
+            expect(new Set((match[1] + match[2]).split('')).size).to.equal(7);
+        });
+
+        // The same queue is shown in the slots
+        cy.get(datatest('select-cold-clear-queue-format')).select('slots');
+        cy.get(datatest('input-cold-clear-queue')).invoke('val').should('have.length', 6);
+    });
+
     it('inserts piece buttons at the cursor position in AI menu #Q= quiz mode', () => {
         visit({ mode: 'edit', lng: 'en' });
         cy.get(datatest('btn-cold-clear')).click();
         cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
 
-        cy.get(datatest('btn-cold-clear-queue-mode-toggle')).scrollIntoView().click();
+        cy.get(datatest('select-cold-clear-queue-format')).should('have.value', 'slots')
+            .scrollIntoView().select('quiz');
         cy.get(datatest('input-cold-clear-quiz')).should('have.value', '');
 
         // Starting from empty fills CURRENT first, then appends into NEXT.

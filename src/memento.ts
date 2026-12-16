@@ -437,6 +437,9 @@ export interface ViewSettings {
     coverFinderDropMode: PcFinderDropMode;
     coverFinderMirror: CoverMirror;
     coverFinderTimeLimitSec: number;
+    coverFinderCondition: PcFinderConditionKind;
+    coverFinderTspinLines: number;
+    coverFinderTspinMini: boolean;
 }
 
 const safer = {
@@ -660,6 +663,10 @@ export const localStorageWrapper = {
             coverFinderMirror: ['off', 'include', 'only'].indexOf(obj.coverFinderMirror) !== -1
                 ? obj.coverFinderMirror : undefined,
             coverFinderTimeLimitSec: safer.number(obj.coverFinderTimeLimitSec),
+            coverFinderCondition: ['none', 'tspin', 'quad', 'b2b'].indexOf(obj.coverFinderCondition) !== -1
+                ? obj.coverFinderCondition : undefined,
+            coverFinderTspinLines: safer.number(obj.coverFinderTspinLines),
+            coverFinderTspinMini: safer.boolean(obj.coverFinderTspinMini),
         };
     },
 };

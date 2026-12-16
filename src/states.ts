@@ -13,6 +13,7 @@ import type { DetectedGrid } from './lib/clipboard_parser/types';
 import { DEFAULT_SPAWN_ROTATION, SpawnRotationMode } from './lib/spawn_rotation';
 import { initialPcFinderState, PcFinderState } from './lib/pc_finder/state';
 import { CoverFinderState, initialCoverFinderState } from './lib/cover_finder/state';
+import type { SolverQueueFormat } from './lib/solver_queue';
 
 export type PaletteShortcuts = {
     [key in 'I' | 'L' | 'O' | 'Z' | 'T' | 'J' | 'S' | 'Empty' | 'Gray' | 'Comp']: string;
@@ -592,6 +593,10 @@ export interface State {
         engine: AiEngineId;
         soldSlearBudget: SoldSlearBudgetId;
         queuePreview: { pageIndex: number; text: string; historyKey?: string; seeded?: boolean } | null;
+        // Notation of the AI tab's queue editor; Slots when unset
+        queueFormat?: SolverQueueFormat;
+        // Pattern the AI tab draws a queue from; *p7 when unset
+        patternText?: string;
         inputGuide: {
             enabled: boolean;
             status: 'idle' | 'thinking' | 'ready' | 'unavailable';

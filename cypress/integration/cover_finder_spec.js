@@ -33,6 +33,8 @@ describe('Cover finder', () => {
         expectPages('1 / 1');
 
         operations.mode.utils.openCoverFinder();
+        // The input starts as *p7; an empty input uses the page queue
+        operations.coverFinder.setQueue('');
         cy.get(datatest('select-cover-finder-source')).should('have.value', 'auto')
             .find('option:selected').should('contain.text', 'Colored');
         cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '1')
@@ -63,7 +65,8 @@ describe('Cover finder', () => {
         operations.coverFinder.setSource('multiPage');
         cy.get(datatest('switch-cover-finder-range-all')).should('be.checked');
         cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '2');
-        operations.coverFinder.setQueue('*p7');
+        // *! deals the same queues as *p7 but differs from the default, so it counts as manual input
+        operations.coverFinder.setQueue('*!');
         operations.coverFinder.run();
         operations.coverFinder.waitDone();
         cy.get(datatest('cover-finder-rate')).should('have.attr', 'data-rate', 'final')
@@ -90,7 +93,43 @@ describe('Cover finder', () => {
         cy.get(datatest('cover-finder-stale-input')).should('contain.text', 'page 1');
         cy.get(datatest('btn-cover-finder-reset-input')).click();
         cy.get(datatest('cover-finder-stale-input')).should('not.exist');
-        cy.get(datatest('input-cover-finder-queue')).should('have.value', '');
+        cy.get(datatest('input-cover-finder-queue')).should('have.value', '*p7');
+    });
+
+    it('counts a setup only when it meets the condition, and tells a condition no setup can meet', () => {
+        visit({ mode: 'edit', fumen: COLORED_FUMEN });
+        operations.mode.utils.openCoverFinder();
+        operations.coverFinder.setQueue('OO');
+        // Two O pieces: no T, so no setup can make a T-Spin
+        operations.coverFinder.setCondition('tspin');
+        cy.get(datatest('select-cover-finder-tspin-lines')).should('be.visible');
+        cy.get(datatest('cover-finder-condition-note')).should('have.attr', 'data-error', 'conditionUnreachable');
+        cy.get(datatest('btn-cover-finder-run')).should('have.attr', 'aria-disabled', 'true');
+
+        // The last O clears two lines without a spin: under SRS that breaks B2B
+        operations.coverFinder.setCondition('b2b');
+        cy.get(datatest('cover-finder-condition-note')).should('have.attr', 'data-error', '')
+            .and('contain.text', 'B2B');
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('have.attr', 'data-rate', 'conditionUnmet');
+        cy.get(datatest('cover-finder-result-condition')).should('contain.text', 'B2B');
+        // The queue builds it, but not with the condition; the rate without it is shown apart
+        cy.get(datatest('cover-finder-plain-rate')).invoke('text').should('match', /Can be built|Success rate 100/)
+            .and('not.contain', '&#');
+        cy.get(datatest('cover-finder-setup-0')).should('have.attr', 'data-success', '0')
+            .and('not.have.attr', 'data-plain-success', '0');
+
+        // Without the condition the same setup is built again; the settings fold away after a run
+        cy.get(datatest('cover-finder-setup-0')).should('exist');
+        cy.get(datatest('btn-cover-finder-toggle-setup')).click();
+        operations.coverFinder.setCondition('none');
+        cy.get(datatest('cover-finder-condition-note')).should('not.exist');
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).invoke('attr', 'data-rate').should('match', /^(possible|final)$/);
+        cy.get(datatest('cover-finder-setup-0')).should('not.have.attr', 'data-success', '0');
+        cy.get(datatest('cover-finder-result-condition')).should('not.exist');
     });
 
     it('rates the setups as given and their mirrors apart when Mirror is included', () => {

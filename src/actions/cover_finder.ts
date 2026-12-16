@@ -18,6 +18,7 @@ import {
 import { clearCoverThumbnailPages } from '../lib/cover_finder/thumbnails';
 import { CoverResponse } from '../lib/cover_finder/types';
 import type { CoverFinderWorkerWrapper } from '../lib/cover_finder/CoverFinderWorkerWrapper';
+import { hasManualQueueInput, initialSolverQueueInput, isFixedQueueFormat, queueFormatOf } from '../lib/solver_queue';
 import { persistViewSettings } from './view_settings';
 
 export interface CoverFinderActions {
@@ -25,6 +26,7 @@ export interface CoverFinderActions {
     closeCoverFinderModal: () => action;
     setCoverFinderOptions: (data: Partial<CoverFinderOptions> & { persist?: boolean }) => action;
     setCoverFinderInput: (data: Partial<CoverFinderInput>) => action;
+    setCoverFinderQueueText: (data: { text: string }) => action;
     setCoverFinderHoldPiece: (data: { piece: Piece | null }) => action;
     resetCoverFinderHoldPiece: () => action;
     resetCoverFinderInput: () => action;
@@ -145,18 +147,26 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
             return undefined;
         }
         const input = { ...state.coverFinder.input, ...changes };
-        const queueChanged = changes.queueText !== undefined && changes.queueText !== state.coverFinder.input.queueText;
+        const before = state.coverFinder.input;
+        const queueChanged = (changes.queueText !== undefined && changes.queueText !== before.queueText)
+            || (changes.quizText !== undefined && changes.quizText !== before.quizText);
         return withCover(state, {
             input,
             warning: null,
             ...(queueChanged ? {
                 ui: {
                     ...uiOf(state),
-                    inputOriginPageIndex: input.queueText === '' && !input.holdTouched
-                        ? null : state.fumen.currentIndex,
+                    inputOriginPageIndex: hasManualQueueInput(input) ? state.fumen.currentIndex : null,
                 },
             } : {}),
         });
+    },
+    // Writes the text of the notation being edited (pattern, or slots / quiz)
+    setCoverFinderQueueText: ({ text }) => (state): NextState => {
+        const input = state.coverFinder.input;
+        return coverFinderActions.setCoverFinderInput(
+            isFixedQueueFormat(queueFormatOf(input)) ? { quizText: text } : { queueText: text },
+        )(state);
     },
     setCoverFinderHoldPiece: ({ piece }) => (state): NextState => {
         if (isRunning(state)) {
@@ -172,12 +182,10 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         if (isRunning(state) || !state.coverFinder.input.holdTouched) {
             return undefined;
         }
+        const input = { ...state.coverFinder.input, holdPiece: null, holdTouched: false };
         return withCover(state, {
-            input: { ...state.coverFinder.input, holdPiece: null, holdTouched: false },
-            ui: {
-                ...uiOf(state),
-                inputOriginPageIndex: state.coverFinder.input.queueText === '' ? null : state.fumen.currentIndex,
-            },
+            input,
+            ui: { ...uiOf(state), inputOriginPageIndex: hasManualQueueInput(input) ? state.fumen.currentIndex : null },
             warning: null,
         });
     },
@@ -186,7 +194,10 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
             return undefined;
         }
         return withCover(state, {
-            input: { ...state.coverFinder.input, queueText: '', holdPiece: null, holdTouched: false },
+            input: {
+                ...state.coverFinder.input,
+                queueText: initialSolverQueueInput.queueText, quizText: '', holdPiece: null, holdTouched: false,
+            },
             ui: { ...uiOf(state), inputOriginPageIndex: null },
             warning: null,
         });

@@ -33,14 +33,26 @@ export interface CoverFinderImportInput {
     linearLane: boolean;
 }
 
-// The rate a completed pattern search found for this setup; nothing for a cut-short run or a fixed queue
+// The condition as the comment names it; document text, so the same in every language
+const coverConditionTag = (options: CoverRunOrigin['options']): string => {
+    switch (options.condition) {
+    case 'tspin': return ['T-Spin', 'TSS', 'TSD', 'TST'][options.tspinLines];
+    case 'quad': return 'Quad';
+    case 'b2b': return 'B2B';
+    default: return '';
+    }
+};
+
+// The rate a completed pattern search found for this setup, with the condition it met; nothing for a cut-short
+// run or a fixed queue
 export const coverResultComment = (run: CoverRun, index: number): string => {
     const setup = run.setups[index];
     if (run.status !== 'done' || run.origin === undefined || run.origin.inputKind !== 'pattern'
         || setup === undefined || run.total <= 0) {
         return '';
     }
-    return `Cover ${(setup.success / run.total * 100).toFixed(2)}%`;
+    const tag = coverConditionTag(run.origin.options);
+    return `Cover${tag !== '' ? ` (${tag})` : ''} ${(setup.success / run.total * 100).toFixed(2)}%`;
 };
 
 // The plan of the document as it is now, with the choices the result was computed from

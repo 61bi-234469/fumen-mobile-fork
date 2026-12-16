@@ -75,6 +75,7 @@ import {
     resolveAiEngine,
 } from '../lib/ai_engine';
 import { normalizeSoldSlearBudgetId, SoldSlearBudgetId } from '../lib/sold_slear/budget';
+import { normalizeSolverQueueFormat, SolverQueueFormat } from '../lib/solver_queue';
 import { advanceF14Chain, toF14Spin } from '../lib/sold_slear/chain';
 import { analysisScoresOf } from '../lib/sold_slear/convert';
 
@@ -204,6 +205,8 @@ export interface ColdClearActions {
     setColdClearNextLimit: (data: { nextLimit: number | null; persist?: boolean }) => action;
     setColdClearWeightsPreset: (data: { weightsPreset: number; persist?: boolean }) => action;
     setColdClearThinkMs: (data: { thinkMs: number; persist?: boolean }) => action;
+    setColdClearQueueFormat: (data: { format: SolverQueueFormat }) => action;
+    setColdClearPatternText: (data: { text: string }) => action;
     setAiEngine: (data: { engine: string; persist?: boolean }) => action;
     toggleAiEngine: () => action;
     toggleAiEngineWithToast: () => action;
@@ -2364,6 +2367,19 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         };
     },
 
+    setColdClearQueueFormat: ({ format }) => (state): NextState => {
+        const queueFormat = normalizeSolverQueueFormat(format, 'slots');
+        if (state.coldClear.isRunning || queueFormat === (state.coldClear.queueFormat ?? 'slots')) {
+            return undefined;
+        }
+        return { coldClear: { ...state.coldClear, queueFormat } };
+    },
+    setColdClearPatternText: ({ text }) => (state): NextState => {
+        if (state.coldClear.isRunning || text === state.coldClear.patternText) {
+            return undefined;
+        }
+        return { coldClear: { ...state.coldClear, patternText: text } };
+    },
     setColdClearThinkMs: ({ thinkMs, persist = true }) => (state): NextState => {
         if (state.coldClear.isRunning) {
             return undefined;

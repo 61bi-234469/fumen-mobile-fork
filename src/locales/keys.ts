@@ -725,6 +725,26 @@ export const i18n = {
             LockedWhileAiRuns: () => t('Solver.Tabs.LockedWhileAiRuns'),
         },
     },
+    SolverQueue: {
+        Title: () => t('SolverQueue.Title'),
+        FormatLabel: () => t('SolverQueue.FormatLabel'),
+        Format: {
+            Slots: () => t('SolverQueue.Format.Slots'),
+            Quiz: () => t('SolverQueue.Format.Quiz'),
+            Pattern: () => t('SolverQueue.Format.Pattern'),
+        },
+        Paste: () => t('SolverQueue.Paste'),
+        Copy: () => t('SolverQueue.Copy'),
+        Copied: (queue: string) => t('SolverQueue.Copied', { queue }),
+        CopyFailed: () => t('SolverQueue.CopyFailed'),
+        PatternPasted: (pattern: string) => t('SolverQueue.PatternPasted', { pattern }),
+        InvalidPaste: () => t('SolverQueue.InvalidPaste'),
+        PatternPlaceholder: () => t('SolverQueue.PatternPlaceholder'),
+        Draw: () => t('SolverQueue.Draw'),
+        DrawHint: () => t('SolverQueue.DrawHint'),
+        Drawn: (queue: string) => t('SolverQueue.Drawn', { queue }),
+        InvalidPattern: () => t('SolverQueue.InvalidPattern'),
+    },
     PcFinder: {
         Section: () => t('PcFinder.Section'),
         Open: () => t('PcFinder.Open'),
@@ -838,7 +858,8 @@ export const i18n = {
         },
         Rate: {
             ConditionUnmet: () => t('PcFinder.Rate.ConditionUnmet'),
-            Plain: (rate: string) => t('PcFinder.Rate.Plain', { rate }),
+            // The rate is already shown text ("0.00% (0 / 210)"): escaping would show the slash as &#x2F;
+            Plain: (rate: string) => t('PcFinder.Rate.Plain', { rate, interpolation: { escapeValue: false } }),
             Possible: () => t('PcFinder.Rate.Possible'),
             Impossible: () => t('PcFinder.Rate.Impossible'),
             Undetermined: () => t('PcFinder.Rate.Undetermined'),
@@ -967,6 +988,15 @@ export const i18n = {
             Include: () => t('CoverFinder.Mirror.Include'),
             Only: () => t('CoverFinder.Mirror.Only'),
         },
+        Condition: {
+            NoteTSpin: () => t('CoverFinder.Condition.NoteTSpin'),
+            NoteQuad: () => t('CoverFinder.Condition.NoteQuad'),
+            NoteB2bSrs: () => t('CoverFinder.Condition.NoteB2bSrs'),
+            NoteB2bSrsPlus: () => t('CoverFinder.Condition.NoteB2bSrsPlus'),
+            UnreachableTSpin: () => t('CoverFinder.Condition.UnreachableTSpin'),
+            UnreachableQuad: () => t('CoverFinder.Condition.UnreachableQuad'),
+            SomeUnreachable: (count: number) => t('CoverFinder.Condition.SomeUnreachable', { count }),
+        },
         Label: {
             Page: (page: number) => t('CoverFinder.Label.Page', { page }),
             Path: (from: number, to: number) => t('CoverFinder.Label.Path', { from, to }),
@@ -975,6 +1005,7 @@ export const i18n = {
         Setup: {
             Pieces: (count: number) => t('CoverFinder.Setup.Pieces', { count }),
             Unbuildable: () => t('CoverFinder.Setup.Unbuildable'),
+            ConditionUnreachable: () => t('CoverFinder.Setup.ConditionUnreachable'),
             Preview: (number: number) => t('CoverFinder.Setup.Preview', { number }),
             ToggleSelect: (number: number) => t('CoverFinder.Setup.ToggleSelect', { number }),
             NoSequence: () => t('CoverFinder.Setup.NoSequence'),
@@ -988,6 +1019,7 @@ export const i18n = {
             Single: () => t('CoverFinder.Rate.Single'),
             Possible: () => t('CoverFinder.Rate.Possible'),
             Impossible: () => t('CoverFinder.Rate.Impossible'),
+            ConditionUnmet: () => t('CoverFinder.Rate.ConditionUnmet'),
             Groups: (normal: string, mirror: string) => t('CoverFinder.Rate.Groups', { normal, mirror }),
         },
         Sort: {
@@ -997,6 +1029,8 @@ export const i18n = {
         },
         Fails: {
             Title: (count: string) => t('CoverFinder.Fails.Title', { count }),
+            TitleCondition: (count: string) => t('CoverFinder.Fails.TitleCondition', { count }),
+            PlainBuild: (count: string) => t('CoverFinder.Fails.PlainBuild', { count }),
         },
         Result: {
             Basis: (page: number, source: string, queue: string) =>

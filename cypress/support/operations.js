@@ -1248,6 +1248,11 @@ export const operations = {
             }
             cy.get(datatest('input-cover-finder-queue')).should('have.value', text);
         },
+        // 条件（PC Finder と同じ none / tspin / quad / b2b）
+        setCondition: (condition) => {
+            cy.get(datatest('select-cover-finder-condition')).select(condition);
+            cy.get(datatest('select-cover-finder-condition')).should('have.value', condition);
+        },
         setIncludeSteps: (enabled) => {
             const target = cy.get(datatest('checkbox-cover-finder-include-steps'));
             if (enabled) {

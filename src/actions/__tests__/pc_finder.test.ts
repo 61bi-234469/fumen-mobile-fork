@@ -428,6 +428,22 @@ describe('pc finder actions', () => {
         expect(pcFinderActions.tickPcFinderClock()(stopped)).toBeUndefined();
     });
 
+    test('the queue text goes to the notation being edited and each keeps its own', () => {
+        let state = dispatch(createState(), 'setPcFinderQueueFormat', { format: 'quiz' });
+        state = dispatch(state, 'setPcFinderQueueText', { text: '#Q=[T](O)O' });
+        expect(state.pcFinder.input.quizText).toBe('#Q=[T](O)O');
+        expect(state.pcFinder.ui.inputOriginPageIndex).toBe(0);
+
+        state = dispatch(state, 'setPcFinderQueueFormat', { format: 'pattern' });
+        state = dispatch(state, 'setPcFinderQueueText', { text: '*p4' });
+        expect(state.pcFinder.input).toMatchObject({ queueText: '*p4', quizText: '#Q=[T](O)O' });
+
+        // Slots and quiz share the fixed queue; reset keeps the chosen notation
+        state = dispatch(state, 'setPcFinderQueueFormat', { format: 'slots' });
+        state = dispatch(state, 'resetPcFinderInput');
+        expect(state.pcFinder.input).toMatchObject({ queueFormat: 'slots', quizText: '', queueText: '*p7' });
+    });
+
     test('collapses setup on search start and manages preview, selection clear, and input resets', () => {
         let state = createState();
         state = dispatch(state, 'setPcFinderHoldPiece', { piece: Piece.I });
@@ -438,7 +454,9 @@ describe('pc finder actions', () => {
         expect(state.pcFinder.ui.inputOriginPageIndex).toBe(0);
 
         state = dispatch(state, 'resetPcFinderInput');
-        expect(state.pcFinder.input).toEqual({ queueText: '', holdPiece: null, holdTouched: false });
+        expect(state.pcFinder.input).toEqual({
+            queueText: '*p7', quizText: '', queueFormat: 'pattern', holdPiece: null, holdTouched: false,
+        });
         expect(state.pcFinder.ui.inputOriginPageIndex).toBeNull();
 
         state = dispatch(createState(), 'startPcFinderSearch');

@@ -37,6 +37,7 @@ import {
     resolveColdClearSearchSetupNeeds,
 } from './actions/cold_clear';
 import { aiEngineRotationMismatch, availableAiEngines, resolveAiEngine } from './lib/ai_engine';
+import { SOLVER_DEFAULT_PATTERN } from './lib/solver_queue';
 
 export const view: View<State, Actions> = (state, actions) => {
     const pageCount = state.fumen.pages.length;
@@ -235,7 +236,8 @@ export const view: View<State, Actions> = (state, actions) => {
                 originField: resolveColdClearOriginField(state, setupNeeds.pageIndex),
                 rotationSystem: state.mode.rotationSystem,
                 guideLineColor: state.fumen.guideLineColor,
-                queueInputMode: state.editorUi.queueInputMode,
+                queueFormat: state.coldClear.queueFormat ?? 'slots',
+                patternText: state.coldClear.patternText ?? SOLVER_DEFAULT_PATTERN,
                 engine: resolveAiEngine(state.coldClear.engine),
                 engines: availableAiEngines(),
                 analyzing: state.replay.analysis.status === 'running',

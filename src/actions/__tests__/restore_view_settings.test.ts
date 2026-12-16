@@ -137,11 +137,15 @@ describe('restoreViewSettings', () => {
             coverFinderDropMode: 'hard',
             coverFinderMirror: 'include',
             coverFinderTimeLimitSec: 30,
+            coverFinderCondition: 'quad',
+            coverFinderTspinLines: 1,
+            coverFinderTspinMini: false,
         });
 
         expect(actions.setSolverTool).toHaveBeenCalledWith({ tool: 'cover', persist: false });
         expect(actions.setCoverFinderOptions).toHaveBeenCalledWith({
-            useHold: false, use180: false, dropMode: 'hard', mirror: 'include', timeLimitSec: 30, persist: false,
+            useHold: false, use180: false, dropMode: 'hard', mirror: 'include', timeLimitSec: 30,
+            condition: 'quad', tspinLines: 1, tspinMini: false, persist: false,
         });
         expect(actions.setPcFinderOptions).not.toHaveBeenCalled();
     });

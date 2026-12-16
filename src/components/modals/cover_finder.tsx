@@ -3,14 +3,14 @@ import { h } from 'hyperapp';
 import { Piece } from '../../lib/enums';
 import { rotationSystemLabel } from '../../lib/input_snapshot';
 import { formatActionLabel } from '../../lib/input_stats';
-import { PC_FINDER_TIME_LIMITS } from '../../lib/pc_finder/state';
+import { PC_FINDER_CONDITIONS, PC_FINDER_TIME_LIMITS, PcFinderConditionKind } from '../../lib/pc_finder/state';
 import {
-    PC_FINDER_IMPORT_LIMIT, PC_FINDER_QUEUE_LIMIT, pcFinderPieceLetter, pcFinderQueueText, PcFinderStep,
+    PC_FINDER_IMPORT_LIMIT, PC_FINDER_QUEUE_LIMIT, pcFinderPieceLetter, PcFinderStep,
 } from '../../lib/pc_finder/types';
 import { CoverOriginStatus, CoverPlan, CoverPlanError } from '../../lib/cover_finder/plan';
 import {
     COVER_FAIL_PREVIEW, COVER_MIRRORS, COVER_SOURCES, CoverFinderInput, CoverFinderOptions, CoverFinderState,
-    CoverRun, CoverRunOrigin, CoverSort, CoverUiState, defaultCoverUiState, sortCoverSetups,
+    coverPlainBuildFails, CoverRun, CoverRunOrigin, CoverSort, CoverUiState, defaultCoverUiState, sortCoverSetups,
 } from '../../lib/cover_finder/state';
 import { CoverMirror, CoverSource, CoverTargetLabel } from '../../lib/cover_finder/targets';
 import {
@@ -23,6 +23,10 @@ import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
 import { PatternQueue } from './solver_queue';
+import { conditionLabel, conditionName, TSPIN_LINE_NAMES } from './pc_finder';
+import {
+    activeQueueTextOf, hasManualQueueInput, queueFormatOf,
+} from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
 import type { CoverImportBlock } from '../../actions/cover_finder_import';
@@ -47,6 +51,7 @@ interface CoverFinderModalProps {
         openPcFinderModal: () => void;
         setCoverFinderOptions: (data: Partial<CoverFinderOptions>) => void;
         setCoverFinderInput: (data: Partial<CoverFinderInput>) => void;
+        setCoverFinderQueueText: (data: { text: string }) => void;
         setCoverFinderHoldPiece: (data: { piece: Piece | null }) => void;
         resetCoverFinderHoldPiece: () => void;
         resetCoverFinderInput: () => void;
@@ -71,6 +76,8 @@ const MUTED_COLOR = '#666';
 const WARN_BG = '#fff8e1';
 const WARN_BORDER = '#ffe082';
 const SUCCESS_COLOR = '#2e7d32';
+// Queues a setup builds only without the condition, as PC Finder colours queues that clear only without it
+const PLAIN_BUILD_COLOR = '#ef6c00';
 
 const count = (value: number): string => value.toLocaleString('en-US');
 const percent = (part: number, whole: number): string => (whole <= 0 ? '0.00' : (part / whole * 100).toFixed(2));
@@ -126,6 +133,8 @@ const errorText = (error: CoverPlanError, pageIndex: number): string => {
     case 'notTree': return E.NotTree();
     case 'mirrorAsymmetric': return E.MirrorAsymmetric();
     case 'tooManyPieces': return E.TooManyPieces(error.count, COVER_MAX_PIECES);
+    case 'conditionUnreachable': return error.condition === 'tspin'
+        ? i18n.CoverFinder.Condition.UnreachableTSpin() : i18n.CoverFinder.Condition.UnreachableQuad();
     default: return E.TooManySetups(error.count, COVER_MAX_SETUPS);
     }
 };
@@ -151,19 +160,26 @@ const statusOf = (run: CoverRun): { key: string; text: string } => {
     }
 };
 
-// The rate of all setups together: a queue counts when at least one setup can be built from it
-const rateOf = (run: CoverRun, origin: CoverRunOrigin): { key: string; text: string } => {
+// The rate of all setups together: a queue counts when at least one setup can be built from it (meeting the
+// condition, if any). A queue the condition failed may still build a setup without it; that is told apart
+const rateOf = (
+    run: Pick<CoverRun, 'unionSuccess' | 'unionFail' | 'total' | 'plainUnionSuccess'>, origin: CoverRunOrigin,
+): { key: string; text: string } => {
     const success = run.unionSuccess;
     const fail = run.unionFail;
     const total = run.total;
     const pending = total - success - fail;
+    const none = origin.options.condition !== 'none' && 0 < run.plainUnionSuccess
+        ? { key: 'conditionUnmet', text: i18n.CoverFinder.Rate.ConditionUnmet() }
+        : { key: 'impossible', text: i18n.CoverFinder.Rate.Impossible() };
     if (origin.inputKind !== 'pattern') {
         if (0 < success) {
             return { key: 'possible', text: i18n.CoverFinder.Rate.Possible() };
         }
-        return 0 < fail
-            ? { key: 'impossible', text: i18n.CoverFinder.Rate.Impossible() }
-            : { key: 'undetermined', text: i18n.PcFinder.Rate.Undetermined() };
+        return 0 < fail ? none : { key: 'undetermined', text: i18n.PcFinder.Rate.Undetermined() };
+    }
+    if (pending <= 0 && success === 0 && none.key === 'conditionUnmet') {
+        return none;
     }
     if (pending <= 0) {
         return { key: 'final', text: i18n.PcFinder.Rate.Final(percent(success, total), count(success), count(total)) };
@@ -273,7 +289,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     );
 
     const queueError = isQueueError(plan.error) ? plan.error : null;
-    const targetError = plan.error !== null && queueError === null ? plan.error : null;
+    // A condition no setup can meet is shown with the condition
+    const conditionError = plan.error !== null && plan.error.code === 'conditionUnreachable' ? plan.error : null;
+    const targetError = plan.error !== null && queueError === null && conditionError === null ? plan.error : null;
+    const conditional = options.condition !== 'none';
     const pageQueue = targets.pageQueue;
     const canRun = !running && plan.error === null && coverFinder.warning === null;
     const canImport = props.importBlock === null;
@@ -305,11 +324,13 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         getCoverFieldPages(planGeneration, 'base', targets.baseField), 0, props.guideLineColor, true,
     );
 
+    const queueText = activeQueueTextOf(input);
+    const patternFormat = queueFormatOf(input) === 'pattern';
     const neededCount = (() => {
         if (plan.required === null) {
             return plan.maxPieces > 0 ? plan.maxPieces : null;
         }
-        if (input.queueText.trim() === '') {
+        if (queueText.trim() === '') {
             return plan.required;
         }
         if (plan.available !== null && plan.available < plan.required) {
@@ -319,9 +340,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     })();
     const setupSummaryText = [
         coverSourceName(source),
-        plan.queueLabel !== '' ? plan.queueLabel : (input.queueText.trim() !== '' ? input.queueText.trim() : '—'),
+        plan.queueLabel !== '' ? plan.queueLabel : (queueText.trim() !== '' ? queueText.trim() : '—'),
         options.dropMode === 'hard' ? i18n.PcFinder.HardDropOnly() : '',
         options.mirror !== 'off' ? `Mirror ${mirrorName(options.mirror)}` : '',
+        conditional ? conditionName(options.condition) : '',
     ].filter(part => part !== '').join(' · ');
 
     const setupExpanded = wide || !hasRun || !ui.setupCollapsed;
@@ -439,7 +461,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     );
 
     // Manual queue / hold typed on another page stays; say so and offer this page's own queue
-    const hasManualInput = input.queueText !== '' || input.holdTouched;
+    const hasManualInput = hasManualQueueInput(input);
     const staleInputPage = hasManualInput && ui.inputOriginPageIndex !== null
         && ui.inputOriginPageIndex !== props.pageIndex ? ui.inputOriginPageIndex : null;
 
@@ -463,7 +485,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </a>
                 </div>
             ) : undefined as any}
-            <div key="row" style={rowStyle}>
+            {patternFormat ? <div key="row" style={rowStyle}>
                 {select({
                     key: 'select-cover-finder-hold-piece',
                     label: i18n.PcFinder.HoldPiece(),
@@ -481,12 +503,14 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         piece: value === 'none' ? null : Number(value) as Piece,
                     }),
                 })}
-            </div>
-            <PatternQueue tool="cover" value={input.queueText}
-                          pageQueue={pageQueue ? pcFinderQueueText(pageQueue.draws) : ''}
+            </div> : undefined as any}
+            <PatternQueue tool="cover" input={input} pageQueue={pageQueue}
                           neededCount={neededCount} running={running} helpOpen={ui.helpOpen}
                           toggleHelp={() => actions.setCoverFinderUi({ helpOpen: !ui.helpOpen })}
-                          onInput={text => actions.setCoverFinderInput({ queueText: text })}
+                          slotFocus={ui.queueSlotFocus ?? 'next'}
+                          setSlotFocus={slot => actions.setCoverFinderUi({ queueSlotFocus: slot })}
+                          onFormat={queueFormat => actions.setCoverFinderInput({ queueFormat })}
+                          onInput={text => actions.setCoverFinderQueueText({ text })}
                           onRun={canRun ? () => actions.startCoverFinderSearch() : undefined}>
                 <div key="hint" datatest="cover-finder-hint"
                      data-error={queueError !== null ? queueError.code : ''}
@@ -500,8 +524,70 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         </div>
     );
 
+    // What the chosen condition asks of a setup; B2B follows the rotation system as in PC Finder
+    const conditionNote = (() => {
+        const C = i18n.CoverFinder.Condition;
+        switch (options.condition) {
+        case 'tspin': return C.NoteTSpin();
+        case 'quad': return C.NoteQuad();
+        case 'b2b': return props.rotationSystem === 'srsPlus' ? C.NoteB2bSrsPlus() : C.NoteB2bSrs();
+        default: return '';
+        }
+    })();
+
+    const conditionSection = () => (
+        <div key="condition">
+            <div key="condition-row" style={rowStyle}>
+                {select({
+                    key: 'select-cover-finder-condition',
+                    label: i18n.PcFinder.Condition.Label(),
+                    value: options.condition,
+                    choices: PC_FINDER_CONDITIONS.map(kind => ({ value: kind, label: conditionName(kind) })),
+                    onChange: value => actions.setCoverFinderOptions({ condition: value as PcFinderConditionKind }),
+                })}
+                {options.condition === 'tspin' ? select({
+                    key: 'select-cover-finder-tspin-lines',
+                    label: i18n.PcFinder.Condition.Lines(),
+                    value: options.tspinLines,
+                    choices: [0, 1, 2, 3].map(lines => ({
+                        value: lines,
+                        label: lines === 0 ? i18n.PcFinder.Condition.AnyLines() : TSPIN_LINE_NAMES[lines],
+                    })),
+                    onChange: value => actions.setCoverFinderOptions({
+                        tspinLines: Number(value) as CoverFinderOptions['tspinLines'],
+                    }),
+                }) : undefined as any}
+                {options.condition === 'tspin' ? toggle({
+                    key: 'switch-cover-finder-tspin-mini',
+                    label: i18n.PcFinder.Condition.Mini(),
+                    checked: options.tspinMini,
+                    onChange: checked => actions.setCoverFinderOptions({ tspinMini: checked }),
+                }) : undefined as any}
+            </div>
+            {conditional ? (
+                <div key="condition-note" datatest="cover-finder-condition-note"
+                     data-error={conditionError !== null ? conditionError.code : ''}
+                     data-unreachable={`${conditionError === null ? plan.conditionUnreachable : 0}`}
+                     style={style({ fontSize: px(12), marginTop: px(4) })}>
+                    {conditionError !== null ? (
+                        <div key="error" style={style({ color: ERROR_COLOR })}>
+                            {errorText(conditionError, props.pageIndex)}
+                        </div>
+                    ) : undefined as any}
+                    <div key="meaning" style={style({ color: MUTED_COLOR })}>{conditionNote}</div>
+                    {conditionError === null && 0 < plan.conditionUnreachable ? (
+                        <div key="unreachable" style={style({ color: MUTED_COLOR })}>
+                            {i18n.CoverFinder.Condition.SomeUnreachable(plan.conditionUnreachable)}
+                        </div>
+                    ) : undefined as any}
+                </div>
+            ) : undefined as any}
+        </div>
+    );
+
     const optionsSection = () => (
         <div key="options" style={sectionStyle}>
+            {conditionSection()}
             <div key="switches" style={rowStyle}>
                 {toggle({
                     key: 'switch-cover-finder-hold',
@@ -609,6 +695,9 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         const rotation = rotationSystemLabel(origin.rotationSystem)
             + (with180 ? ` ${i18n.PcFinder.Result.With180()}` : '');
         const single = origin.targets.length === 1;
+        const resultConditional = origin.options.condition !== 'none';
+        const plainBuildFails = resultConditional ? coverPlainBuildFails(run) : 0;
+        const trueFails = Math.max(0, run.unionFail - plainBuildFails);
         // Mirror Include also rates the setups as given and their mirrors apart, once every queue is decided
         const groupRates = origin.options.mirror === 'include' && origin.inputKind === 'pattern'
             && rate.key === 'final' && run.groupSuccess.length === 2
@@ -744,6 +833,11 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         mirrorName(origin.options.mirror),
                     )}
                 </div>
+                {resultConditional ? (
+                    <div key="condition" datatest="cover-finder-result-condition" style={labelStyle}>
+                        {i18n.PcFinder.Result.Condition(conditionLabel(origin.options))}
+                    </div>
+                ) : undefined as any}
 
                 {run.total > 0 ? (
                     <div key="progress-bar" aria-hidden="true" style={style({
@@ -753,8 +847,15 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         <div key="bar-success" style={style({
                             background: SUCCESS_COLOR, height: '100%', width: widthPct(run.unionSuccess, run.total),
                         })}/>
+                        {plainBuildFails > 0 ? (
+                            <div key="bar-plain" style={style({
+                                background: PLAIN_BUILD_COLOR,
+                                height: '100%',
+                                width: widthPct(plainBuildFails, run.total),
+                            })}/>
+                        ) : undefined as any}
                         <div key="bar-fail" style={style({
-                            background: ERROR_COLOR, height: '100%', width: widthPct(run.unionFail, run.total),
+                            background: ERROR_COLOR, height: '100%', width: widthPct(trueFails, run.total),
                         })}/>
                     </div>
                 ) : undefined as any}
@@ -777,6 +878,17 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                      style={style({ color: '#333', fontSize: px(17), fontWeight: 'bold', marginTop: px(6) })}>
                     {`${single ? i18n.CoverFinder.Rate.Single() : i18n.CoverFinder.Rate.Union()}: ${rate.text}`}
                 </div>
+                {resultConditional ? (
+                    <div key="plain-rate" datatest="cover-finder-plain-rate"
+                         style={style({ color: MUTED_COLOR, fontSize: px(12) })}>
+                        {i18n.PcFinder.Rate.Plain(rateOf({
+                            unionSuccess: run.plainUnionSuccess,
+                            unionFail: run.processed - run.plainUnionSuccess,
+                            total: run.total,
+                            plainUnionSuccess: run.plainUnionSuccess,
+                        }, { ...origin, options: { ...origin.options, condition: 'none' } }).text)}
+                    </div>
+                ) : undefined as any}
                 {groupRates !== null ? (
                     <div key="group-rates" datatest="cover-finder-group-rates" style={labelStyle}>
                         {i18n.CoverFinder.Rate.Groups(groupRates.normal, groupRates.mirror)}
@@ -861,6 +973,8 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         const isPreviewed = previewIndex === index;
                         const canSelect = setup.representative !== undefined && !running;
                         const unbuildable = setup.buildable === false;
+                        // Built, but no order of it meets the condition (e.g. it clears no lines for a T-Spin)
+                        const unreachable = !unbuildable && resultConditional && setup.conditionReachable === false;
                         const judged = run.processed;
                         return (
                             <a href="#" key={`setup-${index}`} datatest={`cover-finder-setup-${index}`}
@@ -868,6 +982,8 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                data-previewed={isPreviewed ? 'true' : 'false'}
                                data-success={`${setup.success}`}
                                data-buildable={unbuildable ? 'false' : 'true'}
+                               data-plain-success={`${setup.plainSuccess}`}
+                               data-condition-reachable={unreachable ? 'false' : 'true'}
                                aria-label={i18n.CoverFinder.Setup.Preview(index + 1)}
                                aria-current={isPreviewed ? 'true' : 'false'}
                                style={style({
@@ -905,9 +1021,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                 <div key="pieces" style={style({ fontFamily: 'monospace' })}>
                                     {`${target.pieces} · ${i18n.CoverFinder.Setup.Pieces(target.pieceCount)}`}
                                 </div>
-                                {unbuildable ? (
+                                {unbuildable || unreachable ? (
                                     <div key="unbuildable" style={style({ color: ERROR_COLOR })}>
-                                        {i18n.CoverFinder.Setup.Unbuildable()}
+                                        {unbuildable ? i18n.CoverFinder.Setup.Unbuildable()
+                                            : i18n.CoverFinder.Setup.ConditionUnreachable()}
                                     </div>
                                 ) : (
                                     <div key="rate" style={style({ fontWeight: 'bold' })}>
@@ -935,7 +1052,11 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                style={style({ color: '#333', fontSize: px(12), fontWeight: '500' })}
                                onclick={prevent(() => actions.setCoverFinderUi({ failsOpen: !ui.failsOpen }))}>
                                 {ui.failsOpen ? '▾ ' : '▸ '}
-                                {i18n.CoverFinder.Fails.Title(count(run.failQueues.length))}
+                                {resultConditional
+                                    ? i18n.CoverFinder.Fails.TitleCondition(count(run.failQueues.length))
+                                    : i18n.CoverFinder.Fails.Title(count(run.failQueues.length))}
+                                {0 < plainBuildFails
+                                    ? ` (${i18n.CoverFinder.Fails.PlainBuild(count(plainBuildFails))})` : ''}
                             </a>
                             <a href="#" key="copy" datatest="btn-cover-finder-copy-fails"
                                className="waves-effect waves-teal btn-flat"

@@ -2,9 +2,12 @@
 // With the set M of placements already made, the board, the rows left and the rows filled in above are the
 // same whatever order they were made in. So whether placement j can be made next, and its spin and clears,
 // depend on M only: they are worked out once per state, and every queue walks the same graph.
+// A condition (PC Finder's T-spin / Quad / B2B) only adds a mode to the walk; the graph stays the same.
 import { Piece } from '../enums';
 import { pcFinderTransitions } from '../pc_finder/transitions';
-import { PcFinderHoldUse, PcFinderSpin, PcFinderStep } from '../pc_finder/types';
+import {
+    PC_FINDER_NO_CONDITION, PcFinderCondition, PcFinderHoldUse, PcFinderSpin, PcFinderStep,
+} from '../pc_finder/types';
 import { CoverBoard, CoverLanding, coverCellsKey } from './board';
 import { CoverMemo } from './memo';
 import { COVER_FULL_ROW, COVER_HEIGHT, COVER_MEMORY, COVER_TIMEOUT, COVER_WIDTH, CoverPlacement } from './types';
@@ -34,6 +37,38 @@ export interface CoverMoveRules {
 }
 
 const SPIN_NAMES: PcFinderSpin[] = ['none', 'mini', 'full'];
+
+// What a walked state still has to satisfy, as in the PC finder. A T-spin or Quad condition that is already met
+// leaves the plain problem, so it shares mode 0 (and its memo entries) with the unconditional walk
+const MODE_PLAIN = 0;
+const MODE_UNMET = 1;
+const MODE_B2B = 2;
+
+export interface CoverConditionRules {
+    // Omitted means no condition
+    condition?: PcFinderCondition;
+    srsPlus: boolean;
+}
+
+// The placement meets a T-spin or Quad condition: the same test as the PC finder's
+export const coverEdgeMeets = (condition: PcFinderCondition, piece: Piece, edge: CoverEdge): boolean => {
+    if (edge.cleared === 0) return false;
+    switch (condition.kind) {
+    case 'tspin':
+        return piece === Piece.T && edge.landing.spin >= (condition.mini ? 1 : 2)
+            && (condition.lines === 0 || edge.cleared === condition.lines);
+    case 'quad':
+        return edge.cleared === 4;
+    default:
+        return false;
+    }
+};
+
+// The placement does not break B2B: the PC finder's rule (FR-B2B-01). Under SRS only T-spins have a spin here;
+// under SRS+ every immobile spin counts, and so does a perfect clear
+export const coverEdgeKeepsB2b = (edge: CoverEdge, srsPlus: boolean): boolean => (
+    edge.cleared === 0 || edge.cleared === 4 || edge.landing.spin > 0 || (srsPlus && edge.pc)
+);
 
 const popcount = (value: number): number => {
     let count = 0;
@@ -202,6 +237,14 @@ export interface CoverWalkContext {
 
 export class CoverWalker {
     private readonly placements: CoverPlacement[];
+    private readonly condition: PcFinderCondition;
+    private readonly srsPlus: boolean;
+    private readonly startMode: number;
+    // Per state: some order of the remaining placements meets the condition (MODE_UNMET) or keeps B2B
+    // (MODE_B2B). Independent of the queue, so a state that cannot is cut before any queue walks it
+    private readonly conditionFinish: Uint8Array;
+    // Some order of the whole setup meets the condition, whatever the queue
+    readonly conditionReachable: boolean;
 
     // `setup` keeps the memo entries of setups apart; it must stay below 2^18
     constructor(
@@ -209,15 +252,61 @@ export class CoverWalker {
         private readonly setup: number,
         private readonly useHold: boolean,
         private readonly context: CoverWalkContext,
+        rules: CoverConditionRules = { srsPlus: false },
     ) {
         this.placements = graph.placements;
+        this.condition = rules.condition || PC_FINDER_NO_CONDITION;
+        this.srsPlus = rules.srsPlus;
+        const kind = this.condition.kind;
+        this.startMode = kind === 'none' ? MODE_PLAIN : kind === 'b2b' ? MODE_B2B : MODE_UNMET;
+        this.conditionFinish = this.buildConditionFinish();
+        this.conditionReachable = this.startMode === MODE_PLAIN
+            ? graph.buildable : this.conditionFinish[0] === 1;
     }
 
-    // Whether this queue builds the whole setup; draws left over are not used.
-    // Throws COVER_TIMEOUT / COVER_MEMORY when cut short
-    canBuild(hold: Piece | 0, draws: Piece[], suffixIds: number[]): boolean {
-        if (!this.graph.buildable) return false;
-        return this.solve(0, this.startHold(hold), draws, suffixIds, 0);
+    private buildConditionFinish(): Uint8Array {
+        const graph = this.graph;
+        const finish = new Uint8Array(graph.full + 1);
+        if (this.startMode === MODE_PLAIN || !graph.buildable) return finish;
+        const masks = Array.from(graph.edges.keys()).sort((a, b) => popcount(b) - popcount(a));
+        for (const mask of masks) {
+            if (mask === graph.full) {
+                finish[mask] = this.startMode === MODE_B2B ? 1 : 0;
+                continue;
+            }
+            for (const edge of graph.edges.get(mask) || []) {
+                // Every kept edge leads to a state that can finish, so a meeting edge only needs the plain rest
+                const ok = this.startMode === MODE_B2B
+                    ? coverEdgeKeepsB2b(edge, this.srsPlus) && finish[edge.to] === 1
+                    : finish[edge.to] === 1 || coverEdgeMeets(this.condition, this.placements[edge.j].piece, edge);
+                if (ok) {
+                    finish[mask] = 1;
+                    break;
+                }
+            }
+        }
+        return finish;
+    }
+
+    // Whether this queue builds the whole setup, meeting the condition unless `plain` is set; draws left over
+    // are not used. Throws COVER_TIMEOUT / COVER_MEMORY when cut short
+    canBuild(hold: Piece | 0, draws: Piece[], suffixIds: number[], plain: boolean = false): boolean {
+        const mode = plain ? MODE_PLAIN : this.startMode;
+        if (mode === MODE_PLAIN ? !this.graph.buildable : !this.conditionReachable) return false;
+        return this.solve(0, this.startHold(hold), draws, suffixIds, 0, mode);
+    }
+
+    private accepts(edge: CoverEdge, mode: number): boolean {
+        return mode !== MODE_B2B || coverEdgeKeepsB2b(edge, this.srsPlus);
+    }
+
+    private nextMode(edge: CoverEdge, mode: number): number {
+        return mode === MODE_UNMET && coverEdgeMeets(this.condition, this.placements[edge.j].piece, edge)
+            ? MODE_PLAIN : mode;
+    }
+
+    private canFinish(mask: number, mode: number): boolean {
+        return mode === MODE_PLAIN ? this.graph.canFinish[mask] === 1 : this.conditionFinish[mask] === 1;
     }
 
     private startHold(hold: Piece | 0): number {
@@ -225,10 +314,11 @@ export class CoverWalker {
         return this.useHold ? hold : 0;
     }
 
-    private solve(mask: number, hold: number, draws: Piece[], suffixIds: number[], i: number): boolean {
+    private solve(mask: number, hold: number, draws: Piece[], suffixIds: number[], i: number, mode: number): boolean {
         const graph = this.graph;
-        if (mask === graph.full) return true;
-        if (graph.canFinish[mask] !== 1) return false;
+        // MODE_UNMET never reaches the full set: the last placement either meets the condition or is not taken
+        if (mask === graph.full) return mode !== MODE_UNMET;
+        if (!this.canFinish(mask, mode)) return false;
         const context = this.context;
         context.calls += 1;
         if ((context.calls & 2047) === 0 && context.now() > context.deadline) throw COVER_TIMEOUT;
@@ -239,10 +329,9 @@ export class CoverWalker {
             keyHold = draws[keyI];
             keyI += 1;
         }
-        // The condition state (bits 0-1 of c) is always 0 until conditions arrive
         const keyA = this.setup * 4096 + mask;
         const keyB = suffixIds[keyI];
-        const keyC = keyHold * 4;
+        const keyC = keyHold * 4 + mode;
         const cached = context.memo.get(keyA, keyB, keyC);
         if (cached !== 0) return cached === 2;
 
@@ -253,8 +342,9 @@ export class CoverWalker {
             const edges = graph.edges.get(mask) || [];
             for (const transition of pcFinderTransitions(hold, draws, i, this.useHold)) {
                 for (const edge of edges) {
-                    if (this.placements[edge.j].piece !== transition.piece) continue;
-                    if (this.solve(edge.to, transition.nextHold, draws, suffixIds, transition.nextI)) {
+                    if (this.placements[edge.j].piece !== transition.piece || !this.accepts(edge, mode)) continue;
+                    const next = this.nextMode(edge, mode);
+                    if (this.solve(edge.to, transition.nextHold, draws, suffixIds, transition.nextI, next)) {
                         result = true;
                         break;
                     }
@@ -268,21 +358,28 @@ export class CoverWalker {
         return result;
     }
 
-    // One sequence for a queue canBuild accepted: at every state the first transition, and the first edge in
-    // it, whose continuation succeeds
+    // One sequence for a queue canBuild accepted (with the condition): at every state the first transition, and
+    // the first edge in it, whose continuation succeeds
     witness(hold: Piece | 0, draws: Piece[], suffixIds: number[]): PcFinderStep[] {
         const steps: PcFinderStep[] = [];
         let mask = 0;
+        let mode = this.startMode;
         let curHold = this.startHold(hold);
         let i = 0;
         while (mask !== this.graph.full) {
-            let taken: { edge: CoverEdge; nextHold: number; nextI: number; hold: PcFinderHoldUse } | undefined;
+            let taken: {
+                edge: CoverEdge; nextHold: number; nextI: number; hold: PcFinderHoldUse; mode: number;
+            } | undefined;
             const edges = this.graph.edges.get(mask) || [];
             for (const transition of pcFinderTransitions(curHold, draws, i, this.useHold)) {
                 for (const edge of edges) {
-                    if (this.placements[edge.j].piece !== transition.piece) continue;
-                    if (this.solve(edge.to, transition.nextHold, draws, suffixIds, transition.nextI)) {
-                        taken = { edge, nextHold: transition.nextHold, nextI: transition.nextI, hold: transition.hold };
+                    if (this.placements[edge.j].piece !== transition.piece || !this.accepts(edge, mode)) continue;
+                    const next = this.nextMode(edge, mode);
+                    if (this.solve(edge.to, transition.nextHold, draws, suffixIds, transition.nextI, next)) {
+                        taken = {
+                            edge, nextHold: transition.nextHold, nextI: transition.nextI, hold: transition.hold,
+                            mode: next,
+                        };
                         break;
                     }
                 }
@@ -304,6 +401,7 @@ export class CoverWalker {
             if (edge.landing.spin > 0 && edge.landing.evidence !== undefined) step.evidence = edge.landing.evidence;
             steps.push(step);
             mask = edge.to;
+            mode = taken.mode;
             curHold = taken.nextHold;
             i = taken.nextI;
         }

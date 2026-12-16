@@ -4,7 +4,8 @@
 import { InputRotationEvidence } from '../../../comment_metadata';
 import { Piece, Rotation } from '../../../enums';
 import { Field } from '../../../fumen/field';
-import { evaluatePlacement, PlacementResult } from '../../../input_stats';
+import { advanceStats, evaluatePlacement, InputStats, PlacementResult } from '../../../input_stats';
+import { PcFinderCondition } from '../../../pc_finder/types';
 import { createSpawnMove, getBlockPositions } from '../../../piece';
 import { testLeftRotation, testRightRotation } from '../../../srs';
 import { test180Rotation, testLeftRotationSrsPlus, testRightRotationSrsPlus } from '../../../srs_plus';
@@ -116,17 +117,51 @@ export const refLandings = (field: Field, piece: Piece, rules: RefRules): Map<st
     return out;
 };
 
-// Whether the queue can build the whole setup: every order the hold rules allow, every placement that
-// matches the piece, each judged on the board as it stands with Field and the reference flood
+// The condition as INPUT would judge the sequence: a T-spin or Quad among its placements (evaluatePlacement),
+// or B2B never broken (advanceStats, from an active B2B)
+interface RefConditionState { met: boolean; stats: InputStats; }
+
+const refStep = (
+    state: RefConditionState, result: PlacementResult, condition: PcFinderCondition, rules: RefRules,
+): RefConditionState => {
+    const preset = rules.rotationSystem === 'srsPlus' ? 'tetrioS2' : 'ppt';
+    let met = state.met;
+    if (condition.kind === 'tspin' && result.piece === Piece.T && result.clearedLines > 0
+        && SPIN_RANK[result.spin] >= (condition.mini ? 1 : 2)
+        && (condition.lines === 0 || result.clearedLines === condition.lines)) {
+        met = true;
+    }
+    if (condition.kind === 'quad' && result.clearedLines === 4) met = true;
+    return { met, stats: advanceStats(state.stats, result, preset) };
+};
+
+const refSatisfied = (state: RefConditionState, condition: PcFinderCondition): boolean => {
+    switch (condition.kind) {
+    case 'tspin':
+    case 'quad':
+        return state.met;
+    case 'b2b':
+        return state.stats.b2bChain > 0;
+    default:
+        return true;
+    }
+};
+
+// Whether the queue can build the whole setup (meeting the condition, if given): every order the hold rules
+// allow, every placement that matches the piece, each judged on the board as it stands with Field and the
+// reference flood
 export const refCanBuild = (
     baseRows: number[], placements: CoverPlacement[], hold: Piece | 0, draws: Piece[], useHold: boolean,
-    rules: RefRules,
+    rules: RefRules, condition: PcFinderCondition = { kind: 'none' },
 ): boolean => {
     const n = placements.length;
     const full = (1 << n) - 1;
-    const visit = (mask: number, field: Field, trackedOf: number[], nextId: number, h: Piece | 0, i: number)
-        : boolean => {
-        if (mask === full) return true;
+    const visit = (
+        mask: number, field: Field, trackedOf: number[], nextId: number, h: Piece | 0, i: number,
+        state: RefConditionState,
+    ): boolean => {
+        if (condition.kind === 'b2b' && !refSatisfied(state, condition)) return false;
+        if (mask === full) return refSatisfied(state, condition);
         const options: { piece: Piece; hold: Piece | 0; i: number }[] = [];
         if (i < draws.length) options.push({ piece: draws[i], hold: h, i: i + 1 });
         if (useHold) {
@@ -162,14 +197,18 @@ export const refCanBuild = (
                     id += 1;
                 }
                 next.clearLine();
-                if (visit(mask | (1 << j), next, nextTracked, id, option.hold, option.i)) return true;
+                const nextState = refStep(state, landing.result, condition, rules);
+                if (visit(mask | (1 << j), next, nextTracked, id, option.hold, option.i, nextState)) return true;
             }
         }
         return false;
     };
     const tracked: number[] = [];
     for (let r = 0; r < 23; r += 1) tracked.push(r);
-    return visit(0, toField(baseRows), tracked, 23, useHold ? hold : 0, 0);
+    const start: RefConditionState = {
+        met: false, stats: { b2bChain: 1, renChain: 0, pieces: 0, lines: 0, perfectClears: 0 },
+    };
+    return visit(0, toField(baseRows), tracked, 23, useHold ? hold : 0, 0, start);
 };
 
 // A setup that some order surely builds: n random reachable placements made one after another on the board,

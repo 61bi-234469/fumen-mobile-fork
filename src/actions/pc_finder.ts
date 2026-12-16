@@ -19,6 +19,10 @@ import {
     PC_FINDER_IMPORT_LIMIT, PC_FINDER_MEMO_LIMIT_LARGE, PC_FINDER_MEMO_LIMIT_SMALL, PcFinderResponse,
 } from '../lib/pc_finder/types';
 import type { PcFinderWorkerWrapper } from '../lib/pc_finder/PcFinderWorkerWrapper';
+import {
+    activeQueueTextOf, hasManualQueueInput, initialSolverQueueInput, normalizeSolverQueueFormat, queueFormatOf,
+    SolverQueueFormat, solverPlanQueueOf, withActiveQueueText,
+} from '../lib/solver_queue';
 import { persistViewSettings } from './view_settings';
 
 export interface PcFinderActions {
@@ -26,6 +30,7 @@ export interface PcFinderActions {
     closePcFinderModal: () => action;
     setPcFinderOptions: (data: Partial<PcFinderOptions> & { persist?: boolean }) => action;
     setPcFinderQueueText: (data: { text: string }) => action;
+    setPcFinderQueueFormat: (data: { format: SolverQueueFormat }) => action;
     setPcFinderHoldPiece: (data: { piece: Piece | null }) => action;
     resetPcFinderHoldPiece: () => action;
     resetPcFinderInput: () => action;
@@ -82,9 +87,7 @@ export const toPcFinderPlanInput = (state: Readonly<State>): PcFinderPlanInput =
     nodeId: resolvePcFinderNodeId(state.tree, state.fumen.currentIndex),
     rotationSystem: state.mode.rotationSystem,
     options: state.pcFinder.options,
-    queueText: state.pcFinder.input.queueText,
-    holdPiece: state.pcFinder.input.holdPiece,
-    holdTouched: state.pcFinder.input.holdTouched,
+    ...solverPlanQueueOf(state.pcFinder.input),
 });
 
 // Resolved on every render of the modal. Not cached: pages are edited in place, so the same
@@ -149,17 +152,24 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         }
         return withPcFinder(state, { options, warning: null });
     },
+    // Writes the text of the notation being edited (pattern, or slots / quiz)
     setPcFinderQueueText: ({ text }) => (state): NextState => {
-        if (isRunning(state) || text === state.pcFinder.input.queueText) {
+        if (isRunning(state) || text === activeQueueTextOf(state.pcFinder.input)) {
             return undefined;
         }
-        const inputOriginPageIndex = text === '' && !state.pcFinder.input.holdTouched
-            ? null : state.fumen.currentIndex;
+        const input = withActiveQueueText(state.pcFinder.input, text);
         return withPcFinder(state, {
-            input: { ...state.pcFinder.input, queueText: text },
-            ui: { ...uiOf(state), inputOriginPageIndex },
+            input,
+            ui: { ...uiOf(state), inputOriginPageIndex: hasManualQueueInput(input) ? state.fumen.currentIndex : null },
             warning: null,
         });
+    },
+    setPcFinderQueueFormat: ({ format }) => (state): NextState => {
+        const queueFormat = normalizeSolverQueueFormat(format, 'pattern');
+        if (isRunning(state) || queueFormat === queueFormatOf(state.pcFinder.input)) {
+            return undefined;
+        }
+        return withPcFinder(state, { input: { ...state.pcFinder.input, queueFormat }, warning: null });
     },
     setPcFinderHoldPiece: ({ piece }) => (state): NextState => {
         if (isRunning(state)) {
@@ -175,9 +185,10 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         if (isRunning(state) || !state.pcFinder.input.holdTouched) {
             return undefined;
         }
-        const inputOriginPageIndex = state.pcFinder.input.queueText === '' ? null : state.fumen.currentIndex;
+        const input = { ...state.pcFinder.input, holdPiece: null, holdTouched: false };
+        const inputOriginPageIndex = hasManualQueueInput(input) ? state.fumen.currentIndex : null;
         return withPcFinder(state, {
-            input: { ...state.pcFinder.input, holdPiece: null, holdTouched: false },
+            input,
             ui: { ...uiOf(state), inputOriginPageIndex },
             warning: null,
         });
@@ -187,7 +198,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             return undefined;
         }
         return withPcFinder(state, {
-            input: { queueText: '', holdPiece: null, holdTouched: false },
+            input: { ...initialSolverQueueInput, queueFormat: queueFormatOf(state.pcFinder.input) },
             ui: { ...uiOf(state), inputOriginPageIndex: null },
             warning: null,
         });

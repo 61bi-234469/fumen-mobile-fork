@@ -170,6 +170,21 @@ export const parsePcFinderInput = (text: string): ParsedPcFinderInput => {
     return { elements, kind: 'pattern', pattern: text.replace(/\s+/g, '').toUpperCase() };
 };
 
+/**
+ * Reads the slots / quiz input, which is always one fixed queue. Its hold is part of the queue:
+ * a queue without `[H]` starts with an empty hold rather than the HOLD option.
+ */
+export const parsePcFinderFixedInput = (text: string): ParsedPcFinderInput => {
+    if (text.trim().length === 0) {
+        return { kind: 'page' };
+    }
+    const parsed = parseFlexibleQueueInput(text);
+    if (parsed === null) {
+        return { kind: 'error', position: 0 };
+    }
+    return { kind: 'fixed', hold: parsed.hold, holdFromInput: true, draws: drawsOf(parsed) };
+};
+
 const elementLength = (element: PcFinderPatternElement): number => (
     element.type === 'pieces' ? element.pieces.length : element.count
 );

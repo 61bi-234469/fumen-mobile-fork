@@ -16,7 +16,7 @@ import {
     pcFinderTimeLimitSec, PcFinderUiState,
 } from '../../lib/pc_finder/state';
 import {
-    PC_FINDER_IMPORT_LIMIT, PC_FINDER_MAX_LINES, PC_FINDER_QUEUE_LIMIT, pcFinderPieceLetter, pcFinderQueueText,
+    PC_FINDER_IMPORT_LIMIT, PC_FINDER_MAX_LINES, PC_FINDER_QUEUE_LIMIT, pcFinderPieceLetter,
     PcFinderSolution, PcFinderStep,
 } from '../../lib/pc_finder/types';
 import { generateThumbnail } from '../../lib/thumbnail';
@@ -25,6 +25,9 @@ import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
 import { PatternQueue } from './solver_queue';
+import {
+    activeQueueTextOf, hasManualQueueInput, queueFormatOf, SolverQueueFormat,
+} from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
 
@@ -48,6 +51,7 @@ interface PcFinderModalProps {
         openCoverFinderModal: () => void;
         setPcFinderOptions: (data: Partial<PcFinderOptions>) => void;
         setPcFinderQueueText: (data: { text: string }) => void;
+        setPcFinderQueueFormat: (data: { format: SolverQueueFormat }) => void;
         setPcFinderHoldPiece: (data: { piece: Piece | null }) => void;
         resetPcFinderHoldPiece: () => void;
         resetPcFinderInput: () => void;
@@ -120,7 +124,7 @@ const isConditionError = (error: PcFinderPlanError | null): boolean => (
     error !== null && error.code === 'conditionNeedsSoftDrop'
 );
 
-const conditionName = (kind: PcFinderConditionKind): string => {
+export const conditionName = (kind: PcFinderConditionKind): string => {
     switch (kind) {
     case 'tspin': return i18n.PcFinder.Condition.TSpin();
     case 'quad': return i18n.PcFinder.Condition.Quad();
@@ -129,10 +133,10 @@ const conditionName = (kind: PcFinderConditionKind): string => {
     }
 };
 
-const TSPIN_LINE_NAMES = ['', 'TSS', 'TSD', 'TST'];
+export const TSPIN_LINE_NAMES = ['', 'TSS', 'TSD', 'TST'];
 
-// The condition with its details, as the result shows what it was computed for
-const conditionLabel = (options: PcFinderOptions): string => {
+// The condition with its details, as the result shows what it was computed for. Cover shares these
+export const conditionLabel = (options: Pick<PcFinderOptions, 'condition' | 'tspinLines' | 'tspinMini'>): string => {
     const name = conditionName(options.condition);
     if (options.condition === 'tspin') {
         const { Condition } = i18n.PcFinder;
@@ -385,7 +389,9 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         && props.validLines.length > 0;
 
     // Detect stale manual queue/hold carried over from a different page
-    const hasManualInput = pcFinder.input.queueText !== '' || pcFinder.input.holdTouched;
+    const hasManualInput = hasManualQueueInput(pcFinder.input);
+    const queueText = activeQueueTextOf(pcFinder.input);
+    const patternFormat = queueFormatOf(pcFinder.input) === 'pattern';
     const staleInputPage = hasManualInput
         && ui.inputOriginPageIndex !== null
         && ui.inputOriginPageIndex !== props.pageIndex
@@ -402,7 +408,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         if (plan.required === null) {
             return plan.start.pieceCount > 0 ? plan.start.pieceCount : null;
         }
-        if (pcFinder.input.queueText.trim() === '') {
+        if (queueText.trim() === '') {
             return plan.required;
         }
         if (plan.available !== null && plan.available < plan.required) {
@@ -414,7 +420,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         const parts: string[] = [
             `Lines ${options.lines}`,
             plan.queueLabel !== '' ? plan.queueLabel
-                : (pcFinder.input.queueText.trim() !== '' ? pcFinder.input.queueText.trim() : '—'),
+                : (queueText.trim() !== '' ? queueText.trim() : '—'),
         ];
         if (options.dropMode === 'hard') {
             parts.push(i18n.PcFinder.HardDropOnly());
@@ -549,7 +555,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                 choices: lineChoices,
                                 onChange: value => actions.setPcFinderOptions({ lines: Number(value) }),
                             })}
-                            {select({
+                            {patternFormat ? select({
                                 key: 'select-pc-finder-hold-piece',
                                 label: i18n.PcFinder.HoldPiece(),
                                 value: plan.hold !== null ? `${plan.hold}` : 'none',
@@ -565,7 +571,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                 onChange: value => actions.setPcFinderHoldPiece({
                                     piece: value === 'none' ? null : Number(value) as Piece,
                                 }),
-                            })}
+                            }) : undefined as any}
                             {select({
                                 key: 'select-pc-finder-condition',
                                 label: i18n.PcFinder.Condition.Label(),
@@ -605,10 +611,12 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             </div>
                         ) : undefined as any}
 
-                        <PatternQueue tool="pc" value={pcFinder.input.queueText}
-                                      pageQueue={pageQueue ? pcFinderQueueText(pageQueue.draws) : ''}
+                        <PatternQueue tool="pc" input={pcFinder.input} pageQueue={pageQueue}
                                       neededCount={neededCount} running={running} helpOpen={ui.helpOpen}
                                       toggleHelp={() => actions.setPcFinderUi({ helpOpen: !ui.helpOpen })}
+                                      slotFocus={ui.queueSlotFocus ?? 'next'}
+                                      setSlotFocus={slot => actions.setPcFinderUi({ queueSlotFocus: slot })}
+                                      onFormat={format => actions.setPcFinderQueueFormat({ format })}
                                       onInput={text => actions.setPcFinderQueueText({ text })}
                                       onRun={canRun ? () => actions.startPcFinderSearch() : undefined}>
                             <div key="hint" datatest="pc-finder-hint"

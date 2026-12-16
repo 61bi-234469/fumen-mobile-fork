@@ -117,6 +117,9 @@ describe('editorPanelActions', () => {
                 coverFinderDropMode: 'soft',
                 coverFinderMirror: 'off',
                 coverFinderTimeLimitSec: 60,
+                coverFinderCondition: 'none',
+                coverFinderTspinLines: 0,
+                coverFinderTspinMini: true,
             });
         });
 

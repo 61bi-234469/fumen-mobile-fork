@@ -197,6 +197,7 @@ export const initColdClearActions = (actions: ColdClearRuntimeActions) => {
 export interface ColdClearActions {
     startColdClearSearch: () => action;
     startColdClearTopThreeSearch: () => action;
+    selectColdClearMode: (data: { mode: RunType }) => action;
     setColdClearTopBranchCount: (data: { count: number; persist?: boolean }) => action;
     setColdClearHoldAllowed: (data: { holdAllowed: boolean; persist?: boolean }) => action;
     setColdClearSpeculate: (data: { speculate: boolean; persist?: boolean }) => action;
@@ -1423,7 +1424,7 @@ const findExactPlacedSpawnResult = (
     expectedMove: Move,
 ): CCMove | null => findExactPlacedResult(results, expectedMove);
 
-const showPlacedSpawnValidationError = (error: PlacedSpawnInputError) => {
+const getPlacedSpawnValidationError = (error: PlacedSpawnInputError) => {
     let message = i18n.ColdClear.CannotEvaluatePlacedSpawn();
 
     switch (error) {
@@ -1459,10 +1460,10 @@ const showPlacedSpawnValidationError = (error: PlacedSpawnInputError) => {
         break;
     }
 
-    M.toast({ html: message, classes: 'top-toast', displayLength: 1500 });
+    return message;
 };
 
-const showSearchValidationError = (error: SearchInputError) => {
+const getSearchValidationError = (error: SearchInputError) => {
     let message = i18n.ColdClear.UsageHint();
 
     switch (error) {
@@ -1482,7 +1483,22 @@ const showSearchValidationError = (error: SearchInputError) => {
         break;
     }
 
-    M.toast({ html: message, classes: 'top-toast', displayLength: 1500 });
+    return message;
+};
+
+export const coldClearModeError = (state: Readonly<State>): string | undefined => {
+    if (state.replay.analysis.status === 'running') return i18n.ColdClear.ReplayAnalysisRunning();
+    const { engine } = effectiveAiSettings(state);
+    if (state.coldClear.runType === 'placed') {
+        const { input, error } = resolvePlacedSpawnInput(state);
+        if (!input) return getPlacedSpawnValidationError(error ?? 'targetNotFound');
+        return isSoldSlearQueueTooShort(engine, input.parsed) ? i18n.ColdClear.SoldSlearNeedsNext() : undefined;
+    }
+    if (isColdClearSearchBlockedByHoldQueue(state)) return i18n.ColdClear.InsufficientQueueForHold();
+    const { input, error } = state.coldClear.runType === 'top3'
+        ? resolveTopBranchSearchInput(state) : resolveSingleSearchInput(state);
+    if (!input) return getSearchValidationError(error ?? 'targetNotFound');
+    return isSoldSlearQueueTooShort(engine, input.searchQueue) ? i18n.ColdClear.SoldSlearNeedsNext() : undefined;
 };
 
 const showSwapValidationError = (type: 'missingQueue' | 'missingCurrentPiece') => {
@@ -2042,6 +2058,10 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             },
         };
     },
+    selectColdClearMode: ({ mode }) => (state) => {
+        if (state.coldClear.isRunning || state.coldClear.runType === mode) return undefined;
+        return { coldClear: { ...state.coldClear, runType: mode } };
+    },
     startColdClearSearch: () => (state): NextState => {
         if (state.coldClear.isRunning || isBlockedByReplayAnalysis(state)) {
             return undefined;
@@ -2056,7 +2076,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
 
         const resolved = resolveSingleSearchInput(state);
         if (!resolved.input) {
-            showSearchValidationError(resolved.error ?? 'targetNotFound');
+            showToast(getSearchValidationError(resolved.error ?? 'targetNotFound'), 1500);
             return clearQueuePreviewIfNeeded(state);
         }
         const { field, page, parsed, searchQueue, target } = resolved.input;
@@ -2139,7 +2159,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
 
         const resolved = resolveTopBranchSearchInput(state);
         if (!resolved.input) {
-            showSearchValidationError(resolved.error ?? 'targetNotFound');
+            showToast(getSearchValidationError(resolved.error ?? 'targetNotFound'), 1500);
             return clearQueuePreviewIfNeeded(state);
         }
         const { field, page, parsed, searchQueue, target } = resolved.input;
@@ -2377,6 +2397,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             coldClear: {
                 ...state.coldClear,
                 engine: nextEngine,
+                result: null,
                 inputGuide: idleInputGuide(state),
             },
         };
@@ -2429,7 +2450,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
 
         const resolved = resolvePlacedSpawnInput(state);
         if (!resolved.input) {
-            showPlacedSpawnValidationError(resolved.error ?? 'targetNotFound');
+            showToast(getPlacedSpawnValidationError(resolved.error ?? 'targetNotFound'), 1500);
             return clearQueuePreviewIfNeeded(state);
         }
 
@@ -2843,6 +2864,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         return {
             coldClear: {
                 ...state.coldClear,
+                result: null,
                 queuePreview: {
                     pageIndex,
                     text: nextText,

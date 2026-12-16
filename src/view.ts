@@ -30,10 +30,7 @@ import { resolveInputRulesPreset } from './lib/input_stats';
 import { ColdClearMenuModal } from './components/modals/cold_clear_menu';
 import { getPathToNode } from './lib/fumen/tree_utils';
 import {
-    canStartColdClearSequenceSearch,
-    canStartColdClearTopBranchesSearch,
-    canEvaluatePlacedSpawnMinoScore,
-    isColdClearSearchBlockedByHoldQueue,
+    coldClearModeError,
     resolveCurrentColdClearMenuQueueState,
     canClearCommentForColdClearQueue,
     resolveColdClearSearchSetupNeeds,
@@ -223,23 +220,19 @@ export const view: View<State, Actions> = (state, actions) => {
                 pcRunning: state.pcFinder.run.status === 'running',
             });
         })() : state.modal.coldClearMenu ? (() => {
-            const searchBlockedByHoldQueue = isColdClearSearchBlockedByHoldQueue(state);
-            const canSequenceSearch = !searchBlockedByHoldQueue && canStartColdClearSequenceSearch(state);
-            const canTopBranchesSearch = !searchBlockedByHoldQueue && canStartColdClearTopBranchesSearch(state);
-            const canPlacedSpawnScore = canEvaluatePlacedSpawnMinoScore(state);
             return ColdClearMenuModal({
-                canSequenceSearch,
-                canTopBranchesSearch,
-                canPlacedSpawnScore,
-                searchBlockedByHoldQueue,
                 canClearComment,
                 actions,
                 currentQueueState,
+                mode: state.coldClear.runType,
+                displayWidth: state.display.width,
+                modeError: state.coldClear.isRunning ? undefined : coldClearModeError(state),
                 result: state.coldClear.result,
                 guideLineColor: state.fumen.guideLineColor,
                 queueInputMode: state.editorUi.queueInputMode,
                 engine: resolveAiEngine(state.coldClear.engine),
-                engineSwitchable: availableAiEngines().length > 1,
+                engines: availableAiEngines(),
+                analyzing: state.replay.analysis.status === 'running',
                 soldSlearBudget: state.coldClear.soldSlearBudget,
                 rotationSystemMismatch: aiEngineRotationMismatch(
                     resolveAiEngine(state.coldClear.engine), state.mode.rotationSystem,

@@ -63,7 +63,7 @@ export const ColdClearViewer: Component<{
 
     return (
         <div key="ai-viewer" datatest="ai-result-viewer" data-kind={kind} data-index={index}
-             style={style({ overflowY: 'auto', minHeight: 0, padding: '12px 16px', flex: 1 })}>
+             style={style({ overflowY: 'auto', minHeight: 0, minWidth: 0, padding: '10px 16px', flex: 1 })}>
             <div style={style({ ...row, flexWrap: 'wrap', fontSize: px(13) })}>
                 <strong>{title}</strong>
                 <span>{engineName} · {i18n.PcFinder.Origin.Page(result.pageIndex + 1)}</span>

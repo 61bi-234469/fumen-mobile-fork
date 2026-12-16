@@ -36,7 +36,7 @@ import {
 import { AiEngineId, aiEngineCapabilities } from '../../lib/ai_engine';
 import { aiEngineDisplayName } from '../../lib/ai_engine_label';
 import { budgetMillisOf, SOLD_SLEAR_BUDGET_IDS, SoldSlearBudgetId } from '../../lib/sold_slear/budget';
-import { SolverContent, SolverFooter, SolverModal } from './solver_tabs';
+import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
 import { ColdClearResultActions, ColdClearResultButtons, ColdClearViewer } from './cold_clear_result';
 import { queueButton, queueButtons, queueInput, queuePanel, queueTitle } from './solver_queue';
 
@@ -55,8 +55,11 @@ interface ColdClearMenuModalProps {
     result: ColdClearResult | null;
     guideLineColor: boolean;
     engine: AiEngineId;
-    // 選べるエンジンが 2 つ以上あるときだけ、見出しを切替ボタンにする
-    engineSwitchable: boolean;
+    engines: AiEngineId[];
+    analyzing: boolean;
+    mode: ColdClearResult['kind'];
+    modeError?: string;
+    displayWidth: number;
     soldSlearBudget: SoldSlearBudgetId;
     // エンジンが前提にするキックテーブルと違うときに注意と設定への導線を出す（aiEngineRotationMismatch）
     rotationSystemMismatch: boolean;
@@ -72,10 +75,6 @@ interface ColdClearMenuModalProps {
     thinkMs: number;
     currentQueueState: ColdClearQueueState | null;
     queueInputMode: QueueInputMode;
-    canSequenceSearch: boolean;
-    canTopBranchesSearch: boolean;
-    canPlacedSpawnScore: boolean;
-    searchBlockedByHoldQueue: boolean;
     // 探索できない理由のうち、メニュー内のボタンで直せるもの
     setupNeeds: ColdClearSearchSetupNeeds;
     canClearComment: boolean;
@@ -92,7 +91,8 @@ interface ColdClearMenuModalProps {
         setColdClearNextLimit: (data: { nextLimit: number | null }) => void;
         setColdClearWeightsPreset: (data: { weightsPreset: number }) => void;
         setColdClearThinkMs: (data: { thinkMs: number }) => void;
-        toggleAiEngine: () => void;
+        setAiEngine: (data: { engine: string }) => void;
+        selectColdClearMode: (data: { mode: ColdClearResult['kind'] }) => void;
         setSoldSlearBudget: (data: { budget: string }) => void;
         openUserSettingsModal: (data?: { initialTab?: UserSettingsTab }) => void;
         previewColdClearQueueComment: (data: PreviewQueueCommentPayload) => void;
@@ -106,15 +106,11 @@ interface ColdClearMenuModalProps {
 }
 
 type MenuItem = {
-    key: string;
+    mode: ColdClearResult['kind'];
     datatest: string;
-    iconName: string;
     title: string;
     badge?: { datatest: string; text: string };
-    warning?: string;
-    enabled: boolean;
-    onclick: () => void;
-    onDisabledClick?: () => void;
+    run: () => void;
 };
 
 const PIECE_ORDER = PIECE_QUEUE_ORDER;
@@ -140,7 +136,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         engine,
         result,
         guideLineColor,
-        engineSwitchable,
+        engines,
+        analyzing,
+        mode,
+        modeError,
+        displayWidth,
         soldSlearBudget,
         rotationSystemMismatch,
         isRunning,
@@ -155,10 +155,6 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         thinkMs,
         currentQueueState,
         queueInputMode,
-        canSequenceSearch,
-        canTopBranchesSearch,
-        canPlacedSpawnScore,
-        searchBlockedByHoldQueue,
         setupNeeds,
         canClearComment,
         actions,
@@ -182,8 +178,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         }
     };
 
+    const wide = !!result && displayWidth >= WIDE_LAYOUT_MIN_WIDTH;
     const bodyStyle = style({
-        flex: '1 1 auto',
+        flex: wide ? '0 0 330px' : '1 1 auto',
+        borderRight: wide ? 'solid 1px #e0e0e0' : 'none',
+        minWidth: 0,
         minHeight: '0',
         overflowY: 'auto',
         paddingBottom: px(12),
@@ -191,23 +190,6 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     const sectionStyle = style({
         margin: '0px',
         padding: `${px(10)} ${px(16)} 0px ${px(16)}`,
-    });
-    const headerStyle = style({
-        margin: '0px',
-        padding: `${px(10)} ${px(16)}`,
-        borderBottom: '1px solid #eee',
-        fontSize: px(16),
-    });
-    const engineSwitchStyle = style({
-        alignItems: 'center',
-        color: isRunning ? '#9e9e9e' : '#111827',
-        cursor: isRunning ? 'default' : 'pointer',
-        display: 'inline-flex',
-        gap: px(6),
-    });
-    const engineSwitchIconStyle = style({
-        color: isRunning ? '#bdbdbd' : '#00796b',
-        fontSize: px(22),
     });
     const capabilities = aiEngineCapabilities(engine);
     const progressStyle = style({
@@ -410,20 +392,12 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         });
     };
 
-    const itemStyle = (enabled: boolean) => style({
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        background: enabled ? '#eff6ff' : '#f5f5f5', border: `1px solid ${enabled ? '#bfdbfe' : '#eee'}`,
-        color: enabled ? '#15559b' : '#888', borderRadius: px(8), minHeight: px(66),
-        padding: '6px 2px', gap: px(4), cursor: isRunning ? 'default' : 'pointer',
-    });
-    const titleStyle = style({ fontWeight: 700, fontSize: px(13), lineHeight: '1.25', margin: 0 });
-    const badgeStyle = (enabled: boolean) => style({
-        padding: '1px 5px',
-        borderRadius: px(10),
-        fontSize: px(12),
-        fontWeight: 700,
-        color: enabled ? '#1565c0' : '#9e9e9e',
-        backgroundColor: enabled ? '#e3f2fd' : '#e5e7eb',
+    const itemStyle = (selected: boolean) => style({
+        display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap',
+        background: selected ? '#e3f2fd' : '#fff', border: `1px solid ${selected ? '#1976d2' : '#d1d5db'}`,
+        color: selected ? '#1565c0' : '#455a64', borderRadius: px(5), minHeight: px(34),
+        fontSize: px(12), fontWeight: selected ? 700 : 500, lineHeight: '1.2',
+        padding: '4px 2px', gap: px(2), cursor: isRunning ? 'default' : 'pointer',
     });
     const noticeChipStyle = style({
         display: 'inline-block',
@@ -491,93 +465,43 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
 
     const items: MenuItem[] = [
         {
-            key: 'btn-cold-clear-sequence-search',
-            datatest: 'btn-cold-clear-sequence-search',
-            iconName: 'timeline',
-            title: i18n.ColdClear.SequenceSearchLabel(),
-            warning: (thinkMs >= 5000 && speculate && nextLimit === null)
-                ? i18n.ColdClear.SequenceSearchCrashWarning() : undefined,
-            enabled: !isRunning && canSequenceSearch,
-            onclick: () => {
-                actions.startColdClearSearch();
-            },
-            onDisabledClick: () => {
-                if (!isRunning) {
-                    if (searchBlockedByHoldQueue) {
-                        showToast(i18n.ColdClear.InsufficientQueueForHold());
-                    } else {
-                        actions.startColdClearSearch();
-                    }
-                }
-            },
+            mode: 'single', datatest: 'btn-cold-clear-sequence-search',
+            title: i18n.ColdClear.SequenceSearchLabel(), run: actions.startColdClearSearch,
         },
         {
-            key: 'btn-cold-clear-top-branches-search',
-            datatest: 'btn-cold-clear-top-branches-search',
-            iconName: 'account_tree',
-            title: i18n.ColdClear.TopBranchesSearchLabel(),
+            mode: 'top3', datatest: 'btn-cold-clear-top-branches-search',
+            title: i18n.ColdClear.TopBranchesSearchLabel(), run: actions.startColdClearTopThreeSearch,
             badge: { datatest: 'badge-cold-clear-top-branch-count', text: `×${effectiveTopBranchCount}` },
-            enabled: !isRunning && canTopBranchesSearch,
-            onclick: () => {
-                actions.startColdClearTopThreeSearch();
-            },
-            onDisabledClick: () => {
-                if (!isRunning) {
-                    if (searchBlockedByHoldQueue) {
-                        showToast(i18n.ColdClear.InsufficientQueueForHold());
-                    } else {
-                        actions.startColdClearTopThreeSearch();
-                    }
-                }
-            },
         },
         {
-            key: 'btn-cold-clear-evaluate-placed-spawn-score',
-            datatest: 'btn-cold-clear-evaluate-placed-spawn-score',
-            iconName: 'grade',
-            title: i18n.ColdClear.EvaluatePlacedSpawnScoreLabel(),
-            enabled: !isRunning && canPlacedSpawnScore,
-            onclick: () => {
-                actions.evaluatePlacedSpawnMinoScore();
-            },
-            onDisabledClick: () => {
-                if (!isRunning) {
-                    actions.evaluatePlacedSpawnMinoScore();
-                }
-            },
+            mode: 'placed', datatest: 'btn-cold-clear-evaluate-placed-spawn-score',
+            title: i18n.ColdClear.EvaluatePlacedSpawnScoreLabel(), run: actions.evaluatePlacedSpawnMinoScore,
         },
     ];
+    const active = items.find(item => item.mode === mode)!;
+    const warning = modeError || (mode === 'single' && engine === 'coldClear'
+        && thinkMs >= 5000 && speculate && nextLimit === null
+        ? i18n.ColdClear.SequenceSearchCrashWarning() : undefined);
 
     return (
         <SolverModal active="ai" aiRunning={isRunning} onClose={closeMenu}>
                 <SolverContent active="ai" onSelect={switchSolver}
                                running={{ ai: isRunning, pc: pcRunning, cover: coverRunning }}>
-                    {result ? <ColdClearViewer result={result} engineName={engineDisplayName(engine)}
-                                               guideLineColor={guideLineColor} actions={actions}/> :
-                    <div key="cold-clear-menu-body" style={bodyStyle} ondestroy={() => coldClearQuizInput.clearAll()}>
-                        <h4 key="cold-clear-menu-title" style={headerStyle}>
-                        {engineSwitchable
-                            ? <a
-                                href="#"
-                                key="btn-ai-engine-switch"
-                                datatest="btn-ai-engine-switch"
-                                role="button"
-                                data-engine={engine}
-                                aria-label={i18n.ColdClear.EngineSwitchAria(engineDisplayName(engine))}
-                                aria-disabled={isRunning ? 'true' : 'false'}
-                                style={engineSwitchStyle}
-                                onclick={(event: MouseEvent) => {
-                                    event.preventDefault();
-                                    if (!isRunning) {
-                                        actions.toggleAiEngine();
-                                    }
-                                }}
-                            >
-                                {engineDisplayName(engine)}
-                                <i className="material-icons" style={engineSwitchIconStyle}>swap_horiz</i>
-                            </a>
-                            : i18n.ColdClear.MenuTitle()}
-                    </h4>
+                    <div key="ai-layout" style={style({ display: 'flex', minHeight: 0, flex: 1 })}>
+                    {!result || wide ? (
+                <div key="cold-clear-menu-body" style={bodyStyle} ondestroy={() => coldClearQuizInput.clearAll()}>
+                    <label key="engine" style={style({ ...rowStyle, margin: '10px 16px 0' })}>
+                        <span style={labelStyle}>{i18n.ColdClear.EngineLabel()}</span>
+                        <select className="browser-default" datatest="select-ai-engine" style={selectStyle}
+                                value={engine} disabled={isRunning || analyzing || engines.length < 2}
+                                onchange={(event: Event) => actions.setAiEngine({
+                                    engine: (event.target as HTMLSelectElement).value,
+                                })}>
+                            {engines.map(id => <option key={id} value={id} selected={engine === id}>
+                                {engineDisplayName(id)}
+                            </option>)}
+                        </select>
+                    </label>
                     {isRunning && progress
                         ? <p key="cold-clear-progress" style={progressStyle}>
                             {i18n.ColdClear.Progress(progress.current, progress.total)}
@@ -616,21 +540,15 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             </div>
                             : undefined}
                         {items.map(item => (
-                            <button key={item.key} type="button" datatest={item.datatest}
-                                    style={itemStyle(item.enabled)} aria-disabled={item.enabled ? 'false' : 'true'}
-                                    onclick={() => item.enabled ? item.onclick() : item.onDisabledClick?.()}>
-                                <span style={style({ display: 'flex', alignItems: 'center', gap: px(4) })}>
-                                    <i className="material-icons notranslate" aria-hidden="true"
-                                       style={style({ fontSize: px(22) })}>{item.iconName}</i>
-                                    {item.badge ? <span datatest={item.badge.datatest} style={badgeStyle(item.enabled)}>
-                                        {item.badge.text}
-                                    </span> : undefined}
-                                </span>
-                                <span style={titleStyle}>{item.title}</span>
+                            <button key={item.mode} type="button" datatest={item.datatest} disabled={isRunning}
+                                    style={itemStyle(mode === item.mode)} aria-pressed={mode === item.mode ? 'true' : 'false'}
+                                    onclick={() => actions.selectColdClearMode({ mode: item.mode })}>
+                                {item.title}
+                                {item.badge ? <span datatest={item.badge.datatest}>{item.badge.text}</span> : undefined}
                             </button>
                         ))}
-                        {items[0].warning ? <p style={style({ ...menuItemWarningStyle, gridColumn: '1 / -1' })}>
-                            {items[0].warning}
+                        {warning ? <p role="status" style={style({ ...menuItemWarningStyle, gridColumn: '1 / -1' })}>
+                            {warning}
                         </p> : undefined}
                     </div>
 
@@ -1348,14 +1266,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                     const target = event.target as HTMLSelectElement;
                                     actions.setSoldSlearBudget({ budget: target.value });
                                 }}
-                                style={style({
-                                    width: px(230),
-                                    maxWidth: '65%',
-                                    height: px(32),
-                                    margin: '0px',
-                                    fontSize: px(13),
-                                    display: 'block',
-                                })}
+                                className="browser-default" style={style({ ...selectStyle, maxWidth: '65%' })}
                             >
                                 {SOLD_SLEAR_BUDGET_IDS.map((id) => {
                                     const millis = budgetMillisOf(id);
@@ -1381,13 +1292,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         thinkMs: Number(target.value),
                                     });
                                 }}
-                                style={style({
-                                    width: px(120),
-                                    height: px(32),
-                                    margin: '0px',
-                                    fontSize: px(13),
-                                    display: 'block',
-                                })}
+                                className="browser-default" style={style({ ...selectStyle, width: px(120) })}
                             >
                                 {COLD_CLEAR_THINK_MS_PRESETS.map(ms =>
                                     <option key={`think-${ms}`} value={String(ms)}>
@@ -1410,13 +1315,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         weightsPreset: Number(target.value),
                                     });
                                 }}
-                                style={style({
-                                    width: px(120),
-                                    height: px(32),
-                                    margin: '0px',
-                                    fontSize: px(13),
-                                    display: 'block',
-                                })}
+                                className="browser-default" style={style({ ...selectStyle, width: px(120) })}
                             >
                                 <option value="0">{i18n.ColdClear.WeightsPresetDefault()}</option>
                                 <option value="1">{i18n.ColdClear.WeightsPresetFast()}</option>
@@ -1462,7 +1361,10 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             />
                         </div>
                     </div>
-                    </div>}
+                </div>) : undefined}
+                    {result ? <ColdClearViewer result={result} engineName={engineDisplayName(engine)}
+                                               guideLineColor={guideLineColor} actions={actions}/> : undefined}
+                    </div>
                 </SolverContent>
 
                 <SolverFooter>
@@ -1480,11 +1382,21 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                     >
                         {i18n.ColdClear.CloseButton()}
                     </a>
-                    {result ? <ColdClearResultButtons result={result} actions={actions}/> : undefined}
-                    {isRunning ? <button type="button" className="btn red" datatest="btn-cold-clear-stop-action"
-                                         onclick={() => actions.stopColdClearSearch()}>
-                        {i18n.ColdClear.StopSearchLabel()}
-                    </button> : undefined}
+                    <div key="footer-actions" style={style({ alignItems: 'center', display: 'flex', gap: px(6) })}>
+                        {result ? <ColdClearResultButtons result={result} actions={actions}/> : undefined}
+                        {isRunning ? <button type="button" className="btn red"
+                                             datatest="btn-cold-clear-stop-action"
+                                             onclick={() => actions.stopColdClearSearch()}>
+                            {i18n.ColdClear.StopSearchLabel()}
+                        </button> : !result || wide ? (
+                            <button type="button" className="waves-effect waves-light btn"
+                                    datatest="btn-ai-run"
+                                    disabled={!!modeError} style={style({ margin: 0, padding: '0 14px' })}
+                                    onclick={() => active.run()}>
+                                {result ? i18n.PcFinder.Rerun() : i18n.PcFinder.Run()}
+                            </button>
+                        ) : undefined}
+                    </div>
                 </SolverFooter>
         </SolverModal>
     );

@@ -23,7 +23,7 @@ import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
 import { PatternQueue } from './solver_queue';
-import { SolverContent, SolverFooter, SolverModal } from './solver_tabs';
+import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
 import type { CoverImportBlock } from '../../actions/cover_finder_import';
 
 interface CoverFinderModalProps {
@@ -63,7 +63,6 @@ interface CoverFinderModalProps {
 }
 
 const HOLD_PIECES = [Piece.I, Piece.O, Piece.T, Piece.L, Piece.J, Piece.S, Piece.Z];
-const WIDE_LAYOUT_MIN_WIDTH = 820;
 const ERROR_COLOR = '#c62828';
 const MUTED_COLOR = '#666';
 const WARN_BG = '#fff8e1';
@@ -187,7 +186,6 @@ const queueOf = (representative: CoverRepresentative): string => (
 
 const labelStyle = style({ color: MUTED_COLOR, fontSize: px(12), lineHeight: px(16) });
 const rowStyle = style({ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(10), marginTop: px(8) });
-const selectStyle = style({ display: 'block', fontSize: px(13), height: px(30), margin: '0', width: 'auto' });
 const sectionStyle = style({ borderTop: 'solid 1px #e0e0e0', marginTop: px(10), paddingTop: px(8) });
 const quickFixStyle = style({
     background: '#fff',

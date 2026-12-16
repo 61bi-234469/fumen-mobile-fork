@@ -695,6 +695,7 @@ export const i18n = {
         },
         EngineColdClear: () => t('ColdClear.EngineColdClear'),
         EngineSoldSlear: (version: string) => t('ColdClear.EngineSoldSlear', { version }),
+        EngineLabel: () => t('ColdClear.EngineLabel'),
         EngineSwitchAria: (name: string) => t('ColdClear.EngineSwitchAria', { name }),
         EngineColdClearShort: () => t('ColdClear.EngineColdClearShort'),
         EngineSoldSlearShort: () => t('ColdClear.EngineSoldSlearShort'),

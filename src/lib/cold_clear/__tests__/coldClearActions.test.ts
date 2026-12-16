@@ -257,6 +257,13 @@ const attachReplayIncoming = (state: any, amount: number) => {
 };
 
 describe('coldClearActions run isolation', () => {
+    test('selects a mode without starting a run and locks it while running', () => {
+        const state = makeColdClearState();
+        const select = coldClearActions.selectColdClearMode({ mode: 'top3' });
+        expect(select(state)).toEqual({ coldClear: { ...state.coldClear, runType: 'top3' } });
+        expect(select(makeColdClearState({ isRunning: true }))).toBeUndefined();
+    });
+
     test('creates independent seven-bags containing each mino exactly once', () => {
         const pieces = createRandomSevenBags(2);
         const expected = [Piece.I, Piece.J, Piece.L, Piece.O, Piece.S, Piece.T, Piece.Z].sort();

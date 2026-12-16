@@ -667,6 +667,7 @@
         },
         EngineColdClear: 'Cold Clear',
         EngineSoldSlear: 'Sold Slear {{version}}',
+        EngineLabel: 'AI engine',
         EngineSwitchAria: 'Switch AI engine (current: {{name}})',
         EngineColdClearShort: 'CC',
         EngineSoldSlearShort: 'SS',

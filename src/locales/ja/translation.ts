@@ -660,6 +660,7 @@ export const resources = {
         },
         EngineColdClear: 'Cold Clear',
         EngineSoldSlear: 'Sold Slear {{version}}',
+        EngineLabel: 'AIエンジン',
         EngineSwitchAria: 'AIエンジンを切り替え（現在: {{name}}）',
         EngineColdClearShort: 'CC',
         EngineSoldSlearShort: 'SS',

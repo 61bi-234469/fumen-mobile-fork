@@ -4,6 +4,9 @@ import { i18n } from '../../locales/keys';
 import { SolverTool } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 
+export const WIDE_LAYOUT_MIN_WIDTH = 820;
+export const selectStyle = style({ display: 'block', fontSize: px(13), height: px(30), margin: '0', width: 'auto' });
+
 interface SolverTabsProps {
     active: SolverTool;
     // Whether each tool has a search running; the AI one also locks switching

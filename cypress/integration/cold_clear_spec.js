@@ -150,7 +150,7 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('btn-tree-ai-menu')).should('be.visible');
     });
 
-    it('shows the primary search actions and enabled placed-score action', () => {
+    it('shows compact search modes and allows selecting score mode', () => {
         visit({ mode: 'edit', lng: 'en' });
         ensureTreeGraphView();
 
@@ -164,7 +164,7 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('btn-cold-clear-evaluate-placed-spawn-score')).should('not.be.disabled');
     });
 
-    it('fails fast with toast when no placed piece exists', () => {
+    it('shows why scoring is unavailable without starting a search', () => {
         visit({ mode: 'edit', lng: 'en' });
 
         operations.mode.comment.open();
@@ -173,8 +173,9 @@ describe('Cold Clear menu', () => {
 
         cy.get(datatest('btn-tree-ai-menu')).click();
         cy.get(datatest('btn-cold-clear-evaluate-placed-spawn-score')).click();
+        cy.get(datatest('btn-ai-run')).should('be.disabled');
 
-        cy.contains('.toast', 'AI: Place a piece before running this action').should('be.visible');
+        cy.contains('[role=status]', 'AI: Place a piece before running this action').should('be.visible');
         cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
     });
 
@@ -195,6 +196,7 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
 
         cy.get(datatest('btn-cold-clear-evaluate-placed-spawn-score')).click();
+        cy.get(datatest('btn-ai-run')).should('be.enabled').click();
 
         operations.aiMenu.waitForResult('placed');
         cy.get(datatest('ai-result-viewer')).should('contain', 'Score');
@@ -210,16 +212,26 @@ describe('Cold Clear menu', () => {
     });
 
     it('returns to setup or closes a branch preview without changing the fumen', () => {
+        cy.viewport(1024, 768);
         visit({ mode: 'edit', lng: 'en' });
         operations.mode.comment.open();
         cy.get(datatest('text-comment')).clear().type('#Q=[](T)SILZJO').blur();
         ensureTreeGraphView();
         cy.get(datatest('btn-tree-ai-menu')).click();
         cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+        cy.get(datatest('btn-cold-clear-top-branches-search')).should('have.attr', 'aria-pressed', 'true');
+        cy.get(datatest('ai-result-viewer')).should('not.exist');
+        cy.get(datatest('btn-ai-run')).should('be.enabled').click();
         operations.aiMenu.waitForResult('top3');
+        cy.get(datatest('section-cold-clear-queue-state')).should('be.visible').then(($queue) => {
+            cy.get(datatest('ai-result-viewer')).should(($viewer) => {
+                expect($viewer[0].getBoundingClientRect().left).to.be.greaterThan($queue[0].getBoundingClientRect().right);
+            });
+        });
         cy.get(datatest('btn-ai-result-back')).click();
         cy.get(datatest('input-cold-clear-queue')).should('have.value', 'SILZJO');
         cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+        cy.get(datatest('btn-ai-run')).should('be.enabled').click();
         operations.aiMenu.waitForResult('top3');
         cy.get(datatest('btn-cold-clear-menu-close')).click();
         cy.get('[datatest^="tree-node-"]').should('have.length', 1);
@@ -232,6 +244,7 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('text-comment')).clear().type('#Q=[](T)SILZJO').blur();
         cy.get(datatest('btn-cold-clear')).click();
         cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+        cy.get(datatest('btn-ai-run')).should('be.enabled').click();
         operations.aiMenu.waitForResult('top3');
         cy.get(datatest('btn-ai-result-select-all')).click();
         cy.get(datatest('btn-ai-result-select')).click();
@@ -258,6 +271,7 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('input-cold-clear-top-branch-count')).should('have.value', '7');
         cy.get(datatest('badge-cold-clear-top-branch-count')).should('have.text', '×7');
         cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+        cy.get(datatest('btn-ai-run')).should('be.enabled').click();
 
         cy.get(datatest('input-cold-clear-top-branch-count')).should('be.disabled');
     });
@@ -301,12 +315,12 @@ describe('Cold Clear menu', () => {
             cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
         };
 
-        it('switches from the modal title, hides Cold Clear-only settings and remembers it', () => {
+        it('switches from the engine dropdown, hides Cold Clear-only settings and remembers it', () => {
             cy.clearLocalStorage();
             openAiMenuWithQueue('#Q=[](T)SILZJO');
 
-            cy.get(datatest('btn-ai-engine-switch'))
-                .should('have.attr', 'data-engine', 'coldClear')
+            cy.get(datatest('select-ai-engine'))
+                .should('have.value', 'coldClear')
                 .and('contain', 'Cold Clear');
             cy.get(datatest('toggle-cold-clear-hold-allowed')).should('exist');
             cy.get(datatest('select-cold-clear-weights-preset')).should('exist');
@@ -314,7 +328,7 @@ describe('Cold Clear menu', () => {
             cy.get(datatest('txt-ai-engine-notice')).should('not.exist');
 
             operations.aiMenu.switchEngineTo('soldSlear');
-            cy.get(datatest('btn-ai-engine-switch')).should('contain', 'Sold Slear 1.4');
+            cy.get(datatest('select-ai-engine')).should('contain', 'Sold Slear 1.4');
             cy.get(datatest('toggle-cold-clear-hold-allowed')).should('not.exist');
             cy.get(datatest('select-cold-clear-weights-preset')).should('not.exist');
             cy.get(datatest('toggle-cold-clear-speculate')).should('not.exist');
@@ -329,7 +343,7 @@ describe('Cold Clear menu', () => {
             // Turning Tree mode on is autosaved, so the reload reopens the Tree screen by itself
             cy.reload();
             cy.get(datatest('btn-tree-ai-menu')).should('be.visible').click();
-            cy.get(datatest('btn-ai-engine-switch')).should('have.attr', 'data-engine', 'soldSlear');
+            cy.get(datatest('select-ai-engine')).should('have.value', 'soldSlear');
 
             operations.aiMenu.switchEngineTo('coldClear');
             cy.get(datatest('toggle-cold-clear-hold-allowed')).should('exist');
@@ -373,6 +387,7 @@ describe('Cold Clear menu', () => {
             operations.aiMenu.switchEngineTo('soldSlear');
 
             cy.get(datatest('btn-cold-clear-sequence-search')).click();
+            cy.get(datatest('btn-ai-run')).should('be.enabled').click();
             operations.aiMenu.waitForResult('single');
             cy.get('[datatest^="tree-node-"]').should('have.length', 1);
             cy.get(datatest('btn-ai-result-next')).click();
@@ -396,6 +411,7 @@ describe('Cold Clear menu', () => {
                 .should('have.attr', 'max', '20');
             cy.get(datatest('input-cold-clear-top-branch-count')).clear().type('18').blur();
             cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+            cy.get(datatest('btn-ai-run')).should('be.enabled').click();
 
             operations.aiMenu.waitForResult('top3');
             cy.get(datatest('btn-ai-result-branch')).should('have.length', 18).eq(1).click();
@@ -423,6 +439,7 @@ describe('Cold Clear menu', () => {
             cy.get(datatest('btn-tree-ai-menu')).click();
             operations.aiMenu.switchEngineTo('soldSlear');
             cy.get(datatest('btn-cold-clear-evaluate-placed-spawn-score')).click();
+            cy.get(datatest('btn-ai-run')).should('be.enabled').click();
 
             cy.contains('[datatest="ai-result-rank"], .toast',
                 /Sold Slear: (rank \d+ of \d+ candidates|not among the \d+ candidates)/, { timeout: 30000 })

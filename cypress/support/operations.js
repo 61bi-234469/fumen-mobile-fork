@@ -1002,12 +1002,7 @@ export const operations = {
             cy.get(datatest('mdl-cold-clear-menu')).should('not.exist');
         },
         switchEngineTo: (engine) => {
-            cy.get(datatest('btn-ai-engine-switch')).then(($button) => {
-                if ($button.attr('data-engine') !== engine) {
-                    cy.wrap($button).click();
-                }
-            });
-            cy.get(datatest('btn-ai-engine-switch')).should('have.attr', 'data-engine', engine);
+            cy.get(datatest('select-ai-engine')).select(engine).should('have.value', engine);
         },
     },
     editorPanel: {

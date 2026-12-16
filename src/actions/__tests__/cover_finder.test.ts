@@ -14,6 +14,18 @@ const mockActions = {
         fumen: { ...state.fumen, currentIndex: data.index },
     })),
     selectTreeNode: jest.fn(() => () => undefined),
+    toggleTreeMode: jest.fn(() => (state: any) => ({
+        tree: {
+            ...state.tree,
+            enabled: true,
+            rootId: 'v',
+            activeNodeId: 'n0',
+            nodes: [
+                { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['n0'] },
+                { id: 'n0', parentId: 'v', pageIndex: 0, childrenIds: [] },
+            ],
+        },
+    })),
 };
 jest.mock('../../actions', () => ({ actions: mockActions, main: mockMain }));
 
@@ -154,5 +166,41 @@ describe('cover finder actions', () => {
         });
         dispatch(state, 'copyCoverFinderFailQueues');
         expect(mockCopy).toHaveBeenCalledWith('ZZ\nSS');
+    });
+
+    test('manual queue and hold remember the page they were typed on until reset', () => {
+        let state = dispatch(createState(''), 'setCoverFinderInput', { queueText: 'OO' });
+        expect(state.coverFinder.ui.inputOriginPageIndex).toBe(0);
+        // Changing only the target selection does not touch it
+        state = dispatch({ ...state, fumen: { ...state.fumen, currentIndex: 1 } }, 'setCoverFinderInput', {
+            pagesEnd: null,
+        });
+        expect(state.coverFinder.ui.inputOriginPageIndex).toBe(0);
+
+        state = dispatch(state, 'setCoverFinderHoldPiece', { piece: Piece.T });
+        expect(state.coverFinder.ui.inputOriginPageIndex).toBe(1);
+
+        state = dispatch(state, 'resetCoverFinderInput');
+        expect(state.coverFinder.input).toMatchObject({ queueText: '', holdPiece: null, holdTouched: false });
+        expect(state.coverFinder.ui.inputOriginPageIndex).toBeNull();
+
+        state = dispatch(state, 'setCoverFinderInput', { queueText: 'OO' });
+        state = dispatch(state, 'setCoverFinderInput', { queueText: '' });
+        expect(state.coverFinder.ui.inputOriginPageIndex).toBeNull();
+    });
+
+    test('enabling Tree keeps a matching result importable by moving its origin onto the new node', () => {
+        let state = dispatch(createState(), 'startCoverFinderSearch');
+        state = dispatch(state, 'onCoverFinderMessage', { response: { ...delta(), type: 'done' } });
+        const before = state.coverFinder.run.origin;
+
+        const withTree = dispatch(state, 'enableTreeForCoverFinder');
+        expect(mockActions.toggleTreeMode).toHaveBeenCalledTimes(1);
+        expect(withTree.tree.enabled).toBe(true);
+        expect(withTree.coverFinder.run.origin.nodeId).toBe('n0');
+        expect(withTree.coverFinder.run.origin.signature).not.toBe(before.signature);
+
+        // Already on, or while running: nothing to do
+        expect(coverFinderActions.enableTreeForCoverFinder()(withTree)).toBeUndefined();
     });
 });

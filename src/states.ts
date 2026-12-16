@@ -578,6 +578,8 @@ export interface State {
         runId: number;
         runType: ColdClearResult['kind'];
         result: ColdClearResult | null;
+        // Narrow screens only: whether the search settings are shown above a result
+        resultSetupOpen?: boolean;
         targetNodeId: string | null;
         progress: { current: number; total: number } | null;
         topBranchCount: number;

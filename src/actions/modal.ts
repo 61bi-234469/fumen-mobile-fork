@@ -156,8 +156,8 @@ export const modalActions: Readonly<ModalActions> = {
         if (state.coldClear.isRunning) {
             return undefined;
         }
+        // Keep the result like PC Finder and Cover do; reopening resumes it while it still applies
         return {
-            coldClear: { ...state.coldClear, result: null },
             modal: {
                 ...state.modal,
                 coldClearMenu: false,

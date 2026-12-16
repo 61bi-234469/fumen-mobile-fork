@@ -1,6 +1,11 @@
 import { Component, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
-import { ColdClearResult, QueueInputMode, SolverTool, UserSettingsTab } from '../../states';
+import { ColdClearResult, QueueInputMode, RotationSystem, SolverTool, UserSettingsTab } from '../../states';
+import { Field } from '../../lib/fumen/field';
+import { generateThumbnail } from '../../lib/thumbnail';
+import { getPcFinderOriginThumbnailPages } from '../../lib/pc_finder/solution_pages';
+import { rotationSystemLabel } from '../../lib/input_snapshot';
+import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { Piece } from '../../lib/enums';
 import { i18n } from '../../locales/keys';
 import {
@@ -53,6 +58,10 @@ interface ColdClearQueueState {
 
 interface ColdClearMenuModalProps {
     result: ColdClearResult | null;
+    // Narrow screens only: settings shown above the result
+    resultSetupOpen: boolean;
+    originField: Field | null;
+    rotationSystem: RotationSystem;
     guideLineColor: boolean;
     engine: AiEngineId;
     engines: AiEngineId[];
@@ -80,6 +89,7 @@ interface ColdClearMenuModalProps {
     canClearComment: boolean;
     actions: ColdClearResultActions & {
         closeColdClearMenuModal: () => void;
+        toggleColdClearResultSetup: () => void;
         openPcFinderModal: () => void;
         openCoverFinderModal: () => void;
         changeLockFlag: (data: { index: number; enable: boolean }) => void;
@@ -134,6 +144,9 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     {
         engine,
         result,
+        resultSetupOpen,
+        originField,
+        rotationSystem,
         guideLineColor,
         engines,
         analyzing,
@@ -178,12 +191,16 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     };
 
     const wide = !!result && displayWidth >= WIDE_LAYOUT_MIN_WIDTH;
+    // Narrow screens stack the settings above the result in one scroll area, folded by default like PC Finder
+    const narrowResult = !!result && !wide;
+    const setupShown = !narrowResult || resultSetupOpen;
     const bodyStyle = style({
-        flex: wide ? '0 0 330px' : '1 1 auto',
+        flex: wide ? '0 0 330px' : narrowResult ? 'none' : '1 1 auto',
         borderRight: wide ? 'solid 1px #e0e0e0' : 'none',
+        borderBottom: narrowResult ? 'solid 1px #e0e0e0' : 'none',
         minWidth: 0,
         minHeight: '0',
-        overflowY: 'auto',
+        overflowY: narrowResult ? 'visible' : 'auto',
         paddingBottom: px(12),
     });
     const sectionStyle = style({
@@ -247,7 +264,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         margin: '0px',
     });
     const menuListStyle = style({
-        display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 100px))', gap: px(6), padding: '10px 16px 0',
+        display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: px(6), padding: '10px 16px 0',
     });
     const summaryStyle = style({
         margin: `${px(6)} 0px`,
@@ -289,11 +306,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                 `[datatest="pane-cold-clear-${pane}"]`,
             ) as HTMLElement | null;
             if (paneElement) {
-                paneElement.style.border = target === pane ? '2px solid #3b82f6' : '2px solid #e5e7eb';
-                paneElement.style.background = target === pane ? '#eff6ff' : '#fff';
+                paneElement.style.border = target === pane ? '2px solid #1976d2' : '2px solid #e5e7eb';
+                paneElement.style.background = target === pane ? '#e3f2fd' : '#fff';
                 const label = paneElement.querySelector('p') as HTMLElement | null;
                 if (label) {
-                    label.style.color = target === pane ? '#2563eb' : '#374151';
+                    label.style.color = target === pane ? '#1976d2' : '#374151';
                 }
             }
         }
@@ -329,8 +346,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     const setColdClearQuizErrorBorder = (hasError: boolean) => {
         const pane = document.querySelector('[datatest="pane-cold-clear-quiz"]') as HTMLElement | null;
         if (pane) {
-            pane.style.border = hasError ? '2px solid #d32f2f' : '2px solid #3b82f6';
-            pane.style.background = hasError ? '#fef2f2' : '#eff6ff';
+            pane.style.border = hasError ? '2px solid #d32f2f' : '2px solid #1976d2';
+            pane.style.background = hasError ? '#fef2f2' : '#e3f2fd';
         }
     };
 
@@ -347,10 +364,10 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     });
     const queueToolbarButtonStyle = (active: boolean, disabled = false) => style({
         alignItems: 'center',
-        background: active ? '#eff6ff' : '#fff',
-        border: active ? '1px solid #3b82f6' : '1px solid #cbd5e1',
+        background: active ? '#e3f2fd' : '#fff',
+        border: active ? '1px solid #1976d2' : '1px solid #cbd5e1',
         borderRadius: '6px',
-        color: disabled ? '#9ca3af' : active ? '#2563eb' : '#374151',
+        color: disabled ? '#9ca3af' : active ? '#1976d2' : '#374151',
         cursor: disabled ? 'default' : 'pointer',
         display: 'inline-flex',
         fontSize: px(12),
@@ -417,7 +434,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         border: '1px solid #cbd5e1',
         borderRadius: '6px',
         background: '#fff',
-        color: '#2563eb',
+        color: '#1976d2',
         fontSize: px(13),
         fontWeight: 700,
         cursor: 'pointer',
@@ -435,7 +452,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         border: '1px solid #cbd5e1',
         borderRadius: '6px',
         background: '#fff',
-        color: '#2563eb',
+        color: '#1976d2',
         fontSize: px(13),
         fontWeight: 700,
         cursor: 'pointer',
@@ -479,6 +496,13 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         },
     ];
     const active = items.find(item => item.mode === mode)!;
+    const originThumbSrc = originField === null ? '' : generateThumbnail(
+        getPcFinderOriginThumbnailPages(
+            originField,
+            `ai:${setupNeeds.pageIndex}:${guideLineColor ? 1 : 0}:${originField.toPlayFieldPieces().join(',')}`,
+        ),
+        0, guideLineColor, true,
+    );
     const warning = modeError || (mode === 'single' && engine === 'coldClear'
         && thinkMs >= 5000 && speculate && nextLimit === null
         ? i18n.ColdClear.SequenceSearchCrashWarning() : undefined);
@@ -487,9 +511,54 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         <SolverModal active="ai" aiRunning={isRunning} onClose={closeMenu}>
                 <SolverContent active="ai" onSelect={switchSolver}
                                running={{ ai: isRunning, pc: pcRunning, cover: coverRunning }}>
-                    <div key="ai-layout" style={style({ display: 'flex', minHeight: 0, flex: 1 })}>
-                    {!result || wide ? (
+                    <div key="ai-layout" data-ai-scroll={narrowResult ? '1' : undefined}
+                         style={style(narrowResult
+                             ? { display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1, overflowY: 'auto' }
+                             : { display: 'flex', minHeight: 0, flex: 1 })}>
+                    {narrowResult && result ? (
+                        <div key="ai-setup-bar" datatest="ai-setup-bar" style={style({
+                            alignItems: 'center', background: '#f5f5f5', border: 'solid 1px #e0e0e0',
+                            borderRadius: px(4), display: 'flex', flexShrink: 0, gap: px(8),
+                            justifyContent: 'space-between', margin: '10px 16px 0', padding: '4px 8px',
+                        })}>
+                            <span key="summary" style={style({
+                                color: '#444', fontSize: px(12), overflow: 'hidden', textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                            })}>
+                                {`${active.title} · ${engineDisplayName(engine)} · ${
+                                    i18n.PcFinder.Origin.Page(result.pageIndex + 1)}`}
+                            </span>
+                            <a href="#" key="toggle" datatest="btn-ai-toggle-setup"
+                               aria-expanded={resultSetupOpen ? 'true' : 'false'}
+                               style={style({
+                                   color: EDITOR_ACTIVE_COLOR, flexShrink: 0, fontSize: px(12), fontWeight: '500',
+                                   whiteSpace: 'nowrap',
+                               })}
+                               onclick={(event: MouseEvent) => {
+                                   event.preventDefault();
+                                   actions.toggleColdClearResultSetup();
+                               }}>
+                                {resultSetupOpen ? i18n.PcFinder.HideConditions() : i18n.PcFinder.EditConditions()}
+                            </a>
+                        </div>
+                    ) : undefined}
+                    {setupShown ? (
                 <div key="cold-clear-menu-body" style={bodyStyle} ondestroy={() => coldClearQuizInput.clearAll()}>
+                    {originField !== null ? (
+                        <div key="ai-origin" datatest="ai-origin" style={style({
+                            alignItems: 'center', display: 'flex', fontSize: px(13), gap: px(10),
+                            margin: '10px 16px 0',
+                        })}>
+                            <img key="ai-origin-thumb" alt="" src={originThumbSrc} style={style({
+                                border: 'solid 1px #ccc', borderRadius: px(2), flexShrink: 0, width: px(42),
+                            })}/>
+                            <span key="ai-origin-text" style={style({ fontWeight: '500' })}>
+                                {i18n.PcFinder.Origin.Page(setupNeeds.pageIndex + 1)}
+                                {' · '}
+                                {rotationSystemLabel(rotationSystem)}
+                            </span>
+                        </div>
+                    ) : undefined}
                     <label key="engine" style={style({ ...rowStyle, margin: '10px 16px 0' })}>
                         <span style={settingLabel}>{i18n.ColdClear.EngineLabel()}</span>
                         <select className="browser-default" datatest="select-ai-engine" style={selectStyle}
@@ -576,7 +645,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             background: '#fff',
                                             cursor: isRunning ? 'default' : 'pointer',
                                             fontSize: px(13),
-                                            color: '#2563eb',
+                                            color: '#1976d2',
                                         })}
                                     >
                                         {i18n.ColdClear.QueueStateClearAndEdit()}
@@ -597,13 +666,13 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             width: '100%',
                                             marginTop: px(6),
                                             padding: `${px(8)} ${px(12)}`,
-                                            border: '1px solid #3b82f6',
+                                            border: '1px solid #1976d2',
                                             borderRadius: '6px',
-                                            background: '#eff6ff',
+                                            background: '#e3f2fd',
                                             cursor: isRunning ? 'default' : 'pointer',
                                             fontSize: px(13),
                                             fontWeight: 700,
-                                            color: '#2563eb',
+                                            color: '#1976d2',
                                         })}
                                     >
                                         {i18n.PieceQueue.PasteOverwriteLabel()}
@@ -718,15 +787,15 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             marginTop: px(8),
                                             padding: px(8),
                                             borderRadius: '6px',
-                                            border: quizHasError ? '2px solid #d32f2f' : '2px solid #3b82f6',
-                                            background: quizHasError ? '#fef2f2' : '#eff6ff',
+                                            border: quizHasError ? '2px solid #d32f2f' : '2px solid #1976d2',
+                                            background: quizHasError ? '#fef2f2' : '#e3f2fd',
                                         })}
                                     >
                                         <p style={style({
                                             margin: '0px',
                                             fontSize: px(11),
                                             fontWeight: 700,
-                                            color: quizHasError ? '#d32f2f' : '#2563eb',
+                                            color: quizHasError ? '#d32f2f' : '#1976d2',
                                             marginBottom: px(4),
                                         })}>{i18n.PieceQueue.QuizModeLabel()}</p>
                                         <input
@@ -800,10 +869,10 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 borderRadius: '6px',
                                                 cursor: queueEditorDisabled ? 'default' : 'pointer',
                                                 border: queueFocusTarget === 'hold'
-                                                    ? '2px solid #3b82f6'
+                                                    ? '2px solid #1976d2'
                                                     : '2px solid #e5e7eb',
                                                 background: queueFocusTarget === 'hold'
-                                                    ? '#eff6ff'
+                                                    ? '#e3f2fd'
                                                     : '#fff',
                                             })}
                                         >
@@ -811,7 +880,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 margin: '0px',
                                                 fontSize: px(11),
                                                 fontWeight: 700,
-                                                color: queueFocusTarget === 'hold' ? '#2563eb' : '#374151',
+                                                color: queueFocusTarget === 'hold' ? '#1976d2' : '#374151',
                                                 marginBottom: px(4),
                                             })}>{i18n.ColdClear.QueueHoldLabel()}</p>
                                             <input
@@ -865,10 +934,10 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 borderRadius: '6px',
                                                 cursor: queueEditorDisabled ? 'default' : 'pointer',
                                                 border: queueFocusTarget === 'current'
-                                                    ? '2px solid #3b82f6'
+                                                    ? '2px solid #1976d2'
                                                     : '2px solid #e5e7eb',
                                                 background: queueFocusTarget === 'current'
-                                                    ? '#eff6ff'
+                                                    ? '#e3f2fd'
                                                     : '#fff',
                                             })}
                                         >
@@ -876,7 +945,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 margin: '0px',
                                                 fontSize: px(11),
                                                 fontWeight: 700,
-                                                color: queueFocusTarget === 'current' ? '#2563eb' : '#374151',
+                                                color: queueFocusTarget === 'current' ? '#1976d2' : '#374151',
                                                 marginBottom: px(4),
                                             })}>{i18n.ColdClear.QueueCurrentLabel()}</p>
                                             <input
@@ -930,10 +999,10 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 borderRadius: '6px',
                                                 cursor: queueEditorDisabled ? 'default' : 'pointer',
                                                 border: queueFocusTarget === 'next'
-                                                    ? '2px solid #3b82f6'
+                                                    ? '2px solid #1976d2'
                                                     : '2px solid #e5e7eb',
                                                 background: queueFocusTarget === 'next'
-                                                    ? '#eff6ff'
+                                                    ? '#e3f2fd'
                                                     : '#fff',
                                             })}
                                         >
@@ -941,7 +1010,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 margin: '0px',
                                                 fontSize: px(11),
                                                 fontWeight: 700,
-                                                color: queueFocusTarget === 'next' ? '#2563eb' : '#374151',
+                                                color: queueFocusTarget === 'next' ? '#1976d2' : '#374151',
                                                 marginBottom: px(4),
                                             })}>{i18n.ColdClear.QueuePiecesLabel()}</p>
                                             <input
@@ -1104,8 +1173,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                     </div>
                                 </div>,
                                 <div key="cold-clear-b2b-combo-row" style={rowStyle}>
-                                    <p style={labelStyle}>{i18n.ColdClear.QueueB2BLabel()}</p>
-                                    <label>
+                                    <label key="b2b" style={style({
+                                        alignItems: 'center', display: 'flex', gap: px(12),
+                                        cursor: queueEditorDisabled ? 'default' : 'pointer',
+                                    })}>
+                                        <span style={labelStyle}>{i18n.ColdClear.QueueB2BLabel()}</span>
                                         <input
                                             datatest="toggle-cold-clear-queue-b2b"
                                             type="checkbox"
@@ -1186,23 +1258,22 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             </div>
                             : undefined}
 
-                        {capabilities.holdToggle ? <div key="cold-clear-hold-allowed-row" style={rowStyle}>
-                            <p style={settingLabel}>{i18n.ColdClear.HoldAllowedLabel()}</p>
-                            <label>
-                                <input
-                                    datatest="toggle-cold-clear-hold-allowed"
-                                    type="checkbox"
-                                    checked={holdAllowed}
-                                    disabled={isRunning}
-                                    style={checkboxStyle}
-                                    onchange={(event: Event) => {
-                                        const target = event.target as HTMLInputElement;
-                                        actions.setColdClearHoldAllowed({ holdAllowed: target.checked });
-                                    }}
-                                />
-                                <span />
-                            </label>
-                        </div> : undefined}
+                        {capabilities.holdToggle ? <label key="cold-clear-hold-allowed-row"
+                            style={style({ ...rowStyle, cursor: isRunning ? 'default' : 'pointer' })}>
+                            <span style={settingLabel}>{i18n.ColdClear.HoldAllowedLabel()}</span>
+                            <input
+                                datatest="toggle-cold-clear-hold-allowed"
+                                type="checkbox"
+                                checked={holdAllowed}
+                                disabled={isRunning}
+                                style={checkboxStyle}
+                                onchange={(event: Event) => {
+                                    const target = event.target as HTMLInputElement;
+                                    actions.setColdClearHoldAllowed({ holdAllowed: target.checked });
+                                }}
+                            />
+                            <span />
+                        </label> : undefined}
 
                         <div
                             key="cold-clear-next-limit-row"
@@ -1321,23 +1392,22 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             </select>
                         </div> : undefined}
 
-                        {capabilities.speculateToggle ? <div key="cold-clear-speculate-row" style={rowStyle}>
-                            <p style={settingLabel}>{i18n.ColdClear.SpeculateLabel()}</p>
-                            <label>
-                                <input
-                                    datatest="toggle-cold-clear-speculate"
-                                    type="checkbox"
-                                    checked={speculate}
-                                    disabled={isRunning}
-                                    style={checkboxStyle}
-                                    onchange={(event: Event) => {
-                                        const target = event.target as HTMLInputElement;
-                                        actions.setColdClearSpeculate({ speculate: target.checked });
-                                    }}
-                                />
-                                <span />
-                            </label>
-                        </div> : undefined}
+                        {capabilities.speculateToggle ? <label key="cold-clear-speculate-row"
+                            style={style({ ...rowStyle, cursor: isRunning ? 'default' : 'pointer' })}>
+                            <span style={settingLabel}>{i18n.ColdClear.SpeculateLabel()}</span>
+                            <input
+                                datatest="toggle-cold-clear-speculate"
+                                type="checkbox"
+                                checked={speculate}
+                                disabled={isRunning}
+                                style={checkboxStyle}
+                                onchange={(event: Event) => {
+                                    const target = event.target as HTMLInputElement;
+                                    actions.setColdClearSpeculate({ speculate: target.checked });
+                                }}
+                            />
+                            <span />
+                        </label> : undefined}
 
                         {capabilities.speculateToggle && speculate && nextLimit !== null
                             ? <p style={warningStyle}>{i18n.ColdClear.SpeculateNextLimitHint()}</p>
@@ -1364,6 +1434,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                     </div>
                 </div>) : undefined}
                     {result ? <ColdClearViewer result={result} engineName={engineDisplayName(engine)}
+                                               embedded={narrowResult}
                                                guideLineColor={guideLineColor} actions={actions}/> : undefined}
                     </div>
                 </SolverContent>
@@ -1373,8 +1444,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         href="#"
                         key="btn-cold-clear-menu-close"
                         datatest="btn-cold-clear-menu-close"
-                        className="waves-effect waves-teal btn-flat"
-                        disabled={isRunning}
+                        className={`waves-effect waves-teal btn-flat${isRunning ? ' disabled' : ''}`}
+                        aria-disabled={isRunning ? 'true' : 'false'}
                         style={style({ margin: '0', padding: '0 10px' })}
                         onclick={(event: MouseEvent) => {
                             event.preventDefault();
@@ -1384,19 +1455,21 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         {i18n.ColdClear.CloseButton()}
                     </a>
                     <div key="footer-actions" style={style({ alignItems: 'center', display: 'flex', gap: px(6) })}>
-                        {result ? <ColdClearResultButtons result={result} actions={actions}/> : undefined}
                         {isRunning ? <button type="button" className="btn red"
                                              datatest="btn-cold-clear-stop-action"
                                              onclick={() => actions.stopColdClearSearch()}>
                             {i18n.ColdClear.StopSearchLabel()}
-                        </button> : !result || wide ? (
+                        </button> : result ? (
+                            <ColdClearResultButtons result={result} actions={actions} showClose={wide}
+                                                    canRerun={!modeError} rerun={active.run}/>
+                        ) : (
                             <button type="button" className="waves-effect waves-light btn"
                                     datatest="btn-ai-run"
                                     disabled={!!modeError} style={style({ margin: 0, padding: '0 14px' })}
                                     onclick={() => active.run()}>
-                                {result ? i18n.PcFinder.Rerun() : i18n.PcFinder.Run()}
+                                {i18n.PcFinder.Run()}
                             </button>
-                        ) : undefined}
+                        )}
                     </div>
                 </SolverFooter>
         </SolverModal>

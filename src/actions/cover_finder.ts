@@ -7,9 +7,10 @@ import { copyTextToClipboard } from '../lib/clipboard_copy';
 import { showToast } from '../lib/toast';
 import { PC_FINDER_IMPORT_LIMIT, PC_FINDER_MEMO_LIMIT_LARGE, PC_FINDER_MEMO_LIMIT_SMALL } from '../lib/pc_finder/types';
 import {
-    buildCoverOrigin, buildCoverRequest, CoverOriginStatus, CoverPlan, CoverPlanInput, resolveCoverOriginStatus,
-    resolveCoverPlan,
+    buildCoverOrigin, buildCoverRequest, CoverOriginStatus, CoverPlan, CoverPlanInput, coverSignatureAt,
+    resolveCoverOriginStatus, resolveCoverPlan,
 } from '../lib/cover_finder/plan';
+import { resolvePcFinderNodeId } from '../lib/pc_finder/plan';
 import {
     applyCoverResponse, cancelCoverRun, CoverFinderInput, CoverFinderOptions, coverFinderRuntime, CoverFinderState,
     CoverUiState, defaultCoverUiState, normalizeCoverFinderOptions, startCoverRun,
@@ -26,6 +27,8 @@ export interface CoverFinderActions {
     setCoverFinderInput: (data: Partial<CoverFinderInput>) => action;
     setCoverFinderHoldPiece: (data: { piece: Piece | null }) => action;
     resetCoverFinderHoldPiece: () => action;
+    resetCoverFinderInput: () => action;
+    enableTreeForCoverFinder: () => action;
     setCoverFinderUi: (data: Partial<CoverUiState>) => action;
     startCoverFinderSearch: (data?: { confirmed?: boolean }) => action;
     cancelCoverFinderWarning: () => action;
@@ -141,7 +144,19 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         if (isRunning(state)) {
             return undefined;
         }
-        return withCover(state, { input: { ...state.coverFinder.input, ...changes }, warning: null });
+        const input = { ...state.coverFinder.input, ...changes };
+        const queueChanged = changes.queueText !== undefined && changes.queueText !== state.coverFinder.input.queueText;
+        return withCover(state, {
+            input,
+            warning: null,
+            ...(queueChanged ? {
+                ui: {
+                    ...uiOf(state),
+                    inputOriginPageIndex: input.queueText === '' && !input.holdTouched
+                        ? null : state.fumen.currentIndex,
+                },
+            } : {}),
+        });
     },
     setCoverFinderHoldPiece: ({ piece }) => (state): NextState => {
         if (isRunning(state)) {
@@ -149,6 +164,7 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         }
         return withCover(state, {
             input: { ...state.coverFinder.input, holdPiece: piece, holdTouched: true },
+            ui: { ...uiOf(state), inputOriginPageIndex: state.fumen.currentIndex },
             warning: null,
         });
     },
@@ -158,8 +174,54 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         }
         return withCover(state, {
             input: { ...state.coverFinder.input, holdPiece: null, holdTouched: false },
+            ui: {
+                ...uiOf(state),
+                inputOriginPageIndex: state.coverFinder.input.queueText === '' ? null : state.fumen.currentIndex,
+            },
             warning: null,
         });
+    },
+    resetCoverFinderInput: () => (state): NextState => {
+        if (isRunning(state)) {
+            return undefined;
+        }
+        return withCover(state, {
+            input: { ...state.coverFinder.input, queueText: '', holdPiece: null, holdTouched: false },
+            ui: { ...uiOf(state), inputOriginPageIndex: null },
+            warning: null,
+        });
+    },
+    // Like PC Finder: turning Tree on keeps a matching result importable by moving its origin onto the new node
+    enableTreeForCoverFinder: () => (state): NextState => {
+        if (state.tree.enabled || isRunning(state)) {
+            return undefined;
+        }
+        const origin = state.coverFinder.run.origin;
+        const wasMatchingOrigin = origin !== undefined && resolveCurrentCoverOriginStatus(state).kind === 'match';
+        return sequence(state, [
+            actions.toggleTreeMode(),
+            (nextState): NextState => {
+                if (!wasMatchingOrigin || origin === undefined || !nextState.tree.enabled) {
+                    return undefined;
+                }
+                const pageIndex = nextState.fumen.currentIndex;
+                const nodeId = resolvePcFinderNodeId(nextState.tree, pageIndex);
+                const signature = coverSignatureAt({
+                    pages: nextState.fumen.pages,
+                    tree: nextState.tree,
+                    rotationSystem: nextState.mode.rotationSystem,
+                }, origin, pageIndex, nodeId);
+                if (signature === null) {
+                    return undefined;
+                }
+                return {
+                    coverFinder: {
+                        ...nextState.coverFinder,
+                        run: { ...nextState.coverFinder.run, origin: { ...origin, nodeId, signature } },
+                    },
+                };
+            },
+        ]);
     },
     setCoverFinderUi: changes => (state): NextState => withCover(state, { ui: { ...uiOf(state), ...changes } }),
     startCoverFinderSearch: (data = {}) => (state): NextState => {

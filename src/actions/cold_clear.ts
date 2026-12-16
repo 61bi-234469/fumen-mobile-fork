@@ -240,6 +240,7 @@ export interface ColdClearActions {
     viewColdClearPage: (data: { index: number }) => action;
     selectColdClearBranches: (data: { index?: number, selected: boolean }) => action;
     dismissColdClearResult: () => action;
+    toggleColdClearResultSetup: () => action;
     importColdClearResult: () => action;
     onColdClearMoveResult: (data: { runId: number, result: CCMoveResult }) => action;
     onColdClearTopMovesResult: (data: { runId: number, results: CCMove[] }) => action;
@@ -1632,6 +1633,7 @@ const finishSearch = (
         coldClear: {
             ...state.coldClear,
             result,
+            resultSetupOpen: false,
             isRunning: false,
             abortRequested: false,
             progress: null,
@@ -1657,6 +1659,13 @@ const previewPlacedScore = (
     flags: state.fumen.pages[session.targetPageIndex].flags,
     comment: { text },
 }], rank);
+
+// The board the search starts from, shown at the top of the AI tab
+export const resolveColdClearOriginField = (state: Readonly<State>, pageIndex: number): Field | null => (
+    0 <= pageIndex && pageIndex < state.fumen.pages.length
+        ? new Pages(state.fumen.pages).getField(pageIndex, PageFieldOperation.Command)
+        : null
+);
 
 export const isCurrentColdClearResult = (state: Readonly<State>, result: ColdClearResult): boolean => (
     state.fumen.currentIndex === result.pageIndex && state.fumen.pages === result.originPages
@@ -3120,6 +3129,10 @@ export const coldClearActions: Readonly<ColdClearActions> = {
 
     dismissColdClearResult: () => state => ({
         coldClear: { ...state.coldClear, result: null },
+    }),
+
+    toggleColdClearResultSetup: () => state => ({
+        coldClear: { ...state.coldClear, resultSetupOpen: !state.coldClear.resultSetupOpen },
     }),
 
     importColdClearResult: () => (state): NextState => {

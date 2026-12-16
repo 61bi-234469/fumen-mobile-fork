@@ -69,7 +69,7 @@ export const SolverModal: Component<SolverModalProps> = (props, children) => {
     };
     return (
         <div key="solver-modal-top">
-            <div key="solver-modal" className="modal modal-fixed-footer"
+            <div key="solver-modal" className="modal modal-fixed-footer solver-modal"
                  datatest={MODAL_DATATEST[props.active]}
                  role="dialog" aria-label={i18n.Solver.OpenLabel()}
                  oncreate={create} onupdate={sync} ondestroy={destroy}
@@ -126,12 +126,13 @@ const SolverTabs: Component<SolverTabsProps> = ({ active, running: runningOf, on
                         role="tab"
                         aria-selected={selected ? 'true' : 'false'}
                         aria-disabled={disabled ? 'true' : 'false'}
+                        title={disabled ? i18n.Solver.Tabs.LockedWhileAiRuns() : undefined}
                         style={style({
                             alignItems: 'center',
                             borderBottom: selected
                                 ? `solid 2px ${EDITOR_ACTIVE_COLOR}`
                                 : 'solid 2px transparent',
-                            color: selected ? EDITOR_ACTIVE_COLOR : disabled ? '#bdbdbd' : '#666',
+                            color: selected ? EDITOR_ACTIVE_COLOR : disabled ? '#bdbdbd' : '#555',
                             cursor: disabled ? 'default' : 'pointer',
                             display: 'flex',
                             flex: 1,

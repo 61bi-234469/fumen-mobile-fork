@@ -21,12 +21,39 @@ const button = (active = false) => style({
     padding: '4px 10px', fontSize: px(13), fontWeight: 600, cursor: 'pointer',
 });
 
+// One labelled slot of the queue (HOLD / CURRENT / NEXT); a sans-serif face keeps O apart from 0
+const queueSlot = (key: string, label: string, pieces: string) => (
+    <span key={key} style={style({
+        alignItems: 'baseline', background: '#fff', border: '1px solid #dbe3ed', borderRadius: px(4),
+        display: 'inline-flex', gap: px(4), maxWidth: '100%', minWidth: 0, padding: '2px 6px',
+    })}>
+        <span style={style({ color: '#546477', fontSize: px(10), fontWeight: 700 })}>{label}</span>
+        <span style={style({
+            fontSize: px(15), fontWeight: 700, letterSpacing: '1px', overflowWrap: 'anywhere',
+        })}>{pieces === '' ? '–' : pieces}</span>
+    </span>
+);
+
+// Bring the preview board back into view when it scrolled away, without moving the modal or the page
+const revealBoard = (from: HTMLElement) => {
+    const scroller = from.closest('[data-ai-scroll]') as HTMLElement | null;
+    const board = scroller?.querySelector('[datatest="ai-result-board"]') as HTMLElement | null;
+    if (!scroller || !board) return;
+    const boardRect = board.getBoundingClientRect();
+    const scrollerRect = scroller.getBoundingClientRect();
+    if (boardRect.top < scrollerRect.top || boardRect.bottom > scrollerRect.bottom) {
+        scroller.scrollTop += boardRect.top - scrollerRect.top - 8;
+    }
+};
+
 export const ColdClearViewer: Component<{
     result: ColdClearResult;
     guideLineColor: boolean;
     engineName: string;
+    // Narrow screens: the viewer sits under the settings in one scroll area and the setup bar names it
+    embedded: boolean;
     actions: ColdClearResultActions;
-}> = ({ result, guideLineColor, engineName, actions }) => {
+}> = ({ result, guideLineColor, engineName, embedded, actions }) => {
     const { kind, pages, index, selected } = result;
     const branches = kind === 'top3';
     const placed = kind === 'placed';
@@ -36,11 +63,6 @@ export const ColdClearViewer: Component<{
         : i18n.PcFinder.Solution.StepProgress(index + 1, pages.length);
     const text = pages[index].comment.text || '';
     const queue = parseQueueStateComment(text);
-    const summary = queue ? i18n.ColdClear.QueueStateSummary(
-        queue.hold === null ? '' : pieceQueueToText([queue.hold]),
-        queue.current === null ? '' : pieceQueueToText([queue.current]),
-        pieceQueueToText(queue.queue),
-    ) : '';
     const score = text.split(' | ')[0];
     const count = selected.filter(Boolean).length;
     const all = count === pages.length;
@@ -63,14 +85,20 @@ export const ColdClearViewer: Component<{
 
     return (
         <div key="ai-viewer" datatest="ai-result-viewer" data-kind={kind} data-index={index}
-             style={style({ overflowY: 'auto', minHeight: 0, minWidth: 0, padding: '10px 16px', flex: 1 })}>
-            <div style={style({ ...row, flexWrap: 'wrap', fontSize: px(13) })}>
-                <strong>{title}</strong>
-                <span>{engineName} · {i18n.PcFinder.Origin.Page(result.pageIndex + 1)}</span>
-            </div>
-            <div style={style({
+             data-ai-scroll={embedded ? undefined : '1'}
+             style={style(embedded
+                 ? { minWidth: 0, padding: '10px 16px' }
+                 : { overflowY: 'auto', minHeight: 0, minWidth: 0, padding: '10px 16px', flex: 1 })}>
+            {!embedded ? (
+                <div key="header" style={style({ ...row, flexWrap: 'wrap', fontSize: px(13) })}>
+                    <strong>{title}</strong>
+                    <span>{engineName} · {i18n.PcFinder.Origin.Page(result.pageIndex + 1)}</span>
+                </div>
+            ) : undefined}
+            <div key="board" style={style({
                 display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap',
-                background: '#f4f7fb', borderRadius: px(8), margin: '10px 0', padding: px(12), gap: px(16),
+                background: '#f4f7fb', borderRadius: px(8), margin: embedded ? '0 0 10px' : '10px 0',
+                padding: px(12), gap: px(16),
             })}>
                 <img datatest="ai-result-board" alt={placed ? title : progress}
                      src={generateThumbnail(pages, index, guideLineColor, true, 2)}
@@ -94,9 +122,17 @@ export const ColdClearViewer: Component<{
                                 ? i18n.ColdClear.OutsideTop(Number(score.slice(11))) : ''}
                     </div>
                     {result.rank ? <div datatest="ai-result-rank">{result.rank}</div> : undefined}
-                    <div title={summary} style={style({
-                        fontFamily: 'monospace', fontSize: px(16), overflowX: 'auto', padding: '4px 0',
-                    })}>{summary}</div>
+                    {queue ? (
+                        <div key="queue" datatest="ai-result-queue" style={style({
+                            display: 'flex', flexWrap: 'wrap', gap: px(4), padding: '6px 0 4px',
+                        })}>
+                            {queueSlot('hold', i18n.ColdClear.QueueHoldLabel(),
+                                queue.hold === null ? '' : pieceQueueToText([queue.hold]))}
+                            {queueSlot('current', i18n.ColdClear.QueueCurrentLabel(),
+                                queue.current === null ? '' : pieceQueueToText([queue.current]))}
+                            {queueSlot('next', i18n.ColdClear.QueuePiecesLabel(), pieceQueueToText(queue.queue))}
+                        </div>
+                    ) : undefined}
                     {queue ? <div style={style({ color: '#546477' })}>
                         {i18n.ColdClear.QueueB2BLabel()} {queue.b2bLevel}
                         {' · '}{i18n.ColdClear.QueueComboLabel()} {queue.combo}
@@ -108,7 +144,7 @@ export const ColdClearViewer: Component<{
                     <button type="button" datatest="btn-ai-result-select" style={button(selected[index])}
                             aria-pressed={selected[index] ? 'true' : 'false'}
                             onclick={() => actions.selectColdClearBranches({ index, selected: !selected[index] })}>
-                        {selected[index] ? i18n.PcFinder.Solution.SelectedForImport()
+                        {selected[index] ? `✓ ${i18n.PcFinder.Solution.SelectedForImport()}`
                             : i18n.PcFinder.Solution.AddToImport()}
                     </button>
                     <button type="button" datatest="btn-ai-result-select-all" style={button()}
@@ -122,23 +158,46 @@ export const ColdClearViewer: Component<{
                     marginTop: px(8),
                 })}>
                     {pages.map((page, i) => (
-                        <button key={i} type="button" datatest="btn-ai-result-branch"
-                                aria-current={index === i ? 'true' : 'false'}
-                                style={style({ ...button(index === i), padding: px(4), minWidth: 0 })}
-                                onclick={(event: MouseEvent) => {
-                                    const viewer = (event.currentTarget as HTMLElement)
-                                        .closest('[datatest="ai-result-viewer"]');
-                                    if (viewer) viewer.scrollTop = 0;
-                                    actions.viewColdClearPage({ index: i });
-                                }}>
-                            <div style={row}>
-                                <span>#{i + 1}</span>
-                                {selected[i] ? <span aria-label={i18n.PcFinder.Solution.SelectedForImport()}>✓</span>
-                                    : undefined}
-                            </div>
-                            <img alt="" src={generateThumbnail(pages, i, guideLineColor, true)}
-                                 style={style({ width: '100%', maxHeight: px(106), objectFit: 'contain' })}/>
-                        </button>
+                        <div key={i} style={style({ minWidth: 0, position: 'relative' })}>
+                            <button type="button" datatest="btn-ai-result-branch"
+                                    aria-current={index === i ? 'true' : 'false'}
+                                    style={style({
+                                        ...button(index === i),
+                                        background: selected[i] ? '#e3f2fd' : '#fff',
+                                        display: 'block', minWidth: 0, padding: px(4), width: '100%',
+                                    })}
+                                    onclick={(event: MouseEvent) => {
+                                        revealBoard(event.currentTarget as HTMLElement);
+                                        actions.viewColdClearPage({ index: i });
+                                    }}>
+                                <div style={style({ height: px(20), lineHeight: px(20), textAlign: 'left' })}>
+                                    #{i + 1}
+                                </div>
+                                <img alt="" src={generateThumbnail(pages, i, guideLineColor, true)}
+                                     style={style({ width: '100%', maxHeight: px(106), objectFit: 'contain' })}/>
+                            </button>
+                            <button type="button" role="checkbox" datatest={`checkbox-ai-result-branch-${i}`}
+                                    aria-checked={selected[i] ? 'true' : 'false'}
+                                    aria-label={i18n.ColdClear.ToggleBranch(i + 1)}
+                                    title={i18n.ColdClear.ToggleBranch(i + 1)}
+                                    style={style({
+                                        alignItems: 'center', background: 'transparent', border: 'none',
+                                        cursor: 'pointer', display: 'flex', height: px(32), justifyContent: 'center',
+                                        padding: 0, position: 'absolute', right: 0, top: 0, width: px(32),
+                                    })}
+                                    onclick={() => actions.selectColdClearBranches({
+                                        index: i, selected: !selected[i],
+                                    })}>
+                                <span aria-hidden="true" style={style({
+                                    alignItems: 'center',
+                                    background: selected[i] ? EDITOR_ACTIVE_COLOR : 'rgba(255,255,255,0.92)',
+                                    border: selected[i] ? `solid 1px ${EDITOR_ACTIVE_COLOR}` : 'solid 1.5px #888',
+                                    borderRadius: px(4), boxSizing: 'border-box', color: '#fff', display: 'flex',
+                                    fontSize: px(12), fontWeight: 'bold', height: px(20), justifyContent: 'center',
+                                    width: px(20),
+                                })}>{selected[i] ? '✓' : ''}</span>
+                            </button>
+                        </div>
                     ))}
                 </div>
             </div> : undefined}
@@ -149,22 +208,34 @@ export const ColdClearViewer: Component<{
     );
 };
 
+// Footer buttons while a result is shown: import leads like PC Finder and Cover, re-run stays secondary
 export const ColdClearResultButtons: Component<{
     result: ColdClearResult;
     actions: ColdClearResultActions;
-}> = ({ result, actions }) => {
+    // Wide screens show the settings beside the result, so the result itself can be put away
+    showClose: boolean;
+    canRerun: boolean;
+    rerun: () => void;
+}> = ({ result, actions, showClose, canRerun, rerun }) => {
     const count = result.selected.filter(Boolean).length;
     return (
-        <div style={row}>
-            <button type="button" className="btn-flat" datatest="btn-ai-result-back"
-                    style={style({ padding: '0 6px', margin: 0, fontSize: px(12) })}
-                    onclick={() => actions.dismissColdClearResult()}>
-                {i18n.ColdClear.BackToSetup()}
-            </button>
-            <button type="button" className="btn" datatest="btn-ai-result-import" disabled={count === 0}
-                    style={style({ padding: '0 8px', margin: 0, fontSize: px(13) })}
+        <div style={style({ alignItems: 'center', display: 'flex', gap: px(6) })}>
+            {showClose ? (
+                <button type="button" className="waves-effect waves-teal btn-flat" datatest="btn-ai-result-close"
+                        style={style({ padding: '0 6px', margin: 0, fontSize: px(12) })}
+                        onclick={() => actions.dismissColdClearResult()}>
+                    {i18n.ColdClear.CloseResult()}
+                </button>
+            ) : undefined}
+            <button type="button" className="waves-effect waves-light btn" datatest="btn-ai-result-import"
+                    disabled={count === 0} style={style({ padding: '0 12px', margin: 0 })}
                     onclick={() => actions.importColdClearResult()}>
                 {result.kind === 'placed' ? i18n.ColdClear.ImportScore() : i18n.PcFinder.Import.Button(count)}
+            </button>
+            <button type="button" className="waves-effect waves-teal btn-flat" datatest="btn-ai-run"
+                    disabled={!canRerun} style={style({ margin: 0, padding: '0 10px' })}
+                    onclick={() => rerun()}>
+                {i18n.PcFinder.Rerun()}
             </button>
         </div>
     );

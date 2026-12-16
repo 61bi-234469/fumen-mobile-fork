@@ -340,6 +340,13 @@ describe('PC finder', () => {
         const heights = {};
         cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
             heights.overview = Math.round($el[0].getBoundingClientRect().height);
+            // The preview controls fit the narrow panel and keep 30px hit areas
+            const panel = $el[0].getBoundingClientRect();
+            const close = $el[0].querySelector('[datatest="btn-pc-finder-close-preview"]').getBoundingClientRect();
+            const select = $el[0].querySelector('[datatest="btn-pc-finder-detail-select"]').getBoundingClientRect();
+            expect(close.right).to.be.at.most(panel.right);
+            expect(select.right).to.be.at.most(panel.right);
+            expect(close.height).to.be.at.least(30);
         });
         cy.get(datatest('btn-pc-finder-step-next')).click();
         cy.get(datatest('btn-pc-finder-step-overview')).should('contain.text', 'Step 1 / 2');

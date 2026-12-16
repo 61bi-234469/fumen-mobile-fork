@@ -273,6 +273,24 @@
         .settings-modal .btn-settings-save:hover, .settings-modal .btn-settings-save:focus { background-color: #1565c0; }
         @media only screen and (max-width: 600px) { .settings-modal { width: 92%; } }
 
+        /* SOLVE modal (AI / PC Finder / Cover): same blue accent as the tabs instead of Materialize teal */
+        .solver-modal .btn, .solver-modal .btn-small { background-color: #1976d2; }
+        .solver-modal .btn:hover, .solver-modal .btn-small:hover { background-color: #1e88e5; }
+        .solver-modal .btn:focus, .solver-modal .btn-small:focus { background-color: #1565c0; }
+        .solver-modal .switch label input[type=checkbox]:checked + .lever { background-color: #90caf9; }
+        .solver-modal .switch label input[type=checkbox]:checked + .lever:after { background-color: #1976d2; }
+        .solver-modal [type="checkbox"]:checked + span:not(.lever):before {
+            border-right-color: #1976d2;
+            border-bottom-color: #1976d2;
+        }
+        .solver-modal input[type=text]:not(.browser-default):focus:not([readonly]),
+        .solver-modal input[type=number]:not(.browser-default):focus:not([readonly]) {
+            border-bottom-color: #1976d2;
+            box-shadow: 0 1px 0 0 #1976d2;
+        }
+        .solver-modal input[type=range]::-webkit-slider-thumb { background-color: #1976d2; }
+        .solver-modal input[type=range]::-moz-range-thumb { background: #1976d2; }
+
         /* Comment band: beats Materialize's transparent input[type=text]; text color stays inline */
         input[type=text].comment-band:not(.browser-default) { background-color: #2a2a2a; }
         input[type=text].comment-band::placeholder { color: #888; }

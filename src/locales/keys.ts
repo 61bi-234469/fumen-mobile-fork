@@ -622,7 +622,8 @@ export const i18n = {
         SpeculateLabel: () => t('ColdClear.SpeculateLabel'),
         SpeculateNextLimitHint: () => t('ColdClear.SpeculateNextLimitHint'),
         QueueStateSectionTitle: () => t('ColdClear.QueueStateSectionTitle'),
-        BackToSetup: () => t('ColdClear.BackToSetup'),
+        CloseResult: () => t('ColdClear.CloseResult'),
+        ToggleBranch: (number: number) => t('ColdClear.ToggleBranch', { number }),
         OutsideTop: (count: number) => t('ColdClear.OutsideTop', { count }),
         ImportScore: () => t('ColdClear.ImportScore'),
         TreeImportHint: () => t('ColdClear.TreeImportHint'),
@@ -631,8 +632,6 @@ export const i18n = {
             t('ColdClear.BranchProgress', { current, total }),
         QueueStateUnavailable: () => t('ColdClear.QueueStateUnavailable'),
         QueueStateClearAndEdit: () => t('ColdClear.QueueStateClearAndEdit'),
-        QueueStateSummary: (hold: string, current: string, queue: string) =>
-            t('ColdClear.QueueStateSummary', { hold, current, queue }),
         QueueStateScore: (score: string) => t('ColdClear.QueueStateScore', { score }),
         QueueHoldLabel: () => t('ColdClear.QueueHoldLabel'),
         QueueCurrentLabel: () => t('ColdClear.QueueCurrentLabel'),
@@ -723,6 +722,7 @@ export const i18n = {
             PcCaption: () => t('Solver.Tabs.PcCaption'),
             Cover: () => t('Solver.Tabs.Cover'),
             CoverCaption: () => t('Solver.Tabs.CoverCaption'),
+            LockedWhileAiRuns: () => t('Solver.Tabs.LockedWhileAiRuns'),
         },
     },
     PcFinder: {
@@ -886,6 +886,8 @@ export const i18n = {
             PrevStep: () => t('PcFinder.Solution.PrevStep'),
             NextStep: () => t('PcFinder.Solution.NextStep'),
             PrevSolution: () => t('PcFinder.Solution.PrevSolution'),
+            SolutionProgress: (current: number, total: number) =>
+                t('PcFinder.Solution.SolutionProgress', { current, total }),
             NextSolution: () => t('PcFinder.Solution.NextSolution'),
             AddToImport: () => t('PcFinder.Solution.AddToImport'),
             SelectedForImport: () => t('PcFinder.Solution.SelectedForImport'),
@@ -973,6 +975,8 @@ export const i18n = {
             ToggleSelect: (number: number) => t('CoverFinder.Setup.ToggleSelect', { number }),
             NoSequence: () => t('CoverFinder.Setup.NoSequence'),
             PrevSetup: () => t('CoverFinder.Setup.PrevSetup'),
+            SetupProgress: (current: number, total: number) =>
+                t('CoverFinder.Setup.SetupProgress', { current, total }),
             NextSetup: () => t('CoverFinder.Setup.NextSetup'),
         },
         Rate: {

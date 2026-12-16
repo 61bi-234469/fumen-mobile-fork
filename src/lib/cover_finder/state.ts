@@ -142,6 +142,8 @@ export interface CoverUiState {
     openTreeAfterImport: boolean;
     importIncludeSteps: boolean;
     importLinearLane: boolean;
+    // Page the manual queue / hold was typed on; it is kept when moving to another page
+    inputOriginPageIndex: number | null;
 }
 
 export const defaultCoverUiState: CoverUiState = {
@@ -154,6 +156,7 @@ export const defaultCoverUiState: CoverUiState = {
     openTreeAfterImport: false,
     importIncludeSteps: true,
     importLinearLane: false,
+    inputOriginPageIndex: null,
 };
 
 export interface CoverFinderState {
@@ -277,7 +280,10 @@ export const resetCoverFinderForNewDocument = (coverFinder: CoverFinderState): C
         warning: null,
         input: initialCoverFinderInput,
         run: idleCoverRun(coverFinder.run.runId + 1),
-        ui: { ...baseUi, setupCollapsed: false, failsOpen: false, previewSetup: null, stepIndex: -1 },
+        ui: {
+            ...baseUi, setupCollapsed: false, failsOpen: false, previewSetup: null, stepIndex: -1,
+            inputOriginPageIndex: null,
+        },
     };
 };
 

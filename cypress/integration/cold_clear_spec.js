@@ -211,7 +211,7 @@ describe('Cold Clear menu', () => {
             .should('match', /^score=/);
     });
 
-    it('returns to setup or closes a branch preview without changing the fumen', () => {
+    it('closes a wide-screen result or the menu without changing the fumen', () => {
         cy.viewport(1024, 768);
         visit({ mode: 'edit', lng: 'en' });
         operations.mode.comment.open();
@@ -228,7 +228,9 @@ describe('Cold Clear menu', () => {
                 expect($viewer[0].getBoundingClientRect().left).to.be.greaterThan($queue[0].getBoundingClientRect().right);
             });
         });
-        cy.get(datatest('btn-ai-result-back')).click();
+        cy.get(datatest('btn-ai-toggle-setup')).should('not.exist');
+        cy.get(datatest('btn-ai-result-close')).click();
+        cy.get(datatest('ai-result-viewer')).should('not.exist');
         cy.get(datatest('input-cold-clear-queue')).should('have.value', 'SILZJO');
         cy.get(datatest('btn-cold-clear-top-branches-search')).click();
         cy.get(datatest('btn-ai-run')).should('be.enabled').click();
@@ -253,6 +255,46 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('btn-undo')).click();
         cy.get('[title="Enable tree mode"]').should('be.visible');
         cy.get('[datatest^="list-view-item-"]').should('have.length', 1);
+    });
+
+    it('folds the settings above a narrow-screen result, selects on the cards and keeps the result', () => {
+        visit({ mode: 'edit', lng: 'en' });
+        operations.mode.comment.open();
+        cy.get(datatest('text-comment')).clear().type('#Q=[](T)SILZJO').blur();
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('ai-origin')).should('contain', 'Page 1');
+
+        // The label text toggles its checkbox
+        cy.get(datatest('toggle-cold-clear-hold-allowed')).should('be.checked');
+        cy.contains('label', 'Hold usage').click();
+        cy.get(datatest('toggle-cold-clear-hold-allowed')).should('not.be.checked');
+        cy.contains('label', 'Hold usage').click();
+        cy.get(datatest('toggle-cold-clear-hold-allowed')).should('be.checked');
+
+        cy.get(datatest('btn-cold-clear-top-branches-search')).click();
+        cy.get(datatest('btn-ai-run')).should('be.enabled').click();
+        operations.aiMenu.waitForResult('top3');
+
+        // Settings fold into a bar above the result instead of replacing it
+        cy.get(datatest('section-cold-clear-queue-state')).should('not.exist');
+        cy.get(datatest('btn-ai-toggle-setup')).click();
+        cy.get(datatest('section-cold-clear-queue-state')).should('exist');
+        cy.get(datatest('ai-result-viewer')).should('exist');
+        cy.get(datatest('btn-ai-toggle-setup')).click();
+        cy.get(datatest('section-cold-clear-queue-state')).should('not.exist');
+        cy.get(datatest('btn-ai-result-close')).should('not.exist');
+        cy.get(datatest('btn-ai-run')).should('be.enabled');
+
+        // The card checkbox changes the selection without changing the preview
+        cy.get(datatest('checkbox-ai-result-branch-1')).should('have.attr', 'aria-checked', 'true').click();
+        cy.get(datatest('checkbox-ai-result-branch-1')).should('have.attr', 'aria-checked', 'false');
+        cy.get(datatest('ai-result-viewer')).should('have.attr', 'data-index', '0');
+
+        // Closing keeps the result; reopening on the same page resumes it
+        cy.get(datatest('btn-cold-clear-menu-close')).click();
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('ai-result-viewer')).should('have.attr', 'data-kind', 'top3');
+        cy.get(datatest('checkbox-ai-result-branch-1')).should('have.attr', 'aria-checked', 'false');
     });
 
     it('allows editing top branch count and disables it while search runs', () => {

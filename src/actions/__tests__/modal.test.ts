@@ -132,6 +132,13 @@ describe('modalActions characterization tests', () => {
             expect(result.modal.coldClearMenu).toBe(false);
         });
 
+        test('keeps the result so reopening can resume it, like PC Finder and Cover', () => {
+            const state = createState({ modal: { coldClearMenu: true }, coldClearRunning: false });
+            const result = (modalActions.closeColdClearMenuModal as any)()(state);
+
+            expect(result.coldClear).toBeUndefined();
+        });
+
         test('returns undefined (no-op) when Cold Clear is running', () => {
             const state = createState({ modal: { coldClearMenu: true }, coldClearRunning: true });
             const result = (modalActions.closeColdClearMenuModal as any)()(state);

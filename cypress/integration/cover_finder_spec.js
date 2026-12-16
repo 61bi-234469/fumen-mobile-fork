@@ -72,6 +72,25 @@ describe('Cover finder', () => {
         cy.get(datatest('cover-finder-setup-1')).should('not.have.attr', 'data-success', '0');
         cy.get(datatest('btn-cover-finder-copy-fails')).click();
         cy.get('.toast').should('contain.text', 'queue(s)');
+
+        // Tree OFF imports one setup; the inline link turns Tree on and keeps the result importable
+        cy.get(datatest('btn-cover-finder-enable-tree')).click();
+        cy.get(datatest('btn-cover-finder-enable-tree')).should('not.exist');
+        cy.get(datatest('cover-finder-origin-mismatch')).should('not.exist');
+
+        // The pattern typed on page 1 is kept on page 2, with a way back to the page's own queue
+        operations.coverFinder.close();
+        cy.get(datatest('btn-next-page')).click();
+        operations.mode.utils.openCoverFinder();
+        cy.get(datatest('btn-cover-finder-toggle-setup')).then(($toggle) => {
+            if ($toggle.text().includes('Edit')) {
+                cy.wrap($toggle).click();
+            }
+        });
+        cy.get(datatest('cover-finder-stale-input')).should('contain.text', 'page 1');
+        cy.get(datatest('btn-cover-finder-reset-input')).click();
+        cy.get(datatest('cover-finder-stale-input')).should('not.exist');
+        cy.get(datatest('input-cover-finder-queue')).should('have.value', '');
     });
 
     it('rates the setups as given and their mirrors apart when Mirror is included', () => {

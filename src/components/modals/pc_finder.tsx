@@ -25,6 +25,7 @@ import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
 import { PatternQueue } from './solver_queue';
+import { CardSelectBox, DetailControls } from './solver_detail';
 import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
 
 interface PcFinderModalProps {
@@ -1123,39 +1124,13 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                        width: px(72),
                                    })}
                                    onclick={prevent(() => actions.previewPcFinderSolution({ id: solution.id }))}>
-                                    <span key="select-box" role="checkbox"
-                                          datatest={`checkbox-pc-finder-solution-${index}`}
-                                          aria-checked={isSelected ? 'true' : 'false'}
-                                          aria-label={i18n.PcFinder.Solution.ToggleSelect(index + 1)}
-                                          title={i18n.PcFinder.Solution.ToggleSelect(index + 1)}
-                                          style={style({
-                                              alignItems: 'center',
-                                              background: isSelected ? EDITOR_ACTIVE_COLOR : 'rgba(255,255,255,0.92)',
-                                              border: isSelected ? `solid 1px ${EDITOR_ACTIVE_COLOR}`
-                                                  : 'solid 1.5px #888',
-                                              borderRadius: px(4),
-                                              boxSizing: 'border-box',
-                                              color: '#fff',
-                                              cursor: 'pointer',
-                                              display: 'inline-flex',
-                                              fontSize: px(10),
-                                              fontWeight: 'bold',
-                                              height: px(18),
-                                              justifyContent: 'center',
-                                              lineHeight: px(16),
-                                              minWidth: px(18),
-                                              padding: '0 3px',
-                                              position: 'absolute',
-                                              right: px(2),
-                                              top: px(2),
-                                          })}
-                                          onclick={(event: Event) => {
-                                              event.preventDefault();
-                                              event.stopPropagation();
-                                              actions.togglePcFinderSolution({ id: solution.id });
-                                          }}>
-                                        {isSelected ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
-                                    </span>
+                                    <CardSelectBox
+                                        datatest={`checkbox-pc-finder-solution-${index}`}
+                                        checked={isSelected}
+                                        label={i18n.PcFinder.Solution.ToggleSelect(index + 1)}
+                                        mark={isSelected ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
+                                        onToggle={() => actions.togglePcFinderSolution({ id: solution.id })}
+                                    />
                                     <img key="thumbnail" alt="" style={style({ display: 'block', width: '100%' })}
                                          {...lazyThumbnail(() => generateThumbnail(
                                              getPcFinderThumbnailPages(origin.field, solution), 0,
@@ -1244,26 +1219,6 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         const canPrevSol = previewListIndex > 0;
         const canNextSol = previewListIndex >= 0 && previewListIndex < filtered.length - 1;
         const queueLine = i18n.PcFinder.Solution.Queue(queueOf(previewed));
-        const navChipStyle = (active: boolean, disabled = false, extra: { [key: string]: string | number } = {}) => (
-            style({
-                alignItems: 'center',
-                background: active ? EDITOR_ACTIVE_COLOR : '#f5f5f5',
-                border: `solid 1px ${active ? EDITOR_ACTIVE_COLOR : '#d0d0d0'}`,
-                borderRadius: px(12),
-                boxSizing: 'border-box',
-                color: active ? '#fff' : '#333',
-                cursor: disabled ? 'default' : 'pointer',
-                display: 'inline-flex',
-                fontSize: px(11),
-                height: px(22),
-                justifyContent: 'center',
-                lineHeight: px(20),
-                opacity: disabled ? 0.5 : 1,
-                padding: '0 6px',
-                whiteSpace: 'nowrap',
-                ...extra,
-            })
-        );
 
         return (
             <div key="detail" datatest="pc-finder-solution-detail" style={style({
@@ -1295,101 +1250,62 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     })}/>
                 </div>
                 <div key="detail-body" style={style({ flex: '1 1 auto', minWidth: '0' })}>
-                    <div key="detail-controls" style={style({
-                        alignItems: 'center', display: 'flex', flexWrap: 'nowrap', gap: px(4),
-                        height: px(24), marginBottom: px(4),
-                    })}>
-                        {totalSteps > 0 ? (
-                            <span key="step-nav" style={style({
-                                alignItems: 'center', display: 'inline-flex', flexShrink: 0, gap: px(2),
-                            })}>
-                                <a href="#" key="step-prev" datatest="btn-pc-finder-step-prev"
-                                   aria-label={i18n.PcFinder.Solution.PrevStep()}
-                                   style={navChipStyle(false, !canStepPrev, { width: px(22), padding: '0' })}
-                                   onclick={prevent(() => {
-                                       if (canStepPrev) {
-                                           actions.setPcFinderUi({ stepIndex: activeStep - 1 });
-                                       }
-                                   })}>
-                                    ◀
-                                </a>
-                                <a href="#" key="step-overview" datatest="btn-pc-finder-step-overview"
-                                   style={navChipStyle(activeStep === -1, false, {
-                                       fontVariantNumeric: 'tabular-nums',
-                                       minWidth: wide ? px(82) : px(72),
-                                   })}
-                                   onclick={prevent(() => actions.setPcFinderUi({
-                                       stepIndex: activeStep === -1 ? 0 : -1,
-                                   }))}>
-                                    {activeStep === -1
-                                        ? i18n.PcFinder.Solution.StepOverview()
-                                        : i18n.PcFinder.Solution.StepProgress(activeStep + 1, totalSteps)}
-                                </a>
-                                <a href="#" key="step-next" datatest="btn-pc-finder-step-next"
-                                   aria-label={i18n.PcFinder.Solution.NextStep()}
-                                   style={navChipStyle(false, !canStepNext, { width: px(22), padding: '0' })}
-                                   onclick={prevent(() => {
-                                       if (canStepNext) {
-                                           actions.setPcFinderUi({ stepIndex: activeStep + 1 });
-                                       }
-                                   })}>
-                                    ▶
-                                </a>
-                            </span>
-                        ) : undefined as any}
-                        <span key="right-controls" style={style({
-                            alignItems: 'center', display: 'inline-flex', flexShrink: 0, gap: px(4),
-                            marginLeft: 'auto',
-                        })}>
-                            {filtered.length > 1 ? (
-                                <span key="sol-nav" style={style({
-                                    alignItems: 'center', display: 'inline-flex', gap: px(2),
-                                })}>
-                                    <a href="#" key="prev-sol" datatest="btn-pc-finder-prev-solution"
-                                       aria-label={i18n.PcFinder.Solution.PrevSolution()}
-                                       style={navChipStyle(false, !canPrevSol, { width: px(22), padding: '0' })}
-                                       onclick={prevent(() => {
-                                           if (canPrevSol) {
-                                               actions.previewPcFinderSolution({
-                                                   id: filtered[previewListIndex - 1].id,
-                                               });
-                                           }
-                                       })}>
-                                        ‹
-                                    </a>
-                                    <a href="#" key="next-sol" datatest="btn-pc-finder-next-solution"
-                                       aria-label={i18n.PcFinder.Solution.NextSolution()}
-                                       style={navChipStyle(false, !canNextSol, { width: px(22), padding: '0' })}
-                                       onclick={prevent(() => {
-                                           if (canNextSol) {
-                                               actions.previewPcFinderSolution({
-                                                   id: filtered[previewListIndex + 1].id,
-                                               });
-                                           }
-                                       })}>
-                                        ›
-                                    </a>
-                                </span>
-                            ) : undefined as any}
-                            <a href="#" key="detail-select" datatest="btn-pc-finder-detail-select"
-                               style={navChipStyle(isPreviewSelected, false, { minWidth: wide ? px(68) : px(60) })}
-                               onclick={prevent(() => actions.togglePcFinderSolution({ id: previewed.id }))}>
-                                {isPreviewSelected
-                                    ? `✓ ${i18n.PcFinder.Solution.SelectedForImport()}`
-                                    : i18n.PcFinder.Solution.AddToImport()}
-                            </a>
-                            <a href="#" key="close-preview" datatest="btn-pc-finder-close-preview"
-                               aria-label={i18n.PcFinder.Solution.ClosePreview()}
-                               title={i18n.PcFinder.Solution.ClosePreview()}
-                               style={style({
-                                   alignItems: 'center', color: '#777', display: 'inline-flex', fontSize: px(15),
-                                   height: px(22), justifyContent: 'center', width: px(18),
-                               })}
-                               onclick={prevent(() => actions.previewPcFinderSolution({ id: null }))}>
-                                ×
-                            </a>
-                        </span>
-                    </div>
+                    <DetailControls
+                        wide={wide}
+                        item={{
+                            // A filter can hide the previewed solution; then name it by its number in the full list
+                            position: previewListIndex >= 0
+                                ? i18n.PcFinder.Solution.SolutionProgress(previewListIndex + 1, filtered.length)
+                                : i18n.PcFinder.Solution.Select(run.solutions.indexOf(previewed) + 1),
+                            navigable: filtered.length > 1,
+                            prev: {
+                                datatest: 'btn-pc-finder-prev-solution',
+                                label: i18n.PcFinder.Solution.PrevSolution(),
+                                enabled: canPrevSol,
+                                onPress: () => actions.previewPcFinderSolution({
+                                    id: filtered[previewListIndex - 1].id,
+                                }),
+                            },
+                            next: {
+                                datatest: 'btn-pc-finder-next-solution',
+                                label: i18n.PcFinder.Solution.NextSolution(),
+                                enabled: canNextSol,
+                                onPress: () => actions.previewPcFinderSolution({
+                                    id: filtered[previewListIndex + 1].id,
+                                }),
+                            },
+                        }}
+                        close={{
+                            datatest: 'btn-pc-finder-close-preview',
+                            onClose: () => actions.previewPcFinderSolution({ id: null }),
+                        }}
+                        steps={totalSteps > 0 ? {
+                            prev: {
+                                datatest: 'btn-pc-finder-step-prev',
+                                enabled: canStepPrev,
+                                onPress: () => actions.setPcFinderUi({ stepIndex: activeStep - 1 }),
+                            },
+                            next: {
+                                datatest: 'btn-pc-finder-step-next',
+                                enabled: canStepNext,
+                                onPress: () => actions.setPcFinderUi({ stepIndex: activeStep + 1 }),
+                            },
+                            overview: {
+                                datatest: 'btn-pc-finder-step-overview',
+                                enabled: true,
+                                active: activeStep === -1,
+                                text: activeStep === -1
+                                    ? i18n.PcFinder.Solution.StepOverview()
+                                    : i18n.PcFinder.Solution.StepProgress(activeStep + 1, totalSteps),
+                                onPress: () => actions.setPcFinderUi({ stepIndex: activeStep === -1 ? 0 : -1 }),
+                            },
+                        } : undefined}
+                        select={{
+                            datatest: 'btn-pc-finder-detail-select',
+                            selected: isPreviewSelected,
+                            onToggle: () => actions.togglePcFinderSolution({ id: previewed.id }),
+                        }}
+                    />
                     <div key="queue" title={queueLine} style={style({
                         height: px(18), lineHeight: px(18), overflow: 'hidden', textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',

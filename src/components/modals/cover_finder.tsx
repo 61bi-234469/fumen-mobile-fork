@@ -23,6 +23,7 @@ import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
 import { PatternQueue } from './solver_queue';
+import { CardSelectBox, DetailControls } from './solver_detail';
 import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
 import type { CoverImportBlock } from '../../actions/cover_finder_import';
 
@@ -48,6 +49,8 @@ interface CoverFinderModalProps {
         setCoverFinderInput: (data: Partial<CoverFinderInput>) => void;
         setCoverFinderHoldPiece: (data: { piece: Piece | null }) => void;
         resetCoverFinderHoldPiece: () => void;
+        resetCoverFinderInput: () => void;
+        enableTreeForCoverFinder: () => void;
         setCoverFinderUi: (data: Partial<CoverUiState>) => void;
         startCoverFinderSearch: (data?: { confirmed?: boolean }) => void;
         cancelCoverFinderWarning: () => void;
@@ -201,25 +204,6 @@ const quickFixStyle = style({
     padding: '0 8px',
     whiteSpace: 'nowrap',
 });
-const navChipStyle = (active: boolean, disabled = false, extra: { [key: string]: string | number } = {}) => style({
-    alignItems: 'center',
-    background: active ? EDITOR_ACTIVE_COLOR : '#f5f5f5',
-    border: `solid 1px ${active ? EDITOR_ACTIVE_COLOR : '#d0d0d0'}`,
-    borderRadius: px(12),
-    boxSizing: 'border-box',
-    color: active ? '#fff' : '#333',
-    cursor: disabled ? 'default' : 'pointer',
-    display: 'inline-flex',
-    fontSize: px(11),
-    height: px(22),
-    justifyContent: 'center',
-    lineHeight: px(20),
-    opacity: disabled ? 0.5 : 1,
-    padding: '0 6px',
-    whiteSpace: 'nowrap',
-    ...extra,
-});
-
 export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     const { coverFinder, plan, actions } = props;
     const { options, run, input } = coverFinder;
@@ -454,8 +438,31 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         </div>
     );
 
+    // Manual queue / hold typed on another page stays; say so and offer this page's own queue
+    const hasManualInput = input.queueText !== '' || input.holdTouched;
+    const staleInputPage = hasManualInput && ui.inputOriginPageIndex !== null
+        && ui.inputOriginPageIndex !== props.pageIndex ? ui.inputOriginPageIndex : null;
+
     const queueSection = () => (
         <div key="input" style={sectionStyle}>
+            {staleInputPage !== null ? (
+                <div key="stale-input" datatest="cover-finder-stale-input" style={style({
+                    alignItems: 'center', background: '#eef6fc', border: 'solid 1px #bbdefb', borderRadius: px(4),
+                    display: 'flex', flexWrap: 'wrap', fontSize: px(12), gap: px(6), justifyContent: 'space-between',
+                    marginBottom: px(8), padding: '4px 8px',
+                })}>
+                    <span key="text">{i18n.PcFinder.StaleInputNotice(staleInputPage + 1)}</span>
+                    <a href="#" key="reset" datatest="btn-cover-finder-reset-input"
+                       style={style({ color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap' })}
+                       onclick={prevent(() => {
+                           if (!running) {
+                               actions.resetCoverFinderInput();
+                           }
+                       })}>
+                        {i18n.PcFinder.ResetInput()}
+                    </a>
+                </div>
+            ) : undefined as any}
             <div key="row" style={rowStyle}>
                 {select({
                     key: 'select-cover-finder-hold-piece',
@@ -776,8 +783,18 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </div>
                 ) : undefined as any}
 
-                <div key="import-hint" style={style({ color: MUTED_COLOR, fontSize: px(12), marginTop: px(6) })}>
-                    {importHint}
+                <div key="import-hint" style={style({
+                    alignItems: 'baseline', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap', fontSize: px(12),
+                    gap: px(8), marginTop: px(6),
+                })}>
+                    <span key="text">{importHint}</span>
+                    {!props.treeEnabled && !running && selectable > 1 && props.originStatus.kind === 'match' ? (
+                        <a href="#" key="enable-tree" datatest="btn-cover-finder-enable-tree"
+                           style={style({ color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap' })}
+                           onclick={prevent(actions.enableTreeForCoverFinder)}>
+                            {i18n.PcFinder.Import.EnableTree()}
+                        </a>
+                    ) : undefined as any}
                 </div>
 
                 {!running && props.originStatus.kind === 'match' && selectable > 0 ? (
@@ -869,38 +886,13 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                })}
                                onclick={prevent(() => actions.previewCoverFinderSetup({ index }))}>
                                 {canSelect ? (
-                                    <span key="select-box" role="checkbox"
-                                          datatest={`checkbox-cover-finder-setup-${index}`}
-                                          aria-checked={isSelected ? 'true' : 'false'}
-                                          aria-label={i18n.CoverFinder.Setup.ToggleSelect(index + 1)}
-                                          title={i18n.CoverFinder.Setup.ToggleSelect(index + 1)}
-                                          style={style({
-                                              alignItems: 'center',
-                                              background: isSelected ? EDITOR_ACTIVE_COLOR : 'rgba(255,255,255,0.92)',
-                                              border: isSelected ? `solid 1px ${EDITOR_ACTIVE_COLOR}` : 'solid 1.5px #888',
-                                              borderRadius: px(4),
-                                              boxSizing: 'border-box',
-                                              color: '#fff',
-                                              cursor: 'pointer',
-                                              display: 'inline-flex',
-                                              fontSize: px(10),
-                                              fontWeight: 'bold',
-                                              height: px(18),
-                                              justifyContent: 'center',
-                                              lineHeight: px(16),
-                                              minWidth: px(18),
-                                              padding: '0 3px',
-                                              position: 'absolute',
-                                              right: px(2),
-                                              top: px(2),
-                                          })}
-                                          onclick={(event: Event) => {
-                                              event.preventDefault();
-                                              event.stopPropagation();
-                                              actions.toggleCoverFinderSetup({ index });
-                                          }}>
-                                        {isSelected ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
-                                    </span>
+                                    <CardSelectBox
+                                        datatest={`checkbox-cover-finder-setup-${index}`}
+                                        checked={isSelected}
+                                        label={i18n.CoverFinder.Setup.ToggleSelect(index + 1)}
+                                        mark={isSelected ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
+                                        onToggle={() => actions.toggleCoverFinderSetup({ index })}
+                                    />
                                 ) : undefined as any}
                                 <img key="thumbnail" alt="" style={style({ display: 'block', width: '100%' })}
                                      {...lazyThumbnail(() => generateThumbnail(
@@ -1024,97 +1016,55 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     })}/>
                 </div>
                 <div key="detail-body" style={style({ flex: '1 1 auto', minWidth: '0' })}>
-                    <div key="detail-controls" style={style({
-                        alignItems: 'center', display: 'flex', flexWrap: 'nowrap', gap: px(4),
-                        height: px(24), marginBottom: px(4),
-                    })}>
-                        {totalSteps > 0 ? (
-                            <span key="step-nav" style={style({
-                                alignItems: 'center', display: 'inline-flex', flexShrink: 0, gap: px(2),
-                            })}>
-                                <a href="#" key="step-prev" datatest="btn-cover-finder-step-prev"
-                                   aria-label={i18n.PcFinder.Solution.PrevStep()}
-                                   style={navChipStyle(false, !canStepPrev, { width: px(22), padding: '0' })}
-                                   onclick={prevent(() => {
-                                       if (canStepPrev) {
-                                           actions.setCoverFinderUi({ stepIndex: activeStep - 1 });
-                                       }
-                                   })}>
-                                    ◀
-                                </a>
-                                <a href="#" key="step-overview" datatest="btn-cover-finder-step-overview"
-                                   style={navChipStyle(activeStep === -1, false, {
-                                       fontVariantNumeric: 'tabular-nums', minWidth: wide ? px(82) : px(72),
-                                   })}
-                                   onclick={prevent(() => actions.setCoverFinderUi({
-                                       stepIndex: activeStep === -1 ? 0 : -1,
-                                   }))}>
-                                    {activeStep === -1
-                                        ? i18n.PcFinder.Solution.StepOverview()
-                                        : i18n.PcFinder.Solution.StepProgress(activeStep + 1, totalSteps)}
-                                </a>
-                                <a href="#" key="step-next" datatest="btn-cover-finder-step-next"
-                                   aria-label={i18n.PcFinder.Solution.NextStep()}
-                                   style={navChipStyle(false, !canStepNext, { width: px(22), padding: '0' })}
-                                   onclick={prevent(() => {
-                                       if (canStepNext) {
-                                           actions.setCoverFinderUi({ stepIndex: activeStep + 1 });
-                                       }
-                                   })}>
-                                    ▶
-                                </a>
-                            </span>
-                        ) : undefined as any}
-                        <span key="right-controls" style={style({
-                            alignItems: 'center', display: 'inline-flex', flexShrink: 0, gap: px(4), marginLeft: 'auto',
-                        })}>
-                            {order.length > 1 ? (
-                                <span key="setup-nav" style={style({
-                                    alignItems: 'center', display: 'inline-flex', gap: px(2),
-                                })}>
-                                    <a href="#" key="prev-setup" datatest="btn-cover-finder-prev-setup"
-                                       aria-label={i18n.CoverFinder.Setup.PrevSetup()}
-                                       style={navChipStyle(false, !canPrev, { width: px(22), padding: '0' })}
-                                       onclick={prevent(() => {
-                                           if (canPrev) {
-                                               actions.previewCoverFinderSetup({ index: order[position - 1] });
-                                           }
-                                       })}>
-                                        ‹
-                                    </a>
-                                    <a href="#" key="next-setup" datatest="btn-cover-finder-next-setup"
-                                       aria-label={i18n.CoverFinder.Setup.NextSetup()}
-                                       style={navChipStyle(false, !canNext, { width: px(22), padding: '0' })}
-                                       onclick={prevent(() => {
-                                           if (canNext) {
-                                               actions.previewCoverFinderSetup({ index: order[position + 1] });
-                                           }
-                                       })}>
-                                        ›
-                                    </a>
-                                </span>
-                            ) : undefined as any}
-                            {representative !== undefined && !running ? (
-                                <a href="#" key="detail-select" datatest="btn-cover-finder-detail-select"
-                                   style={navChipStyle(isSelected, false, { minWidth: wide ? px(68) : px(60) })}
-                                   onclick={prevent(() => actions.toggleCoverFinderSetup({ index: previewIndex }))}>
-                                    {isSelected
-                                        ? `✓ ${i18n.PcFinder.Solution.SelectedForImport()}`
-                                        : i18n.PcFinder.Solution.AddToImport()}
-                                </a>
-                            ) : undefined as any}
-                            <a href="#" key="close-preview" datatest="btn-cover-finder-close-preview"
-                               aria-label={i18n.PcFinder.Solution.ClosePreview()}
-                               title={i18n.PcFinder.Solution.ClosePreview()}
-                               style={style({
-                                   alignItems: 'center', color: '#777', display: 'inline-flex', fontSize: px(15),
-                                   height: px(22), justifyContent: 'center', width: px(18),
-                               })}
-                               onclick={prevent(() => actions.previewCoverFinderSetup({ index: null }))}>
-                                ×
-                            </a>
-                        </span>
-                    </div>
+                    <DetailControls
+                        wide={wide}
+                        item={{
+                            position: i18n.CoverFinder.Setup.SetupProgress(position + 1, order.length),
+                            navigable: order.length > 1,
+                            prev: {
+                                datatest: 'btn-cover-finder-prev-setup',
+                                label: i18n.CoverFinder.Setup.PrevSetup(),
+                                enabled: canPrev,
+                                onPress: () => actions.previewCoverFinderSetup({ index: order[position - 1] }),
+                            },
+                            next: {
+                                datatest: 'btn-cover-finder-next-setup',
+                                label: i18n.CoverFinder.Setup.NextSetup(),
+                                enabled: canNext,
+                                onPress: () => actions.previewCoverFinderSetup({ index: order[position + 1] }),
+                            },
+                        }}
+                        close={{
+                            datatest: 'btn-cover-finder-close-preview',
+                            onClose: () => actions.previewCoverFinderSetup({ index: null }),
+                        }}
+                        steps={totalSteps > 0 ? {
+                            prev: {
+                                datatest: 'btn-cover-finder-step-prev',
+                                enabled: canStepPrev,
+                                onPress: () => actions.setCoverFinderUi({ stepIndex: activeStep - 1 }),
+                            },
+                            next: {
+                                datatest: 'btn-cover-finder-step-next',
+                                enabled: canStepNext,
+                                onPress: () => actions.setCoverFinderUi({ stepIndex: activeStep + 1 }),
+                            },
+                            overview: {
+                                datatest: 'btn-cover-finder-step-overview',
+                                enabled: true,
+                                active: activeStep === -1,
+                                text: activeStep === -1
+                                    ? i18n.PcFinder.Solution.StepOverview()
+                                    : i18n.PcFinder.Solution.StepProgress(activeStep + 1, totalSteps),
+                                onPress: () => actions.setCoverFinderUi({ stepIndex: activeStep === -1 ? 0 : -1 }),
+                            },
+                        } : undefined}
+                        select={representative !== undefined && !running ? {
+                            datatest: 'btn-cover-finder-detail-select',
+                            selected: isSelected,
+                            onToggle: () => actions.toggleCoverFinderSetup({ index: previewIndex }),
+                        } : undefined}
+                    />
                     <div key="label" style={style({ fontWeight: '500' })}>{coverLabelText(target.label)}</div>
                     {representative !== undefined ? (
                         <div key="sequence">
@@ -1123,7 +1073,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                             })}>
                                 {i18n.PcFinder.Solution.Queue(queueOf(representative))}
                             </div>
-                            <div key="order" style={style({ color: MUTED_COLOR, wordBreak: 'break-word' })}>
+                            <div key="order" style={style({
+                                color: MUTED_COLOR, maxHeight: px(38), lineHeight: px(19), overflowY: 'auto',
+                                wordBreak: 'break-word',
+                            })}>
                                 {i18n.PcFinder.Solution.Order('')}
                                 {representative.steps.map((step, idx) => (
                                     <span key={`step-${idx}`}>

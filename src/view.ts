@@ -33,6 +33,7 @@ import {
     coldClearModeError,
     resolveCurrentColdClearMenuQueueState,
     canClearCommentForColdClearQueue,
+    resolveColdClearOriginField,
     resolveColdClearSearchSetupNeeds,
 } from './actions/cold_clear';
 import { aiEngineRotationMismatch, availableAiEngines, resolveAiEngine } from './lib/ai_engine';
@@ -220,14 +221,19 @@ export const view: View<State, Actions> = (state, actions) => {
                 pcRunning: state.pcFinder.run.status === 'running',
             });
         })() : state.modal.coldClearMenu ? (() => {
+            const setupNeeds = resolveColdClearSearchSetupNeeds(state);
             return ColdClearMenuModal({
                 canClearComment,
                 actions,
                 currentQueueState,
+                setupNeeds,
                 mode: state.coldClear.runType,
                 displayWidth: state.display.width,
                 modeError: state.coldClear.isRunning ? undefined : coldClearModeError(state),
                 result: state.coldClear.result,
+                resultSetupOpen: state.coldClear.resultSetupOpen === true,
+                originField: resolveColdClearOriginField(state, setupNeeds.pageIndex),
+                rotationSystem: state.mode.rotationSystem,
                 guideLineColor: state.fumen.guideLineColor,
                 queueInputMode: state.editorUi.queueInputMode,
                 engine: resolveAiEngine(state.coldClear.engine),
@@ -247,7 +253,6 @@ export const view: View<State, Actions> = (state, actions) => {
                 nextLimit: state.coldClear.nextLimit,
                 weightsPreset: state.coldClear.weightsPreset,
                 thinkMs: state.coldClear.thinkMs,
-                setupNeeds: resolveColdClearSearchSetupNeeds(state),
             });
         })() : undefined as any,
 

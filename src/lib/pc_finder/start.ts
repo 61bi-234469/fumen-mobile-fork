@@ -135,25 +135,49 @@ const findBlockReason = (page: Page, field: Field, lines: number, emptyCells: nu
     return emptyCells % 4 !== 0 ? 'notMultipleOfFour' : null;
 };
 
-export const resolvePcFinderStart = (pages: Page[], pageIndex: number, lines: number): PcFinderStart => {
+export interface PcFinderOriginKindResult {
+    kind: PcFinderOriginKind;
+    piece: NonNullable<Page['piece']> | null;
+    // The board before the page's piece (PageFieldOperation.Command)
+    commandField: Field;
+    // The page queue as the page shows it, with the page's own piece still in it; null when unusable
+    queueBefore: PcFinderPageQueue | null;
+    // The page queue the PC finder starts from: the placed piece taken out (see resolvePageQueue)
+    queueAfter: PcFinderPageQueue | null;
+}
+
+// Whether the page has no piece, a piece not placed yet, or a placed one; and its page queue before and after
+// that piece. Shared by the PC finder and the Cover finder, which reads its own boards
+export const resolvePcFinderOriginKind = (pages: Page[], pageIndex: number): PcFinderOriginKindResult => {
     const page = pages[pageIndex];
     const accessor = new Pages(pages);
     const piece = page.piece !== undefined && isMinoPiece(page.piece.type) ? page.piece : null;
-
+    const commandField = accessor.getField(pageIndex, PageFieldOperation.Command);
     let kind: PcFinderOriginKind = 'none';
-    let field: Field;
-    if (piece === null) {
-        field = accessor.getField(pageIndex, PageFieldOperation.All);
-    } else {
+    if (piece !== null) {
         // Grounding is judged on the board before the piece is put
-        const before = accessor.getField(pageIndex, PageFieldOperation.Command);
         const { x, y } = piece.coordinate;
         const placed = page.flags.lock
-            && before.canPut(piece.type, piece.rotation, x, y)
-            && before.isOnGround(piece.type, piece.rotation, x, y);
+            && commandField.canPut(piece.type, piece.rotation, x, y)
+            && commandField.isOnGround(piece.type, piece.rotation, x, y);
         kind = placed ? 'placed' : 'pending';
-        field = placed ? accessor.getField(pageIndex, PageFieldOperation.All) : before;
     }
+    const comment = resolvePageCommentText(pages, pageIndex);
+    return {
+        kind,
+        piece,
+        commandField,
+        queueBefore: readPageQueue(comment),
+        queueAfter: resolvePageQueue(comment, kind, piece !== null ? piece.type : null),
+    };
+};
+
+export const resolvePcFinderStart = (pages: Page[], pageIndex: number, lines: number): PcFinderStart => {
+    const page = pages[pageIndex];
+    const origin = resolvePcFinderOriginKind(pages, pageIndex);
+    const { kind, piece } = origin;
+    const field = kind === 'pending'
+        ? origin.commandField : new Pages(pages).getField(pageIndex, PageFieldOperation.All);
 
     const rows: number[] = [];
     let emptyCells = 0;
@@ -172,9 +196,7 @@ export const resolvePcFinderStart = (pages: Page[], pageIndex: number, lines: nu
         rows,
         blockReason,
         pieceCount: blockReason === null ? emptyCells / 4 : 0,
-        pageQueue: resolvePageQueue(
-            resolvePageCommentText(pages, pageIndex), kind, piece !== null ? piece.type : null,
-        ),
+        pageQueue: origin.queueAfter,
         removesOriginPiece: kind === 'pending' && page.flags.lock,
         originPiece: piece !== null ? {
             type: piece.type,

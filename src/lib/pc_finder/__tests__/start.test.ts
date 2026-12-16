@@ -2,7 +2,7 @@ import { Piece, Rotation } from '../../enums';
 import { Field, PlayField } from '../../fumen/field';
 import { Move, Page } from '../../fumen/types';
 import { PageFieldOperation, Pages, recomputeQuizFlags } from '../../pages';
-import { buildPcFinderSignature, PcFinderStart, resolvePcFinderStart } from '../start';
+import { buildPcFinderSignature, PcFinderStart, resolvePcFinderOriginKind, resolvePcFinderStart } from '../start';
 import { pcFinderPieceLetter, pcFinderQueueText } from '../types';
 
 interface PageSpec {
@@ -506,5 +506,27 @@ describe('buildPcFinderSignature', () => {
         const piece = grounded(Piece.T);
         expect(signatureOf(buildPages([{ comment, piece, lock: true }])))
             .not.toBe(signatureOf(buildPages([{ comment, piece }])));
+    });
+});
+
+describe('resolvePcFinderOriginKind', () => {
+    test('a placed piece keeps the page queue before it and takes it out after it', () => {
+        const origin = resolvePcFinderOriginKind(placedPages('#Q=[](T)IO', Piece.T), 0);
+        expect(origin.kind).toBe('placed');
+        expect(show(origin.queueBefore)).toBe('[]TIO');
+        expect(show(origin.queueAfter)).toBe('[]IO');
+        expect(origin.piece!.type).toBe(Piece.T);
+    });
+
+    test('the board before the piece is the command board', () => {
+        const pages = buildPages([{ field: fieldOf('XXXXXX____'), lock: true, piece: grounded(Piece.I) }]);
+        const origin = resolvePcFinderOriginKind(pages, 0);
+        expect(origin.commandField.equals(new Pages(pages).getField(0, PageFieldOperation.Command))).toBe(true);
+    });
+
+    test('a piece in the air is pending and a page without one is none', () => {
+        expect(resolvePcFinderOriginKind(buildPages([{ lock: true, piece: floating(Piece.T) }]), 0).kind)
+            .toBe('pending');
+        expect(resolvePcFinderOriginKind(buildPages([{}]), 0).kind).toBe('none');
     });
 });

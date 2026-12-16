@@ -8,6 +8,7 @@ import {
     PC_FINDER_NO_CONDITION, PcFinderCondition, PcFinderEvidence, PcFinderHoldUse, PcFinderRotationSystem, PcFinderSpin,
     PcFinderStep,
 } from './types';
+import { PcFinderTransition, pcFinderTransitions } from './transitions';
 
 export interface PcFinderRules {
     rotationSystem: PcFinderRotationSystem;
@@ -235,8 +236,6 @@ export interface PcFinderFound {
     // The board became empty before the last line was cleared
     earlyPc: boolean;
 }
-
-interface Transition { piece: Piece; nextHold: number; nextI: number; hold: PcFinderHoldUse; }
 
 export interface PcFinderAnnotation {
     rotation: Rotation;
@@ -795,27 +794,12 @@ export class PcFinderEngine {
         }
     }
 
-    // Order: place the current piece, swap with hold, stock into an empty hold, place the last held piece
-    private transitions(hold: number, draws: Piece[], i: number): Transition[] {
-        const result: Transition[] = [];
-        const len = draws.length;
-        if (i < len) result.push({ piece: draws[i], nextHold: hold, nextI: i + 1, hold: 'none' });
-        if (!this.rules.hold) return result;
-        if (hold !== 0) {
-            if (i >= len) {
-                result.push({ piece: hold, nextHold: 0, nextI: i, hold: 'last' });
-            } else if (hold !== draws[i]) {
-                result.push({ piece: hold, nextHold: draws[i], nextI: i + 1, hold: 'swap' });
-            }
-        } else if (i + 1 < len && draws[i] !== draws[i + 1]) {
-            // Stocking a piece to play the same piece reaches the state placing the current one reaches
-            result.push({ piece: draws[i + 1], nextHold: draws[i], nextI: i + 2, hold: 'stock' });
-        }
-        return result;
+    private transitions(hold: number, draws: Piece[], i: number): PcFinderTransition[] {
+        return pcFinderTransitions(hold, draws, i, this.rules.hold);
     }
 
     private tryPiece(
-        rows: number[], h: number, transition: Transition, draws: Piece[], suffixIds: number[], mode: number,
+        rows: number[], h: number, transition: PcFinderTransition, draws: Piece[], suffixIds: number[], mode: number,
         restrict: number,
     ): boolean {
         for (const p of this.candidates(rows, h, transition.piece)) {
@@ -882,7 +866,7 @@ export class PcFinderEngine {
         }[] = [];
         let earlyPc = false;
         while (curH > 0) {
-            let taken: { p: PcFinderPlacement; transition: Transition; next: number } | undefined;
+            let taken: { p: PcFinderPlacement; transition: PcFinderTransition; next: number } | undefined;
             for (const transition of this.transitions(curHold, draws, i)) {
                 for (const p of this.candidates(curRows, curH, transition.piece)) {
                     if (!this.accepts(p, mode)) continue;

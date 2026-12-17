@@ -1076,6 +1076,13 @@ describe('coldClearActions run isolation', () => {
         expect(result?.modal).toBeUndefined();
     });
 
+    test('coldClearFinishSearch keeps the mode picked in the menu after a failed run', () => {
+        const state = makeColdClearState({ isRunning: true, runId: 7, runType: 'top3' });
+        const cc = getColdClear(coldClearActions.coldClearFinishSearch(7)(state));
+        expect(cc.isRunning).toBe(false);
+        expect(cc.runType).toBe('top3');
+    });
+
     test('coldClearFinishSearch ignores stale runId', () => {
         const state = makeColdClearState({ isRunning: true, runId: 10 });
         const result = coldClearActions.coldClearFinishSearch(8)(state);

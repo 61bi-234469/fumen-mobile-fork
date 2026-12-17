@@ -163,8 +163,12 @@ export interface CoverUiState {
     openTreeAfterImport: boolean;
     importIncludeSteps: boolean;
     importLinearLane: boolean;
-    // Page the manual queue / hold was typed on; it is kept when moving to another page
+    // Whether the import options are unfolded under the result
+    importOptionsOpen?: boolean;
+    // Page the manual pattern / hold was typed on; it is kept when moving to another page
     inputOriginPageIndex: number | null;
+    // The same for the slots / quiz queue, which keeps its own text
+    quizInputOriginPageIndex?: number | null;
     // Slot the piece buttons fill in the Slots notation; 'next' when unset
     queueSlotFocus?: SolverQueueSlot;
 }
@@ -179,7 +183,9 @@ export const defaultCoverUiState: CoverUiState = {
     openTreeAfterImport: false,
     importIncludeSteps: true,
     importLinearLane: false,
+    importOptionsOpen: false,
     inputOriginPageIndex: null,
+    quizInputOriginPageIndex: null,
 };
 
 export interface CoverFinderState {
@@ -317,7 +323,7 @@ export const resetCoverFinderForNewDocument = (coverFinder: CoverFinderState): C
         run: idleCoverRun(coverFinder.run.runId + 1),
         ui: {
             ...baseUi, setupCollapsed: false, failsOpen: false, previewSetup: null, stepIndex: -1,
-            inputOriginPageIndex: null,
+            inputOriginPageIndex: null, quizInputOriginPageIndex: null,
         },
     };
 };

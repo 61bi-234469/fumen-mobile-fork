@@ -138,8 +138,12 @@ export interface PcFinderUiState {
     openTreeAfterImport: boolean;
     importIncludeSteps: boolean;
     importLinearLane: boolean;
-    // Page index where manual queue/hold input was last edited; null when following the current page
+    // Whether the import options are unfolded under the result
+    importOptionsOpen?: boolean;
+    // Page index where the manual pattern / hold was last edited; null when following the current page
     inputOriginPageIndex: number | null;
+    // The same for the slots / quiz queue, which keeps its own text
+    quizInputOriginPageIndex?: number | null;
     // Slot the piece buttons fill in the Slots notation; 'next' when unset
     queueSlotFocus?: SolverQueueSlot;
 }
@@ -157,7 +161,9 @@ export const defaultPcFinderUiState: PcFinderUiState = {
     openTreeAfterImport: false,
     importIncludeSteps: false,
     importLinearLane: false,
+    importOptionsOpen: false,
     inputOriginPageIndex: null,
+    quizInputOriginPageIndex: null,
 };
 
 export interface PcFinderState {

@@ -922,10 +922,9 @@ export const i18n = {
             SingleOnly: () => t('PcFinder.Import.SingleOnly'),
             EnableTree: () => t('PcFinder.Import.EnableTree'),
             OpenTreeAfter: () => t('PcFinder.Import.OpenTreeAfter'),
+            Options: () => t('PcFinder.Import.Options'),
             IncludeSteps: () => t('PcFinder.Import.IncludeSteps'),
             LinearLane: () => t('PcFinder.Import.LinearLane'),
-            Multiple: (limit: number) => t('PcFinder.Import.Multiple', { limit }),
-            MultipleLinear: (limit: number) => t('PcFinder.Import.MultipleLinear', { limit }),
             Running: () => t('PcFinder.Import.Running'),
             Ai: () => t('PcFinder.Import.Ai'),
             OriginChanged: () => t('PcFinder.Import.OriginChanged'),
@@ -1040,8 +1039,6 @@ export const i18n = {
         },
         Import: {
             SingleOnly: () => t('CoverFinder.Import.SingleOnly'),
-            Multiple: (limit: number) => t('CoverFinder.Import.Multiple', { limit }),
-            MultipleLinear: (limit: number) => t('CoverFinder.Import.MultipleLinear', { limit }),
             DiagramUnavailable: () => t('CoverFinder.Import.DiagramUnavailable'),
         },
         Toast: {

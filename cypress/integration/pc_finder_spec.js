@@ -57,7 +57,9 @@ describe('PC finder', () => {
         cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'false');
         cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'true');
         operations.pcFinder.selectSolution(0);
-        // Default import is result-only (1 completed-diagram page per solution)
+        // Default import is result-only (1 completed-diagram page per solution); the options start folded
+        cy.get(datatest('checkbox-pc-finder-include-steps')).should('not.exist');
+        operations.pcFinder.openImportOptions();
         cy.get(datatest('checkbox-pc-finder-include-steps')).should('not.be.checked');
         operations.pcFinder.importSelected();
         cy.get('.toast').should('contain.text', 'Imported 1 solution(s).');
@@ -149,6 +151,7 @@ describe('PC finder', () => {
         operations.pcFinder.waitDone();
 
         // Linear-lane option is available only for result-only imports and hides when steps are included
+        operations.pcFinder.openImportOptions();
         cy.get(datatest('checkbox-pc-finder-linear-lane')).should('exist').and('not.be.checked');
         // Verify custom checkbox label does not pick up Materialize's 35px pseudo-checkbox padding
         cy.get(datatest('checkbox-pc-finder-include-steps'))

@@ -565,6 +565,21 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('input-cold-clear-queue')).invoke('val').should('have.length', 6);
     });
 
+    it('takes a B2B count instead of a checkbox under SRS+', () => {
+        visit({ mode: 'edit', lng: 'en' });
+        operations.menu.setRotationSystem('srsPlus');
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
+
+        cy.get(datatest('toggle-cold-clear-queue-b2b')).should('not.exist');
+        cy.get(datatest('btn-cold-clear-queue-add-T')).click();
+        cy.get(datatest('input-cold-clear-queue-b2b')).scrollIntoView().should('have.value', '0')
+            .clear().type('3').blur();
+        cy.get(datatest('btn-cold-clear-menu-close')).click();
+        cy.get(datatest('mdl-cold-clear-menu')).should('not.exist');
+        cy.get(datatest('text-comment')).should('have.value', 'b2b=3 | #Q=[]()T');
+    });
+
     it('inserts piece buttons at the cursor position in AI menu #Q= quiz mode', () => {
         visit({ mode: 'edit', lng: 'en' });
         cy.get(datatest('btn-cold-clear')).click();

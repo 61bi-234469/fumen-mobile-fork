@@ -20,8 +20,8 @@ import {
 } from '../lib/pc_finder/types';
 import type { PcFinderWorkerWrapper } from '../lib/pc_finder/PcFinderWorkerWrapper';
 import {
-    activeQueueTextOf, hasManualQueueInput, initialSolverQueueInput, normalizeSolverQueueFormat, queueFormatOf,
-    SolverQueueFormat, solverPlanQueueOf, withActiveQueueText,
+    activeQueueTextOf, initialSolverQueueInput, normalizeSolverQueueFormat, queueFormatOf,
+    SolverQueueFormat, solverPlanQueueOf, withActiveQueueText, withSolverInputOrigin,
 } from '../lib/solver_queue';
 import { persistViewSettings } from './view_settings';
 
@@ -160,7 +160,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         const input = withActiveQueueText(state.pcFinder.input, text);
         return withPcFinder(state, {
             input,
-            ui: { ...uiOf(state), inputOriginPageIndex: hasManualQueueInput(input) ? state.fumen.currentIndex : null },
+            ui: withSolverInputOrigin(uiOf(state), input, state.fumen.currentIndex),
             warning: null,
         });
     },
@@ -186,10 +186,10 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             return undefined;
         }
         const input = { ...state.pcFinder.input, holdPiece: null, holdTouched: false };
-        const inputOriginPageIndex = hasManualQueueInput(input) ? state.fumen.currentIndex : null;
         return withPcFinder(state, {
             input,
-            ui: { ...uiOf(state), inputOriginPageIndex },
+            // The HOLD option belongs to the pattern
+            ui: withSolverInputOrigin(uiOf(state), { ...input, queueFormat: 'pattern' }, state.fumen.currentIndex),
             warning: null,
         });
     },
@@ -199,7 +199,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         }
         return withPcFinder(state, {
             input: { ...initialSolverQueueInput, queueFormat: queueFormatOf(state.pcFinder.input) },
-            ui: { ...uiOf(state), inputOriginPageIndex: null },
+            ui: { ...uiOf(state), inputOriginPageIndex: null, quizInputOriginPageIndex: null },
             warning: null,
         });
     },

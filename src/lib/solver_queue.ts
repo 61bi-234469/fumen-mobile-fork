@@ -133,6 +133,35 @@ export const hasManualQueueInput = (input: SolverQueueInput): boolean => {
     return (text !== '' && text !== SOLVER_DEFAULT_PATTERN) || input.holdTouched;
 };
 
+// Page each notation's manual input was typed on. The pattern (with its HOLD option) and the fixed queue
+// keep separate texts, so they keep separate origins: switching format must not borrow the other's page
+export interface SolverInputOriginUi {
+    // Pattern text / HOLD option
+    inputOriginPageIndex: number | null;
+    // Slots / quiz queue
+    quizInputOriginPageIndex?: number | null;
+}
+
+/** The page the active notation's manual input came from; null when it follows the current page. */
+export const solverInputOriginOf = (ui: SolverInputOriginUi, input: SolverQueueInput): number | null => {
+    if (!hasManualQueueInput(input)) {
+        return null;
+    }
+    return isFixedQueueFormat(queueFormatOf(input))
+        ? (ui.quizInputOriginPageIndex ?? null)
+        : ui.inputOriginPageIndex;
+};
+
+/** Records that the active notation was just edited on `pageIndex`. */
+export const withSolverInputOrigin = <T extends SolverInputOriginUi>(
+    ui: T, input: SolverQueueInput, pageIndex: number,
+): T => {
+    const origin = hasManualQueueInput(input) ? pageIndex : null;
+    return isFixedQueueFormat(queueFormatOf(input))
+        ? { ...ui, quizInputOriginPageIndex: origin }
+        : { ...ui, inputOriginPageIndex: origin };
+};
+
 /** What the PC Finder / Cover plan reads for the queue. */
 export const solverPlanQueueOf = (input: SolverQueueInput): {
     queueText: string; queueFormat: 'fixed' | 'pattern'; holdPiece: Piece | null; holdTouched: boolean;

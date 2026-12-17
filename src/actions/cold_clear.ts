@@ -3512,7 +3512,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
                 isRunning: false,
                 abortRequested: false,
                 runId: state.coldClear.runId,
-                runType: 'single',
+                // runType doubles as the mode picked in the menu, so a failed run keeps it for the next run
                 targetNodeId: null,
                 progress: null,
                 queuePreview: null,

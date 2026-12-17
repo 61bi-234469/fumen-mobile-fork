@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 import { Piece } from '../../lib/enums';
+import { solverInputOriginOf } from '../../lib/solver_queue';
 import { Field } from '../../lib/fumen/field';
 import { initialCoverFinderState } from '../../lib/cover_finder/state';
 
@@ -200,6 +201,22 @@ describe('cover finder actions', () => {
         state = dispatch(state, 'setCoverFinderInput', { queueText: 'OO' });
         state = dispatch(state, 'setCoverFinderInput', { queueText: '' });
         expect(state.coverFinder.ui.inputOriginPageIndex).toBeNull();
+    });
+
+    test('switching notation brings back the page that notation was typed on', () => {
+        let state = dispatch(createState(''), 'setCoverFinderInput', { queueFormat: 'slots' });
+        state = dispatch(state, 'setCoverFinderQueueText', { text: '#Q=[](T)IO' });
+        state = dispatch(state, 'setCoverFinderInput', { queueFormat: 'pattern' });
+        state = dispatch({ ...state, fumen: { ...state.fumen, currentIndex: 2 } }, 'setCoverFinderQueueText', {
+            text: '*p4',
+        });
+        expect(state.coverFinder.ui).toMatchObject({ inputOriginPageIndex: 2, quizInputOriginPageIndex: 0 });
+
+        state = dispatch(state, 'setCoverFinderInput', { queueFormat: 'slots' });
+        expect(solverInputOriginOf(state.coverFinder.ui, state.coverFinder.input)).toBe(0);
+
+        state = dispatch(state, 'resetCoverFinderInput');
+        expect(state.coverFinder.ui).toMatchObject({ inputOriginPageIndex: null, quizInputOriginPageIndex: null });
     });
 
     test('enabling Tree keeps a matching result importable by moving its origin onto the new node', () => {

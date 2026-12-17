@@ -879,10 +879,9 @@ export const resources = {
             SingleOnly: 'Tree が OFF のときは、解を 1 件だけこのページの後ろに取り込みます。',
             EnableTree: 'Tree を ON にする',
             OpenTreeAfter: '取り込み後に Tree を開く',
+            Options: '取り込みオプション',
             IncludeSteps: '途中経過も含める',
             LinearLane: '同じレーンに右へ並べる',
-            Multiple: '解を {{limit}} 件まで選べます。このページの下に枝として取り込みます。',
-            MultipleLinear: '解を {{limit}} 件まで選べます。このページの右に同じレーンで並べて取り込みます。',
             Running: '取り込む前に探索を中止してください。',
             Ai: 'AI の実行中は取り込めません。',
             OriginChanged: '起点ページに戻るか、もう一度探索してから取り込んでください。',
@@ -993,8 +992,6 @@ export const resources = {
         },
         Import: {
             SingleOnly: 'Tree が OFF のときは、候補を 1 件だけこのページの後ろに取り込みます。',
-            Multiple: '候補を {{limit}} 件まで選べます。このページの下に枝として取り込みます。',
-            MultipleLinear: '候補を {{limit}} 件まで選べます。このページの右に同じレーンで並べて取り込みます。',
             DiagramUnavailable: '途中で補充された行に置くミノがある候補を選んでいます。途中経過も含めて取り込んでください。',
         },
         Toast: {

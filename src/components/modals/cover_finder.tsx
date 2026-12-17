@@ -25,7 +25,7 @@ import { lazyThumbnail } from '../lazy_thumbnail';
 import { PatternQueue } from './solver_queue';
 import { conditionLabel, conditionName, TSPIN_LINE_NAMES } from './pc_finder';
 import {
-    activeQueueTextOf, hasManualQueueInput, queueFormatOf,
+    activeQueueTextOf, queueFormatOf, solverInputOriginOf,
 } from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
@@ -461,9 +461,8 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     );
 
     // Manual queue / hold typed on another page stays; say so and offer this page's own queue
-    const hasManualInput = hasManualQueueInput(input);
-    const staleInputPage = hasManualInput && ui.inputOriginPageIndex !== null
-        && ui.inputOriginPageIndex !== props.pageIndex ? ui.inputOriginPageIndex : null;
+    const inputOriginPage = solverInputOriginOf(ui, input);
+    const staleInputPage = inputOriginPage !== null && inputOriginPage !== props.pageIndex ? inputOriginPage : null;
 
     const queueSection = () => (
         <div key="input" style={sectionStyle}>
@@ -762,13 +761,36 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
 
         const importHint = props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
             : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
-                : props.importBlock === 'originChanged' ? i18n.PcFinder.Import.OriginChanged()
-                    : props.importBlock === 'diagram' ? i18n.CoverFinder.Import.DiagramUnavailable()
-                        : props.treeEnabled
-                            ? (!ui.importIncludeSteps && ui.importLinearLane
-                                ? i18n.CoverFinder.Import.MultipleLinear(PC_FINDER_IMPORT_LIMIT)
-                                : i18n.CoverFinder.Import.Multiple(PC_FINDER_IMPORT_LIMIT))
-                            : i18n.CoverFinder.Import.SingleOnly();
+                : props.importBlock === 'diagram' ? i18n.CoverFinder.Import.DiagramUnavailable()
+                    : props.importBlock !== 'originChanged' && !props.treeEnabled
+                        ? i18n.CoverFinder.Import.SingleOnly()
+                        : null;
+        const showEnableTree = !props.treeEnabled && !running && selectable > 1 && props.originStatus.kind === 'match';
+        const importOptionsOpen = ui.importOptionsOpen === true;
+        const importOptions = [
+            {
+                key: 'include-steps',
+                datatest: 'checkbox-cover-finder-include-steps',
+                label: i18n.PcFinder.Import.IncludeSteps(),
+                checked: ui.importIncludeSteps,
+                onChange: (checked: boolean) => actions.setCoverFinderUi({ importIncludeSteps: checked }),
+            },
+            ...(props.treeEnabled && !ui.importIncludeSteps ? [{
+                key: 'linear-lane',
+                datatest: 'checkbox-cover-finder-linear-lane',
+                label: i18n.PcFinder.Import.LinearLane(),
+                checked: ui.importLinearLane,
+                onChange: (checked: boolean) => actions.setCoverFinderUi({ importLinearLane: checked }),
+            }] : []),
+            ...(props.treeEnabled && props.isEditorScreen ? [{
+                key: 'open-tree-after',
+                datatest: 'checkbox-cover-finder-open-tree',
+                label: i18n.PcFinder.Import.OpenTreeAfter(),
+                checked: ui.openTreeAfterImport,
+                onChange: (checked: boolean) => actions.setCoverFinderUi({ openTreeAfterImport: checked }),
+            }] : []),
+        ];
+        const checkedImportOptions = importOptions.filter(option => option.checked);
 
         return (
             <div key="result" style={wide ? style({}) : sectionStyle}>
@@ -875,7 +897,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                 </div>
 
                 <div key="rate" datatest="cover-finder-rate" data-rate={rate.key}
-                     style={style({ color: '#333', fontSize: px(17), fontWeight: 'bold', marginTop: px(6) })}>
+                     style={style({
+                         borderTop: 'solid 1px #e0e0e0', color: '#333', fontSize: px(17), fontWeight: 'bold',
+                         marginTop: px(8), paddingTop: px(6),
+                     })}>
                     {`${single ? i18n.CoverFinder.Rate.Single() : i18n.CoverFinder.Rate.Union()}: ${rate.text}`}
                 </div>
                 {resultConditional ? (
@@ -895,45 +920,43 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </div>
                 ) : undefined as any}
 
-                <div key="import-hint" style={style({
-                    alignItems: 'baseline', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap', fontSize: px(12),
-                    gap: px(8), marginTop: px(6),
-                })}>
-                    <span key="text">{importHint}</span>
-                    {!props.treeEnabled && !running && selectable > 1 && props.originStatus.kind === 'match' ? (
-                        <a href="#" key="enable-tree" datatest="btn-cover-finder-enable-tree"
-                           style={style({ color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap' })}
-                           onclick={prevent(actions.enableTreeForCoverFinder)}>
-                            {i18n.PcFinder.Import.EnableTree()}
-                        </a>
-                    ) : undefined as any}
-                </div>
+                {importHint !== null || showEnableTree ? (
+                    <div key="import-hint" style={style({
+                        alignItems: 'baseline', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap',
+                        fontSize: px(12), gap: px(8), marginTop: px(6),
+                    })}>
+                        {importHint !== null ? <span key="text">{importHint}</span> : undefined as any}
+                        {showEnableTree ? (
+                            <a href="#" key="enable-tree" datatest="btn-cover-finder-enable-tree"
+                               style={style({ color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap' })}
+                               onclick={prevent(actions.enableTreeForCoverFinder)}>
+                                {i18n.PcFinder.Import.EnableTree()}
+                            </a>
+                        ) : undefined as any}
+                    </div>
+                ) : undefined as any}
 
                 {!running && props.originStatus.kind === 'match' && selectable > 0 ? (
-                    <div key="import-options" style={style({
-                        alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6), marginTop: px(6),
-                    })}>
-                        {importCheckbox({
-                            key: 'include-steps',
-                            datatest: 'checkbox-cover-finder-include-steps',
-                            label: i18n.PcFinder.Import.IncludeSteps(),
-                            checked: ui.importIncludeSteps,
-                            onChange: checked => actions.setCoverFinderUi({ importIncludeSteps: checked }),
-                        })}
-                        {props.treeEnabled && !ui.importIncludeSteps ? importCheckbox({
-                            key: 'linear-lane',
-                            datatest: 'checkbox-cover-finder-linear-lane',
-                            label: i18n.PcFinder.Import.LinearLane(),
-                            checked: ui.importLinearLane,
-                            onChange: checked => actions.setCoverFinderUi({ importLinearLane: checked }),
-                        }) : undefined as any}
-                        {props.treeEnabled && props.isEditorScreen ? importCheckbox({
-                            key: 'open-tree-after',
-                            datatest: 'checkbox-cover-finder-open-tree',
-                            label: i18n.PcFinder.Import.OpenTreeAfter(),
-                            checked: ui.openTreeAfterImport,
-                            onChange: checked => actions.setCoverFinderUi({ openTreeAfterImport: checked }),
-                        }) : undefined as any}
+                    <div key="import-options" style={style({ marginTop: px(6) })}>
+                        <a href="#" key="toggle" datatest="btn-cover-finder-toggle-import-options"
+                           aria-expanded={importOptionsOpen ? 'true' : 'false'}
+                           style={style({ color: '#333', fontSize: px(12), fontWeight: '500' })}
+                           onclick={prevent(() => actions.setCoverFinderUi({ importOptionsOpen: !importOptionsOpen }))}>
+                            {importOptionsOpen ? '▾ ' : '▸ '}
+                            {i18n.PcFinder.Import.Options()}
+                            {!importOptionsOpen && 0 < checkedImportOptions.length ? (
+                                <span key="summary" style={style({ color: MUTED_COLOR, fontWeight: 'normal' })}>
+                                    {` (${checkedImportOptions.map(option => option.label).join(' · ')})`}
+                                </span>
+                            ) : undefined as any}
+                        </a>
+                        {importOptionsOpen ? (
+                            <div key="body" style={style({
+                                alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6), marginTop: px(6),
+                            })}>
+                                {importOptions.map(importCheckbox)}
+                            </div>
+                        ) : undefined as any}
                     </div>
                 ) : undefined as any}
 

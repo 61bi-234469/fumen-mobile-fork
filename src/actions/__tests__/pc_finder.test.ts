@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 import { Piece } from '../../lib/enums';
+import { solverInputOriginOf } from '../../lib/solver_queue';
 import { Field } from '../../lib/fumen/field';
 import { Page } from '../../lib/fumen/types';
 import {
@@ -432,7 +433,8 @@ describe('pc finder actions', () => {
         let state = dispatch(createState(), 'setPcFinderQueueFormat', { format: 'quiz' });
         state = dispatch(state, 'setPcFinderQueueText', { text: '#Q=[T](O)O' });
         expect(state.pcFinder.input.quizText).toBe('#Q=[T](O)O');
-        expect(state.pcFinder.ui.inputOriginPageIndex).toBe(0);
+        expect(state.pcFinder.ui.quizInputOriginPageIndex).toBe(0);
+        expect(state.pcFinder.ui.inputOriginPageIndex).toBeNull();
 
         state = dispatch(state, 'setPcFinderQueueFormat', { format: 'pattern' });
         state = dispatch(state, 'setPcFinderQueueText', { text: '*p4' });
@@ -442,6 +444,23 @@ describe('pc finder actions', () => {
         state = dispatch(state, 'setPcFinderQueueFormat', { format: 'slots' });
         state = dispatch(state, 'resetPcFinderInput');
         expect(state.pcFinder.input).toMatchObject({ queueFormat: 'slots', quizText: '', queueText: '*p7' });
+        expect(state.pcFinder.ui).toMatchObject({ inputOriginPageIndex: null, quizInputOriginPageIndex: null });
+    });
+
+    test('switching notation brings back the page that notation was typed on', () => {
+        let state = dispatch(createState(), 'setPcFinderQueueFormat', { format: 'slots' });
+        state = dispatch(state, 'setPcFinderQueueText', { text: '#Q=[](T)IO' });
+        state = dispatch(state, 'setPcFinderQueueFormat', { format: 'pattern' });
+        state = dispatch({ ...state, fumen: { ...state.fumen, currentIndex: 2 } }, 'setPcFinderQueueText', {
+            text: '*p4',
+        });
+        expect(state.pcFinder.ui).toMatchObject({ inputOriginPageIndex: 2, quizInputOriginPageIndex: 0 });
+
+        // Back on slots, the fixed queue typed on page 1 is the one the search reads
+        state = dispatch(state, 'setPcFinderQueueFormat', { format: 'slots' });
+        expect(solverInputOriginOf(state.pcFinder.ui, state.pcFinder.input)).toBe(0);
+        state = dispatch(state, 'setPcFinderQueueFormat', { format: 'pattern' });
+        expect(solverInputOriginOf(state.pcFinder.ui, state.pcFinder.input)).toBe(2);
     });
 
     test('collapses setup on search start and manages preview, selection clear, and input resets', () => {

@@ -49,6 +49,10 @@ describe('Cover finder', () => {
         cy.get(datatest('btn-cover-finder-step-overview')).should('contain.text', '1 / 2');
 
         operations.coverFinder.selectSetup(0);
+        // The folded options name the ones that are on
+        cy.get(datatest('btn-cover-finder-toggle-import-options')).should('have.attr', 'aria-expanded', 'false')
+            .and('contain.text', 'Include intermediate steps');
+        operations.coverFinder.openImportOptions();
         cy.get(datatest('checkbox-cover-finder-include-steps')).should('be.checked');
         operations.coverFinder.importSelected();
         cy.get('.toast').should('contain.text', 'Imported 1 setup(s).');

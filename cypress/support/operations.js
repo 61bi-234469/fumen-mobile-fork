@@ -112,6 +112,16 @@ const spawnPieceForScenario = (selector) => {
     });
 };
 
+// PC Finder / Cover fold the import options under a toggle; unfold it before touching them
+const openImportOptions = (selector) => {
+    cy.get(datatest(selector)).then(($toggle) => {
+        if ($toggle.attr('aria-expanded') !== 'true') {
+            cy.wrap($toggle).click();
+        }
+    });
+    cy.get(datatest(selector)).should('have.attr', 'aria-expanded', 'true');
+};
+
 export const operations = {
     screen: {
         writable: () => {
@@ -1181,7 +1191,11 @@ export const operations = {
                 target.uncheck({ force: true });
             }
         },
+        openImportOptions: () => {
+            openImportOptions('btn-pc-finder-toggle-import-options');
+        },
         setIncludeSteps: (enabled) => {
+            openImportOptions('btn-pc-finder-toggle-import-options');
             const target = cy.get(datatest('checkbox-pc-finder-include-steps'));
             if (enabled) {
                 target.check();
@@ -1190,6 +1204,7 @@ export const operations = {
             }
         },
         setLinearLane: (enabled) => {
+            openImportOptions('btn-pc-finder-toggle-import-options');
             const target = cy.get(datatest('checkbox-pc-finder-linear-lane'));
             if (enabled) {
                 target.check();
@@ -1253,7 +1268,11 @@ export const operations = {
             cy.get(datatest('select-cover-finder-condition')).select(condition);
             cy.get(datatest('select-cover-finder-condition')).should('have.value', condition);
         },
+        openImportOptions: () => {
+            openImportOptions('btn-cover-finder-toggle-import-options');
+        },
         setIncludeSteps: (enabled) => {
+            openImportOptions('btn-cover-finder-toggle-import-options');
             const target = cy.get(datatest('checkbox-cover-finder-include-steps'));
             if (enabled) {
                 target.check();

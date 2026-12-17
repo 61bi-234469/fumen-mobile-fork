@@ -2,7 +2,8 @@ import { Piece } from '../enums';
 import { parsePcFinderPattern } from '../pc_finder/pattern';
 import {
     activeQueueTextOf, appendPatternToken, classifySolverQueueText, formatSolverSlots, hasManualQueueInput,
-    initialSolverQueueInput, parseSolverSlots, samplePatternQueue, solverPlanQueueOf, withActiveQueueText,
+    initialSolverQueueInput, parseSolverSlots, samplePatternQueue, solverInputOriginOf, solverPlanQueueOf,
+    withActiveQueueText, withSolverInputOrigin,
 } from '../solver_queue';
 
 describe('classifySolverQueueText', () => {
@@ -87,6 +88,21 @@ describe('PC Finder / Cover queue input', () => {
         expect(solverPlanQueueOf({ ...input, queueFormat: 'slots' })).toEqual({
             queueText: 'TIO', queueFormat: 'fixed', holdPiece: null, holdTouched: false,
         });
+    });
+
+    test('the pattern and the fixed queue each remember the page they were typed on', () => {
+        const ui = { inputOriginPageIndex: null };
+        const quiz = withActiveQueueText({ ...initialSolverQueueInput, queueFormat: 'quiz' }, 'TIO');
+        const typedQuiz = withSolverInputOrigin(ui, quiz, 1);
+        const pattern = withActiveQueueText({ ...quiz, queueFormat: 'pattern' }, '*p4');
+        const typedBoth = withSolverInputOrigin(typedQuiz, pattern, 2);
+
+        expect(typedBoth).toEqual({ inputOriginPageIndex: 2, quizInputOriginPageIndex: 1 });
+        expect(solverInputOriginOf(typedBoth, pattern)).toBe(2);
+        expect(solverInputOriginOf(typedBoth, { ...pattern, queueFormat: 'slots' })).toBe(1);
+        // Text that follows the page has no origin, whatever was recorded
+        expect(solverInputOriginOf(typedBoth, { ...pattern, queueText: '*p7' })).toBeNull();
+        expect(withSolverInputOrigin(typedBoth, { ...pattern, queueText: '*p7' }, 3).inputOriginPageIndex).toBeNull();
     });
 });
 

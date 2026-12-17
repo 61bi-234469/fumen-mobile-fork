@@ -146,6 +146,9 @@ const COLD_CLEAR_QUIZ_FLASH_SELECTORS = ['[datatest="pane-cold-clear-quiz"]'];
 
 export const engineDisplayName = aiEngineDisplayName;
 
+// Largest b2b=N the queue comment parser accepts
+const B2B_LEVEL_MAX = 999999;
+
 export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     {
         engine,
@@ -215,6 +218,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         padding: `${px(10)} ${px(16)} 0px ${px(16)}`,
     });
     const capabilities = aiEngineCapabilities(engine);
+    // SRS+ (TETR.IO S2) and Sold Slear count the B2B chain; the other rules only track whether it is on
+    const b2bChain = rotationSystem === 'srsPlus' || engine === 'soldSlear';
     const progressStyle = style({
         margin: '0px',
         padding: `${px(10)} ${px(16)} 0px ${px(20)}`,
@@ -370,6 +375,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
             current: Piece | null;
             queue: Piece[];
             b2b: boolean;
+            b2bLevel?: number;
             combo: number;
         },
         syncCurrentPiece = false,
@@ -384,8 +390,9 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
             hold: next.hold,
             current: next.current,
             queue: next.queue,
-            // Keep the chain level (b2b=N) unless the B2B checkbox itself changed.
-            b2b: next.b2b === currentQueueState.b2b ? currentQueueState.b2bLevel : next.b2b,
+            // Keep the chain level (b2b=N) unless the B2B checkbox or count itself changed.
+            b2b: next.b2bLevel !== undefined && next.b2bLevel !== currentQueueState.b2bLevel ? next.b2bLevel
+                : next.b2b === currentQueueState.b2b ? currentQueueState.b2bLevel : next.b2b,
             combo: Math.max(0, Math.floor(next.combo)),
             ...(suffix !== undefined ? { suffix } : {}),
         });
@@ -1173,7 +1180,36 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                     </div>
                                 </div>,
                                 <div key="cold-clear-b2b-combo-row" style={rowStyle}>
-                                    <label key="b2b" style={style({
+                                    {b2bChain ? [
+                                        <p key="b2b-label" style={labelStyle}>{i18n.ColdClear.QueueB2BLabel()}</p>,
+                                        <input
+                                            key="b2b-level"
+                                            datatest="input-cold-clear-queue-b2b"
+                                            type="number"
+                                            value={currentQueueState.b2bLevel}
+                                            min={0}
+                                            max={B2B_LEVEL_MAX}
+                                            step={1}
+                                            disabled={queueEditorDisabled}
+                                            onchange={(event: Event) => {
+                                                const target = event.target as HTMLInputElement;
+                                                const level = Number(target.value);
+                                                if (Number.isNaN(level)) {
+                                                    target.value = String(currentQueueState.b2bLevel);
+                                                    return;
+                                                }
+                                                const b2bLevel = Math.min(
+                                                    B2B_LEVEL_MAX, Math.max(0, Math.floor(level)),
+                                                );
+                                                updateQueueState(queueState => ({
+                                                    ...queueState,
+                                                    b2bLevel,
+                                                    b2b: b2bLevel > 0,
+                                                }));
+                                            }}
+                                            style={numberInputStyle}
+                                        />,
+                                    ] : <label key="b2b" style={style({
                                         alignItems: 'center', display: 'flex', gap: px(12),
                                         cursor: queueEditorDisabled ? 'default' : 'pointer',
                                     })}>
@@ -1192,10 +1228,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             }}
                                         />
                                         <span />
-                                    </label>
-                                    <div style={style({ width: px(16) })} />
-                                    <p style={labelStyle}>{i18n.ColdClear.QueueComboLabel()}</p>
+                                    </label>}
+                                    <div key="b2b-combo-gap" style={style({ width: px(16) })} />
+                                    <p key="combo-label" style={labelStyle}>{i18n.ColdClear.QueueComboLabel()}</p>
                                     <input
+                                        key="combo"
                                         datatest="input-cold-clear-queue-combo"
                                         type="number"
                                         value={currentQueueState.combo}
@@ -1248,8 +1285,9 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         if (isRunning) {
                                             return;
                                         }
-                                        // Menu モーダルの設定ボタンと同じく、閉じてから開く（M.Modal を重ねない）
-                                        actions.closeColdClearMenuModal();
+                                        // Menu モーダルの設定ボタンと同じく、閉じてから開く（M.Modal を重ねない）。
+                                        // 編集中のキューは通常の Close と同じく確定する
+                                        closeMenu();
                                         actions.openUserSettingsModal({ initialTab: 'input' });
                                     }}
                                 >

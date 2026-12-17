@@ -18,7 +18,9 @@ import {
 import { clearCoverThumbnailPages } from '../lib/cover_finder/thumbnails';
 import { CoverResponse } from '../lib/cover_finder/types';
 import type { CoverFinderWorkerWrapper } from '../lib/cover_finder/CoverFinderWorkerWrapper';
-import { hasManualQueueInput, initialSolverQueueInput, isFixedQueueFormat, queueFormatOf } from '../lib/solver_queue';
+import {
+    initialSolverQueueInput, isFixedQueueFormat, queueFormatOf, withSolverInputOrigin,
+} from '../lib/solver_queue';
 import { persistViewSettings } from './view_settings';
 
 export interface CoverFinderActions {
@@ -148,17 +150,20 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         }
         const input = { ...state.coverFinder.input, ...changes };
         const before = state.coverFinder.input;
-        const queueChanged = (changes.queueText !== undefined && changes.queueText !== before.queueText)
-            || (changes.quizText !== undefined && changes.quizText !== before.quizText);
+        const patternChanged = changes.queueText !== undefined && changes.queueText !== before.queueText;
+        const quizChanged = changes.quizText !== undefined && changes.quizText !== before.quizText;
+        // Each notation's text keeps the page it was typed on, whichever format is shown
+        let ui = uiOf(state);
+        if (patternChanged) {
+            ui = withSolverInputOrigin(ui, { ...input, queueFormat: 'pattern' }, state.fumen.currentIndex);
+        }
+        if (quizChanged) {
+            ui = withSolverInputOrigin(ui, { ...input, queueFormat: 'quiz' }, state.fumen.currentIndex);
+        }
         return withCover(state, {
             input,
             warning: null,
-            ...(queueChanged ? {
-                ui: {
-                    ...uiOf(state),
-                    inputOriginPageIndex: hasManualQueueInput(input) ? state.fumen.currentIndex : null,
-                },
-            } : {}),
+            ...(patternChanged || quizChanged ? { ui } : {}),
         });
     },
     // Writes the text of the notation being edited (pattern, or slots / quiz)
@@ -185,7 +190,8 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         const input = { ...state.coverFinder.input, holdPiece: null, holdTouched: false };
         return withCover(state, {
             input,
-            ui: { ...uiOf(state), inputOriginPageIndex: hasManualQueueInput(input) ? state.fumen.currentIndex : null },
+            // The HOLD option belongs to the pattern
+            ui: withSolverInputOrigin(uiOf(state), { ...input, queueFormat: 'pattern' }, state.fumen.currentIndex),
             warning: null,
         });
     },
@@ -198,7 +204,7 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
                 ...state.coverFinder.input,
                 queueText: initialSolverQueueInput.queueText, quizText: '', holdPiece: null, holdTouched: false,
             },
-            ui: { ...uiOf(state), inputOriginPageIndex: null },
+            ui: { ...uiOf(state), inputOriginPageIndex: null, quizInputOriginPageIndex: null },
             warning: null,
         });
     },

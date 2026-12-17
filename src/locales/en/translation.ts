@@ -886,10 +886,9 @@
             SingleOnly: 'With Tree off, one solution is imported after this page.',
             EnableTree: 'Enable Tree',
             OpenTreeAfter: 'Open Tree after import',
+            Options: 'Import options',
             IncludeSteps: 'Include intermediate steps',
             LinearLane: 'Line up on same lane',
-            Multiple: 'Up to {{limit}} solutions become branches under this page.',
-            MultipleLinear: 'Up to {{limit}} solutions are lined up to the right on the same lane.',
             Running: 'Stop the search before importing.',
             Ai: 'Cannot import while the AI is running.',
             OriginChanged: 'Return to the origin page or search again to import.',
@@ -1000,8 +999,6 @@
         },
         Import: {
             SingleOnly: 'With Tree off, one setup is imported after this page.',
-            Multiple: 'Select up to {{limit}} setups. They are imported as branches under this page.',
-            MultipleLinear: 'Select up to {{limit}} setups. They are imported to the right on the same lane.',
             DiagramUnavailable: 'A selected setup places pieces on rows filled in after a clear. Import it with its steps.',
         },
         Toast: {

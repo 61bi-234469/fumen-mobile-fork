@@ -26,7 +26,7 @@ import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
 import { PatternQueue } from './solver_queue';
 import {
-    activeQueueTextOf, hasManualQueueInput, queueFormatOf, SolverQueueFormat,
+    activeQueueTextOf, queueFormatOf, SolverQueueFormat, solverInputOriginOf,
 } from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
@@ -389,13 +389,10 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         && props.validLines.length > 0;
 
     // Detect stale manual queue/hold carried over from a different page
-    const hasManualInput = hasManualQueueInput(pcFinder.input);
     const queueText = activeQueueTextOf(pcFinder.input);
     const patternFormat = queueFormatOf(pcFinder.input) === 'pattern';
-    const staleInputPage = hasManualInput
-        && ui.inputOriginPageIndex !== null
-        && ui.inputOriginPageIndex !== props.pageIndex
-        ? ui.inputOriginPageIndex : null;
+    const inputOriginPage = solverInputOriginOf(ui, pcFinder.input);
+    const staleInputPage = inputOriginPage !== null && inputOriginPage !== props.pageIndex ? inputOriginPage : null;
 
     const originThumbKey = `${props.pageIndex}:${plan.start.kind}:${plan.start.rows.join(',')}`
         + `:${props.guideLineColor ? 1 : 0}`;
@@ -852,6 +849,38 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
             </label>
         );
 
+        const importHint = props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
+            : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
+                : props.importBlock !== 'originChanged' && !props.treeEnabled ? i18n.PcFinder.Import.SingleOnly()
+                    : null;
+        const showEnableTree = !props.treeEnabled && !running && run.solutions.length > 1
+            && props.originStatus.kind === 'match';
+        const importOptionsOpen = ui.importOptionsOpen === true;
+        const importOptions = [
+            {
+                key: 'include-steps',
+                datatest: 'checkbox-pc-finder-include-steps',
+                label: i18n.PcFinder.Import.IncludeSteps(),
+                checked: ui.importIncludeSteps,
+                onChange: (checked: boolean) => actions.setPcFinderUi({ importIncludeSteps: checked }),
+            },
+            ...(props.treeEnabled && !ui.importIncludeSteps ? [{
+                key: 'linear-lane',
+                datatest: 'checkbox-pc-finder-linear-lane',
+                label: i18n.PcFinder.Import.LinearLane(),
+                checked: ui.importLinearLane,
+                onChange: (checked: boolean) => actions.setPcFinderUi({ importLinearLane: checked }),
+            }] : []),
+            ...(props.treeEnabled && props.isEditorScreen ? [{
+                key: 'open-tree-after',
+                datatest: 'checkbox-pc-finder-open-tree',
+                label: i18n.PcFinder.Import.OpenTreeAfter(),
+                checked: ui.openTreeAfterImport,
+                onChange: (checked: boolean) => actions.setPcFinderUi({ openTreeAfterImport: checked }),
+            }] : []),
+        ];
+        const checkedImportOptions = importOptions.filter(option => option.checked);
+
         return (
             <div key="result" style={wide ? style({}) : sectionStyle}>
                 {props.originStatus.kind !== 'match' ? (
@@ -957,7 +986,10 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                 </div>
 
                 <div key="rate" datatest="pc-finder-rate" data-rate={rate.key}
-                     style={style({ color: '#333', fontSize: px(17), fontWeight: 'bold', marginTop: px(6) })}>
+                     style={style({
+                         borderTop: 'solid 1px #e0e0e0', color: '#333', fontSize: px(17), fontWeight: 'bold',
+                         marginTop: px(8), paddingTop: px(6),
+                     })}>
                     {rate.text}
                 </div>
                 {origin.options.condition !== 'none' ? (
@@ -974,59 +1006,45 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     )})` : ''}
                 </div>
 
-                {0 < run.solutions.length ? (
+                {0 < run.solutions.length && (importHint !== null || showEnableTree) ? (
                     <div key="import-hint" style={style({
                         alignItems: 'center', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap',
                         fontSize: px(12), gap: px(8), marginTop: px(6),
                     })}>
-                        <span key="text">
-                            {props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
-                                : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
-                                    : props.importBlock === 'originChanged' ? i18n.PcFinder.Import.OriginChanged()
-                                        : props.treeEnabled
-                                            ? (!ui.importIncludeSteps && ui.importLinearLane
-                                                ? i18n.PcFinder.Import.MultipleLinear(PC_FINDER_IMPORT_LIMIT)
-                                                : i18n.PcFinder.Import.Multiple(PC_FINDER_IMPORT_LIMIT))
-                                            : i18n.PcFinder.Import.SingleOnly()}
-                        </span>
-                        {!props.treeEnabled && !running && run.solutions.length > 1
-                            && props.originStatus.kind === 'match' ? (
-                                <a href="#" key="enable-tree" datatest="btn-pc-finder-enable-tree"
-                                   style={style({
-                                       color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap',
-                                   })}
-                                   onclick={prevent(actions.enableTreeForPcFinder)}>
-                                    {i18n.PcFinder.Import.EnableTree()}
-                                </a>
-                            ) : undefined as any}
+                        {importHint !== null ? <span key="text">{importHint}</span> : undefined as any}
+                        {showEnableTree ? (
+                            <a href="#" key="enable-tree" datatest="btn-pc-finder-enable-tree"
+                               style={style({
+                                   color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap',
+                               })}
+                               onclick={prevent(actions.enableTreeForPcFinder)}>
+                                {i18n.PcFinder.Import.EnableTree()}
+                            </a>
+                        ) : undefined as any}
                     </div>
                 ) : undefined as any}
 
                 {0 < run.solutions.length && !running && props.originStatus.kind === 'match' ? (
-                    <div key="import-options" style={style({
-                        alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6), marginTop: px(6),
-                    })}>
-                        {importCheckbox({
-                            key: 'include-steps',
-                            datatest: 'checkbox-pc-finder-include-steps',
-                            label: i18n.PcFinder.Import.IncludeSteps(),
-                            checked: ui.importIncludeSteps,
-                            onChange: checked => actions.setPcFinderUi({ importIncludeSteps: checked }),
-                        })}
-                        {props.treeEnabled && !ui.importIncludeSteps ? importCheckbox({
-                            key: 'linear-lane',
-                            datatest: 'checkbox-pc-finder-linear-lane',
-                            label: i18n.PcFinder.Import.LinearLane(),
-                            checked: ui.importLinearLane,
-                            onChange: checked => actions.setPcFinderUi({ importLinearLane: checked }),
-                        }) : undefined as any}
-                        {props.treeEnabled && props.isEditorScreen ? importCheckbox({
-                            key: 'open-tree-after',
-                            datatest: 'checkbox-pc-finder-open-tree',
-                            label: i18n.PcFinder.Import.OpenTreeAfter(),
-                            checked: ui.openTreeAfterImport,
-                            onChange: checked => actions.setPcFinderUi({ openTreeAfterImport: checked }),
-                        }) : undefined as any}
+                    <div key="import-options" style={style({ marginTop: px(6) })}>
+                        <a href="#" key="toggle" datatest="btn-pc-finder-toggle-import-options"
+                           aria-expanded={importOptionsOpen ? 'true' : 'false'}
+                           style={style({ color: '#333', fontSize: px(12), fontWeight: '500' })}
+                           onclick={prevent(() => actions.setPcFinderUi({ importOptionsOpen: !importOptionsOpen }))}>
+                            {importOptionsOpen ? '▾ ' : '▸ '}
+                            {i18n.PcFinder.Import.Options()}
+                            {!importOptionsOpen && 0 < checkedImportOptions.length ? (
+                                <span key="summary" style={style({ color: MUTED_COLOR, fontWeight: 'normal' })}>
+                                    {` (${checkedImportOptions.map(option => option.label).join(' · ')})`}
+                                </span>
+                            ) : undefined as any}
+                        </a>
+                        {importOptionsOpen ? (
+                            <div key="body" style={style({
+                                alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6), marginTop: px(6),
+                            })}>
+                                {importOptions.map(importCheckbox)}
+                            </div>
+                        ) : undefined as any}
                     </div>
                 ) : undefined as any}
 

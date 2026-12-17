@@ -1,4 +1,6 @@
 {
+  // Keep local material such as docs/ out of type checking.
+  "include": ["src", "mytypes"],
   "compilerOptions": {
     "lib": [
       "dom",

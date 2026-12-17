@@ -124,7 +124,9 @@ interface ColdClearMenuModalProps {
 type MenuItem = {
     mode: ColdClearResult['kind'];
     datatest: string;
+    iconName: string;
     title: string;
+    description: string;
     run: () => void;
 };
 
@@ -502,12 +504,13 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     );
 
     const itemStyle = (selected: boolean) => style({
-        display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         background: selected ? '#e3f2fd' : '#fff', border: `1px solid ${selected ? '#1976d2' : '#d1d5db'}`,
         color: selected ? '#1565c0' : '#455a64', borderRadius: px(5), minHeight: px(34),
         fontSize: px(12), fontWeight: selected ? 700 : 500, lineHeight: '1.2',
         padding: '4px 2px', gap: px(2), cursor: isRunning ? 'default' : 'pointer',
     });
+    const itemIconStyle = style({ fontSize: px(20), lineHeight: '1' });
     const noticeChipStyle = style({
         display: 'inline-block',
         margin: `${px(8)} 0px`,
@@ -574,16 +577,22 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
 
     const items: MenuItem[] = [
         {
-            mode: 'single', datatest: 'btn-cold-clear-sequence-search',
-            title: i18n.ColdClear.SequenceSearchLabel(), run: actions.startColdClearSearch,
+            mode: 'single', datatest: 'btn-cold-clear-sequence-search', iconName: 'timeline',
+            title: i18n.ColdClear.SequenceSearchLabel(),
+            description: i18n.ColdClear.SequenceSearchDescription(),
+            run: actions.startColdClearSearch,
         },
         {
-            mode: 'top3', datatest: 'btn-cold-clear-top-branches-search',
-            title: i18n.ColdClear.TopBranchesSearchLabel(), run: actions.startColdClearTopThreeSearch,
+            mode: 'top3', datatest: 'btn-cold-clear-top-branches-search', iconName: 'account_tree',
+            title: i18n.ColdClear.TopBranchesSearchLabel(),
+            description: i18n.ColdClear.TopBranchesSearchDescription(effectiveTopBranchCount),
+            run: actions.startColdClearTopThreeSearch,
         },
         {
-            mode: 'placed', datatest: 'btn-cold-clear-evaluate-placed-spawn-score',
-            title: i18n.ColdClear.EvaluatePlacedSpawnScoreLabel(), run: actions.evaluatePlacedSpawnMinoScore,
+            mode: 'placed', datatest: 'btn-cold-clear-evaluate-placed-spawn-score', iconName: 'grade',
+            title: i18n.ColdClear.EvaluatePlacedSpawnScoreLabel(),
+            description: i18n.ColdClear.EvaluatePlacedSpawnScoreDescription(),
+            run: actions.evaluatePlacedSpawnMinoScore,
         },
     ];
     const active = items.find(item => item.mode === mode)!;
@@ -703,9 +712,15 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             <button key={item.mode} type="button" datatest={item.datatest} disabled={isRunning}
                                     style={itemStyle(mode === item.mode)} aria-pressed={mode === item.mode ? 'true' : 'false'}
                                     onclick={() => actions.selectColdClearMode({ mode: item.mode })}>
-                                {item.title}
+                                <i key="icon" className="material-icons notranslate" aria-hidden="true"
+                                   style={itemIconStyle}>{item.iconName}</i>
+                                <span key="title">{item.title}</span>
                             </button>
                         ))}
+                        <p key="mode-description" datatest="txt-cold-clear-mode-description"
+                           style={style({ ...descriptionStyle, gridColumn: '1 / -1' })}>
+                            {active.description}
+                        </p>
                         {warning ? <p role="status" style={style({ ...menuItemWarningStyle, gridColumn: '1 / -1' })}>
                             {warning}
                         </p> : undefined}

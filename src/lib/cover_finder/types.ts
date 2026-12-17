@@ -11,6 +11,43 @@ export interface CoverPlacement {
     cells: number[];
 }
 
+// The shape of a Congruent run: tracked ids, ascending, all in rows 0-22
+export interface CoverShapeRequest {
+    cells: number[];
+    mirrorCells: number[];
+    symmetric: boolean;
+    mirror: 'off' | 'include' | 'only';
+}
+
+export type CongruentCount =
+    // Every buildable setup was listed
+    | { kind: 'exact'; count: number }
+    // More than COVER_CONGRUENT_MAX_SETUPS
+    | { kind: 'over' }
+    // The listing ran out of budget after `found` setups
+    | { kind: 'unknown'; found: number };
+
+export type CongruentOutcome = 'ok' | 'untileable' | 'unbuildable' | 'conditionUnreachable';
+
+export interface CongruentPreparedSetup {
+    placements: CoverPlacement[];
+    // Bit 0 the shape (its mirror for Only), bit 1 the mirrored shape (Include)
+    groups: number;
+    // The earlier setup this one mirrors (Include)
+    mirrorOf: number | null;
+    // Shown with the Mirror mark
+    mirror: boolean;
+}
+
+export interface CongruentPrepared {
+    outcome: CongruentOutcome;
+    count: CongruentCount;
+    // Only when the count is exact; in the order of the prepared arrays
+    setups: CongruentPreparedSetup[];
+    // States of each shape graph
+    shapeStates: number[];
+}
+
 export interface CoverRequest {
     runId: number;
     // 23 rows, lowest first; bit x is column x
@@ -29,6 +66,8 @@ export interface CoverRequest {
     useHold: boolean;
     timeLimitMs: number;
     memoLimit: number;
+    // A Congruent run: the setups come from the shape, and `setups` and `groups` are empty
+    shape?: CoverShapeRequest;
 }
 
 export interface CoverRepresentative {
@@ -53,18 +92,37 @@ export interface CoverDelta {
     groupSuccess: number[];
     newFailQueues: string[];
     newRepresentatives: CoverRepresentative[];
+    // A Congruent run without per-setup results: the first queue some group builds with the condition,
+    // sent once (`setup` is -1)
+    newUnionRepresentative?: CoverRepresentative;
+}
+
+// The fewest setups that build every queue some setup builds; `optimal` false when the search ran out
+export interface CoverMinimal {
+    setups: number[];
+    optimal: boolean;
 }
 
 export type CoverResponse =
     // conditionReachable: some order of the setup meets the condition, whatever the queue
-    | { type: 'prepared'; runId: number; states: number[]; buildable: boolean[]; conditionReachable: boolean[] }
+    | {
+        type: 'prepared'; runId: number; states: number[]; buildable: boolean[]; conditionReachable: boolean[];
+        congruent?: CongruentPrepared;
+    }
     | ({ type: 'progress'; runId: number } & CoverDelta)
-    | ({ type: 'done'; runId: number } & CoverDelta)
+    | ({ type: 'done'; runId: number; minimal?: CoverMinimal } & CoverDelta)
     | ({ type: 'stopped'; runId: number; reason: 'time' | 'memory' } & CoverDelta)
     | { type: 'error'; runId: number; message: string };
 
 export const COVER_MAX_PIECES = 12;
 export const COVER_MAX_SETUPS = 100;
+// Congruent: setups listed with their own rates; more is `over`
+export const COVER_CONGRUENT_MAX_SETUPS = 500;
+// Congruent: units of memory the preparation may keep (states, edges and memo entries of every graph; a unit
+// is about 100 bytes), at most 3/8 of the memo limit
+export const COVER_PREPARE_LIMIT = 3000000;
+// Congruent: search nodes and graph steps of listing the setups
+export const COVER_ENUMERATION_BUDGET = 5000000;
 export const COVER_WIDTH = 10;
 export const COVER_HEIGHT = 23;
 export const COVER_FULL_ROW = (1 << COVER_WIDTH) - 1;

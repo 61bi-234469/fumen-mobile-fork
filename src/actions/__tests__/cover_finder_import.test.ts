@@ -1,0 +1,374 @@
+/**
+ * @jest-environment jsdom
+ */
+import { Piece, Screens } from '../../lib/enums';
+import { Field } from '../../lib/fumen/field';
+import { Page } from '../../lib/fumen/types';
+import { PageFieldOperation, Pages, resolvePageCommentText } from '../../lib/pages';
+import { calculateTreeLayout } from '../../lib/fumen/tree_utils';
+import { buildCoverOrigin, buildCoverRequest, CoverPlanInput, resolveCoverPlan } from '../../lib/cover_finder/plan';
+import { runCoverSearch } from '../../lib/cover_finder/search';
+import {
+    applyCoverResponse, CoverRun, defaultCoverFinderOptions, initialCoverFinderInput, initialCoverFinderState,
+    startCoverRun,
+} from '../../lib/cover_finder/state';
+import { CoverResponse } from '../../lib/cover_finder/types';
+
+jest.mock('../../actions', () => {
+    const noop = () => () => undefined;
+    return {
+        actions: {
+            registerHistoryTask: ({ task }: any) => (state: any) => {
+                (global as any).__tasks.push(task);
+                return undefined;
+            },
+            reopenCurrentPage: noop,
+            openPage: ({ index }: any) => (state: any) => ({ fumen: { ...state.fumen, currentIndex: index } }),
+            commitRectSelection: noop,
+            removeUnsettledItems: noop,
+            commitCommentText: noop,
+            cancelSpawnMinoPick: noop,
+            setHistoryCount: noop,
+            setPages: ({ pages }: any) => (state: any) => ({
+                fumen: { ...state.fumen, pages, maxPage: pages.length },
+            }),
+        },
+        main: {},
+    };
+});
+
+jest.mock('../../memento', () => ({
+    memento: { register: jest.fn(() => 1), save: jest.fn(), setAutosaveSource: jest.fn() },
+    localStorageWrapper: { saveViewSettings: jest.fn(), savePageIndex: jest.fn() },
+}));
+
+jest.mock('../../states', () => ({
+    resources: { konva: { stage: { isReady: false } }, modals: {} },
+}));
+
+jest.mock('../../env', () => ({ PageEnv: { Version: 'test', Debug: false } }));
+
+jest.mock('../cold_clear', () => ({
+    getCurrentColdClearQueueComment: () => null,
+    getColdClearQueueCommentAt: () => null,
+}));
+
+jest.mock('../../lib/cold_clear/ColdClearWrapper', () => ({
+    ColdClearWrapper: jest.fn().mockImplementation(() => ({})),
+}));
+
+const mockShowToast = jest.fn();
+jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToast(...args) }));
+
+(global as any).__tasks = [];
+
+// tslint:disable-next-line:no-var-requires
+const {
+    buildCoverFinderImport, coverFinderImportActions, coverImportBlock, coverResultComment,
+} = require('../cover_finder_import');
+// tslint:disable-next-line:no-var-requires
+const { mementoActions } = require('../memento');
+
+const FLAGS = { lock: false, mirror: false, colorize: true, rise: false, quiz: false };
+const NO_TREE = { enabled: false, nodes: [], rootId: null, activeNodeId: null };
+
+// Gray rows lowest first, as bit masks; colored cells as [piece, cells]
+const coloredField = (gray: number[], colored: [Piece, number[]][]): Field => {
+    const field = new Field({});
+    gray.forEach((row, y) => {
+        for (let x = 0; x < 10; x += 1) {
+            if ((row >> x) & 1) {
+                field.setToPlayField(x + y * 10, Piece.Gray);
+            }
+        }
+    });
+    for (const [piece, cells] of colored) {
+        for (const cell of cells) {
+            field.setToPlayField(cell, piece);
+        }
+    }
+    return field;
+};
+
+const pageOf = (index: number, field: Field, text = ''): Page => ({
+    index, field: { obj: field }, comment: { text }, flags: { ...FLAGS },
+});
+
+// Runs the real search for the colored setups of the given page, as the start action would
+const solve = (pages: Page[], pageIndex: number, queueText: string, tree: any = NO_TREE): CoverRun => {
+    const input: CoverPlanInput = {
+        pages,
+        pageIndex,
+        tree,
+        rotationSystem: 'srs',
+        options: defaultCoverFinderOptions,
+        input: { ...initialCoverFinderInput, queueText },
+    };
+    const plan = resolveCoverPlan(input);
+    expect(plan.error).toBeNull();
+    const origin = buildCoverOrigin(plan, input)!;
+    const request = buildCoverRequest(plan, origin, 1, 2000000)!;
+    let run = startCoverRun(1, origin, plan.total!, 0);
+    runCoverSearch(request, {
+        now: () => 0,
+        post: (response: CoverResponse) => {
+            run = applyCoverResponse(run, response, 0);
+        },
+    });
+    return run;
+};
+
+const fieldText = (pages: Page[], index: number, operation = PageFieldOperation.None): string => (
+    new Pages(pages).getField(index, operation).toPlayFieldPieces().join('')
+);
+
+// Two O pieces at the left of two gray rows
+// The same setup with one more gray cell on top
+const editedPage = (): Page => pageOf(0, coloredField(
+    [1008, 1008, 1], [[Piece.O, [0, 1, 10, 11]], [Piece.O, [2, 3, 12, 13]]],
+));
+
+const twoOPage = (): Page => pageOf(0, coloredField(
+    [1008, 1008], [[Piece.O, [0, 1, 10, 11]], [Piece.O, [2, 3, 12, 13]]],
+), 'origin');
+
+describe('buildCoverFinderImport', () => {
+    test('imports the representative steps after the page, from the board without colored cells', () => {
+        const pages = [twoOPage()];
+        const run = solve(pages, 0, 'OO');
+        expect(run.status).toBe('done');
+        expect(run.unionSuccess).toBe(1);
+        const result = buildCoverFinderImport({
+            run, pages, selected: [0], currentIndex: 0, tree: NO_TREE, rotationSystem: 'srs',
+            pageRotationLimit: 0, includeSteps: true, linearLane: false,
+        });
+        expect(result.ok).toBe(true);
+        const next: Page[] = result.candidate.pages;
+        expect(next).toHaveLength(3);
+        // The origin page keeps what it showed
+        expect(fieldText(next, 0)).toBe(fieldText(pages, 0));
+        expect(resolvePageCommentText(next, 0)).toBe('origin');
+        // The first step starts from the gray rows only
+        const gray = coloredField([1008, 1008], []).toPlayFieldPieces().join('');
+        expect(fieldText(next, 1)).toBe(gray);
+        expect(next.slice(1).every(page => page.piece !== undefined && page.piece.type === Piece.O)).toBe(true);
+        expect(result.candidate.currentIndex).toBe(1);
+    });
+
+    test('a result-only page carries the rate of a completed pattern search', () => {
+        // One O in a 2x2 hole: every queue with an O in its first two draws builds it
+        const pages = [pageOf(0, coloredField([1020, 1020], [[Piece.O, [0, 1, 10, 11]]]))];
+        const run = solve(pages, 0, '*p7');
+        expect(coverResultComment(run, 0)).toMatch(/^Cover \d+\.\d{2}%$/);
+        const result = buildCoverFinderImport({
+            run, pages, selected: [0], currentIndex: 0, tree: NO_TREE, rotationSystem: 'srs',
+            pageRotationLimit: 0, includeSteps: false, linearLane: false,
+        });
+        expect(result.ok).toBe(true);
+        const next: Page[] = result.candidate.pages;
+        expect(next).toHaveLength(2);
+        expect(resolvePageCommentText(next, 1)).toBe(coverResultComment(run, 0));
+        // The completed setup: both O pieces on the board, nothing cleared
+        expect(fieldText(next, 1, PageFieldOperation.Command)).toBe(fieldText(pages, 0));
+        expect(coverResultComment({ ...run, status: 'stopped' }, 0)).toBe('');
+        // A conditional run names its condition, in the same words in every language
+        const withOptions = (options: object) => ({
+            ...run, origin: { ...run.origin!, options: { ...run.origin!.options, ...options } },
+        });
+        expect(coverResultComment(withOptions({ condition: 'b2b' }), 0)).toMatch(/^Cover \(B2B\) \d+\.\d{2}%$/);
+        expect(coverResultComment(withOptions({ condition: 'tspin', tspinLines: 2 }), 0)).toMatch(/^Cover \(TSD\) /);
+        expect(coverResultComment(withOptions({ condition: 'tspin', tspinLines: 0 }), 0)).toMatch(/^Cover \(T-Spin\) /);
+    });
+
+    test('refuses when the pages changed after the search', () => {
+        const pages = [twoOPage()];
+        const run = solve(pages, 0, 'OO');
+        const edited = [editedPage()];
+        expect(buildCoverFinderImport({
+            run, pages: edited, selected: [0], currentIndex: 0, tree: NO_TREE, rotationSystem: 'srs',
+            pageRotationLimit: 0, includeSteps: true, linearLane: false,
+        })).toEqual({ ok: false, reason: 'changed' });
+    });
+
+    test('the imported T-spin page keeps its rotation, and INPUT counts a TSD there', () => {
+        // A T-spin double slot under an overhang at column 1; the T is the whole setup
+        const rows = [1023 & ~(1 << 2), 1023 & ~(7 << 1), 1023 & ~(15 << 2)];
+        const field = coloredField(rows, [[Piece.T, [2, 11, 12, 13]]]);
+        const pages = [pageOf(0, field)];
+        const run = solve(pages, 0, 'T');
+        expect(run.unionSuccess).toBe(1);
+        const result = buildCoverFinderImport({
+            run, pages, selected: [0], currentIndex: 0, tree: NO_TREE, rotationSystem: 'srs',
+            pageRotationLimit: 0, includeSteps: true, linearLane: false,
+        });
+        expect(result.ok).toBe(true);
+        const next: Page[] = result.candidate.pages;
+        const tIndex = next.findIndex((page, index) => index > 0 && page.piece !== undefined
+            && page.piece.type === Piece.T);
+        expect(next[tIndex].comment.text).toMatch(/^inputRotation=/);
+        // tslint:disable-next-line:no-var-requires
+        const { computeInputStats } = require('../../lib/input_stats');
+        const stats = computeInputStats(next, tIndex + 1, 'srs');
+        expect(stats.lastAction).toMatchObject({ clearedLines: 2, spin: 'full', piece: Piece.T });
+    });
+
+    test('with the tree each selected setup becomes a branch under the origin', () => {
+        // One O at either side of a 4x2 hole
+        const first = coloredField([1008, 1008], [[Piece.O, [0, 1, 10, 11]]]);
+        const second = coloredField([1008, 1008], [[Piece.O, [2, 3, 12, 13]]]);
+        const pages = [pageOf(0, first), pageOf(1, second)];
+        const tree = {
+            enabled: true,
+            nodes: [
+                { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['a'] },
+                { id: 'a', parentId: 'v', pageIndex: 0, childrenIds: ['b'] },
+                { id: 'b', parentId: 'a', pageIndex: 1, childrenIds: [] },
+            ],
+            rootId: 'v',
+            activeNodeId: 'a',
+        };
+        const input: CoverPlanInput = {
+            pages, tree, pageIndex: 0, rotationSystem: 'srs', options: defaultCoverFinderOptions,
+            input: { ...initialCoverFinderInput, source: 'multiPage', queueText: '*p7' },
+        };
+        const plan = resolveCoverPlan(input);
+        const origin = buildCoverOrigin(plan, input)!;
+        let run = startCoverRun(1, origin, plan.total!, 0);
+        runCoverSearch(buildCoverRequest(plan, origin, 1, 2000000)!, {
+            now: () => 0, post: (response) => { run = applyCoverResponse(run, response, 0); },
+        });
+        expect(run.setups.every(setup => setup.representative !== undefined)).toBe(true);
+        const result = buildCoverFinderImport({
+            run, pages, tree, selected: [1, 0], currentIndex: 0, rotationSystem: 'srs', pageRotationLimit: 0,
+            includeSteps: false, linearLane: false,
+        });
+        expect(result.ok).toBe(true);
+        expect(result.candidate.pages).toHaveLength(4);
+        const originNode = result.candidate.tree.nodes.find((node: any) => node.pageIndex === 0);
+        expect(originNode.childrenIds).toHaveLength(3);
+    });
+});
+
+describe('coverImportBlock', () => {
+    const stateOf = (run: CoverRun, pages: Page[], ui = {}) => ({
+        coverFinder: { run, ui: { ...require('../../lib/cover_finder/state').defaultCoverUiState, ...ui } },
+        coldClear: { isRunning: false },
+        replay: { analysis: { status: 'idle' } },
+        fumen: { pages, currentIndex: 0 },
+        tree: NO_TREE,
+        mode: { rotationSystem: 'srs' },
+    } as any);
+
+    test('needs a selection, the same origin and no running search', () => {
+        const pages = [twoOPage()];
+        const run = solve(pages, 0, 'OO');
+        expect(coverImportBlock(stateOf(run, pages))).toBe('noSelection');
+        const selected = { ...run, selected: [0] };
+        expect(coverImportBlock(stateOf(selected, pages))).toBeNull();
+        expect(coverImportBlock(stateOf({ ...selected, status: 'running' }, pages))).toBe('running');
+        const edited = [editedPage()];
+        expect(coverImportBlock(stateOf(selected, edited))).toBe('originChanged');
+        expect(coverImportBlock(stateOf(selected, pages), true)).toBeNull();
+    });
+});
+
+describe('importCoverFinderSetups', () => {
+    const createState = (run: CoverRun, pages: Page[], ui = {}): any => ({
+        coverFinder: {
+            ...initialCoverFinderState,
+            run: { ...run, selected: [0] },
+            ui: { ...initialCoverFinderState.ui, ...ui },
+        },
+        fumen: { pages, currentIndex: 0, maxPage: pages.length, guideLineColor: true },
+        mode: { screen: Screens.Editor, rotationSystem: 'srs', pageRotationLimit: 0 },
+        modal: { coverFinder: true },
+        tree: { ...NO_TREE, viewMode: 0, dragState: {}, scale: 1, grayAfterLineClear: false, operationScope: 'node' },
+        coldClear: { isRunning: false },
+        replay: { analysis: { status: 'idle' } },
+        events: { inferences: [] },
+        history: { undoCount: 0, redoCount: 0 },
+    });
+
+    const viaHistory = (state: any, step: any): any => ({
+        ...state,
+        ...mementoActions.loadPagesViaHistory({ ...step, undoCount: 0, redoCount: 0 })(state),
+    });
+
+    beforeEach(() => {
+        (global as any).__tasks.length = 0;
+        mockShowToast.mockClear();
+    });
+
+    test('commits once, closes the dialog and can be undone and redone in one step', () => {
+        const pages = [twoOPage()];
+        const state = createState(solve(pages, 0, 'OO'), pages, { importIncludeSteps: true });
+        const after = { ...state, ...coverFinderImportActions.importCoverFinderSetups()(state) };
+        expect(after.fumen.pages).toHaveLength(3);
+        expect(after.modal.coverFinder).toBe(false);
+        const tasks = (global as any).__tasks;
+        expect(tasks).toHaveLength(1);
+        expect(mockShowToast).toHaveBeenCalledTimes(1);
+
+        const undone = viaHistory(after, tasks[0].revert(after.fumen.pages));
+        expect(undone.fumen.pages).toHaveLength(1);
+        expect(fieldText(undone.fumen.pages, 0)).toBe(fieldText(pages, 0));
+        const redone = viaHistory(undone, tasks[0].replay(undone.fumen.pages));
+        expect(redone.fumen.pages).toHaveLength(3);
+    });
+
+    test('a setup that only fits after a line clear cannot be imported as a diagram', () => {
+        const pages = [twoOPage()];
+        const run = solve(pages, 0, 'OO');
+        const tall = {
+            ...run,
+            origin: { ...run.origin!, targets: run.origin!.targets.map(t => ({ ...t, canDrawDiagram: false })) },
+        };
+        const state = createState(tall, pages, { importIncludeSteps: false });
+        expect(coverImportBlock(state)).toBe('diagram');
+        expect(coverFinderImportActions.importCoverFinderSetups()(state)).toBeUndefined();
+        expect((global as any).__tasks).toHaveLength(0);
+        // The steps still import: every page shows the board as it is then
+        expect(coverImportBlock(createState(tall, pages, { importIncludeSteps: true }))).toBeNull();
+    });
+});
+
+describe('linear lane', () => {
+    test('result-only setups line up to the right of the origin on one lane', () => {
+        const first = coloredField([1008, 1008], [[Piece.O, [0, 1, 10, 11]]]);
+        const second = coloredField([1008, 1008], [[Piece.O, [2, 3, 12, 13]]]);
+        const pages = [pageOf(0, first), pageOf(1, second)];
+        const tree = {
+            enabled: true,
+            nodes: [
+                { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['a'] },
+                { id: 'a', parentId: 'v', pageIndex: 0, childrenIds: [] },
+                { id: 'b', parentId: 'v', pageIndex: 1, childrenIds: [] },
+            ],
+            rootId: 'v',
+            activeNodeId: 'a',
+        };
+        const input: CoverPlanInput = {
+            pages, tree, pageIndex: 0, rotationSystem: 'srs', options: defaultCoverFinderOptions,
+            input: { ...initialCoverFinderInput, source: 'multiPage', queueText: '*p7' },
+        };
+        const plan = resolveCoverPlan(input);
+        const origin = buildCoverOrigin(plan, input)!;
+        let run = startCoverRun(1, origin, plan.total!, 0);
+        runCoverSearch(buildCoverRequest(plan, origin, 1, 2000000)!, {
+            now: () => 0, post: (response) => { run = applyCoverResponse(run, response, 0); },
+        });
+        const result = buildCoverFinderImport({
+            run, pages, tree, selected: [0, 1], currentIndex: 0, rotationSystem: 'srs', pageRotationLimit: 0,
+            includeSteps: false, linearLane: true,
+        });
+        expect(result.ok).toBe(true);
+        const nodes = result.candidate.tree.nodes;
+        const originNode = nodes.find((node: any) => node.pageIndex === 0);
+        const firstNode = nodes.find((node: any) => node.id === originNode.childrenIds[0]);
+        expect(originNode.childrenIds).toHaveLength(1);
+        expect(firstNode.childrenIds).toHaveLength(1);
+        const layout = calculateTreeLayout({ nodes, rootId: result.candidate.tree.rootId, version: 2 as const });
+        expect(layout.positions.get(firstNode.id)).toEqual({ x: 1, y: 0 });
+        expect(layout.positions.get(firstNode.childrenIds[0])).toEqual({ x: 2, y: 0 });
+    });
+});

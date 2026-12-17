@@ -23,6 +23,7 @@ import {
 import { handleTreeNodeDelete } from '../tree_node_delete';
 import { getSidePanelWidthBounds, SIDE_PANEL_TAB_BAR_HEIGHT } from './side_panel_layout';
 import { getEditorBottomMetrics } from './responsive_layout';
+import { SOLVER_ICON } from './editor_control_style';
 
 // フル画面と同時表示されないため、FumenGraph 内の datatest をそのまま共有する
 const PANEL_TREE_CONTAINER_SELECTOR = '[datatest="fumen-graph-container"]';
@@ -73,6 +74,10 @@ const tabButton = (
         onclick: () => actions.setEditorSidePanelTab({ tab }),
     }, label);
 };
+
+const isFinderRunning = (state: State): boolean => (
+    state.pcFinder.run.status === 'running' || state.coverFinder.run.status === 'running'
+);
 
 const renderListTab = (state: State, actions: Actions, size: PanelSize) => {
     return ListViewGrid({
@@ -439,19 +444,21 @@ const renderPanelContent = (
         ...(isTreeTabActive && !settingsOpened ? [h('button', {
             key: 'btn-tree-ai-menu',
             datatest: 'btn-tree-ai-menu',
-            title: i18n.EditorPanel.TreeTab(),
+            title: i18n.Solver.OpenLabel(),
+            'aria-label': i18n.Solver.OpenLabel(),
             style: panelFabStyle(
                 PANEL_FLOATING_BOTTOM_OFFSET + PANEL_FAB_SIZE + PANEL_FAB_OFFSET,
                 false,
                 true,
-                state.coldClear.isRunning,
+                state.coldClear.isRunning || isFinderRunning(state),
             ),
-            onclick: () => actions.openColdClearMenuModal(),
+            onclick: () => actions.openSolverModal(),
         }, [
             h('i', {
                 className: 'material-icons',
                 style: style({ fontSize: px(20) }),
-            }, state.coldClear.isRunning ? 'stop' : 'auto_fix_high'),
+            }, state.coldClear.isRunning ? 'stop'
+                : isFinderRunning(state) ? 'hourglass_top' : SOLVER_ICON),
         ])] : []),
     ]);
 };

@@ -1,8 +1,10 @@
-import { EditorSidePanelTab, PieceLayoutMode, QueueInputMode, State } from '../states';
+import { EditorSidePanelTab, PieceLayoutMode, QueueInputMode, SolverTool, State } from '../states';
 import { localStorageWrapper } from '../memento';
 import { TreeOperationScope } from '../lib/fumen/tree_types';
 import { AI_ENGINE_DEFAULT, AiEngineId, isAiEngineId, isSoldSlearAvailable } from '../lib/ai_engine';
 import { SoldSlearBudgetId } from '../lib/sold_slear/budget';
+import { defaultPcFinderOptions, PcFinderOptions } from '../lib/pc_finder/state';
+import { CoverFinderOptions, defaultCoverFinderOptions } from '../lib/cover_finder/state';
 
 type ViewSettingsOverrides = Partial<{
     trimTopBlank: boolean;
@@ -19,6 +21,7 @@ type ViewSettingsOverrides = Partial<{
     editorSidePanelWidth: number | null;
     pieceLayout: PieceLayoutMode;
     queueInputMode: QueueInputMode;
+    solverTool: SolverTool;
     coldClearTopBranchCount: number;
     coldClearHoldAllowed: boolean;
     coldClearSpeculate: boolean;
@@ -32,6 +35,8 @@ type ViewSettingsOverrides = Partial<{
     replayShowOpponent: boolean;
     replayAnalysisThinkMs: number;
     replaySoldSlearBudget: SoldSlearBudgetId;
+    pcFinderOptions: PcFinderOptions;
+    coverFinderOptions: CoverFinderOptions;
 }>;
 
 // サイトデータをブロックしたブラウザでは localStorage の getter 自体が例外になるため、
@@ -110,6 +115,8 @@ const persistedAiEngine = (state: Readonly<State>): string => {
 
 export const persistViewSettings = (state: Readonly<State>, overrides: ViewSettingsOverrides = {}) => {
     if (!isStorageAvailable()) return;
+    const pcFinder = overrides.pcFinderOptions ?? state.pcFinder?.options ?? defaultPcFinderOptions;
+    const coverFinder = overrides.coverFinderOptions ?? state.coverFinder?.options ?? defaultCoverFinderOptions;
     localStorageWrapper.saveViewSettings({
         trimTopBlank: overrides.trimTopBlank ?? state.listView.trimTopBlank,
         shortenUrls: overrides.shortenUrls ?? state.listView.shortenUrls,
@@ -126,6 +133,7 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
             ? overrides.editorSidePanelWidth : state.editorPanel.width,
         pieceLayout: overrides.pieceLayout ?? state.editorUi.pieceLayout,
         queueInputMode: overrides.queueInputMode ?? state.editorUi.queueInputMode ?? 'slots',
+        solverTool: overrides.solverTool ?? state.editorUi.solverTool ?? 'ai',
         coldClearTopBranchCount: overrides.coldClearTopBranchCount ?? state.coldClear.topBranchCount,
         coldClearHoldAllowed: overrides.coldClearHoldAllowed ?? state.coldClear.holdAllowed,
         coldClearSpeculate: overrides.coldClearSpeculate ?? state.coldClear.speculate,
@@ -146,5 +154,23 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         // AI 解析の思考時間。解析結果そのものは永続化しない
         replayAnalysisThinkMs: overrides.replayAnalysisThinkMs ?? loadPersistedReplayAnalysisThinkMs(),
         replaySoldSlearBudget: overrides.replaySoldSlearBudget ?? loadPersistedReplaySoldSlearBudget(),
+        pcFinderLines: pcFinder.lines,
+        pcFinderUseHold: pcFinder.useHold,
+        pcFinderUse180: pcFinder.use180,
+        pcFinderDropMode: pcFinder.dropMode,
+        pcFinderSolutionLimit: pcFinder.solutionLimit,
+        pcFinderTimeLimitSec: pcFinder.timeLimitSec,
+        pcFinderCondition: pcFinder.condition,
+        pcFinderTspinLines: pcFinder.tspinLines,
+        pcFinderTspinMini: pcFinder.tspinMini,
+        pcFinderConditionTimeLimitSec: pcFinder.conditionTimeLimitSec,
+        coverFinderUseHold: coverFinder.useHold,
+        coverFinderUse180: coverFinder.use180,
+        coverFinderDropMode: coverFinder.dropMode,
+        coverFinderMirror: coverFinder.mirror,
+        coverFinderTimeLimitSec: coverFinder.timeLimitSec,
+        coverFinderCondition: coverFinder.condition,
+        coverFinderTspinLines: coverFinder.tspinLines,
+        coverFinderTspinMini: coverFinder.tspinMini,
     });
 };

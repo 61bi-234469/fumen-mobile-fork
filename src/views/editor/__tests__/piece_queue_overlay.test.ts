@@ -55,35 +55,20 @@ describe('pieceQueueOverlays replay button', () => {
         });
     });
 
-    it('shows TETR.IO / Open .ttrm with folder_open and open_in_new when no replay is loaded', async () => {
+    it('hides the replay button when no replay is loaded while keeping the ceiling slot', async () => {
         await i18next.changeLanguage('en');
         const slot = renderReplaySlot({ width: 88, ceilingOffset: 64, replayLoaded: false });
-        const btn = findByKey(slot, 'btn-open-replay-input');
-        expect(btn.attributes['data-replay-loaded']).toBe('false');
-        expect(btn.attributes.title).toBe('Open TETR.IO replay (.ttrm)');
-        expect(btn.attributes['aria-label']).toBe('Open TETR.IO replay (.ttrm)');
-        expect(findByKey(btn, 'btn-open-replay-input-icon').children).toEqual(['folder_open']);
-        expect(findByKey(btn, 'btn-open-replay-input-badge').children).toEqual(['open_in_new']);
-        expect(findByKey(btn, 'btn-open-replay-input-label').children).toEqual(['TETR.IO']);
-        expect(findByKey(btn, 'btn-open-replay-input-sub').children).toEqual(['Open .ttrm']);
+        expect(slot.attributes?.['aria-hidden']).toBe('true');
+        expect(findByKey(slot, 'btn-open-replay-input')).toBeUndefined();
     });
 
-    it('shortens the unloaded sub-label to .ttrm in narrow columns', async () => {
-        await i18next.changeLanguage('ja');
-        const slot = renderReplaySlot({ width: 66, ceilingOffset: 52, replayLoaded: false });
-        const btn = findByKey(slot, 'btn-open-replay-input');
-        expect(btn.attributes.title).toBe('TETR.IO Replayを開く (.ttrm)');
-        expect(findByKey(btn, 'btn-open-replay-input-label').children).toEqual(['TETR.IO']);
-        expect(findByKey(btn, 'btn-open-replay-input-sub').children).toEqual(['.ttrm']);
-    });
-
-    it('switches to movie icon, Replay / TETR.IO, and return tooltip when a replay is loaded', async () => {
+    it('shows the return button with movie icon, Replay / TETR.IO, and tooltip when a replay is loaded', async () => {
         await i18next.changeLanguage('ja');
         const slot = renderReplaySlot({ width: 66, ceilingOffset: 52, replayLoaded: true });
         const btn = findByKey(slot, 'btn-open-replay-input');
         expect(btn.attributes['data-replay-loaded']).toBe('true');
-        expect(btn.attributes.title).toBe('読み込み中のTETR.IO Replayに戻る');
-        expect(btn.attributes['aria-label']).toBe('読み込み中のTETR.IO Replayに戻る');
+        expect(btn.attributes.title).toBe('TETR.IO Replayに戻る');
+        expect(btn.attributes['aria-label']).toBe('TETR.IO Replayに戻る');
         expect(findByKey(btn, 'btn-open-replay-input-icon').children).toEqual(['movie']);
         expect(findByKey(btn, 'btn-open-replay-input-badge').children).toEqual(['open_in_new']);
         expect(findByKey(btn, 'btn-open-replay-input-label').children).toEqual(['Replay']);
@@ -92,10 +77,10 @@ describe('pieceQueueOverlays replay button', () => {
 
     it('hides the badge, icon, and sub-row cleanly when ceiling height is very tight', async () => {
         await i18next.changeLanguage('en');
-        const slot = renderReplaySlot({ width: 66, ceilingOffset: 28, replayLoaded: false });
+        const slot = renderReplaySlot({ width: 66, ceilingOffset: 28, replayLoaded: true });
         const btn = findByKey(slot, 'btn-open-replay-input');
         expect(findByKey(btn, 'btn-open-replay-input-badge')).toBeUndefined();
         expect(findByKey(btn, 'btn-open-replay-input-sub')).toBeUndefined();
-        expect(findByKey(btn, 'btn-open-replay-input-label').children).toEqual(['TETR.IO']);
+        expect(findByKey(btn, 'btn-open-replay-input-label').children).toEqual(['Replay']);
     });
 });

@@ -22,6 +22,7 @@ const baseModal = {
     menu: false, userSettings: false,
     listViewReplace: false, listViewMenu: false, treeDisableConfirm: false,
     coldClearMenu: false, inputWindow: false, imagePreview: false, imageImport: false,
+    pcFinder: false, coverFinder: false,
 };
 
 const createState = (overrides: {
@@ -98,6 +99,13 @@ describe('modalActions characterization tests', () => {
         expect(result.modal.coldClearMenu).toBe(true);
     });
 
+    test('openColdClearMenuModal lowers both finder flags', () => {
+        const state = createState({ modal: { pcFinder: true, coverFinder: true } });
+        const result = (modalActions.openColdClearMenuModal as any)()(state);
+
+        expect(result.modal).toEqual({ ...baseModal, coldClearMenu: true });
+    });
+
     describe('simple close actions', () => {
         const cases: [string, keyof State['modal']][] = [
             ['closeMenuModal', 'menu'],
@@ -124,6 +132,13 @@ describe('modalActions characterization tests', () => {
             expect(result.modal.coldClearMenu).toBe(false);
         });
 
+        test('keeps the result so reopening can resume it, like PC Finder and Cover', () => {
+            const state = createState({ modal: { coldClearMenu: true }, coldClearRunning: false });
+            const result = (modalActions.closeColdClearMenuModal as any)()(state);
+
+            expect(result.coldClear).toBeUndefined();
+        });
+
         test('returns undefined (no-op) when Cold Clear is running', () => {
             const state = createState({ modal: { coldClearMenu: true }, coldClearRunning: true });
             const result = (modalActions.closeColdClearMenuModal as any)()(state);
@@ -144,6 +159,7 @@ describe('modalActions characterization tests', () => {
                     menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
                     coldClearMenu: true, inputWindow: true, imagePreview: true, imageImport: true,
+                    pcFinder: true, coverFinder: true,
                 },
                 coldClearRunning: false,
             });
@@ -162,6 +178,7 @@ describe('modalActions characterization tests', () => {
                     menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
                     coldClearMenu: true, inputWindow: true, imagePreview: true, imageImport: true,
+                    pcFinder: true, coverFinder: true,
                 },
                 coldClearRunning: true,
             });

@@ -1,7 +1,10 @@
 import { closePageStripState, NextState, sequence } from './commons';
 import { action } from '../actions';
-import { State, UserSettingsTab } from '../states';
-import { coldClearActions } from './cold_clear';
+import { SolverTool, State, UserSettingsTab } from '../states';
+import { coldClearActions, isCurrentColdClearResult } from './cold_clear';
+import { pcFinderActions } from './pc_finder';
+import { coverFinderActions } from './cover_finder';
+import { persistViewSettings } from './view_settings';
 import { revokeImagePreviewResources } from '../lib/image_preview_resources';
 import { revokeImageImportResources } from '../lib/image_import_resources';
 
@@ -12,6 +15,8 @@ export interface ModalActions {
     openListViewMenuModal: (data?: { initialTab?: 'export' | 'import' }) => action;
     openTreeDisableConfirmModal: () => action;
     openColdClearMenuModal: () => action;
+    openSolverModal: (data?: { tool?: SolverTool }) => action;
+    setSolverTool: (data: { tool: SolverTool; persist?: boolean }) => action;
     closeMenuModal: () => action;
     closeUserSettingsModal: () => action;
     closeListViewReplaceModal: () => action;
@@ -82,17 +87,60 @@ export const modalActions: Readonly<ModalActions> = {
     },
     openTreeDisableConfirmModal: () => setModal('treeDisableConfirm', true),
     openColdClearMenuModal: () => (state): NextState => {
+        if (state.editorUi !== undefined && state.editorUi.solverTool !== 'ai') {
+            persistViewSettings(state, { solverTool: 'ai' });
+        }
+        const { result } = state.coldClear;
+        const resume = result && isCurrentColdClearResult(state, result);
         return sequence(state, [
-            // スポーンミノがあればカレント枠に反映してから開く
-            coldClearActions.seedQueuePreviewFromSpawnedPiece(),
+            // Switching back from another solver must not edit the queue under a preview.
+            result && !resume ? coldClearActions.dismissColdClearResult() : undefined,
+            resume ? undefined : coldClearActions.seedQueuePreviewFromSpawnedPiece(),
             nextState => ({
                 ...closePageStripState(nextState),
                 modal: {
                     ...nextState.modal,
                     coldClearMenu: true,
+                    pcFinder: false,
+                    coverFinder: false,
                 },
+                ...(nextState.editorUi !== undefined
+                    ? { editorUi: { ...nextState.editorUi, solverTool: 'ai' as SolverTool } }
+                    : {}),
             }),
         ]);
+    },
+    setSolverTool: ({ tool, persist = true }) => (state): NextState => {
+        if (state.editorUi === undefined || state.editorUi.solverTool === tool) {
+            return undefined;
+        }
+        if (persist) {
+            persistViewSettings(state, { solverTool: tool });
+        }
+        return {
+            editorUi: {
+                ...state.editorUi,
+                solverTool: tool,
+            },
+        };
+    },
+    openSolverModal: (data = {}) => (state): NextState => {
+        const target: SolverTool = state.coldClear.isRunning
+            ? 'ai'
+            : data.tool !== undefined
+                ? data.tool
+                : state.pcFinder?.run?.status === 'running'
+                    ? 'pc'
+                    : state.coverFinder?.run?.status === 'running'
+                        ? 'cover'
+                        : (state.editorUi?.solverTool ?? 'ai');
+        if (target === 'pc') {
+            return pcFinderActions.openPcFinderModal()(state);
+        }
+        if (target === 'cover') {
+            return coverFinderActions.openCoverFinderModal()(state);
+        }
+        return modalActions.openColdClearMenuModal()(state);
     },
     closeListViewMenuModal: () => (state): NextState => ({
         modal: {
@@ -108,6 +156,7 @@ export const modalActions: Readonly<ModalActions> = {
         if (state.coldClear.isRunning) {
             return undefined;
         }
+        // Keep the result like PC Finder and Cover do; reopening resumes it while it still applies
         return {
             modal: {
                 ...state.modal,
@@ -130,6 +179,8 @@ export const modalActions: Readonly<ModalActions> = {
                 inputWindow: false,
                 imagePreview: false,
                 imageImport: false,
+                pcFinder: false,
+                coverFinder: false,
             },
             temporary: {
                 ...state.temporary,

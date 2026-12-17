@@ -38,6 +38,8 @@ import { warnIfTreeCommentOverLimit } from '../lib/tree_overflow_toast';
 import { saveTabSourceUrlKey } from '../lib/autosave_session';
 import { extractInputSnapshotsFromPages, InputSnapshot, rotationSystemLabel } from '../lib/input_snapshot';
 import { showToast } from '../lib/toast';
+import { resetPcFinderStateForNewDocument } from '../lib/pc_finder/state';
+import { resetCoverFinderStateForNewDocument } from '../lib/cover_finder/state';
 
 export interface UtilsActions {
     resize: (data: { width: number, height: number }) => action;
@@ -384,6 +386,9 @@ export const utilsActions: Readonly<UtilsActions> = {
             actions.clearInferencePiece(),
             actions.clearRectSelection(),
             actions.cancelSpawnMinoPick(),
+            // A search result belongs to the document it was computed for
+            resetPcFinderStateForNewDocument,
+            resetCoverFinderStateForNewDocument,
             // 読み込みで画面が直接切り替わることがあるので、開いたままのサムネイルスライダーは閉じる
             closePageStripState,
             // INPUT を開くときは、ページを開いてからレイアウトを切り替える（openReceivedInputSnapshot）

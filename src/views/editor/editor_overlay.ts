@@ -11,7 +11,7 @@ import {
     getSidePanelWidth,
 } from './side_panel_layout';
 import { i18n } from '../../locales/keys';
-import { editorControlStateStyle, EditorControlState } from './editor_control_style';
+import { editorControlStateStyle, EditorControlState, SOLVER_ICON } from './editor_control_style';
 import { Screens } from '../../lib/enums';
 import { spawnMinoToggleDirection } from '../../lib/editor_interaction';
 
@@ -189,13 +189,11 @@ export const railAnchorOffset = (
     return Math.max(0, rightEdgeOffset - (layout.buttons.size.width + 4));
 };
 
-// showHeading=false は項目が 1 つだけで見出しが項目名の言い直しになるセクション用（名前は aria-label に残す）
-const overlaySection = ({ key, datatest, label, children, showHeading = true }: {
+const overlaySection = ({ key, datatest, label, children }: {
     key: string;
     datatest: string;
     label: string;
     children: VNode<{}>[];
-    showHeading?: boolean;
 }) => div({
     key,
     datatest,
@@ -206,7 +204,7 @@ const overlaySection = ({ key, datatest, label, children, showHeading = true }: 
         gap: px(5),
     }),
 }, [
-    ...(showHeading ? [div({
+    div({
         key: `${key}-heading`,
         datatest: `${datatest}-heading`,
         role: 'heading',
@@ -220,7 +218,7 @@ const overlaySection = ({ key, datatest, label, children, showHeading = true }: 
             lineHeight: px(16),
             padding: '0 2px 2px',
         }),
-    }, label)] : []),
+    }, label),
     ...children,
 ]);
 
@@ -354,15 +352,18 @@ export const editorOverlay = (state: State, actions: Actions, layout?: EditorLay
             }),
         ] : []),
         overlaySection({
-            key: 'utils-replay',
-            datatest: 'utils-scope-replay',
-            label: i18n.Replay.Title(),
-            showHeading: false,
+            key: 'utils-shortcuts',
+            datatest: 'utils-shortcuts',
+            label: i18n.Menu.Sections.General(),
             children: [
                 overlayButton({
+                    key: 'btn-pc-finder', datatest: 'btn-pc-finder',
+                    label: i18n.PcFinder.Open(), iconName: SOLVER_ICON,
+                    onclick: () => closeAndRun(() => actions.openSolverModal({ tool: 'pc' })),
+                }),
+                overlayButton({
                     key: 'btn-open-replay', datatest: 'btn-open-replay',
-                    label: state.replay.ir !== undefined ? i18n.Replay.ReturnToReplay() : i18n.Replay.OpenMenu(),
-                    iconName: state.replay.ir !== undefined ? 'movie' : 'folder_open',
+                    label: i18n.Replay.Title(), iconName: 'movie',
                     onclick: () => closeAndRun(actions.openReplayScreen),
                 }),
             ],

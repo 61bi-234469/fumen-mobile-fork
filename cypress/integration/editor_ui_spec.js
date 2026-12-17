@@ -251,7 +251,7 @@ const assertPlayRailArrangement = () => {
     // Playの2分割セルは、ラベルが収まる幅のときだけアイコンの下に文字を出す
     [
         ['btn-piece-layout', 'INPUT'],
-        ['btn-cold-clear', 'AI'],
+        ['btn-cold-clear', 'SOLVE'],
         ['btn-paint-mode', 'PAINT'],
         ['btn-select-mode', 'SELECT'],
     ].forEach(([selector, label]) => {
@@ -454,26 +454,23 @@ describe('Editor UI final concept', () => {
         visit({ mode: 'edit', mobile: false });
         operations.mode.piece.openWithQueues();
 
+        cy.get(datatest('btn-open-replay-input')).should('not.exist');
         cy.get([
             datatest('editor-field-frame'),
             datatest('piece-queue-hold'),
             datatest('piece-queue-next'),
             datatest('btn-input-ai-guide'),
-            datatest('btn-open-replay-input'),
         ].join(',')).then(elements => {
             const rect = selector => elements.filter(datatest(selector))[0].getBoundingClientRect();
             const field = rect('editor-field-frame');
             const hold = rect('piece-queue-hold');
             const next = rect('piece-queue-next');
             const aiGuide = rect('btn-input-ai-guide');
-            const replay = rect('btn-open-replay-input');
             const ceiling = field.top + ((field.height - 4.4) / 23.5) * 2.5 + 1;
             expect(hold.top).to.be.closeTo(ceiling, 2);
             expect(next.top).to.be.closeTo(ceiling, 2);
             expect(hold.top).to.be.closeTo(next.top, 1);
             expect(aiGuide.bottom).to.be.at.most(hold.top + 1);
-            expect(replay.bottom).to.be.at.most(next.top + 1);
-            expect(aiGuide.top).to.be.closeTo(replay.top, 1);
         });
     });
 
@@ -526,7 +523,7 @@ describe('Editor UI final concept', () => {
         assertRailLabelsFitOrHidden();
         [
             ['btn-piece-layout', 'INPUT'],
-            ['btn-cold-clear', 'AI'],
+            ['btn-cold-clear', 'SOLVE'],
         ].forEach(([selector, label]) => {
             cy.get(datatest(selector)).should('contain.text', label);
         });
@@ -1546,5 +1543,59 @@ describe('Bottom bar', () => {
         cy.get(datatest('text-pages')).should('have.text', '3 / 3');
         assertDisabledToolButton('btn-back-page', false);
         assertDisabledToolButton('btn-next-page', true);
+    });
+
+    it('opens both UTILS shortcuts directly', () => {
+        visit({ mode: 'edit' });
+        operations.mode.utils.open();
+        cy.get(datatest('btn-pc-finder')).scrollIntoView().click();
+        operations.pcFinder.close();
+        operations.mode.utils.open();
+        cy.get(datatest('btn-open-replay')).scrollIntoView().click();
+        cy.get(datatest('replay-screen')).should('exist');
+    });
+
+    it('keeps one SOLVE dialog mounted and remembers the active tool', () => {
+        cy.clearLocalStorage();
+        visit({ mode: 'edit' });
+
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('mdl-cold-clear-menu')).should('be.visible')
+            .and('have.class', 'modal-fixed-footer');
+        cy.get(datatest('tab-solver-ai')).should('have.attr', 'aria-selected', 'true');
+        // 各タブは名前の下に一行の説明を持ち、別物の3ツールを見分けられるようにする
+        cy.get(datatest('tab-solver-ai-caption')).should('be.visible').and('have.text', 'Suggest next moves');
+        cy.get(datatest('tab-solver-pc-caption')).should('be.visible').and('have.text', 'Find perfect clears');
+        cy.get(datatest('tab-solver-cover-caption')).should('be.visible').and('have.text', 'Setup success rate');
+        cy.get(`${datatest('btn-cold-clear')} .material-icons`).should('have.text', 'tips_and_updates');
+        cy.get(datatest('mdl-cold-clear-menu')).then(([aiEl]) => {
+            const aiRect = aiEl.getBoundingClientRect();
+            cy.get(datatest('tab-solver-pc')).click();
+            cy.get(datatest('mdl-pc-finder')).should('be.visible')
+                .and('have.class', 'modal-fixed-footer')
+                .then(([pcEl]) => {
+                    expect(pcEl).to.equal(aiEl);
+                    const pcRect = pcEl.getBoundingClientRect();
+                    expect(pcRect.height).to.be.closeTo(aiRect.height, 2);
+                    expect(pcRect.width).to.be.closeTo(aiRect.width, 2);
+                    expect(pcRect.top).to.be.closeTo(aiRect.top, 2);
+                });
+        });
+        cy.get(datatest('tab-solver-pc')).should('have.attr', 'aria-selected', 'true');
+
+        operations.pcFinder.close();
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('mdl-pc-finder')).should('be.visible');
+
+        cy.get(datatest('tab-solver-cover')).click();
+        cy.get(datatest('mdl-cover-finder')).should('be.visible');
+        cy.get(datatest('tab-solver-cover')).should('have.attr', 'aria-selected', 'true');
+        operations.coverFinder.close();
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('mdl-cover-finder')).should('be.visible');
+
+        cy.get(datatest('tab-solver-ai')).click();
+        cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
+        cy.get(datatest('btn-cold-clear-menu-close')).click();
     });
 });

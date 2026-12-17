@@ -1,6 +1,11 @@
 import { Component, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
-import { QueueInputMode, resources, UserSettingsTab } from '../../states';
+import { ColdClearResult, RotationSystem, SolverTool, UserSettingsTab } from '../../states';
+import { Field } from '../../lib/fumen/field';
+import { generateThumbnail } from '../../lib/thumbnail';
+import { getPcFinderOriginThumbnailPages } from '../../lib/pc_finder/solution_pages';
+import { rotationSystemLabel } from '../../lib/input_snapshot';
+import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { Piece } from '../../lib/enums';
 import { i18n } from '../../locales/keys';
 import {
@@ -24,7 +29,6 @@ import {
 import { showToast } from '../../lib/toast';
 import {
     buildPreviewPayloadFromParsed,
-    copyQuizQueueToClipboard,
     createQuizInputController,
     flashQueuePanes,
     handleSlotPaste,
@@ -36,8 +40,14 @@ import {
 import { AiEngineId, aiEngineCapabilities } from '../../lib/ai_engine';
 import { aiEngineDisplayName } from '../../lib/ai_engine_label';
 import { budgetMillisOf, SOLD_SLEAR_BUDGET_IDS, SoldSlearBudgetId } from '../../lib/sold_slear/budget';
-
-declare const M: any;
+import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
+import { ColdClearResultActions, ColdClearResultButtons, ColdClearViewer } from './cold_clear_result';
+import {
+    copySolverQueueText, queueButton, queueButtons, queueHeader, queueInput, queuePanel,
+    QueueClipboardButtons, QueueFormatSelect, queueTitle, readSolverQueueFromClipboard,
+} from './solver_queue';
+import { parsePcFinderPattern } from '../../lib/pc_finder/pattern';
+import { appendPatternToken, samplePatternQueue, SolverQueueFormat } from '../../lib/solver_queue';
 
 interface ColdClearQueueState {
     hold: Piece | null;
@@ -51,13 +61,24 @@ interface ColdClearQueueState {
 }
 
 interface ColdClearMenuModalProps {
+    result: ColdClearResult | null;
+    // Narrow screens only: settings shown above the result
+    resultSetupOpen: boolean;
+    originField: Field | null;
+    rotationSystem: RotationSystem;
+    guideLineColor: boolean;
     engine: AiEngineId;
-    // 選べるエンジンが 2 つ以上あるときだけ、見出しを切替ボタンにする
-    engineSwitchable: boolean;
+    engines: AiEngineId[];
+    analyzing: boolean;
+    mode: ColdClearResult['kind'];
+    modeError?: string;
+    displayWidth: number;
     soldSlearBudget: SoldSlearBudgetId;
     // エンジンが前提にするキックテーブルと違うときに注意と設定への導線を出す（aiEngineRotationMismatch）
     rotationSystemMismatch: boolean;
     isRunning: boolean;
+    pcRunning: boolean;
+    coverRunning: boolean;
     progress: { current: number; total: number } | null;
     topBranchCount: number;
     holdAllowed: boolean;
@@ -66,16 +87,16 @@ interface ColdClearMenuModalProps {
     weightsPreset: number;
     thinkMs: number;
     currentQueueState: ColdClearQueueState | null;
-    queueInputMode: QueueInputMode;
-    canSequenceSearch: boolean;
-    canTopBranchesSearch: boolean;
-    canPlacedSpawnScore: boolean;
-    searchBlockedByHoldQueue: boolean;
+    queueFormat: SolverQueueFormat;
+    patternText: string;
     // 探索できない理由のうち、メニュー内のボタンで直せるもの
     setupNeeds: ColdClearSearchSetupNeeds;
     canClearComment: boolean;
-    actions: {
+    actions: ColdClearResultActions & {
         closeColdClearMenuModal: () => void;
+        toggleColdClearResultSetup: () => void;
+        openPcFinderModal: () => void;
+        openCoverFinderModal: () => void;
         changeLockFlag: (data: { index: number; enable: boolean }) => void;
         startColdClearSearch: () => void;
         startColdClearTopThreeSearch: () => void;
@@ -85,7 +106,8 @@ interface ColdClearMenuModalProps {
         setColdClearNextLimit: (data: { nextLimit: number | null }) => void;
         setColdClearWeightsPreset: (data: { weightsPreset: number }) => void;
         setColdClearThinkMs: (data: { thinkMs: number }) => void;
-        toggleAiEngine: () => void;
+        setAiEngine: (data: { engine: string }) => void;
+        selectColdClearMode: (data: { mode: ColdClearResult['kind'] }) => void;
         setSoldSlearBudget: (data: { budget: string }) => void;
         openUserSettingsModal: (data?: { initialTab?: UserSettingsTab }) => void;
         previewColdClearQueueComment: (data: PreviewQueueCommentPayload) => void;
@@ -94,21 +116,16 @@ interface ColdClearMenuModalProps {
         evaluatePlacedSpawnMinoScore: () => void;
         appendColdClearOneBagToComment: () => void;
         stopColdClearSearch: () => void;
-        setQueueInputMode: (data: { mode: QueueInputMode }) => void;
+        setColdClearQueueFormat: (data: { format: SolverQueueFormat }) => void;
+        setColdClearPatternText: (data: { text: string }) => void;
     };
 }
 
 type MenuItem = {
-    key: string;
+    mode: ColdClearResult['kind'];
     datatest: string;
-    iconName: string;
     title: string;
-    badge?: { datatest: string; text: string };
-    warning?: string;
-    enabled: boolean;
-    danger?: boolean;
-    onclick: () => void;
-    onDisabledClick?: () => void;
+    run: () => void;
 };
 
 const PIECE_ORDER = PIECE_QUEUE_ORDER;
@@ -129,13 +146,27 @@ const COLD_CLEAR_QUIZ_FLASH_SELECTORS = ['[datatest="pane-cold-clear-quiz"]'];
 
 export const engineDisplayName = aiEngineDisplayName;
 
+// Largest b2b=N the queue comment parser accepts
+const B2B_LEVEL_MAX = 999999;
+
 export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     {
         engine,
-        engineSwitchable,
+        result,
+        resultSetupOpen,
+        originField,
+        rotationSystem,
+        guideLineColor,
+        engines,
+        analyzing,
+        mode,
+        modeError,
+        displayWidth,
         soldSlearBudget,
         rotationSystemMismatch,
         isRunning,
+        pcRunning,
+        coverRunning,
         progress,
         topBranchCount,
         holdAllowed,
@@ -144,97 +175,54 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         weightsPreset,
         thinkMs,
         currentQueueState,
-        queueInputMode,
-        canSequenceSearch,
-        canTopBranchesSearch,
-        canPlacedSpawnScore,
-        searchBlockedByHoldQueue,
+        queueFormat,
+        patternText,
         setupNeeds,
         canClearComment,
         actions,
     },
 ) => {
-    const syncRunningState = (element: HTMLDivElement) => {
-        element.dataset.coldClearRunning = isRunning ? '1' : '0';
-    };
-
-    const close = () => {
-        const modal = resources.modals.coldClearMenu;
-        if (modal !== undefined) {
-            modal.close();
-        }
-    };
-
-    const destroy = () => {
-        resources.modals.coldClearMenu = undefined;
-    };
-
     const closeMenu = () => {
-        if (isRunning) {
-            return;
+        if (!isRunning) {
+            actions.commitColdClearQueueComment();
+            actions.closeColdClearMenuModal();
         }
-        actions.commitColdClearQueueComment();
-        actions.closeColdClearMenuModal();
-        close();
-        destroy();
     };
 
-    const oncreate = (element: HTMLDivElement) => {
-        coldClearQuizInput.clearAll();
-        syncRunningState(element);
-        const instance = M.Modal.init(element, {
-            onCloseStart: () => {
-                if (element.dataset.coldClearRunning === '1') {
-                    const modal = resources.modals.coldClearMenu;
-                    if (modal) {
-                        setTimeout(() => modal.open(), 0);
-                    }
-                    return;
-                }
-                actions.commitColdClearQueueComment();
-                actions.closeColdClearMenuModal();
-                destroy();
-            },
-        });
-
-        instance.open();
-        resources.modals.coldClearMenu = instance;
+    const switchSolver = (tool: SolverTool) => {
+        if (!isRunning && tool !== 'ai') {
+            actions.commitColdClearQueueComment();
+            if (tool === 'pc') {
+                actions.openPcFinderModal();
+            } else {
+                actions.openCoverFinderModal();
+            }
+        }
     };
 
-    const ondestroy = () => {
-        coldClearQuizInput.clearAll();
-        close();
-        destroy();
-    };
-
-    const contentStyle = style({
-        padding: '0px',
+    const wide = !!result && displayWidth >= WIDE_LAYOUT_MIN_WIDTH;
+    // Narrow screens stack the settings above the result in one scroll area, folded by default like PC Finder
+    const narrowResult = !!result && !wide;
+    const setupShown = !narrowResult || resultSetupOpen;
+    const bodyStyle = style({
+        flex: wide ? '0 0 330px' : narrowResult ? 'none' : '1 1 auto',
+        borderRight: wide ? 'solid 1px #e0e0e0' : 'none',
+        borderBottom: narrowResult ? 'solid 1px #e0e0e0' : 'none',
+        minWidth: 0,
+        minHeight: '0',
+        overflowY: narrowResult ? 'visible' : 'auto',
+        paddingBottom: px(12),
     });
     const sectionStyle = style({
         margin: '0px',
-        padding: `${px(10)} ${px(20)} 0px ${px(20)}`,
-    });
-    const headerStyle = style({
-        margin: '0px',
-        padding: `${px(14)} ${px(20)}`,
-        borderBottom: '1px solid #eee',
-        fontSize: px(20),
-    });
-    const engineSwitchStyle = style({
-        alignItems: 'center',
-        color: isRunning ? '#9e9e9e' : '#111827',
-        cursor: isRunning ? 'default' : 'pointer',
-        display: 'inline-flex',
-        gap: px(6),
-    });
-    const engineSwitchIconStyle = style({
-        color: isRunning ? '#bdbdbd' : '#00796b',
-        fontSize: px(22),
+        padding: `${px(10)} ${px(16)} 0px ${px(16)}`,
     });
     const capabilities = aiEngineCapabilities(engine);
+    // SRS+ (TETR.IO S2) and Sold Slear count the B2B chain; the other rules only track whether it is on
+    const b2bChain = rotationSystem === 'srsPlus' || engine === 'soldSlear';
     const progressStyle = style({
         margin: '0px',
-        padding: `${px(10)} ${px(20)} 0px ${px(20)}`,
+        padding: `${px(10)} ${px(16)} 0px ${px(20)}`,
         color: '#666',
         fontSize: px(12),
     });
@@ -250,7 +238,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         margin: `${px(8)} 0px`,
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        justifyContent: 'flex-start',
         gap: px(12),
     });
     const labelStyle = style({
@@ -259,6 +247,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         fontSize: px(13),
         fontWeight: 700,
     });
+    const settingLabel = style({ ...labelStyle, flex: '0 1 108px' });
+    const branchColor = mode === 'top3' ? '#374151' : '#757575';
     const descriptionStyle = style({
         margin: `${px(2)} 0px 0px 0px`,
         color: '#6b7280',
@@ -282,35 +272,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         textAlign: 'center',
         height: px(32),
     });
-    const textInputStyle = style({
-        width: '100%',
-        margin: '0px',
-        height: px(34),
-        boxSizing: 'border-box',
-    });
     const checkboxStyle = style({
         margin: '0px',
     });
     const menuListStyle = style({
-        margin: '0px',
-        padding: `${px(8)} ${px(10)} ${px(12)} ${px(10)}`,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: px(8),
-    });
-    const queueButtonsStyle = style({
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: px(6),
-        marginTop: px(8),
-    });
-    const queueButtonStyle = style({
-        minWidth: px(34),
-        height: px(30),
-        border: '1px solid #cbd5e1',
-        borderRadius: '6px',
-        background: '#fff',
-        cursor: isRunning ? 'not-allowed' : 'pointer',
+        display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: px(6), padding: '10px 16px 0',
     });
     const summaryStyle = style({
         margin: `${px(6)} 0px`,
@@ -352,18 +318,18 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                 `[datatest="pane-cold-clear-${pane}"]`,
             ) as HTMLElement | null;
             if (paneElement) {
-                paneElement.style.border = target === pane ? '2px solid #3b82f6' : '2px solid #e5e7eb';
-                paneElement.style.background = target === pane ? '#eff6ff' : '#fff';
+                paneElement.style.border = target === pane ? '2px solid #1976d2' : '2px solid #e5e7eb';
+                paneElement.style.background = target === pane ? '#e3f2fd' : '#fff';
                 const label = paneElement.querySelector('p') as HTMLElement | null;
                 if (label) {
-                    label.style.color = target === pane ? '#2563eb' : '#374151';
+                    label.style.color = target === pane ? '#1976d2' : '#374151';
                 }
             }
         }
         const oneBagBtn = document
             .querySelector('[datatest="btn-cold-clear-append-one-bag"]') as HTMLButtonElement | null;
         if (oneBagBtn) {
-            oneBagBtn.disabled = isRunning || (queueInputMode !== 'quiz' && target !== 'next');
+            oneBagBtn.disabled = isRunning || (queueFormat !== 'quiz' && target !== 'next');
         }
     };
 
@@ -372,7 +338,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         applyFocusHighlight(target);
     };
 
-    const isQuizMode = queueInputMode === 'quiz';
+    const isQuizMode = queueFormat === 'quiz';
+    const isPatternMode = queueFormat === 'pattern';
     const queueEditorDisabled = isRunning || currentQueueState === null;
     const coldClearQueueStateWithPageIndex = currentQueueState === null
         ? null
@@ -387,13 +354,14 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         );
     const quizDisplayValue = coldClearQuizInput.getDisplayValue(canonicalQuizText);
     const quizHasError = coldClearQuizInput.hasError();
-    const canCopyQueue = !isRunning && canonicalQuizText !== '';
+    const copyText = isPatternMode && patternText.trim() !== '' ? patternText.trim() : canonicalQuizText;
+    const canCopyQueue = !isRunning && copyText !== '';
 
     const setColdClearQuizErrorBorder = (hasError: boolean) => {
         const pane = document.querySelector('[datatest="pane-cold-clear-quiz"]') as HTMLElement | null;
         if (pane) {
-            pane.style.border = hasError ? '2px solid #d32f2f' : '2px solid #3b82f6';
-            pane.style.background = hasError ? '#fef2f2' : '#eff6ff';
+            pane.style.border = hasError ? '2px solid #d32f2f' : '2px solid #1976d2';
+            pane.style.background = hasError ? '#fef2f2' : '#e3f2fd';
         }
     };
 
@@ -401,40 +369,13 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         coldClearQuizInput.focusInput(COLD_CLEAR_QUIZ_INPUT_SELECTOR, target, options);
     };
 
-    const queueToolbarStyle = style({
-        alignItems: 'center',
-        display: 'flex',
-        gap: px(6),
-        justifyContent: 'space-between',
-        marginTop: px(8),
-    });
-    const queueToolbarButtonStyle = (active: boolean, disabled = false) => style({
-        alignItems: 'center',
-        background: active ? '#eff6ff' : '#fff',
-        border: active ? '1px solid #3b82f6' : '1px solid #cbd5e1',
-        borderRadius: '6px',
-        color: disabled ? '#9ca3af' : active ? '#2563eb' : '#374151',
-        cursor: disabled ? 'default' : 'pointer',
-        display: 'inline-flex',
-        fontSize: px(12),
-        fontWeight: 700,
-        gap: px(4),
-        height: px(30),
-        opacity: disabled ? 0.55 : 1,
-        padding: `0px ${px(8)}`,
-        whiteSpace: 'nowrap',
-    });
-    const queueToolbarIconStyle = style({
-        fontSize: px(16),
-        lineHeight: '1',
-    });
-
     const updateQueueState = (
         updater: (current: ColdClearQueueState) => {
             hold: Piece | null;
             current: Piece | null;
             queue: Piece[];
             b2b: boolean;
+            b2bLevel?: number;
             combo: number;
         },
         syncCurrentPiece = false,
@@ -449,45 +390,123 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
             hold: next.hold,
             current: next.current,
             queue: next.queue,
-            // Keep the chain level (b2b=N) unless the B2B checkbox itself changed.
-            b2b: next.b2b === currentQueueState.b2b ? currentQueueState.b2bLevel : next.b2b,
+            // Keep the chain level (b2b=N) unless the B2B checkbox or count itself changed.
+            b2b: next.b2bLevel !== undefined && next.b2bLevel !== currentQueueState.b2bLevel ? next.b2bLevel
+                : next.b2b === currentQueueState.b2b ? currentQueueState.b2bLevel : next.b2b,
             combo: Math.max(0, Math.floor(next.combo)),
             ...(suffix !== undefined ? { suffix } : {}),
         });
     };
 
-    const itemStyle = (enabled: boolean, danger: boolean, clickable: boolean) => style({
-        width: '100%',
-        border: 'none',
-        borderRadius: '12px',
-        padding: `${px(12)} ${px(14)}`,
-        display: 'flex',
-        alignItems: 'center',
-        gap: px(12),
-        backgroundColor: enabled ? (danger ? '#ffebee' : '#f7f9fc') : '#f2f2f2',
-        color: enabled ? (danger ? '#c62828' : '#1f2937') : '#9e9e9e',
-        cursor: clickable ? 'pointer' : 'default',
-        textAlign: 'left',
+    const changeQueueFormat = (format: SolverQueueFormat) => {
+        coldClearQuizInput.clearAll();
+        actions.setColdClearQueueFormat({ format });
+        setTimeout(() => {
+            if (format === 'quiz') {
+                focusColdClearQuizInput(queueFocusTarget);
+            } else if (format === 'slots') {
+                setQueueFocus(queueFocusTarget);
+            }
+        }, 0);
+    };
+
+    // A pasted queue goes into the queue state; a pattern only fills the pattern box until Draw
+    const pasteQueue = () => readSolverQueueFromClipboard(queueFormat, (classified) => {
+        if (classified.kind === 'pattern') {
+            if (!isPatternMode) {
+                actions.setColdClearQueueFormat({ format: 'pattern' });
+            }
+            actions.setColdClearPatternText({ text: classified.text });
+            showToast(i18n.SolverQueue.PatternPasted(classified.text), 2000);
+            return;
+        }
+        if (isPatternMode) {
+            actions.setColdClearQueueFormat({ format: 'quiz' });
+        }
+        coldClearQuizInput.clearAll();
+        const payload = buildPreviewPayloadFromParsed(classified.parsed, coldClearQueueStateWithPageIndex);
+        actions.previewColdClearQueueComment(payload);
+        notifyAppliedQueue({ ...classified.parsed, ...payload });
+        setTimeout(() => flashQueuePanes(
+            queueFormat === 'slots' ? COLD_CLEAR_SLOT_FLASH_SELECTORS : COLD_CLEAR_QUIZ_FLASH_SELECTORS,
+        ), 0);
     });
-    const iconStyle = (enabled: boolean, danger: boolean) => style({
-        fontSize: px(32),
-        width: px(32),
-        color: enabled ? (danger ? '#d32f2f' : '#1565c0') : '#bdbdbd',
-    });
-    const titleStyle = style({
-        margin: '0px',
-        fontSize: px(17),
-        fontWeight: 700,
-        lineHeight: '1.2',
-    });
-    const badgeStyle = (enabled: boolean) => style({
-        marginLeft: 'auto',
-        padding: `${px(1)} ${px(8)}`,
-        borderRadius: px(10),
-        fontSize: px(12),
-        fontWeight: 700,
-        color: enabled ? '#1565c0' : '#9e9e9e',
-        backgroundColor: enabled ? '#e3f2fd' : '#e5e7eb',
+
+    // Deals one queue from the pattern into CURRENT / NEXT, like a randomizer; HOLD, B2B and Combo stay
+    const drawPattern = () => {
+        const elements = parsePcFinderPattern(patternText);
+        if (!Array.isArray(elements) || patternText.trim() === '') {
+            showToast(i18n.SolverQueue.InvalidPattern(), 2500);
+            return;
+        }
+        const drawn = samplePatternQueue(elements);
+        const current = drawn.length > 0 ? drawn[0] : null;
+        updateQueueState(queueState => ({ ...queueState, current, queue: drawn.slice(1) }), true);
+        const hold = currentQueueState !== null ? currentQueueState.hold : null;
+        showToast(i18n.SolverQueue.Drawn(formatQuizQueueText(hold, current, drawn.slice(1))), 2000);
+    };
+
+    const patternPane = () => (
+        <div key="cold-clear-pattern-pane" datatest="pane-cold-clear-pattern">
+            <div style={style({
+                alignItems: 'center', background: '#fff', border: '1px solid #cbd5e1', borderRadius: px(6),
+                display: 'flex', gap: px(6), marginTop: px(8), padding: '0 0 0 8px',
+            })}>
+                <input key="input-cold-clear-pattern" datatest="input-cold-clear-pattern"
+                       type="text" autocomplete="off" autocapitalize="characters" spellcheck={false}
+                       aria-label={i18n.SolverQueue.Title()} title={i18n.PcFinder.QueueHelp()}
+                       placeholder={i18n.SolverQueue.PatternPlaceholder()}
+                       value={patternText} disabled={queueEditorDisabled}
+                       oninput={(event: Event) => actions.setColdClearPatternText({
+                           text: (event.target as HTMLInputElement).value,
+                       })}
+                       onkeydown={(event: KeyboardEvent) => {
+                           if (event.key === 'Enter') {
+                               event.preventDefault();
+                               drawPattern();
+                           }
+                       }}
+                       style={style({ ...queueInput, border: 'none', flex: '1 1 auto' })}/>
+                <button type="button" datatest="btn-cold-clear-pattern-draw" disabled={queueEditorDisabled}
+                        onclick={(event: MouseEvent) => {
+                            event.preventDefault();
+                            drawPattern();
+                        }}
+                        style={style({
+                            ...queueButton, border: 'none', borderLeft: '1px solid #cbd5e1',
+                            borderRadius: '0 6px 6px 0',
+                            color: EDITOR_ACTIVE_COLOR, flexShrink: 0, minHeight: px(34), whiteSpace: 'nowrap',
+                        })}>
+                    {i18n.SolverQueue.Draw()}
+                </button>
+            </div>
+            <div key="presets" style={queueButtons}>
+                {[{ key: 'p7', token: '*p7' }, { key: 'bag', token: '*!' }].map(({ key, token }) => (
+                    <button type="button" key={key} datatest={`btn-cold-clear-preset-${key}`}
+                            disabled={queueEditorDisabled} style={queueButton}
+                            onclick={() => actions.setColdClearPatternText({
+                                text: appendPatternToken(patternText, token),
+                            })}>
+                        {token}
+                    </button>
+                ))}
+            </div>
+            <p key="draw-hint" style={descriptionStyle}>{i18n.SolverQueue.DrawHint()}</p>
+            <p key="current-queue" datatest="txt-cold-clear-pattern-queue" style={style({
+                ...descriptionStyle, color: '#334155', fontFamily: 'monospace', fontSize: px(13),
+                wordBreak: 'break-all',
+            })}>
+                {canonicalQuizText !== '' ? canonicalQuizText : '—'}
+            </p>
+        </div>
+    );
+
+    const itemStyle = (selected: boolean) => style({
+        display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap',
+        background: selected ? '#e3f2fd' : '#fff', border: `1px solid ${selected ? '#1976d2' : '#d1d5db'}`,
+        color: selected ? '#1565c0' : '#455a64', borderRadius: px(5), minHeight: px(34),
+        fontSize: px(12), fontWeight: selected ? 700 : 500, lineHeight: '1.2',
+        padding: '4px 2px', gap: px(2), cursor: isRunning ? 'default' : 'pointer',
     });
     const noticeChipStyle = style({
         display: 'inline-block',
@@ -506,7 +525,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         border: '1px solid #cbd5e1',
         borderRadius: '6px',
         background: '#fff',
-        color: '#2563eb',
+        color: '#1976d2',
         fontSize: px(13),
         fontWeight: 700,
         cursor: 'pointer',
@@ -515,7 +534,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         display: 'flex',
         flexWrap: 'wrap',
         gap: px(8),
-        padding: `0px ${px(4)}`,
+        gridColumn: '1 / -1',
     });
     const setupButtonStyle = style({
         flex: '1 1 0',
@@ -524,7 +543,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         border: '1px solid #cbd5e1',
         borderRadius: '6px',
         background: '#fff',
-        color: '#2563eb',
+        color: '#1976d2',
         fontSize: px(13),
         fontWeight: 700,
         cursor: 'pointer',
@@ -532,7 +551,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     // INPUTのキューモーダルへは切り替えず、このメニュー内の Queue State で編集させる
     const setupQueue = () => {
         const section = document.querySelector('[datatest="section-cold-clear-queue-state"]');
-        section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // Keep the tab strip in place. scrollIntoView also scrolls the modal and the document.
+        const body = section?.parentElement;
+        if (section && body) {
+            body.scrollTop += section.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+        }
         if (isQuizMode) {
             focusColdClearQuizInput('next', { preventScroll: true });
             return;
@@ -550,111 +573,95 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
     const effectiveTopBranchCount = Math.min(topBranchCount, capabilities.maxTopBranches);
 
     const items: MenuItem[] = [
-        ...(isRunning ? [{
-            key: 'btn-cold-clear-stop-action',
-            datatest: 'btn-cold-clear-stop-action',
-            iconName: 'stop_circle',
-            title: i18n.ColdClear.StopSearchLabel(),
-            enabled: true,
-            danger: true,
-            onclick: () => {
-                actions.stopColdClearSearch();
-            },
-        }] : []),
         {
-            key: 'btn-cold-clear-sequence-search',
-            datatest: 'btn-cold-clear-sequence-search',
-            iconName: 'timeline',
-            title: i18n.ColdClear.SequenceSearchLabel(),
-            warning: (thinkMs >= 5000 && speculate && nextLimit === null)
-                ? i18n.ColdClear.SequenceSearchCrashWarning() : undefined,
-            enabled: !isRunning && canSequenceSearch,
-            onclick: () => {
-                actions.startColdClearSearch();
-            },
-            onDisabledClick: () => {
-                if (!isRunning) {
-                    if (searchBlockedByHoldQueue) {
-                        const msg = i18n.ColdClear.InsufficientQueueForHold();
-                        M.toast({ html: msg, classes: 'top-toast', displayLength: 1500 });
-                    } else {
-                        actions.startColdClearSearch();
-                    }
-                }
-            },
+            mode: 'single', datatest: 'btn-cold-clear-sequence-search',
+            title: i18n.ColdClear.SequenceSearchLabel(), run: actions.startColdClearSearch,
         },
         {
-            key: 'btn-cold-clear-top-branches-search',
-            datatest: 'btn-cold-clear-top-branches-search',
-            iconName: 'account_tree',
-            title: i18n.ColdClear.TopBranchesSearchLabel(),
-            badge: { datatest: 'badge-cold-clear-top-branch-count', text: `×${effectiveTopBranchCount}` },
-            enabled: !isRunning && canTopBranchesSearch,
-            onclick: () => {
-                actions.startColdClearTopThreeSearch();
-            },
-            onDisabledClick: () => {
-                if (!isRunning) {
-                    if (searchBlockedByHoldQueue) {
-                        const msg = i18n.ColdClear.InsufficientQueueForHold();
-                        M.toast({ html: msg, classes: 'top-toast', displayLength: 1500 });
-                    } else {
-                        actions.startColdClearTopThreeSearch();
-                    }
-                }
-            },
+            mode: 'top3', datatest: 'btn-cold-clear-top-branches-search',
+            title: i18n.ColdClear.TopBranchesSearchLabel(), run: actions.startColdClearTopThreeSearch,
         },
         {
-            key: 'btn-cold-clear-evaluate-placed-spawn-score',
-            datatest: 'btn-cold-clear-evaluate-placed-spawn-score',
-            iconName: 'grade',
-            title: i18n.ColdClear.EvaluatePlacedSpawnScoreLabel(),
-            enabled: !isRunning && canPlacedSpawnScore,
-            onclick: () => {
-                actions.evaluatePlacedSpawnMinoScore();
-            },
-            onDisabledClick: () => {
-                if (!isRunning) {
-                    actions.evaluatePlacedSpawnMinoScore();
-                }
-            },
+            mode: 'placed', datatest: 'btn-cold-clear-evaluate-placed-spawn-score',
+            title: i18n.ColdClear.EvaluatePlacedSpawnScoreLabel(), run: actions.evaluatePlacedSpawnMinoScore,
         },
     ];
+    const active = items.find(item => item.mode === mode)!;
+    const originThumbSrc = originField === null ? '' : generateThumbnail(
+        getPcFinderOriginThumbnailPages(
+            originField,
+            `ai:${setupNeeds.pageIndex}:${guideLineColor ? 1 : 0}:${originField.toPlayFieldPieces().join(',')}`,
+        ),
+        0, guideLineColor, true,
+    );
+    const warning = modeError || (mode === 'single' && engine === 'coldClear'
+        && thinkMs >= 5000 && speculate && nextLimit === null
+        ? i18n.ColdClear.SequenceSearchCrashWarning() : undefined);
 
     return (
-        <div key="cold-clear-menu-modal-top">
-            <div
-                key="mdl-cold-clear-menu"
-                datatest="mdl-cold-clear-menu"
-                className="modal bottom-sheet"
-                oncreate={oncreate}
-                onupdate={syncRunningState}
-                ondestroy={ondestroy}
-            >
-                <div key="cold-clear-menu-content" className="modal-content" style={contentStyle}>
-                    <h4 key="cold-clear-menu-title" style={headerStyle}>
-                        {engineSwitchable
-                            ? <a
-                                href="#"
-                                key="btn-ai-engine-switch"
-                                datatest="btn-ai-engine-switch"
-                                role="button"
-                                data-engine={engine}
-                                aria-label={i18n.ColdClear.EngineSwitchAria(engineDisplayName(engine))}
-                                aria-disabled={isRunning ? 'true' : 'false'}
-                                style={engineSwitchStyle}
-                                onclick={(event: MouseEvent) => {
-                                    event.preventDefault();
-                                    if (!isRunning) {
-                                        actions.toggleAiEngine();
-                                    }
-                                }}
-                            >
-                                {engineDisplayName(engine)}
-                                <i className="material-icons" style={engineSwitchIconStyle}>swap_horiz</i>
+        <SolverModal active="ai" aiRunning={isRunning} onClose={closeMenu}>
+                <SolverContent active="ai" onSelect={switchSolver}
+                               running={{ ai: isRunning, pc: pcRunning, cover: coverRunning }}>
+                    <div key="ai-layout" data-ai-scroll={narrowResult ? '1' : undefined}
+                         style={style(narrowResult
+                             ? { display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1, overflowY: 'auto' }
+                             : { display: 'flex', minHeight: 0, flex: 1 })}>
+                    {narrowResult && result ? (
+                        <div key="ai-setup-bar" datatest="ai-setup-bar" style={style({
+                            alignItems: 'center', background: '#f5f5f5', border: 'solid 1px #e0e0e0',
+                            borderRadius: px(4), display: 'flex', flexShrink: 0, gap: px(8),
+                            justifyContent: 'space-between', margin: '10px 16px 0', padding: '4px 8px',
+                        })}>
+                            <span key="summary" style={style({
+                                color: '#444', fontSize: px(12), overflow: 'hidden', textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                            })}>
+                                {`${active.title} · ${engineDisplayName(engine)} · ${
+                                    i18n.PcFinder.Origin.Page(result.pageIndex + 1)}`}
+                            </span>
+                            <a href="#" key="toggle" datatest="btn-ai-toggle-setup"
+                               aria-expanded={resultSetupOpen ? 'true' : 'false'}
+                               style={style({
+                                   color: EDITOR_ACTIVE_COLOR, flexShrink: 0, fontSize: px(12), fontWeight: '500',
+                                   whiteSpace: 'nowrap',
+                               })}
+                               onclick={(event: MouseEvent) => {
+                                   event.preventDefault();
+                                   actions.toggleColdClearResultSetup();
+                               }}>
+                                {resultSetupOpen ? i18n.PcFinder.HideConditions() : i18n.PcFinder.EditConditions()}
                             </a>
-                            : i18n.ColdClear.MenuTitle()}
-                    </h4>
+                        </div>
+                    ) : undefined}
+                    {setupShown ? (
+                <div key="cold-clear-menu-body" style={bodyStyle} ondestroy={() => coldClearQuizInput.clearAll()}>
+                    {originField !== null ? (
+                        <div key="ai-origin" datatest="ai-origin" style={style({
+                            alignItems: 'center', display: 'flex', fontSize: px(13), gap: px(10),
+                            margin: '10px 16px 0',
+                        })}>
+                            <img key="ai-origin-thumb" alt="" src={originThumbSrc} style={style({
+                                border: 'solid 1px #ccc', borderRadius: px(2), flexShrink: 0, width: px(42),
+                            })}/>
+                            <span key="ai-origin-text" style={style({ fontWeight: '500' })}>
+                                {i18n.PcFinder.Origin.Page(setupNeeds.pageIndex + 1)}
+                                {' · '}
+                                {rotationSystemLabel(rotationSystem)}
+                            </span>
+                        </div>
+                    ) : undefined}
+                    <label key="engine" style={style({ ...rowStyle, margin: '10px 16px 0' })}>
+                        <span style={settingLabel}>{i18n.ColdClear.EngineLabel()}</span>
+                        <select className="browser-default" datatest="select-ai-engine" style={selectStyle}
+                                value={engine} disabled={isRunning || analyzing || engines.length < 2}
+                                onchange={(event: Event) => actions.setAiEngine({
+                                    engine: (event.target as HTMLSelectElement).value,
+                                })}>
+                            {engines.map(id => <option key={id} value={id} selected={engine === id}>
+                                {engineDisplayName(id)}
+                            </option>)}
+                        </select>
+                    </label>
                     {isRunning && progress
                         ? <p key="cold-clear-progress" style={progressStyle}>
                             {i18n.ColdClear.Progress(progress.current, progress.total)}
@@ -692,50 +699,22 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                     : undefined}
                             </div>
                             : undefined}
-                        {items.map((item) => {
-                            const clickable = item.enabled || item.onDisabledClick !== undefined;
-                            return h('button', {
-                                key: item.key,
-                                datatest: item.datatest,
-                                style: itemStyle(item.enabled, item.danger ?? false, clickable),
-                                'aria-disabled': !item.enabled,
-                                onclick: (event: MouseEvent) => {
-                                    event.preventDefault();
-                                    if (!item.enabled) {
-                                        item.onDisabledClick?.();
-                                        return;
-                                    }
-                                    item.onclick();
-                                },
-                            }, [
-                                h('i', {
-                                    key: `${item.key}-icon`,
-                                    className: 'material-icons',
-                                    style: iconStyle(item.enabled, item.danger ?? false),
-                                }, item.iconName),
-                                h('div', { key: `${item.key}-texts`, style: style({ flex: 1 }) }, [
-                                    h('div', {
-                                        key: `${item.key}-title-row`,
-                                        style: style({ alignItems: 'center', display: 'flex', gap: px(8) }),
-                                    }, [
-                                        h('p', { key: `${item.key}-title`, style: titleStyle }, item.title),
-                                        ...(item.badge ? [h('span', {
-                                            key: `${item.key}-badge`,
-                                            datatest: item.badge.datatest,
-                                            style: badgeStyle(item.enabled),
-                                        }, item.badge.text)] : []),
-                                    ]),
-                                    ...(item.warning ? [h('p', {
-                                        key: `${item.key}-warning`,
-                                        style: menuItemWarningStyle,
-                                    }, `⚠ ${item.warning}`)] : []),
-                                ]),
-                            ]);
-                        })}
+                        {items.map(item => (
+                            <button key={item.mode} type="button" datatest={item.datatest} disabled={isRunning}
+                                    style={itemStyle(mode === item.mode)} aria-pressed={mode === item.mode ? 'true' : 'false'}
+                                    onclick={() => actions.selectColdClearMode({ mode: item.mode })}>
+                                {item.title}
+                            </button>
+                        ))}
+                        {warning ? <p role="status" style={style({ ...menuItemWarningStyle, gridColumn: '1 / -1' })}>
+                            {warning}
+                        </p> : undefined}
                     </div>
 
-                    <div key="cold-clear-queue-state" datatest="section-cold-clear-queue-state" style={sectionStyle}>
-                        <p style={sectionTitleStyle}>{i18n.ColdClear.QueueStateSectionTitle()}</p>
+                    <div key="cold-clear-queue-state" datatest="section-cold-clear-queue-state"
+                         style={style({ ...queuePanel, margin: '10px 16px 0' })}>
+                        {!currentQueueState ? <p style={queueTitle}>{i18n.ColdClear.QueueStateSectionTitle()}</p>
+                            : undefined}
                         {!currentQueueState
                             ? (canClearComment
                                 ? <div>
@@ -757,7 +736,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             background: '#fff',
                                             cursor: isRunning ? 'default' : 'pointer',
                                             fontSize: px(13),
-                                            color: '#2563eb',
+                                            color: '#1976d2',
                                         })}
                                     >
                                         {i18n.ColdClear.QueueStateClearAndEdit()}
@@ -778,13 +757,13 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             width: '100%',
                                             marginTop: px(6),
                                             padding: `${px(8)} ${px(12)}`,
-                                            border: '1px solid #3b82f6',
+                                            border: '1px solid #1976d2',
                                             borderRadius: '6px',
-                                            background: '#eff6ff',
+                                            background: '#e3f2fd',
                                             cursor: isRunning ? 'default' : 'pointer',
                                             fontSize: px(13),
                                             fontWeight: 700,
-                                            color: '#2563eb',
+                                            color: '#1976d2',
                                         })}
                                     >
                                         {i18n.PieceQueue.PasteOverwriteLabel()}
@@ -793,112 +772,20 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                 : <p style={descriptionStyle}>{i18n.ColdClear.QueueStateUnavailable()}</p>
                             )
                             : [
-                                <p key="cold-clear-queue-summary" style={summaryStyle}>
-                                    {i18n.ColdClear.QueueStateSummary(
-                                        currentQueueState.hold === null ? '' : PIECE_TO_CHAR[currentQueueState.hold],
-                                        currentQueueState.current === null
-                                            ? '' : PIECE_TO_CHAR[currentQueueState.current],
-                                        toQueueText(currentQueueState.queue),
-                                    )}
-                                </p>,
                                 currentQueueState.score !== null
                                     ? <p key="cold-clear-score-summary" style={summaryStyle}>
                                         {i18n.ColdClear.QueueStateScore(currentQueueState.score.toFixed(2))}
                                     </p>
                                     : undefined as any,
-                                <div key="cold-clear-queue-toolbar" style={queueToolbarStyle}>
-                                    <button
-                                        key="btn-cold-clear-queue-mode-toggle"
-                                        datatest="btn-cold-clear-queue-mode-toggle"
-                                        type="button"
-                                        data-mode={queueInputMode}
-                                        aria-pressed={isQuizMode ? 'true' : 'false'}
-                                        title={isQuizMode
-                                            ? i18n.PieceQueue.SwitchToSlotsModeAria()
-                                            : i18n.PieceQueue.SwitchToQuizModeAria()}
-                                        aria-label={isQuizMode
-                                            ? i18n.PieceQueue.SwitchToSlotsModeAria()
-                                            : i18n.PieceQueue.SwitchToQuizModeAria()}
-                                        disabled={isRunning}
-                                        onclick={(event: MouseEvent) => {
-                                            event.preventDefault();
-                                            const nextMode: QueueInputMode = isQuizMode ? 'slots' : 'quiz';
-                                            coldClearQuizInput.clearAll();
-                                            actions.setQueueInputMode({ mode: nextMode });
-                                            setTimeout(() => {
-                                                if (nextMode === 'quiz') {
-                                                    focusColdClearQuizInput(queueFocusTarget);
-                                                } else {
-                                                    setQueueFocus(queueFocusTarget);
-                                                }
-                                            }, 0);
-                                        }}
-                                        style={queueToolbarButtonStyle(isQuizMode, isRunning)}
-                                    >
-                                        <i className="material-icons notranslate" style={queueToolbarIconStyle}>
-                                            swap_horiz
-                                        </i>
-                                        <span>{i18n.PieceQueue.QuizModeLabel()}</span>
-                                    </button>
-                                    <div style={style({ display: 'flex', gap: px(6) })}>
-                                        <button
-                                            key="btn-cold-clear-queue-paste"
-                                            datatest="btn-cold-clear-queue-paste"
-                                            type="button"
-                                            disabled={isRunning}
-                                            onclick={(event: MouseEvent) => {
-                                                event.preventDefault();
-                                                pasteQueueFromClipboardIntoModal({
-                                                    currentQueueState: coldClearQueueStateWithPageIndex,
-                                                    previewQueue: (payload) => {
-                                                        coldClearQuizInput.clearAll();
-                                                        actions.previewColdClearQueueComment(payload);
-                                                    },
-                                                    onSuccess: () => {
-                                                        flashQueuePanes(
-                                                            isQuizMode
-                                                                ? COLD_CLEAR_QUIZ_FLASH_SELECTORS
-                                                                : COLD_CLEAR_SLOT_FLASH_SELECTORS,
-                                                        );
-                                                    },
-                                                    onReadFailure: () => {
-                                                        if (isQuizMode) {
-                                                            focusColdClearQuizInput();
-                                                        } else {
-                                                            const nextInput = document.querySelector(
-                                                                '[datatest="input-cold-clear-queue"]',
-                                                            ) as HTMLInputElement | null;
-                                                            nextInput?.focus();
-                                                        }
-                                                    },
-                                                });
-                                            }}
-                                            style={queueToolbarButtonStyle(false, isRunning)}
-                                        >
-                                            <i className="material-icons notranslate" style={queueToolbarIconStyle}>
-                                                content_paste
-                                            </i>
-                                            <span>{i18n.PieceQueue.PasteLabel()}</span>
-                                        </button>
-                                        <button
-                                            key="btn-cold-clear-queue-copy"
-                                            datatest="btn-cold-clear-queue-copy"
-                                            type="button"
-                                            disabled={!canCopyQueue}
-                                            onclick={(event: MouseEvent) => {
-                                                event.preventDefault();
-                                                copyQuizQueueToClipboard(coldClearQueueStateWithPageIndex);
-                                            }}
-                                            style={queueToolbarButtonStyle(false, !canCopyQueue)}
-                                        >
-                                            <i className="material-icons notranslate" style={queueToolbarIconStyle}>
-                                                content_copy
-                                            </i>
-                                            <span>{i18n.PieceQueue.CopyLabel()}</span>
-                                        </button>
-                                    </div>
+                                <div key="cold-clear-queue-toolbar" style={queueHeader}>
+                                    <p style={queueTitle}>{i18n.ColdClear.QueueStateSectionTitle()}</p>
+                                    <QueueFormatSelect datatest="select-cold-clear-queue-format" value={queueFormat}
+                                                       disabled={isRunning} onChange={changeQueueFormat}/>
+                                    <QueueClipboardButtons prefix="btn-cold-clear-queue" pasteDisabled={isRunning}
+                                                           copyDisabled={!canCopyQueue} onPaste={pasteQueue}
+                                                           onCopy={() => copySolverQueueText(copyText)}/>
                                 </div>,
-                                isQuizMode
+                                isPatternMode ? patternPane() : isQuizMode
                                     ? <div
                                         key="cold-clear-quiz-pane"
                                         datatest="pane-cold-clear-quiz"
@@ -906,20 +793,21 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             marginTop: px(8),
                                             padding: px(8),
                                             borderRadius: '6px',
-                                            border: quizHasError ? '2px solid #d32f2f' : '2px solid #3b82f6',
-                                            background: quizHasError ? '#fef2f2' : '#eff6ff',
+                                            border: quizHasError ? '2px solid #d32f2f' : '2px solid #1976d2',
+                                            background: quizHasError ? '#fef2f2' : '#e3f2fd',
                                         })}
                                     >
                                         <p style={style({
                                             margin: '0px',
                                             fontSize: px(11),
                                             fontWeight: 700,
-                                            color: quizHasError ? '#d32f2f' : '#2563eb',
+                                            color: quizHasError ? '#d32f2f' : '#1976d2',
                                             marginBottom: px(4),
                                         })}>{i18n.PieceQueue.QuizModeLabel()}</p>
                                         <input
                                             key="input-cold-clear-quiz"
                                             datatest="input-cold-clear-quiz"
+                                            autocomplete="off" autocapitalize="characters" spellcheck={false}
                                             type="text"
                                             placeholder={i18n.PieceQueue.QuizPlaceholder()}
                                             value={quizDisplayValue}
@@ -966,12 +854,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                     setErrorBorder: setColdClearQuizErrorBorder,
                                                 });
                                             }}
-                                            style={style({
-                                                ...textInputStyle,
-                                                fontFamily: 'monospace',
-                                                fontSize: px(14),
-                                                padding: `0px ${px(6)}`,
-                                            })}
+                                            style={queueInput}
                                         />
                                     </div>
                                     : <div key="cold-clear-hold-next-row" style={style({
@@ -988,14 +871,14 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             style={style({
                                                 flex: '1',
                                                 minWidth: '0',
-                                                padding: px(8),
+                                                padding: '5px 4px',
                                                 borderRadius: '6px',
                                                 cursor: queueEditorDisabled ? 'default' : 'pointer',
                                                 border: queueFocusTarget === 'hold'
-                                                    ? '2px solid #3b82f6'
+                                                    ? '2px solid #1976d2'
                                                     : '2px solid #e5e7eb',
                                                 background: queueFocusTarget === 'hold'
-                                                    ? '#eff6ff'
+                                                    ? '#e3f2fd'
                                                     : '#fff',
                                             })}
                                         >
@@ -1003,11 +886,12 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 margin: '0px',
                                                 fontSize: px(11),
                                                 fontWeight: 700,
-                                                color: queueFocusTarget === 'hold' ? '#2563eb' : '#374151',
+                                                color: queueFocusTarget === 'hold' ? '#1976d2' : '#374151',
                                                 marginBottom: px(4),
                                             })}>{i18n.ColdClear.QueueHoldLabel()}</p>
                                             <input
                                                 datatest="input-cold-clear-queue-hold"
+                                                autocomplete="off" autocapitalize="characters" spellcheck={false}
                                                 type="text"
                                                 maxLength={1}
                                                 value={
@@ -1040,13 +924,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                         hold: parsed,
                                                     }));
                                                 }}
-                                                style={style({
-                                                    width: '100%',
-                                                    margin: '0px',
-                                                    textAlign: 'center',
-                                                    height: px(32),
-                                                    boxSizing: 'border-box',
-                                                })}
+                                                style={style({ ...queueInput, textAlign: 'center' })}
                                             />
                                         </div>
                                         <div
@@ -1058,14 +936,14 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             style={style({
                                                 flex: '1',
                                                 minWidth: '0',
-                                                padding: px(8),
+                                                padding: '5px 4px',
                                                 borderRadius: '6px',
                                                 cursor: queueEditorDisabled ? 'default' : 'pointer',
                                                 border: queueFocusTarget === 'current'
-                                                    ? '2px solid #3b82f6'
+                                                    ? '2px solid #1976d2'
                                                     : '2px solid #e5e7eb',
                                                 background: queueFocusTarget === 'current'
-                                                    ? '#eff6ff'
+                                                    ? '#e3f2fd'
                                                     : '#fff',
                                             })}
                                         >
@@ -1073,11 +951,12 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 margin: '0px',
                                                 fontSize: px(11),
                                                 fontWeight: 700,
-                                                color: queueFocusTarget === 'current' ? '#2563eb' : '#374151',
+                                                color: queueFocusTarget === 'current' ? '#1976d2' : '#374151',
                                                 marginBottom: px(4),
                                             })}>{i18n.ColdClear.QueueCurrentLabel()}</p>
                                             <input
                                                 datatest="input-cold-clear-queue-current"
+                                                autocomplete="off" autocapitalize="characters" spellcheck={false}
                                                 type="text"
                                                 maxLength={1}
                                                 value={
@@ -1110,13 +989,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                         current: parsed,
                                                     }), true);
                                                 }}
-                                                style={style({
-                                                    width: '100%',
-                                                    margin: '0px',
-                                                    textAlign: 'center',
-                                                    height: px(32),
-                                                    boxSizing: 'border-box',
-                                                })}
+                                                style={style({ ...queueInput, textAlign: 'center' })}
                                             />
                                         </div>
                                         <div
@@ -1128,14 +1001,14 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             style={style({
                                                 flex: '2',
                                                 minWidth: '0',
-                                                padding: px(8),
+                                                padding: '5px 4px',
                                                 borderRadius: '6px',
                                                 cursor: queueEditorDisabled ? 'default' : 'pointer',
                                                 border: queueFocusTarget === 'next'
-                                                    ? '2px solid #3b82f6'
+                                                    ? '2px solid #1976d2'
                                                     : '2px solid #e5e7eb',
                                                 background: queueFocusTarget === 'next'
-                                                    ? '#eff6ff'
+                                                    ? '#e3f2fd'
                                                     : '#fff',
                                             })}
                                         >
@@ -1143,11 +1016,12 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 margin: '0px',
                                                 fontSize: px(11),
                                                 fontWeight: 700,
-                                                color: queueFocusTarget === 'next' ? '#2563eb' : '#374151',
+                                                color: queueFocusTarget === 'next' ? '#1976d2' : '#374151',
                                                 marginBottom: px(4),
                                             })}>{i18n.ColdClear.QueuePiecesLabel()}</p>
                                             <input
                                                 datatest="input-cold-clear-queue"
+                                                autocomplete="off" autocapitalize="characters" spellcheck={false}
                                                 type="text"
                                                 value={toQueueText(currentQueueState.queue)}
                                                 disabled={queueEditorDisabled}
@@ -1186,15 +1060,71 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                         queue: parsed,
                                                     }));
                                                 }}
-                                                style={textInputStyle}
+                                                style={queueInput}
                                             />
                                         </div>
                                     </div>,
-                                <div key="cold-clear-queue-buttons-row" style={queueButtonsStyle}>
-                                    {PIECE_ORDER.map(piece => (
+                                isPatternMode ? undefined as any
+                                    : <div key="cold-clear-queue-buttons-row" style={queueButtons}>
+                                    <div key="pieces" style={style({
+                                        display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                                        flex: '1 1 224px', gap: px(4),
+                                    })}>
+                                        {PIECE_ORDER.map(piece => (
+                                            <button
+                                                key={`cold-clear-add-piece-${PIECE_TO_CHAR[piece]}`}
+                                                datatest={`btn-cold-clear-queue-add-${PIECE_TO_CHAR[piece]}`}
+                                                disabled={queueEditorDisabled}
+                                                onmousedown={(event: MouseEvent) => {
+                                                    if (isQuizMode && !queueEditorDisabled) {
+                                                        event.preventDefault();
+                                                    }
+                                                }}
+                                                onclick={(event: MouseEvent) => {
+                                                    event.preventDefault();
+                                                    if (queueEditorDisabled) {
+                                                        return;
+                                                    }
+                                                    if (isQuizMode) {
+                                                        coldClearQuizInput.insertPiece({
+                                                            piece,
+                                                            canonicalQuizText,
+                                                            inputSelector: COLD_CLEAR_QUIZ_INPUT_SELECTOR,
+                                                            currentQueueState: coldClearQueueStateWithPageIndex,
+                                                            fallbackDisplayValue: quizDisplayValue,
+                                                            previewQueue: actions.previewColdClearQueueComment,
+                                                            setErrorBorder: setColdClearQuizErrorBorder,
+                                                        });
+                                                        return;
+                                                    }
+                                                    coldClearQuizInput.clearAll();
+                                                    if (queueFocusTarget === 'hold') {
+                                                        updateQueueState(queueState => ({
+                                                            ...queueState,
+                                                            hold: piece,
+                                                        }));
+                                                    } else if (queueFocusTarget === 'current') {
+                                                        updateQueueState(queueState => ({
+                                                            ...queueState,
+                                                            current: piece,
+                                                        }), true);
+                                                    } else {
+                                                        updateQueueState(queueState => ({
+                                                            ...queueState,
+                                                            queue: queueState.queue.concat(piece),
+                                                        }));
+                                                    }
+                                                }}
+                                                style={style({ ...queueButton, minWidth: 0, padding: 0 })}
+                                            >
+                                                {PIECE_TO_CHAR[piece]}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <div key="edit" style={style({ display: 'flex', gap: px(5) })}>
                                         <button
-                                            key={`cold-clear-add-piece-${PIECE_TO_CHAR[piece]}`}
-                                            datatest={`btn-cold-clear-queue-add-${PIECE_TO_CHAR[piece]}`}
+                                            key="cold-clear-clear-target"
+                                            datatest="btn-cold-clear-queue-clear"
                                             disabled={queueEditorDisabled}
                                             onmousedown={(event: MouseEvent) => {
                                                 if (isQuizMode && !queueEditorDisabled) {
@@ -1203,103 +1133,87 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             }}
                                             onclick={(event: MouseEvent) => {
                                                 event.preventDefault();
-                                                if (queueEditorDisabled) {
-                                                    return;
-                                                }
-                                                if (isQuizMode) {
-                                                    coldClearQuizInput.insertPiece({
-                                                        piece,
-                                                        canonicalQuizText,
-                                                        inputSelector: COLD_CLEAR_QUIZ_INPUT_SELECTOR,
-                                                        currentQueueState: coldClearQueueStateWithPageIndex,
-                                                        fallbackDisplayValue: quizDisplayValue,
-                                                        previewQueue: actions.previewColdClearQueueComment,
-                                                        setErrorBorder: setColdClearQuizErrorBorder,
-                                                    });
-                                                    return;
-                                                }
                                                 coldClearQuizInput.clearAll();
+                                                if (isQuizMode) {
+                                                    updateQueueState(queueState => ({
+                                                        ...queueState,
+                                                        hold: null,
+                                                        current: null,
+                                                        queue: [],
+                                                    }), true, '');
+                                                    return;
+                                                }
                                                 if (queueFocusTarget === 'hold') {
                                                     updateQueueState(queueState => ({
                                                         ...queueState,
-                                                        hold: piece,
+                                                        hold: null,
                                                     }));
                                                 } else if (queueFocusTarget === 'current') {
                                                     updateQueueState(queueState => ({
                                                         ...queueState,
-                                                        current: piece,
+                                                        current: null,
                                                     }), true);
                                                 } else {
                                                     updateQueueState(queueState => ({
                                                         ...queueState,
-                                                        queue: queueState.queue.concat(piece),
+                                                        queue: [],
                                                     }));
                                                 }
                                             }}
-                                            style={queueButtonStyle}
+                                            style={queueButton}
                                         >
-                                            {PIECE_TO_CHAR[piece]}
+                                            {i18n.ColdClear.QueueClearLabel()}
                                         </button>
-                                    ))}
-                                    <button
-                                        key="cold-clear-clear-target"
-                                        datatest="btn-cold-clear-queue-clear"
-                                        disabled={queueEditorDisabled}
-                                        onmousedown={(event: MouseEvent) => {
-                                            if (isQuizMode && !queueEditorDisabled) {
+                                        <button
+                                            key="cold-clear-append-one-bag"
+                                            datatest="btn-cold-clear-append-one-bag"
+                                            disabled={isRunning || (!isQuizMode && queueFocusTarget !== 'next')}
+                                            onclick={(event: MouseEvent) => {
                                                 event.preventDefault();
-                                            }
-                                        }}
-                                        onclick={(event: MouseEvent) => {
-                                            event.preventDefault();
-                                            coldClearQuizInput.clearAll();
-                                            if (isQuizMode) {
-                                                updateQueueState(queueState => ({
-                                                    ...queueState,
-                                                    hold: null,
-                                                    current: null,
-                                                    queue: [],
-                                                }), true, '');
-                                                return;
-                                            }
-                                            if (queueFocusTarget === 'hold') {
-                                                updateQueueState(queueState => ({
-                                                    ...queueState,
-                                                    hold: null,
-                                                }));
-                                            } else if (queueFocusTarget === 'current') {
-                                                updateQueueState(queueState => ({
-                                                    ...queueState,
-                                                    current: null,
-                                                }), true);
-                                            } else {
-                                                updateQueueState(queueState => ({
-                                                    ...queueState,
-                                                    queue: [],
-                                                }));
-                                            }
-                                        }}
-                                        style={queueButtonStyle}
-                                    >
-                                        {i18n.ColdClear.QueueClearLabel()}
-                                    </button>
-                                    <button
-                                        key="cold-clear-append-one-bag"
-                                        datatest="btn-cold-clear-append-one-bag"
-                                        disabled={isRunning || (!isQuizMode && queueFocusTarget !== 'next')}
-                                        onclick={(event: MouseEvent) => {
-                                            event.preventDefault();
-                                            coldClearQuizInput.clearAll();
-                                            actions.appendColdClearOneBagToComment();
-                                        }}
-                                        style={queueButtonStyle}
-                                    >
-                                        {i18n.ColdClear.OneBagAddShortLabel()}
-                                    </button>
+                                                coldClearQuizInput.clearAll();
+                                                actions.appendColdClearOneBagToComment();
+                                            }}
+                                            style={queueButton}
+                                        >
+                                            {i18n.ColdClear.OneBagAddShortLabel()}
+                                        </button>
+                                    </div>
                                 </div>,
                                 <div key="cold-clear-b2b-combo-row" style={rowStyle}>
-                                    <p style={labelStyle}>{i18n.ColdClear.QueueB2BLabel()}</p>
-                                    <label>
+                                    {b2bChain ? [
+                                        <p key="b2b-label" style={labelStyle}>{i18n.ColdClear.QueueB2BLabel()}</p>,
+                                        <input
+                                            key="b2b-level"
+                                            datatest="input-cold-clear-queue-b2b"
+                                            type="number"
+                                            value={currentQueueState.b2bLevel}
+                                            min={0}
+                                            max={B2B_LEVEL_MAX}
+                                            step={1}
+                                            disabled={queueEditorDisabled}
+                                            onchange={(event: Event) => {
+                                                const target = event.target as HTMLInputElement;
+                                                const level = Number(target.value);
+                                                if (Number.isNaN(level)) {
+                                                    target.value = String(currentQueueState.b2bLevel);
+                                                    return;
+                                                }
+                                                const b2bLevel = Math.min(
+                                                    B2B_LEVEL_MAX, Math.max(0, Math.floor(level)),
+                                                );
+                                                updateQueueState(queueState => ({
+                                                    ...queueState,
+                                                    b2bLevel,
+                                                    b2b: b2bLevel > 0,
+                                                }));
+                                            }}
+                                            style={numberInputStyle}
+                                        />,
+                                    ] : <label key="b2b" style={style({
+                                        alignItems: 'center', display: 'flex', gap: px(12),
+                                        cursor: queueEditorDisabled ? 'default' : 'pointer',
+                                    })}>
+                                        <span style={labelStyle}>{i18n.ColdClear.QueueB2BLabel()}</span>
                                         <input
                                             datatest="toggle-cold-clear-queue-b2b"
                                             type="checkbox"
@@ -1314,10 +1228,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             }}
                                         />
                                         <span />
-                                    </label>
-                                    <div style={style({ width: px(16) })} />
-                                    <p style={labelStyle}>{i18n.ColdClear.QueueComboLabel()}</p>
+                                    </label>}
+                                    <div key="b2b-combo-gap" style={style({ width: px(16) })} />
+                                    <p key="combo-label" style={labelStyle}>{i18n.ColdClear.QueueComboLabel()}</p>
                                     <input
+                                        key="combo"
                                         datatest="input-cold-clear-queue-combo"
                                         type="number"
                                         value={currentQueueState.combo}
@@ -1370,8 +1285,9 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         if (isRunning) {
                                             return;
                                         }
-                                        // Menu モーダルの設定ボタンと同じく、閉じてから開く（M.Modal を重ねない）
-                                        actions.closeColdClearMenuModal();
+                                        // Menu モーダルの設定ボタンと同じく、閉じてから開く（M.Modal を重ねない）。
+                                        // 編集中のキューは通常の Close と同じく確定する
+                                        closeMenu();
                                         actions.openUserSettingsModal({ initialTab: 'input' });
                                     }}
                                 >
@@ -1380,23 +1296,22 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             </div>
                             : undefined}
 
-                        {capabilities.holdToggle ? <div key="cold-clear-hold-allowed-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.HoldAllowedLabel()}</p>
-                            <label>
-                                <input
-                                    datatest="toggle-cold-clear-hold-allowed"
-                                    type="checkbox"
-                                    checked={holdAllowed}
-                                    disabled={isRunning}
-                                    style={checkboxStyle}
-                                    onchange={(event: Event) => {
-                                        const target = event.target as HTMLInputElement;
-                                        actions.setColdClearHoldAllowed({ holdAllowed: target.checked });
-                                    }}
-                                />
-                                <span />
-                            </label>
-                        </div> : undefined}
+                        {capabilities.holdToggle ? <label key="cold-clear-hold-allowed-row"
+                            style={style({ ...rowStyle, cursor: isRunning ? 'default' : 'pointer' })}>
+                            <span style={settingLabel}>{i18n.ColdClear.HoldAllowedLabel()}</span>
+                            <input
+                                datatest="toggle-cold-clear-hold-allowed"
+                                type="checkbox"
+                                checked={holdAllowed}
+                                disabled={isRunning}
+                                style={checkboxStyle}
+                                onchange={(event: Event) => {
+                                    const target = event.target as HTMLInputElement;
+                                    actions.setColdClearHoldAllowed({ holdAllowed: target.checked });
+                                }}
+                            />
+                            <span />
+                        </label> : undefined}
 
                         <div
                             key="cold-clear-next-limit-row"
@@ -1449,7 +1364,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         </div>
 
                         {engine === 'soldSlear' ? <div key="sold-slear-budget-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.SoldSlearBudgetLabel()}</p>
+                            <p style={settingLabel}>{i18n.ColdClear.SoldSlearBudgetLabel()}</p>
                             <select
                                 key="select-sold-slear-budget"
                                 datatest="select-sold-slear-budget"
@@ -1459,14 +1374,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                     const target = event.target as HTMLSelectElement;
                                     actions.setSoldSlearBudget({ budget: target.value });
                                 }}
-                                style={style({
-                                    width: px(230),
-                                    maxWidth: '65%',
-                                    height: px(32),
-                                    margin: '0px',
-                                    fontSize: px(13),
-                                    display: 'block',
-                                })}
+                                className="browser-default" style={style({ ...selectStyle, maxWidth: '65%' })}
                             >
                                 {SOLD_SLEAR_BUDGET_IDS.map((id) => {
                                     const millis = budgetMillisOf(id);
@@ -1480,7 +1388,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         </div> : undefined}
 
                         {engine !== 'soldSlear' ? <div key="cold-clear-think-time-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.ThinkTimeLabel()}</p>
+                            <p style={settingLabel}>{i18n.ColdClear.ThinkTimeLabel()}</p>
                             <select
                                 key="select-cold-clear-think-time"
                                 datatest="select-cold-clear-think-time"
@@ -1492,13 +1400,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         thinkMs: Number(target.value),
                                     });
                                 }}
-                                style={style({
-                                    width: px(120),
-                                    height: px(32),
-                                    margin: '0px',
-                                    fontSize: px(13),
-                                    display: 'block',
-                                })}
+                                className="browser-default" style={style({ ...selectStyle, width: px(120) })}
                             >
                                 {COLD_CLEAR_THINK_MS_PRESETS.map(ms =>
                                     <option key={`think-${ms}`} value={String(ms)}>
@@ -1509,7 +1411,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         </div> : undefined}
 
                         {capabilities.weightsPreset ? <div key="cold-clear-weights-preset-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.WeightsPresetLabel()}</p>
+                            <p style={settingLabel}>{i18n.ColdClear.WeightsPresetLabel()}</p>
                             <select
                                 key="select-cold-clear-weights-preset"
                                 datatest="select-cold-clear-weights-preset"
@@ -1521,43 +1423,38 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         weightsPreset: Number(target.value),
                                     });
                                 }}
-                                style={style({
-                                    width: px(120),
-                                    height: px(32),
-                                    margin: '0px',
-                                    fontSize: px(13),
-                                    display: 'block',
-                                })}
+                                className="browser-default" style={style({ ...selectStyle, width: px(120) })}
                             >
                                 <option value="0">{i18n.ColdClear.WeightsPresetDefault()}</option>
                                 <option value="1">{i18n.ColdClear.WeightsPresetFast()}</option>
                             </select>
                         </div> : undefined}
 
-                        {capabilities.speculateToggle ? <div key="cold-clear-speculate-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.SpeculateLabel()}</p>
-                            <label>
-                                <input
-                                    datatest="toggle-cold-clear-speculate"
-                                    type="checkbox"
-                                    checked={speculate}
-                                    disabled={isRunning}
-                                    style={checkboxStyle}
-                                    onchange={(event: Event) => {
-                                        const target = event.target as HTMLInputElement;
-                                        actions.setColdClearSpeculate({ speculate: target.checked });
-                                    }}
-                                />
-                                <span />
-                            </label>
-                        </div> : undefined}
+                        {capabilities.speculateToggle ? <label key="cold-clear-speculate-row"
+                            style={style({ ...rowStyle, cursor: isRunning ? 'default' : 'pointer' })}>
+                            <span style={settingLabel}>{i18n.ColdClear.SpeculateLabel()}</span>
+                            <input
+                                datatest="toggle-cold-clear-speculate"
+                                type="checkbox"
+                                checked={speculate}
+                                disabled={isRunning}
+                                style={checkboxStyle}
+                                onchange={(event: Event) => {
+                                    const target = event.target as HTMLInputElement;
+                                    actions.setColdClearSpeculate({ speculate: target.checked });
+                                }}
+                            />
+                            <span />
+                        </label> : undefined}
 
                         {capabilities.speculateToggle && speculate && nextLimit !== null
                             ? <p style={warningStyle}>{i18n.ColdClear.SpeculateNextLimitHint()}</p>
                             : undefined}
 
                         <div key="cold-clear-top-branch-count-row" style={rowStyle}>
-                            <p style={labelStyle}>{i18n.ColdClear.TopBranchCountLabel()}</p>
+                            <p style={style({ ...settingLabel, color: branchColor })}>
+                                {i18n.ColdClear.TopBranchCountLabel()}
+                            </p>
                             <input
                                 key="input-cold-clear-top-branch-count"
                                 datatest="input-cold-clear-top-branch-count"
@@ -1569,19 +1466,25 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                 disabled={isRunning}
                                 oninput={onInputTopBranchCount}
                                 onchange={commitTopBranchCount}
-                                style={numberInputStyle}
+                                style={style({ ...numberInputStyle, color: branchColor })}
                             />
                         </div>
                     </div>
-                </div>
+                </div>) : undefined}
+                    {result ? <ColdClearViewer result={result} engineName={engineDisplayName(engine)}
+                                               embedded={narrowResult}
+                                               guideLineColor={guideLineColor} actions={actions}/> : undefined}
+                    </div>
+                </SolverContent>
 
-                <div key="cold-clear-menu-footer" className="modal-footer">
+                <SolverFooter>
                     <a
                         href="#"
                         key="btn-cold-clear-menu-close"
                         datatest="btn-cold-clear-menu-close"
-                        className="waves-effect waves-teal btn-flat"
-                        disabled={isRunning}
+                        className={`waves-effect waves-teal btn-flat${isRunning ? ' disabled' : ''}`}
+                        aria-disabled={isRunning ? 'true' : 'false'}
+                        style={style({ margin: '0', padding: '0 10px' })}
                         onclick={(event: MouseEvent) => {
                             event.preventDefault();
                             closeMenu();
@@ -1589,8 +1492,24 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                     >
                         {i18n.ColdClear.CloseButton()}
                     </a>
-                </div>
-            </div>
-        </div>
+                    <div key="footer-actions" style={style({ alignItems: 'center', display: 'flex', gap: px(6) })}>
+                        {isRunning ? <button type="button" className="btn red"
+                                             datatest="btn-cold-clear-stop-action"
+                                             onclick={() => actions.stopColdClearSearch()}>
+                            {i18n.ColdClear.StopSearchLabel()}
+                        </button> : result ? (
+                            <ColdClearResultButtons result={result} actions={actions} showClose={wide}
+                                                    canRerun={!modeError} rerun={active.run}/>
+                        ) : (
+                            <button type="button" className="waves-effect waves-light btn"
+                                    datatest="btn-ai-run"
+                                    disabled={!!modeError} style={style({ margin: 0, padding: '0 14px' })}
+                                    onclick={() => active.run()}>
+                                {i18n.PcFinder.Run()}
+                            </button>
+                        )}
+                    </div>
+                </SolverFooter>
+        </SolverModal>
     );
 };

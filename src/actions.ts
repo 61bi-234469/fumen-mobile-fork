@@ -45,6 +45,10 @@ import { inputGarbageActions, InputGarbageActions } from './actions/input_garbag
 import { inputWindowActions, InputWindowActions } from './actions/input_window';
 import { imagePreviewActions, ImagePreviewActions } from './actions/image_preview';
 import { imageImportActions, ImageImportActions } from './actions/image_import';
+import { pcFinderActions, PcFinderActions } from './actions/pc_finder';
+import { pcFinderImportActions, PcFinderImportActions } from './actions/pc_finder_import';
+import { coverFinderActions, CoverFinderActions } from './actions/cover_finder';
+import { coverFinderImportActions, CoverFinderImportActions } from './actions/cover_finder_import';
 import { isValidSdf, millisecondsToFrames, registerPieceDragGuard } from './lib/piece_das';
 import { isValidSpawnRotationMode } from './lib/spawn_rotation';
 import { restoreViewSettings } from './actions/restore_view_settings';
@@ -78,7 +82,11 @@ export type Actions = AnimationActions
     & InputGarbageActions
     & InputWindowActions
     & ImagePreviewActions
-    & ImageImportActions;
+    & ImageImportActions
+    & PcFinderActions
+    & PcFinderImportActions
+    & CoverFinderActions
+    & CoverFinderImportActions;
 
 export const actions: Readonly<Actions> = {
     ...animationActions,
@@ -104,6 +112,10 @@ export const actions: Readonly<Actions> = {
     ...inputWindowActions,
     ...imagePreviewActions,
     ...imageImportActions,
+    ...pcFinderActions,
+    ...pcFinderImportActions,
+    ...coverFinderActions,
+    ...coverFinderImportActions,
 };
 
 // Current state getter for shortcut handlers

@@ -1,5 +1,7 @@
 import { ViewSettings } from '../memento';
 import { State } from '../states';
+import type { PcFinderOptions } from '../lib/pc_finder/state';
+import type { CoverFinderOptions } from '../lib/cover_finder/state';
 
 interface ViewSettingsRestorationActions {
     setListViewTrimTopBlank: (data: { enabled: boolean; persist: false }) => void;
@@ -14,6 +16,7 @@ interface ViewSettingsRestorationActions {
     setEditorSidePanelWidth: (data: { width: number | null; persist: false }) => void;
     changePieceLayout: (data: { layout: ViewSettings['pieceLayout']; persist: false }) => void;
     setQueueInputMode: (data: { mode: ViewSettings['queueInputMode']; persist: false }) => void;
+    setSolverTool: (data: { tool: ViewSettings['solverTool']; persist: false }) => void;
     setColdClearTopBranchCount: (data: { count: number; persist: false }) => void;
     setColdClearHoldAllowed: (data: { holdAllowed: boolean; persist: false }) => void;
     setColdClearSpeculate: (data: { speculate: boolean; persist: false }) => void;
@@ -27,6 +30,8 @@ interface ViewSettingsRestorationActions {
     setReplayShowOpponent: (data: { showOpponent: boolean; persist: false }) => void;
     setReplayAnalysisThinkMs: (data: { thinkMs: number; persist: false }) => void;
     setTreeState: (data: Partial<State['tree']>) => void;
+    setPcFinderOptions: (data: Partial<PcFinderOptions> & { persist: false }) => void;
+    setCoverFinderOptions: (data: Partial<CoverFinderOptions> & { persist: false }) => void;
 }
 
 export const restoreViewSettings = (
@@ -69,6 +74,9 @@ export const restoreViewSettings = (
     if (settings.queueInputMode !== undefined) {
         actions.setQueueInputMode({ mode: settings.queueInputMode, persist: false });
     }
+    if (settings.solverTool !== undefined) {
+        actions.setSolverTool({ tool: settings.solverTool, persist: false });
+    }
     if (settings.coldClearTopBranchCount !== undefined) {
         actions.setColdClearTopBranchCount({ count: settings.coldClearTopBranchCount, persist: false });
     }
@@ -104,6 +112,71 @@ export const restoreViewSettings = (
     }
     if (settings.replaySoldSlearBudget !== undefined) {
         actions.setReplaySoldSlearBudget({ budget: settings.replaySoldSlearBudget, persist: false });
+    }
+
+    // The setter rounds every value into its range; fields that were never saved keep their defaults
+    const pcFinder: Partial<PcFinderOptions> = {};
+    if (settings.pcFinderLines !== undefined) {
+        pcFinder.lines = settings.pcFinderLines;
+    }
+    if (settings.pcFinderUseHold !== undefined) {
+        pcFinder.useHold = settings.pcFinderUseHold;
+    }
+    if (settings.pcFinderUse180 !== undefined) {
+        pcFinder.use180 = settings.pcFinderUse180;
+    }
+    if (settings.pcFinderDropMode !== undefined) {
+        pcFinder.dropMode = settings.pcFinderDropMode;
+    }
+    if (settings.pcFinderSolutionLimit !== undefined) {
+        pcFinder.solutionLimit = settings.pcFinderSolutionLimit;
+    }
+    if (settings.pcFinderTimeLimitSec !== undefined) {
+        pcFinder.timeLimitSec = settings.pcFinderTimeLimitSec;
+    }
+    if (settings.pcFinderCondition !== undefined) {
+        pcFinder.condition = settings.pcFinderCondition;
+    }
+    if (settings.pcFinderTspinLines !== undefined) {
+        pcFinder.tspinLines = settings.pcFinderTspinLines as PcFinderOptions['tspinLines'];
+    }
+    if (settings.pcFinderTspinMini !== undefined) {
+        pcFinder.tspinMini = settings.pcFinderTspinMini;
+    }
+    if (settings.pcFinderConditionTimeLimitSec !== undefined) {
+        pcFinder.conditionTimeLimitSec = settings.pcFinderConditionTimeLimitSec;
+    }
+    if (Object.keys(pcFinder).length > 0) {
+        actions.setPcFinderOptions({ ...pcFinder, persist: false });
+    }
+
+    const coverFinder: Partial<CoverFinderOptions> = {};
+    if (settings.coverFinderUseHold !== undefined) {
+        coverFinder.useHold = settings.coverFinderUseHold;
+    }
+    if (settings.coverFinderUse180 !== undefined) {
+        coverFinder.use180 = settings.coverFinderUse180;
+    }
+    if (settings.coverFinderDropMode !== undefined) {
+        coverFinder.dropMode = settings.coverFinderDropMode;
+    }
+    if (settings.coverFinderMirror !== undefined) {
+        coverFinder.mirror = settings.coverFinderMirror;
+    }
+    if (settings.coverFinderTimeLimitSec !== undefined) {
+        coverFinder.timeLimitSec = settings.coverFinderTimeLimitSec;
+    }
+    if (settings.coverFinderCondition !== undefined) {
+        coverFinder.condition = settings.coverFinderCondition;
+    }
+    if (settings.coverFinderTspinLines !== undefined) {
+        coverFinder.tspinLines = settings.coverFinderTspinLines as CoverFinderOptions['tspinLines'];
+    }
+    if (settings.coverFinderTspinMini !== undefined) {
+        coverFinder.tspinMini = settings.coverFinderTspinMini;
+    }
+    if (Object.keys(coverFinder).length > 0) {
+        actions.setCoverFinderOptions({ ...coverFinder, persist: false });
     }
 
     const tree: Partial<State['tree']> = {};

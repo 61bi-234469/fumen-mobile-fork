@@ -87,6 +87,7 @@ describe('editorPanelActions', () => {
                 editorSidePanelWidth: null,
                 pieceLayout: 'select',
                 queueInputMode: 'slots',
+                solverTool: 'ai',
                 coldClearTopBranchCount: 5,
                 coldClearHoldAllowed: true,
                 coldClearSpeculate: true,
@@ -100,6 +101,25 @@ describe('editorPanelActions', () => {
                 replayShowOpponent: true,
                 replayAnalysisThinkMs: 100,
                 replaySoldSlearBudget: 'standard',
+                // A state without the PC finder part saves its defaults
+                pcFinderLines: 4,
+                pcFinderUseHold: true,
+                pcFinderUse180: true,
+                pcFinderDropMode: 'soft',
+                pcFinderSolutionLimit: 500,
+                pcFinderTimeLimitSec: 60,
+                pcFinderCondition: 'none',
+                pcFinderTspinLines: 0,
+                pcFinderTspinMini: true,
+                pcFinderConditionTimeLimitSec: 180,
+                coverFinderUseHold: true,
+                coverFinderUse180: true,
+                coverFinderDropMode: 'soft',
+                coverFinderMirror: 'off',
+                coverFinderTimeLimitSec: 60,
+                coverFinderCondition: 'none',
+                coverFinderTspinLines: 0,
+                coverFinderTspinMini: true,
             });
         });
 

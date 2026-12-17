@@ -13,6 +13,7 @@ const createActions = () => ({
     setEditorSidePanelWidth: jest.fn(),
     changePieceLayout: jest.fn(),
     setQueueInputMode: jest.fn(),
+    setSolverTool: jest.fn(),
     setColdClearTopBranchCount: jest.fn(),
     setColdClearHoldAllowed: jest.fn(),
     setColdClearSpeculate: jest.fn(),
@@ -26,6 +27,8 @@ const createActions = () => ({
     setReplayAnalysisThinkMs: jest.fn(),
     setReplaySoldSlearBudget: jest.fn(),
     setTreeState: jest.fn(),
+    setPcFinderOptions: jest.fn(),
+    setCoverFinderOptions: jest.fn(),
 });
 
 describe('restoreViewSettings', () => {
@@ -47,6 +50,7 @@ describe('restoreViewSettings', () => {
             editorSidePanelWidth: 320,
             pieceLayout: 'play',
             queueInputMode: 'quiz',
+            solverTool: 'pc',
             coldClearTopBranchCount: 7,
             coldClearHoldAllowed: false,
             coldClearSpeculate: false,
@@ -59,6 +63,16 @@ describe('restoreViewSettings', () => {
             replayShowOpponent: false,
             replayAnalysisThinkMs: 200,
             replaySoldSlearBudget: 't100',
+            pcFinderLines: 5,
+            pcFinderUseHold: false,
+            pcFinderUse180: false,
+            pcFinderDropMode: 'hard',
+            pcFinderSolutionLimit: 100,
+            pcFinderTimeLimitSec: 300,
+            pcFinderCondition: 'tspin',
+            pcFinderTspinLines: 3,
+            pcFinderTspinMini: false,
+            pcFinderConditionTimeLimitSec: 120,
         });
 
         expect(actions.setListViewTrimTopBlank).toHaveBeenCalledWith({ enabled: true, persist: false });
@@ -73,6 +87,7 @@ describe('restoreViewSettings', () => {
         expect(actions.setEditorSidePanelWidth).toHaveBeenCalledWith({ width: 320, persist: false });
         expect(actions.changePieceLayout).toHaveBeenCalledWith({ layout: 'play', persist: false });
         expect(actions.setQueueInputMode).toHaveBeenCalledWith({ mode: 'quiz', persist: false });
+        expect(actions.setSolverTool).toHaveBeenCalledWith({ tool: 'pc', persist: false });
         expect(actions.setColdClearTopBranchCount).toHaveBeenCalledWith({ count: 7, persist: false });
         expect(actions.setColdClearHoldAllowed).toHaveBeenCalledWith({ holdAllowed: false, persist: false });
         expect(actions.setColdClearSpeculate).toHaveBeenCalledWith({ speculate: false, persist: false });
@@ -89,6 +104,50 @@ describe('restoreViewSettings', () => {
             operationScope: 'descendants',
             grayAfterLineClear: true,
         });
+        expect(actions.setPcFinderOptions).toHaveBeenCalledWith({
+            lines: 5,
+            useHold: false,
+            use180: false,
+            dropMode: 'hard',
+            solutionLimit: 100,
+            timeLimitSec: 300,
+            condition: 'tspin',
+            tspinLines: 3,
+            tspinMini: false,
+            conditionTimeLimitSec: 120,
+            persist: false,
+        });
+    });
+
+    test('restores only the PC finder options that were saved', () => {
+        const actions = createActions();
+
+        restoreViewSettings(actions, { pcFinderLines: 3 });
+
+        expect(actions.setPcFinderOptions).toHaveBeenCalledWith({ lines: 3, persist: false });
+    });
+
+    test('restores the Cover finder options apart from the PC finder ones', () => {
+        const actions = createActions();
+
+        restoreViewSettings(actions, {
+            solverTool: 'cover',
+            coverFinderUseHold: false,
+            coverFinderUse180: false,
+            coverFinderDropMode: 'hard',
+            coverFinderMirror: 'include',
+            coverFinderTimeLimitSec: 30,
+            coverFinderCondition: 'quad',
+            coverFinderTspinLines: 1,
+            coverFinderTspinMini: false,
+        });
+
+        expect(actions.setSolverTool).toHaveBeenCalledWith({ tool: 'cover', persist: false });
+        expect(actions.setCoverFinderOptions).toHaveBeenCalledWith({
+            useHold: false, use180: false, dropMode: 'hard', mirror: 'include', timeLimitSec: 30,
+            condition: 'quad', tspinLines: 1, tspinMini: false, persist: false,
+        });
+        expect(actions.setPcFinderOptions).not.toHaveBeenCalled();
     });
 
     test('does not dispatch actions for missing settings', () => {

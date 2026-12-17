@@ -56,6 +56,7 @@ jest.mock('../../../locales/keys', () => ({
             InvalidQueueInput: () => 'Invalid',
             ClipboardReadFailed: () => 'Clipboard failed',
         },
+        PcFinder: { Import: { OriginChanged: () => 'Origin changed' } },
         ColdClear: {
             ButtonLabel: () => 'CC',
             StopLabel: () => 'STOP',
@@ -64,7 +65,7 @@ jest.mock('../../../locales/keys', () => ({
             InputGuideToastOn: () => 'Guide on',
             InputGuideToastOff: () => 'Guide off',
             WorkerError: () => 'Worker error',
-            WorkerErrorPartialSaved: (count: number) => `Saved ${count} moves`,
+            WorkerErrorPartial: (count: number) => `Showing ${count} moves`,
             InitTimeout: () => 'Init timeout',
             PopupBlocked: () => 'Popup blocked',
             UsageHint: () => 'Usage hint',
@@ -256,6 +257,13 @@ const attachReplayIncoming = (state: any, amount: number) => {
 };
 
 describe('coldClearActions run isolation', () => {
+    test('selects a mode without starting a run and locks it while running', () => {
+        const state = makeColdClearState();
+        const select = coldClearActions.selectColdClearMode({ mode: 'top3' });
+        expect(select(state)).toEqual({ coldClear: { ...state.coldClear, runType: 'top3' } });
+        expect(select(makeColdClearState({ isRunning: true }))).toBeUndefined();
+    });
+
     test('creates independent seven-bags containing each mino exactly once', () => {
         const pieces = createRandomSevenBags(2);
         const expected = [Piece.I, Piece.J, Piece.L, Piece.O, Piece.S, Piece.T, Piece.Z].sort();
@@ -743,13 +751,11 @@ describe('coldClearActions run isolation', () => {
         expect((global as any).window.open).not.toHaveBeenCalled();
     });
 
-    test('startColdClearSearch auto-enables tree mode when disabled', () => {
+    test('startColdClearSearch keeps tree mode off until import', () => {
         const state = makeColdClearState({ treeEnabled: false, commentText: 'I' });
         const result = coldClearActions.startColdClearSearch()(state);
         expect(result).toBeDefined();
-        const nextState = result as any;
-        expect(nextState.tree.enabled).toBe(true);
-        expect(nextState.tree.nodes.length).toBeGreaterThan(0);
+        expect(result?.tree).toBeUndefined();
     });
 
     test('startColdClearSearch uses page field with pre commands', () => {
@@ -839,10 +845,12 @@ describe('coldClearActions run isolation', () => {
         });
         runningState.fumen.pages[0].piece = state.fumen.pages[0].piece;
 
-        coldClearActions.onColdClearMoveResult({
+        const finished = coldClearActions.onColdClearMoveResult({
             runId,
             result: { type: 'moveResult', hold: false, piece: 5, rotation: 0, x: 7, y: 0, score: 7 },
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         const page = mockActions.addColdClearBranches.mock.calls[0][0].pages[0];
         expect(page.piece.type).toBe(Piece.S);
@@ -1011,7 +1019,7 @@ describe('coldClearActions run isolation', () => {
         expect(result).toBeUndefined();
     });
 
-    test('onColdClearError saves partial results and warns the user', () => {
+    test('onColdClearError previews partial results and warns the user', () => {
         const mockActions: any = {
             addColdClearBranches: jest.fn().mockReturnValue(() => ({ tree: { enabled: true } })),
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
@@ -1041,12 +1049,12 @@ describe('coldClearActions run isolation', () => {
         const wrapperCtor = ColdClearWrapper as any as jest.Mock;
         expect(wrapperCtor).toHaveBeenCalledTimes(1);
 
-        coldClearActions.onColdClearError({ runId, error: 'RuntimeError: unreachable' })(runningState);
-        expect(mockActions.addColdClearBranches).toHaveBeenCalledTimes(1);
-        expect(mockActions.coldClearFinishSearch).toHaveBeenCalledWith(runId);
-        expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
+        const partial = coldClearActions.onColdClearError({ runId, error: 'RuntimeError: unreachable' })(runningState);
+        expect(getColdClear(partial).result.pages).toHaveLength(1);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        expect(mockActions.changeToTreeViewScreen).not.toHaveBeenCalled();
         expect((global as any).M.toast).toHaveBeenCalledWith(expect.objectContaining({
-            html: 'Saved 1 moves',
+            html: 'Showing 1 moves',
         }));
     });
 
@@ -1065,7 +1073,14 @@ describe('coldClearActions run isolation', () => {
         expect(cc.abortRequested).toBe(false);
         expect(cc.runId).toBe(7);
         expect(cc.progress).toBeNull();
-        expect((result as any).modal.coldClearMenu).toBe(false);
+        expect(result?.modal).toBeUndefined();
+    });
+
+    test('coldClearFinishSearch keeps the mode picked in the menu after a failed run', () => {
+        const state = makeColdClearState({ isRunning: true, runId: 7, runType: 'top3' });
+        const cc = getColdClear(coldClearActions.coldClearFinishSearch(7)(state));
+        expect(cc.isRunning).toBe(false);
+        expect(cc.runType).toBe('top3');
     });
 
     test('coldClearFinishSearch ignores stale runId', () => {
@@ -1124,11 +1139,10 @@ describe('coldClearActions run isolation', () => {
             result: { type: 'moveResult', hold: false, piece: 0, rotation: 0, x: 4, y: 0 },
         })(abortState);
 
-        // Should return undefined (finishSearch handles the rest asynchronously)
-        expect(result).toBeUndefined();
+        expect(getColdClear(result).isRunning).toBe(false);
     });
 
-    test('onColdClearMoveResult returns undefined on completion to avoid stale running state overwrite', () => {
+    test('onColdClearMoveResult ends the search with a preview and no tree changes', () => {
         const state = makeColdClearState({ treeEnabled: true, commentText: 'IOT' });
         const startResult = coldClearActions.startColdClearSearch()(state);
         const runId = getColdClear(startResult).runId;
@@ -1162,8 +1176,9 @@ describe('coldClearActions run isolation', () => {
             result: { type: 'moveResult', hold: false, piece: 1, rotation: 0, x: 4, y: 0 },
         })(runningState);
 
-        expect(second).toBeUndefined();
-        expect(mockActions.coldClearFinishSearch).toHaveBeenCalledWith(runId);
+        expect(getColdClear(second).isRunning).toBe(false);
+        expect(getColdClear(second).result.pages).toHaveLength(2);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
     });
 
     test('start, stop, start sequence produces different runIds', () => {
@@ -1196,13 +1211,11 @@ describe('coldClearActions run isolation', () => {
         expect(cc.progress).toEqual({ current: 0, total: 2 });
     });
 
-    test('startColdClearTopThreeSearch auto-enables tree mode when disabled', () => {
+    test('startColdClearTopThreeSearch keeps tree mode off until import', () => {
         const state = makeColdClearState({ treeEnabled: false, commentText: 'IOTL' });
         const result = coldClearActions.startColdClearTopThreeSearch()(state);
         expect(result).toBeDefined();
-        const nextState = result as any;
-        expect(nextState.tree.enabled).toBe(true);
-        expect(nextState.tree.nodes.length).toBeGreaterThan(0);
+        expect(result?.tree).toBeUndefined();
     });
 
     test('startColdClearTopThreeSearch sets runType and target node', () => {
@@ -1290,20 +1303,22 @@ describe('coldClearActions run isolation', () => {
             topBranchCount: 1,
         });
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [
                 { hold: false, piece: 0, rotation: 0, x: 4, y: 0, score: 10 },
                 { hold: false, piece: 1, rotation: 0, x: 4, y: 0, score: 9 },
             ],
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         expect(mockActions.addColdClearBranches).toHaveBeenCalledTimes(1);
         const pages = mockActions.addColdClearBranches.mock.calls[0][0].pages;
         expect(pages).toHaveLength(1);
     });
 
-    test('top3 completion transitions to tree view after finish', () => {
+    test('imports only selected branches and rejects a stale preview', () => {
         const state = makeColdClearState({ treeEnabled: true, commentText: 'IOTL' });
         const startResult = coldClearActions.startColdClearTopThreeSearch()(state);
         const runId = getColdClear(startResult).runId;
@@ -1328,22 +1343,27 @@ describe('coldClearActions run isolation', () => {
 
         const result = coldClearActions.onColdClearTopMovesResult({
             runId,
-            results: [{ hold: false, piece: 0, rotation: 0, x: 4, y: 0 }],
+            results: [
+                { hold: false, piece: 0, rotation: 0, x: 4, y: 0 },
+                { hold: false, piece: 0, rotation: 0, x: 6, y: 0 },
+            ],
         })(runningState);
 
-        expect(result).toBeDefined();
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        const preview = { ...runningState, ...result };
+        const selection = coldClearActions.selectColdClearBranches({ index: 0, selected: false })(preview);
+        const selected = { ...preview, ...selection };
+        const stale = { ...selected, fumen: { ...selected.fumen, pages: selected.fumen.pages.slice() } };
+        coldClearActions.importColdClearResult()(stale);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()(selected);
         expect(mockActions.addColdClearBranches).toHaveBeenCalledTimes(1);
         expect(mockActions.addColdClearBranches).toHaveBeenCalledWith(expect.objectContaining({
             focusFirstAdded: true,
+            addAsChildChain: false,
+            pages: [getColdClear(result).result.pages[1]],
         }));
-        expect(mockActions.coldClearFinishSearch).toHaveBeenCalledWith(runId);
         expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
-
-        const addOrder = mockActions.addColdClearBranches.mock.invocationCallOrder[0];
-        const finishOrder = mockActions.coldClearFinishSearch.mock.invocationCallOrder[0];
-        const treeOrder = mockActions.changeToTreeViewScreen.mock.invocationCallOrder[0];
-        expect(addOrder).toBeLessThan(finishOrder);
-        expect(finishOrder).toBeLessThan(treeOrder);
     });
 
     test('onColdClearMoveResult generates scored comments for single run', () => {
@@ -1372,10 +1392,12 @@ describe('coldClearActions run isolation', () => {
             result: { type: 'moveResult', hold: false, piece: 0, rotation: 0, x: 4, y: 0, score: 123.45 },
         })(runningState);
 
-        coldClearActions.onColdClearMoveResult({
+        const finished = coldClearActions.onColdClearMoveResult({
             runId,
             result: { type: 'moveResult', hold: false, piece: 1, rotation: 0, x: 4, y: 0, score: 50 },
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         expect(mockActions.addColdClearBranches).toHaveBeenCalledTimes(1);
         const callArg = mockActions.addColdClearBranches.mock.calls[0][0];
@@ -1386,7 +1408,6 @@ describe('coldClearActions run isolation', () => {
         // 各結果ページは設置前のキュー状態を持つ (page.piece がカレントミノ)
         expect(pages[0].comment.text).toBe('score=123.45 | #Q=[](I)OT');
         expect(pages[1].comment.text).toBe('score=50.00 | #Q=[](O)T');
-        expect(mockActions.coldClearFinishSearch).toHaveBeenCalledWith(runId);
         expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
     });
 
@@ -1415,10 +1436,12 @@ describe('coldClearActions run isolation', () => {
             runId,
             result: { type: 'moveResult', hold: true, piece: 6, rotation: 0, x: 4, y: 0 },
         })(runningState);
-        coldClearActions.onColdClearMoveResult({
+        const finished = coldClearActions.onColdClearMoveResult({
             runId,
             result: { type: 'moveResult', hold: false, piece: 3, rotation: 0, x: 4, y: 0 },
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         const pages = mockActions.addColdClearBranches.mock.calls[0][0].pages;
         expect(pages[0].piece.type).toBe(Piece.Z);
@@ -1448,10 +1471,12 @@ describe('coldClearActions run isolation', () => {
             commentText: '#Q=[](S)Z',
         });
 
-        coldClearActions.onColdClearMoveResult({
+        const finished = coldClearActions.onColdClearMoveResult({
             runId,
             result: { type: 'moveResult', hold: true, piece: 6, rotation: 0, x: 4, y: 0 },
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         const pages = mockActions.addColdClearBranches.mock.calls[0][0].pages;
         expect(pages[0].piece.type).toBe(Piece.Z);
@@ -1484,10 +1509,12 @@ describe('coldClearActions run isolation', () => {
             result: { type: 'moveResult', hold: false, piece: 0, rotation: 0, x: 4, y: 0 },
         })(runningState);
 
-        coldClearActions.onColdClearMoveResult({
+        const finished = coldClearActions.onColdClearMoveResult({
             runId,
             result: { type: 'moveResult', hold: false, piece: 1, rotation: 0, x: 4, y: 0 },
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         const pages = mockActions.addColdClearBranches.mock.calls[0][0].pages;
         expect(pages[0].comment.text).toBe('#Q=[](I)OT');
@@ -1520,10 +1547,12 @@ describe('coldClearActions run isolation', () => {
             result: { type: 'moveResult', hold: false, piece: 0, rotation: 0, x: 4, y: 0, score: Number.NaN },
         })(runningState);
 
-        coldClearActions.onColdClearMoveResult({
+        const finished = coldClearActions.onColdClearMoveResult({
             runId,
             result: { type: 'moveResult', hold: false, piece: 1, rotation: 0, x: 4, y: 0, score: 1000000.01 },
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         const pages = mockActions.addColdClearBranches.mock.calls[0][0].pages;
         expect(pages[0].comment.text).toBe('#Q=[](I)OT');
@@ -1565,10 +1594,12 @@ describe('coldClearActions run isolation', () => {
             commentText: 'IOTL',
         });
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 0, rotation: 0, x: 4, y: 0, score: 1.2 }],
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         // 分岐ページは設置前のキュー状態を持つ (page.piece がカレントミノ)
         const pages = mockActions.addColdClearBranches.mock.calls[0][0].pages;
@@ -1606,10 +1637,12 @@ describe('coldClearActions run isolation', () => {
         });
         runningState.fumen.pages[0].piece = state.fumen.pages[0].piece;
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 5, rotation: 0, x: 7, y: 0, score: 8 }],
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         const page = mockActions.addColdClearBranches.mock.calls[0][0].pages[0];
         expect(page.piece.type).toBe(Piece.S);
@@ -1638,10 +1671,12 @@ describe('coldClearActions run isolation', () => {
             commentText: '#Q=[Z](S)L',
         });
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: true, piece: 6, rotation: 0, x: 4, y: 0, score: 1 }],
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         const pages = mockActions.addColdClearBranches.mock.calls[0][0].pages;
         expect(pages[0].piece.type).toBe(Piece.Z);
@@ -1677,10 +1712,12 @@ describe('coldClearActions run isolation', () => {
             runningState.fumen.pages[0].field.obj.setToPlayField(x, Piece.Gray);
         }
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 0, rotation: 0, x: 7, y: 0, score: 1.2 }],
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         const pages = mockActions.addColdClearBranches.mock.calls[0][0].pages;
         expect(pages).toHaveLength(1);
@@ -1720,10 +1757,12 @@ describe('coldClearActions run isolation', () => {
             commentText: 'IOTL',
         });
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 0, rotation: 0, x: 4, y: 0, score: Number.POSITIVE_INFINITY }],
         })(runningState);
+        expect(mockActions.addColdClearBranches).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         const pages = mockActions.addColdClearBranches.mock.calls[0][0].pages;
         expect(pages[0].comment.text).toBe('#Q=[](I)OTL');
@@ -1764,26 +1803,19 @@ describe('coldClearActions run isolation', () => {
             coordinate: { x: 4, y: 0 },
         };
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 0, rotation: 0, x: 4, y: 0, score: 12.34 }],
         })(runningState);
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         expect(mockActions.setCommentText).toHaveBeenCalledWith({
             pageIndex: 0,
             text: 'score=12.34 | #Q=[](I)O',
         });
-        expect(mockActions.coldClearFinishSearch).toHaveBeenCalledWith(runId);
         expect(mockActions.changeToDrawerScreen).toHaveBeenCalledWith({});
         expect(mockActions.changeToDrawingToolMode).toHaveBeenCalledTimes(1);
-
-        const setOrder = mockActions.setCommentText.mock.invocationCallOrder[0];
-        const finishOrder = mockActions.coldClearFinishSearch.mock.invocationCallOrder[0];
-        const drawerOrder = mockActions.changeToDrawerScreen.mock.invocationCallOrder[0];
-        const drawingToolModeOrder = mockActions.changeToDrawingToolMode.mock.invocationCallOrder[0];
-        expect(setOrder).toBeLessThan(finishOrder);
-        expect(finishOrder).toBeLessThan(drawerOrder);
-        expect(drawerOrder).toBeLessThan(drawingToolModeOrder);
     });
 
     test('evaluatePlacedSpawnMinoScore keeps hold/queue unchanged when current and hold are same', () => {
@@ -1819,10 +1851,12 @@ describe('coldClearActions run isolation', () => {
             coordinate: { x: 4, y: 0 },
         };
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: true, piece: 2, rotation: 0, x: 4, y: 0, score: 7 }],
         })(runningState);
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         expect(mockActions.setCommentText).toHaveBeenCalledWith({
             pageIndex: 0,
@@ -1863,10 +1897,12 @@ describe('coldClearActions run isolation', () => {
             coordinate: { x: 4, y: 0 },
         };
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: true, piece: 1, rotation: 0, x: 4, y: 0, score: 5.5 }],
         })(runningState);
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         expect(mockActions.setCommentText).toHaveBeenCalledWith({
             pageIndex: 0,
@@ -1907,10 +1943,12 @@ describe('coldClearActions run isolation', () => {
             coordinate: { x: 4, y: 0 },
         };
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 2, rotation: 0, x: 4, y: 0, score: 6.5 }],
         })(runningState);
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         expect(mockActions.setCommentText).toHaveBeenCalledWith({
             pageIndex: 0,
@@ -1951,10 +1989,12 @@ describe('coldClearActions run isolation', () => {
             coordinate: { x: 4, y: 0 },
         };
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 1, rotation: 3, x: 5, y: 0, score: 3 }],
         })(runningState);
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         expect(mockActions.setCommentText).toHaveBeenCalledWith({
             pageIndex: 0,
@@ -1995,10 +2035,12 @@ describe('coldClearActions run isolation', () => {
             coordinate: { x: 4, y: 0 },
         };
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 0, rotation: 0, x: 4, y: 0, score: 1000000 }],
         })(runningState);
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         expect(mockActions.setCommentText).toHaveBeenCalledWith({
             pageIndex: 0,
@@ -2045,10 +2087,12 @@ describe('coldClearActions run isolation', () => {
             coordinate: { x: 4, y: 0 },
         };
 
-        coldClearActions.onColdClearTopMovesResult({
+        const finished = coldClearActions.onColdClearTopMovesResult({
             runId,
             results: [{ hold: false, piece: 2, rotation: 0, x: 4, y: 0, score: 11.5 }],
         })(runningState);
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
         expect(mockActions.setCommentText).toHaveBeenCalledWith({
             pageIndex: 0,
@@ -2134,23 +2178,16 @@ describe('coldClearActions run isolation', () => {
             runId,
             results: [{ hold: false, piece: 1, rotation: 0, x: 4, y: 0, score: 1 }],
         })(runningState);
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        coldClearActions.importColdClearResult()({ ...runningState, ...result });
 
         expect(result).toBeDefined();
         expect(mockActions.setCommentText).toHaveBeenCalledWith({
             pageIndex: 0,
             text: 'outsideTop=10000 | #Q=[](I)O',
         });
-        expect(mockActions.coldClearFinishSearch).toHaveBeenCalledWith(runId);
         expect(mockActions.changeToDrawerScreen).toHaveBeenCalledWith({});
         expect(mockActions.changeToDrawingToolMode).toHaveBeenCalledTimes(1);
-
-        const setOrder = mockActions.setCommentText.mock.invocationCallOrder[0];
-        const finishOrder = mockActions.coldClearFinishSearch.mock.invocationCallOrder[0];
-        const drawerOrder = mockActions.changeToDrawerScreen.mock.invocationCallOrder[0];
-        const drawingToolModeOrder = mockActions.changeToDrawingToolMode.mock.invocationCallOrder[0];
-        expect(setOrder).toBeLessThan(finishOrder);
-        expect(finishOrder).toBeLessThan(drawerOrder);
-        expect(drawerOrder).toBeLessThan(drawingToolModeOrder);
     });
 
     test('evaluatePlacedSpawnMinoScore treats invalid score as no-result', () => {
@@ -2191,9 +2228,8 @@ describe('coldClearActions run isolation', () => {
             results: [{ hold: false, piece: 0, rotation: 0, x: 4, y: 0, score: Number.NaN }],
         })(runningState);
 
-        expect(result).toBeUndefined();
+        expect(getColdClear(result).result).toBeNull();
         expect(mockActions.setCommentText).not.toHaveBeenCalled();
-        expect(mockActions.coldClearFinishSearch).toHaveBeenCalledWith(runId);
         expect((global as any).M.toast).toHaveBeenCalledWith(expect.objectContaining({
             html: 'Cannot evaluate current placement',
         }));
@@ -2237,9 +2273,8 @@ describe('coldClearActions run isolation', () => {
             results: [{ hold: false, piece: 0, rotation: 0, x: 4, y: 0, score: 1000000.01 }],
         })(runningState);
 
-        expect(result).toBeUndefined();
+        expect(getColdClear(result).result).toBeNull();
         expect(mockActions.setCommentText).not.toHaveBeenCalled();
-        expect(mockActions.coldClearFinishSearch).toHaveBeenCalledWith(runId);
         expect((global as any).M.toast).toHaveBeenCalledWith(expect.objectContaining({
             html: 'Cannot evaluate current placement',
         }));
@@ -2968,7 +3003,19 @@ describe('coldClearActions run isolation', () => {
         expect(result.coldClear.queuePreview).toEqual({
             pageIndex: 0,
             text: '#Q=[S](T)IOL',
+            seeded: true,
         });
+
+        // Unedited seeded preview is discarded on commit without mutating the page comment
+        const seededState = {
+            ...state,
+            coldClear: {
+                ...state.coldClear,
+                queuePreview: result.coldClear.queuePreview,
+            },
+        };
+        const committed = coldClearActions.commitColdClearQueueComment()(seededState) as any;
+        expect(committed?.coldClear?.queuePreview).toBeNull();
     });
 
     test('seedQueuePreviewFromSpawnedPiece does nothing when current already matches', () => {
@@ -3252,7 +3299,7 @@ describe('coldClearActions stale activeNodeId (tree data present but disabled)',
         expect(result).toBeDefined();
         expect(result.coldClear.isRunning).toBe(true);
         expect(result.coldClear.targetNodeId).toBe('n1');
-        expect(result.tree.activeNodeId).toBe('n1');
+        expect(result.tree).toBeUndefined();
     });
 
     test('active node is still used when it matches the current page', () => {

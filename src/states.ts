@@ -11,6 +11,9 @@ import type { AiEngineId } from './lib/ai_engine';
 import type { SoldSlearBudgetId } from './lib/sold_slear/budget';
 import type { DetectedGrid } from './lib/clipboard_parser/types';
 import { DEFAULT_SPAWN_ROTATION, SpawnRotationMode } from './lib/spawn_rotation';
+import { initialPcFinderState, PcFinderState } from './lib/pc_finder/state';
+import { CoverFinderState, initialCoverFinderState } from './lib/cover_finder/state';
+import type { SolverQueueFormat } from './lib/solver_queue';
 
 export type PaletteShortcuts = {
     [key in 'I' | 'L' | 'O' | 'Z' | 'T' | 'J' | 'S' | 'Empty' | 'Gray' | 'Comp']: string;
@@ -104,6 +107,7 @@ export interface ImageImportState {
 // 'play'＝テトリス操作重視（HOLD/NEXTキュー表示）
 export type PieceLayoutMode = 'play' | 'select';
 export type QueueInputMode = 'slots' | 'quiz';
+export type SolverTool = 'ai' | 'pc' | 'cover';
 
 export interface InputSavedState {
     field: Field;
@@ -370,6 +374,16 @@ const getInitialScreen = (): Screens => {
 };
 
 // Immutableにする
+export interface ColdClearResult {
+    kind: 'single' | 'top3' | 'placed';
+    pages: Page[];
+    pageIndex: number;
+    originPages: Page[];
+    index: number;
+    selected: boolean[];
+    rank?: string;
+}
+
 export interface State {
     field: Block[];
     sentLine: Block[];
@@ -408,6 +422,8 @@ export interface State {
         inputWindow: boolean;
         imagePreview: boolean;
         imageImport: boolean;
+        pcFinder: boolean;
+        coverFinder: boolean;
     };
     temporary: {
         userSettings: {
@@ -548,6 +564,7 @@ export interface State {
         infinitePieceQueue: boolean;
         pieceLayout: PieceLayoutMode;
         queueInputMode: QueueInputMode;
+        solverTool: SolverTool;
         inputSavedState: InputSavedState | null;
         bottomSlot: 'sentLine' | 'tray';
         spawnMinoToggle: SpawnMinoToggleState;
@@ -560,7 +577,10 @@ export interface State {
         isRunning: boolean;
         abortRequested: boolean;
         runId: number;
-        runType: 'single' | 'top3' | 'placed';
+        runType: ColdClearResult['kind'];
+        result: ColdClearResult | null;
+        // Narrow screens only: whether the search settings are shown above a result
+        resultSetupOpen?: boolean;
         targetNodeId: string | null;
         progress: { current: number; total: number } | null;
         topBranchCount: number;
@@ -572,7 +592,11 @@ export interface State {
         // エディタ AI とリプレイ解析で共有するエンジン選択
         engine: AiEngineId;
         soldSlearBudget: SoldSlearBudgetId;
-        queuePreview: { pageIndex: number; text: string; historyKey?: string } | null;
+        queuePreview: { pageIndex: number; text: string; historyKey?: string; seeded?: boolean } | null;
+        // Notation of the AI tab's queue editor; Slots when unset
+        queueFormat?: SolverQueueFormat;
+        // Pattern the AI tab draws a queue from; *p7 when unset
+        patternText?: string;
         inputGuide: {
             enabled: boolean;
             status: 'idle' | 'thinking' | 'ready' | 'unavailable';
@@ -584,6 +608,8 @@ export interface State {
             usedHold: boolean;
         };
     };
+    pcFinder: PcFinderState;
+    coverFinder: CoverFinderState;
     version: string;
     platform: Platforms;
 }
@@ -645,6 +671,8 @@ export const initState: Readonly<State> = {
         inputWindow: false,
         imagePreview: false,
         imageImport: false,
+        pcFinder: false,
+        coverFinder: false,
     },
     temporary: {
         userSettings: {
@@ -770,6 +798,7 @@ export const initState: Readonly<State> = {
         infinitePieceQueue: false,
         pieceLayout: 'select',
         queueInputMode: 'slots',
+        solverTool: 'ai',
         inputSavedState: null,
         bottomSlot: 'tray',
         spawnMinoToggle: initialSpawnMinoToggleState,
@@ -787,6 +816,7 @@ export const initState: Readonly<State> = {
         abortRequested: false,
         runId: 0,
         runType: 'single',
+        result: null,
         targetNodeId: null,
         progress: null,
         topBranchCount: 5,
@@ -807,6 +837,8 @@ export const initState: Readonly<State> = {
             usedHold: false,
         },
     },
+    pcFinder: initialPcFinderState,
+    coverFinder: initialCoverFinderState,
     version: VERSION,
     platform: getPlatform(),
 };
@@ -818,7 +850,6 @@ export const resources = {
         listViewReplace: undefined as any,
         listViewMenu: undefined as any,
         treeDisableConfirm: undefined as any,
-        coldClearMenu: undefined as any,
         inputWindow: undefined as any,
         imagePreview: undefined as any,
         imageImport: undefined as any,

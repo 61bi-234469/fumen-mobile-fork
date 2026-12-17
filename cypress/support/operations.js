@@ -112,6 +112,16 @@ const spawnPieceForScenario = (selector) => {
     });
 };
 
+// PC Finder / Cover fold the import options under a toggle; unfold it before touching them
+const openImportOptions = (selector) => {
+    cy.get(datatest(selector)).then(($toggle) => {
+        if ($toggle.attr('aria-expanded') !== 'true') {
+            cy.wrap($toggle).click();
+        }
+    });
+    cy.get(datatest(selector)).should('have.attr', 'aria-expanded', 'true');
+};
+
 export const operations = {
     screen: {
         writable: () => {
@@ -398,6 +408,35 @@ export const operations = {
                 cy.get(datatest('btn-spawn-mino-toggle')).click();
                 cy.get(datatest('overlay-utils')).should('not.exist');
                 cy.wait(100);
+            },
+            // AI·PC ハブからパフェ探索を開く。PIECE で操作中のミノを残したいときは home: false
+            openPcFinder: ({ home = true } = {}) => {
+                if (home) {
+                    operations.mode.tools.home();
+                } else {
+                    closeInspectorIfOpen();
+                }
+                cy.get(datatest('btn-cold-clear')).click();
+                cy.get(datatest('tab-solver-pc')).should('be.visible').then(($tab) => {
+                    if ($tab.attr('aria-selected') !== 'true') {
+                        cy.wrap($tab).click();
+                    }
+                });
+                cy.get(datatest('mdl-pc-finder')).should('be.visible');
+            },
+            openCoverFinder: ({ home = true } = {}) => {
+                if (home) {
+                    operations.mode.tools.home();
+                } else {
+                    closeInspectorIfOpen();
+                }
+                cy.get(datatest('btn-cold-clear')).click();
+                cy.get(datatest('tab-solver-cover')).should('be.visible').then(($tab) => {
+                    if ($tab.attr('aria-selected') !== 'true') {
+                        cy.wrap($tab).click();
+                    }
+                });
+                cy.get(datatest('mdl-cover-finder')).should('be.visible');
             },
         },
         // SPAWNミノ⇄ペイントの相互変換。方向はボタンの data-direction に出るので、
@@ -962,13 +1001,18 @@ export const operations = {
     },
     // AI モーダル。見出しのエンジン名をタップすると Cold Clear / Sold Slear を切り替える
     aiMenu: {
-        switchEngineTo: (engine) => {
-            cy.get(datatest('btn-ai-engine-switch')).then(($button) => {
-                if ($button.attr('data-engine') !== engine) {
-                    cy.wrap($button).click();
-                }
+        waitForResult: (kind) => {
+            cy.get(datatest('ai-result-viewer'), { timeout: 30000 }).should('have.attr', 'data-kind', kind);
+            cy.get(datatest('ai-result-board')).should('be.visible').and(($img) => {
+                expect($img[0].naturalWidth).to.be.greaterThan(0);
             });
-            cy.get(datatest('btn-ai-engine-switch')).should('have.attr', 'data-engine', engine);
+        },
+        importResult: () => {
+            cy.get(datatest('btn-ai-result-import')).should('be.enabled').click();
+            cy.get(datatest('mdl-cold-clear-menu')).should('not.exist');
+        },
+        switchEngineTo: (engine) => {
+            cy.get(datatest('select-ai-engine')).select(engine).should('have.value', engine);
         },
     },
     editorPanel: {
@@ -999,10 +1043,10 @@ export const operations = {
         },
     },
     replay: {
-        // Utils メニューから Replay 画面を開く（Editor / ListView から）
+        // Menu シートから Replay 画面を開く（どの画面からでも到達可能）
         open: () => {
-            operations.mode.utils.open();
-            cy.get(datatest('btn-open-replay')).click();
+            operations.menu.open();
+            cy.get(datatest('btn-replay-screen')).click();
             cy.get(datatest('replay-screen')).should('exist');
         },
         // .ttrm ファイルの投入。fileOrOptions は selectFile() にそのまま渡す
@@ -1120,6 +1164,145 @@ export const operations = {
                 cy.get(datatest('replay-analysis-progress'), { timeout })
                     .should('have.attr', 'data-status', 'done');
             },
+        },
+    },
+    // パフェ探索モーダル（UTILS → パフェ探索）。状態は data-status / data-rate に出る
+    pcFinder: {
+        setQueue: (text) => {
+            const input = cy.get(datatest('input-pc-finder-queue')).clear();
+            if (text !== '') {
+                input.type(text, { parseSpecialCharSequences: false });
+            }
+            cy.get(datatest('input-pc-finder-queue')).should('have.value', text);
+        },
+        setLines: (lines) => {
+            cy.get(datatest('select-pc-finder-lines')).select(`${lines}`);
+        },
+        // 条件の選択肢は設定で選べないとき disabled になる。選べる条件だけ渡す
+        setCondition: (kind) => {
+            cy.get(datatest('select-pc-finder-condition')).select(kind);
+            cy.get(datatest('select-pc-finder-condition')).should('have.value', kind);
+        },
+        setHardDropOnly: (enabled) => {
+            const target = cy.get(datatest('switch-pc-finder-hard-drop-only'));
+            if (enabled) {
+                target.check({ force: true });
+            } else {
+                target.uncheck({ force: true });
+            }
+        },
+        openImportOptions: () => {
+            openImportOptions('btn-pc-finder-toggle-import-options');
+        },
+        setIncludeSteps: (enabled) => {
+            openImportOptions('btn-pc-finder-toggle-import-options');
+            const target = cy.get(datatest('checkbox-pc-finder-include-steps'));
+            if (enabled) {
+                target.check();
+            } else {
+                target.uncheck();
+            }
+        },
+        setLinearLane: (enabled) => {
+            openImportOptions('btn-pc-finder-toggle-import-options');
+            const target = cy.get(datatest('checkbox-pc-finder-linear-lane'));
+            if (enabled) {
+                target.check();
+            } else {
+                target.uncheck();
+            }
+        },
+        toggleAdvanced: () => {
+            cy.get(datatest('btn-pc-finder-advanced-toggle')).click();
+        },
+        toggleSetup: () => {
+            cy.get(datatest('btn-pc-finder-toggle-setup')).click();
+        },
+        run: () => {
+            cy.get(datatest('btn-pc-finder-run')).should('have.attr', 'aria-disabled', 'false').click();
+        },
+        // 探索は Worker で走るので、終わりの表示を待つ。打ち切りと中止は done 以外になる
+        waitDone: ({ timeout = 60000 } = {}) => {
+            cy.get(datatest('pc-finder-status'), { timeout }).should('have.attr', 'data-status', 'done');
+        },
+        stop: () => {
+            cy.get(datatest('btn-pc-finder-stop')).click();
+            cy.get(datatest('btn-pc-finder-stop')).should('not.exist');
+        },
+        previewSolution: (index) => {
+            cy.get(datatest(`pc-finder-solution-${index}`)).scrollIntoView().click();
+            cy.get(datatest(`pc-finder-solution-${index}`)).should('have.attr', 'data-previewed', 'true');
+            cy.get(datatest('pc-finder-solution-detail')).should('be.visible');
+        },
+        selectSolution: (index) => {
+            cy.get(datatest(`checkbox-pc-finder-solution-${index}`)).scrollIntoView().click();
+            cy.get(datatest(`pc-finder-solution-${index}`)).should('have.attr', 'data-selected', 'true');
+        },
+        selectAll: () => {
+            cy.get(datatest('btn-pc-finder-select-all')).click();
+        },
+        importSelected: () => {
+            cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'false').click();
+            cy.get(datatest('mdl-pc-finder')).should('not.exist');
+        },
+        close: () => {
+            cy.get(datatest('btn-pc-finder-close')).click();
+            cy.get(datatest('mdl-pc-finder')).should('not.exist');
+        },
+    },
+    // セットアップの成功率（解析ハブの Cover タブ）
+    coverFinder: {
+        setSource: (source) => {
+            cy.get(datatest('select-cover-finder-source')).select(source);
+            cy.get(datatest('select-cover-finder-source')).should('have.value', source);
+        },
+        setQueue: (text) => {
+            const input = cy.get(datatest('input-cover-finder-queue')).clear();
+            if (text !== '') {
+                input.type(text, { parseSpecialCharSequences: false });
+            }
+            cy.get(datatest('input-cover-finder-queue')).should('have.value', text);
+        },
+        // 条件（PC Finder と同じ none / tspin / quad / b2b）
+        setCondition: (condition) => {
+            cy.get(datatest('select-cover-finder-condition')).select(condition);
+            cy.get(datatest('select-cover-finder-condition')).should('have.value', condition);
+        },
+        openImportOptions: () => {
+            openImportOptions('btn-cover-finder-toggle-import-options');
+        },
+        setIncludeSteps: (enabled) => {
+            openImportOptions('btn-cover-finder-toggle-import-options');
+            const target = cy.get(datatest('checkbox-cover-finder-include-steps'));
+            if (enabled) {
+                target.check();
+            } else {
+                target.uncheck();
+            }
+        },
+        run: () => {
+            cy.get(datatest('btn-cover-finder-run')).should('have.attr', 'aria-disabled', 'false').click();
+        },
+        // 探索は Worker で走るので、終わりの表示を待つ
+        waitDone: ({ timeout = 60000 } = {}) => {
+            cy.get(datatest('cover-finder-status'), { timeout }).should('have.attr', 'data-status', 'done');
+        },
+        previewSetup: (index) => {
+            cy.get(datatest(`cover-finder-setup-${index}`)).scrollIntoView().click();
+            cy.get(datatest(`cover-finder-setup-${index}`)).should('have.attr', 'data-previewed', 'true');
+            cy.get(datatest('cover-finder-setup-detail')).should('be.visible');
+        },
+        selectSetup: (index) => {
+            cy.get(datatest(`checkbox-cover-finder-setup-${index}`)).scrollIntoView().click();
+            cy.get(datatest(`cover-finder-setup-${index}`)).should('have.attr', 'data-selected', 'true');
+        },
+        importSelected: () => {
+            cy.get(datatest('btn-cover-finder-import')).should('have.attr', 'aria-disabled', 'false').click();
+            cy.get(datatest('mdl-cover-finder')).should('not.exist');
+        },
+        close: () => {
+            cy.get(datatest('btn-cover-finder-close')).click();
+            cy.get(datatest('mdl-cover-finder')).should('not.exist');
         },
     },
     // INPUT State シート（左枠ステータスから開く。共有URLのコピー）

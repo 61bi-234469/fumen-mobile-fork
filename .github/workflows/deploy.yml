@@ -27,12 +27,15 @@ jobs:
         with:
           ref: main
           path: main-src
+          # Full history: the build number shown in the menu is the commit count.
+          fetch-depth: 0
 
       - name: Checkout develop (preview)
         uses: actions/checkout@v6
         with:
           ref: develop
           path: develop-src
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v6

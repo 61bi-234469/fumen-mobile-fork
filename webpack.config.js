@@ -8,21 +8,33 @@ const { execFileSync } = require('child_process');
 const buildNumber = process.env.GITHUB_RUN_NUMBER
     ? parseInt(process.env.GITHUB_RUN_NUMBER) + 1000
     : undefined
-// CI builds are stamped with the checked-out commit rather than the workflow run number.
+// CI builds are stamped from the checked-out commit rather than the workflow run number.
 // deploy.yml rebuilds main on every develop push; a per-run stamp would change the main bundle
 // hash and sw.js, so production clients would re-download the bundle and see the update toast
-// although the production source is unchanged. The run number stays as the fallback.
-const resolveCommitVersion = () => {
+// although the production source is unchanged. The commit count keeps the number increasing
+// across builds; it needs the full history (fetch-depth: 0 in deploy.yml). The run number stays
+// as the fallback.
+const runGit = (args) => {
     try {
-        const commit = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], {
+        const output = execFileSync('git', args, {
             cwd: __dirname,
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'ignore'],
         }).trim();
-        return commit !== '' ? commit : undefined;
+        return output !== '' ? output : undefined;
     } catch (e) {
         return undefined;
     }
+};
+const resolveCommitVersion = () => {
+    const commit = runGit(['rev-parse', '--short=8', 'HEAD']);
+    if (commit === undefined) {
+        return undefined;
+    }
+    // A shallow clone would report a misleading count such as 1, so show the commit alone.
+    const isShallow = runGit(['rev-parse', '--is-shallow-repository']) === 'true';
+    const count = isShallow ? undefined : runGit(['rev-list', '--count', 'HEAD']);
+    return count !== undefined ? `${count} (${commit})` : commit;
 };
 const version = buildNumber
     ? (resolveCommitVersion() || `${buildNumber}`)
@@ -115,11 +127,21 @@ module.exports = (_env, argv = {}) => {
                 use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
             },
             {
+                test: /pc_finder[\\/](PcFinderWorkerWrapper|pc_finder\.worker)\.ts$/,
+                use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
+            },
+            {
+                test: /cover_finder[\\/](CoverFinderWorkerWrapper|cover_finder\.worker)\.ts$/,
+                use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
+            },
+            {
                 test: /\.tsx?$/,
                 exclude: [
                     /cold_clear[\\/](ColdClearWrapper|cold_clear\.worker)\.ts$/,
                     /sold_slear[\\/]sold_slear\.worker\.ts$/,
                     /ttrm[\\/](ReplayWorkerWrapper|replay\.worker)\.ts$/,
+                    /pc_finder[\\/](PcFinderWorkerWrapper|pc_finder\.worker)\.ts$/,
+                    /cover_finder[\\/](CoverFinderWorkerWrapper|cover_finder\.worker)\.ts$/,
                 ],
                 use: [{ loader: 'ts-loader', options: { compilerOptions: { module: 'esnext' } } }],
             },
@@ -132,7 +154,9 @@ module.exports = (_env, argv = {}) => {
     optimization: {
         splitChunks: {
             name: 'vendor',
-            chunks: 'all',
+            // The PC and Cover finder workers keep their own copy of the few modules they share with the page;
+            // otherwise they would load the whole vendor chunk before they could start
+            chunks: chunk => chunk.name !== 'pc-finder-worker' && chunk.name !== 'cover-finder-worker',
         },
     },
     resolve: {

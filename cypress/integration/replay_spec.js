@@ -878,7 +878,7 @@ describe('TETR.IO Replay', () => {
         operations.inputReplay.fieldGauge().should('have.attr', 'data-gauge', GAUGE_ROWS);
 
         cy.get(datatest('btn-cold-clear')).click();
-        cy.get(datatest('btn-cold-clear-sequence-search')).should('not.have.attr', 'aria-disabled', 'true');
+        cy.get(datatest('btn-ai-run')).should('be.enabled');
         cy.get(datatest('btn-cold-clear-menu-close')).click();
 
         cy.get(datatest('navigator-side-panel-toggle')).click();
@@ -895,7 +895,7 @@ describe('TETR.IO Replay', () => {
         cy.get('[datatest^="tree-node-"]').should('have.length', 3);
         operations.inputReplay.fieldGauge().should('have.attr', 'data-gauge', GAUGE_ROWS);
         cy.get(datatest('btn-cold-clear')).click();
-        cy.get(datatest('btn-cold-clear-sequence-search')).should('not.have.attr', 'aria-disabled', 'true');
+        cy.get(datatest('btn-ai-run')).should('be.enabled');
         cy.get(datatest('btn-cold-clear-menu-close')).click();
         operations.mode.piece.toggleAiGuide();
         operations.mode.piece.waitAiGuideReady();
@@ -910,13 +910,11 @@ describe('TETR.IO Replay', () => {
         operations.inputReplay.action().should('have.text', '');
     });
 
-    it('opens Replay from the shortcut above the INPUT NEXT queue', () => {
+    it('shows the Replay return shortcut above the INPUT NEXT queue only while a replay is loaded', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit', mobile: false });
         operations.mode.piece.openWithQueues();
-        cy.get(datatest('btn-open-replay-input'))
-            .should('be.visible')
-            .and('have.attr', 'data-replay-loaded', 'false');
+        cy.get(datatest('btn-open-replay-input')).should('not.exist');
 
         startPlayingOnPC();
 

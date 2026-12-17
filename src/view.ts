@@ -17,20 +17,27 @@ import { ImagePreviewModal } from './components/modals/image_preview';
 import { ImageImportModal } from './components/modals/image_import';
 import { TreeDisableConfirmModal } from './components/modals/tree_disable_confirm';
 import { InputWindowModal } from './components/modals/input_window';
+import { PcFinderModal } from './components/modals/pc_finder';
+import {
+    resolveCurrentPcFinderOriginStatus, resolveCurrentPcFinderPlan, resolveCurrentPcFinderValidLines,
+} from './actions/pc_finder';
+import { pcFinderImportBlock } from './actions/pc_finder_import';
+import { CoverFinderModal } from './components/modals/cover_finder';
+import { resolveCurrentCoverOriginStatus, resolveCurrentCoverPlan } from './actions/cover_finder';
+import { coverImportBlock } from './actions/cover_finder_import';
 import { describeInputState, resolveInputShareContext } from './lib/input_snapshot';
 import { resolveInputRulesPreset } from './lib/input_stats';
 import { ColdClearMenuModal } from './components/modals/cold_clear_menu';
 import { getPathToNode } from './lib/fumen/tree_utils';
 import {
-    canStartColdClearSequenceSearch,
-    canStartColdClearTopBranchesSearch,
-    canEvaluatePlacedSpawnMinoScore,
-    isColdClearSearchBlockedByHoldQueue,
+    coldClearModeError,
     resolveCurrentColdClearMenuQueueState,
     canClearCommentForColdClearQueue,
+    resolveColdClearOriginField,
     resolveColdClearSearchSetupNeeds,
 } from './actions/cold_clear';
 import { aiEngineRotationMismatch, availableAiEngines, resolveAiEngine } from './lib/ai_engine';
+import { SOLVER_DEFAULT_PATTERN } from './lib/solver_queue';
 
 export const view: View<State, Actions> = (state, actions) => {
     const pageCount = state.fumen.pages.length;
@@ -76,6 +83,10 @@ export const view: View<State, Actions> = (state, actions) => {
             actions,
             version: state.version,
             screen: state.mode.screen,
+            isInputMode: state.mode.screen === Screens.Editor
+                && state.editorUi.primaryTool === 'piece'
+                && state.editorUi.pieceLayout === 'play',
+            replayLoaded: state.replay.ir !== undefined,
             maxPage: state.fumen.maxPage,
             treeEnabled: state.tree.enabled,
             treeViewMode: state.tree.viewMode,
@@ -127,6 +138,7 @@ export const view: View<State, Actions> = (state, actions) => {
             exportShowComments: state.listView.exportShowComments,
             imageOptionsOpen: state.listView.exportImageOptionsOpen,
             otherSitesOpen: state.listView.exportOtherSitesOpen,
+            replayLoaded: state.replay.ir !== undefined,
         }) : undefined as any,
 
         state.modal.imagePreview && state.temporary.imagePreview ? ImagePreviewModal({
@@ -174,27 +186,68 @@ export const view: View<State, Actions> = (state, actions) => {
             });
         })() : undefined as any,
 
-        state.modal.coldClearMenu ? (() => {
-            const searchBlockedByHoldQueue = isColdClearSearchBlockedByHoldQueue(state);
-            const canSequenceSearch = !searchBlockedByHoldQueue && canStartColdClearSequenceSearch(state);
-            const canTopBranchesSearch = !searchBlockedByHoldQueue && canStartColdClearTopBranchesSearch(state);
-            const canPlacedSpawnScore = canEvaluatePlacedSpawnMinoScore(state);
+        state.modal.pcFinder ? PcFinderModal({
+            actions,
+            pcFinder: state.pcFinder,
+            plan: resolveCurrentPcFinderPlan(state),
+            validLines: resolveCurrentPcFinderValidLines(state),
+            originStatus: resolveCurrentPcFinderOriginStatus(state),
+            pageIndex: state.fumen.currentIndex,
+            rotationSystem: state.mode.rotationSystem,
+            treeEnabled: state.tree.enabled,
+            importBlock: pcFinderImportBlock(state),
+            guideLineColor: state.fumen.guideLineColor,
+            displayWidth: state.display.width,
+            isEditorScreen: state.mode.screen === Screens.Editor,
+            aiRunning: state.coldClear.isRunning,
+            coverRunning: state.coverFinder.run.status === 'running',
+        }) : state.modal.coverFinder ? (() => {
+            // Solved once per render: the origin status and the import check reuse it
+            const plan = resolveCurrentCoverPlan(state);
+            const originStatus = resolveCurrentCoverOriginStatus(state, plan);
+            return CoverFinderModal({
+                actions,
+                plan,
+                originStatus,
+                coverFinder: state.coverFinder,
+                pageIndex: state.fumen.currentIndex,
+                pageCount: state.fumen.pages.length,
+                rotationSystem: state.mode.rotationSystem,
+                treeEnabled: state.tree.enabled,
+                importBlock: coverImportBlock(state, originStatus.kind === 'match'),
+                guideLineColor: state.fumen.guideLineColor,
+                displayWidth: state.display.width,
+                isEditorScreen: state.mode.screen === Screens.Editor,
+                aiRunning: state.coldClear.isRunning,
+                pcRunning: state.pcFinder.run.status === 'running',
+            });
+        })() : state.modal.coldClearMenu ? (() => {
+            const setupNeeds = resolveColdClearSearchSetupNeeds(state);
             return ColdClearMenuModal({
-                canSequenceSearch,
-                canTopBranchesSearch,
-                canPlacedSpawnScore,
-                searchBlockedByHoldQueue,
                 canClearComment,
                 actions,
                 currentQueueState,
-                queueInputMode: state.editorUi.queueInputMode,
+                setupNeeds,
+                mode: state.coldClear.runType,
+                displayWidth: state.display.width,
+                modeError: state.coldClear.isRunning ? undefined : coldClearModeError(state),
+                result: state.coldClear.result,
+                resultSetupOpen: state.coldClear.resultSetupOpen === true,
+                originField: resolveColdClearOriginField(state, setupNeeds.pageIndex),
+                rotationSystem: state.mode.rotationSystem,
+                guideLineColor: state.fumen.guideLineColor,
+                queueFormat: state.coldClear.queueFormat ?? 'slots',
+                patternText: state.coldClear.patternText ?? SOLVER_DEFAULT_PATTERN,
                 engine: resolveAiEngine(state.coldClear.engine),
-                engineSwitchable: availableAiEngines().length > 1,
+                engines: availableAiEngines(),
+                analyzing: state.replay.analysis.status === 'running',
                 soldSlearBudget: state.coldClear.soldSlearBudget,
                 rotationSystemMismatch: aiEngineRotationMismatch(
                     resolveAiEngine(state.coldClear.engine), state.mode.rotationSystem,
                 ),
                 isRunning: state.coldClear.isRunning,
+                pcRunning: state.pcFinder.run.status === 'running',
+                coverRunning: state.coverFinder.run.status === 'running',
                 progress: state.coldClear.progress,
                 topBranchCount: state.coldClear.topBranchCount,
                 holdAllowed: state.coldClear.holdAllowed,
@@ -202,7 +255,6 @@ export const view: View<State, Actions> = (state, actions) => {
                 nextLimit: state.coldClear.nextLimit,
                 weightsPreset: state.coldClear.weightsPreset,
                 thinkMs: state.coldClear.thinkMs,
-                setupNeeds: resolveColdClearSearchSetupNeeds(state),
             });
         })() : undefined as any,
 

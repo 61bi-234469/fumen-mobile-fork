@@ -1,0 +1,410 @@
+// Cover engine: the subset graph of one setup and the per-queue verdicts on it.
+// With the set M of placements already made, the board, the rows left and the rows filled in above are the
+// same whatever order they were made in. So whether placement j can be made next, and its spin and clears,
+// depend on M only: they are worked out once per state, and every queue walks the same graph.
+// A condition (PC Finder's T-spin / Quad / B2B) only adds a mode to the walk; the graph stays the same.
+import { Piece } from '../enums';
+import { pcFinderTransitions } from '../pc_finder/transitions';
+import {
+    PC_FINDER_NO_CONDITION, PcFinderCondition, PcFinderHoldUse, PcFinderSpin, PcFinderStep,
+} from '../pc_finder/types';
+import { CoverBoard, CoverLanding, coverCellsKey } from './board';
+import { CoverMemo } from './memo';
+import { COVER_FULL_ROW, COVER_HEIGHT, COVER_MEMORY, COVER_TIMEOUT, COVER_WIDTH, CoverPlacement } from './types';
+
+export interface CoverEdge {
+    j: number;
+    to: number;
+    landing: CoverLanding;
+    cleared: number;
+    // The board, origin cells included, is empty after the clear
+    pc: boolean;
+}
+
+export interface CoverGraph {
+    placements: CoverPlacement[];
+    full: number;
+    // Edges of every reached state, only those that can still lead to the full set
+    edges: Map<number, CoverEdge[]>;
+    canFinish: Uint8Array;
+    states: number;
+    buildable: boolean;
+}
+
+export interface CoverMoveRules {
+    softdrop: boolean;
+    useHold: boolean;
+}
+
+const SPIN_NAMES: PcFinderSpin[] = ['none', 'mini', 'full'];
+
+// What a walked state still has to satisfy, as in the PC finder. A T-spin or Quad condition that is already met
+// leaves the plain problem, so it shares mode 0 (and its memo entries) with the unconditional walk
+const MODE_PLAIN = 0;
+const MODE_UNMET = 1;
+const MODE_B2B = 2;
+
+export interface CoverConditionRules {
+    // Omitted means no condition
+    condition?: PcFinderCondition;
+    srsPlus: boolean;
+}
+
+// The placement meets a T-spin or Quad condition: the same test as the PC finder's
+export const coverEdgeMeets = (condition: PcFinderCondition, piece: Piece, edge: CoverEdge): boolean => {
+    if (edge.cleared === 0) return false;
+    switch (condition.kind) {
+    case 'tspin':
+        return piece === Piece.T && edge.landing.spin >= (condition.mini ? 1 : 2)
+            && (condition.lines === 0 || edge.cleared === condition.lines);
+    case 'quad':
+        return edge.cleared === 4;
+    default:
+        return false;
+    }
+};
+
+// The placement does not break B2B: the PC finder's rule (FR-B2B-01). Under SRS only T-spins have a spin here;
+// under SRS+ every immobile spin counts, and so does a perfect clear
+export const coverEdgeKeepsB2b = (edge: CoverEdge, srsPlus: boolean): boolean => (
+    edge.cleared === 0 || edge.cleared === 4 || edge.landing.spin > 0 || (srsPlus && edge.pc)
+);
+
+const popcount = (value: number): number => {
+    let count = 0;
+    for (let rest = value; rest !== 0; rest &= rest - 1) count += 1;
+    return count;
+};
+
+interface StateBoard {
+    // Screen rows, 23 of them
+    rows: number[];
+    // Tracked row -> screen row, -1 when the row is cleared or does not exist yet
+    screenOf: number[];
+    tracked: number[];
+    clearedRows: number;
+}
+
+const boardOf = (baseRows: number[], placements: CoverPlacement[], mask: number, trackedCount: number): StateBoard => {
+    const tracked: number[] = [];
+    for (let r = 0; r < trackedCount; r += 1) tracked.push(r < COVER_HEIGHT ? baseRows[r] : 0);
+    for (let j = 0; j < placements.length; j += 1) {
+        if ((mask >> j) & 1) {
+            for (const cell of placements[j].cells) {
+                tracked[Math.floor(cell / COVER_WIDTH)] |= 1 << (cell % COVER_WIDTH);
+            }
+        }
+    }
+    let clearedRows = 0;
+    for (const row of tracked) if (row === COVER_FULL_ROW) clearedRows += 1;
+    const rows: number[] = [];
+    const screenOf: number[] = [];
+    for (let r = 0; r < trackedCount; r += 1) {
+        if (r < COVER_HEIGHT + clearedRows && tracked[r] !== COVER_FULL_ROW) {
+            screenOf.push(rows.length);
+            rows.push(tracked[r]);
+        } else {
+            screenOf.push(-1);
+        }
+    }
+    return { rows, screenOf, tracked, clearedRows };
+};
+
+// Builds the graph from the empty set. `check` is called now and then so a deadline can stop the build.
+export const buildCoverGraph = (
+    baseRows: number[], placements: CoverPlacement[], board: CoverBoard, check: () => void = () => undefined,
+): CoverGraph => {
+    const n = placements.length;
+    const full = (1 << n) - 1;
+    // A cleared row holds 10 filled cells, from the origin's garbage or the placements, and one placement
+    // clears at most 4 rows: each clear needs one more tracked row above the screen
+    let baseCells = 0;
+    for (const row of baseRows) {
+        for (let bits = row; bits !== 0; bits &= bits - 1) baseCells += 1;
+    }
+    const maxCleared = Math.min(4 * n, Math.floor((baseCells + 4 * n) / COVER_WIDTH));
+    const trackedCount = COVER_HEIGHT + maxCleared;
+    const edges = new Map<number, CoverEdge[]>();
+    const seen = new Uint8Array(1 << n);
+    const order: number[] = [0];
+    seen[0] = 1;
+    for (let head = 0; head < order.length; head += 1) {
+        check();
+        const mask = order[head];
+        const list: CoverEdge[] = [];
+        edges.set(mask, list);
+        if (mask === full) continue;
+        const state = boardOf(baseRows, placements, mask, trackedCount);
+        if (state.rows.length !== COVER_HEIGHT) continue;
+        const byPiece = new Map<Piece, Map<number, CoverLanding>>();
+        for (let j = 0; j < n; j += 1) {
+            if ((mask >> j) & 1) continue;
+            const placement = placements[j];
+            const screen: number[] = [];
+            for (const cell of placement.cells) {
+                const y = state.screenOf[Math.floor(cell / COVER_WIDTH)];
+                if (y === undefined || y < 0) break;
+                screen.push(y * COVER_WIDTH + cell % COVER_WIDTH);
+            }
+            if (screen.length !== 4) continue;
+            let landings = byPiece.get(placement.piece);
+            if (landings === undefined) {
+                landings = board.placements(state.rows, placement.piece);
+                byPiece.set(placement.piece, landings);
+            }
+            const landing = landings.get(coverCellsKey(screen));
+            if (landing === undefined) continue;
+
+            const added: { [row: number]: number } = {};
+            for (const cell of placement.cells) {
+                const r = Math.floor(cell / COVER_WIDTH);
+                added[r] = (added[r] || 0) | (1 << (cell % COVER_WIDTH));
+            }
+            let cleared = 0;
+            for (const r of Object.keys(added)) {
+                if ((state.tracked[Number(r)] | added[Number(r)]) === COVER_FULL_ROW) cleared += 1;
+            }
+            let pc = cleared > 0;
+            for (let r = 0; pc && r < trackedCount; r += 1) {
+                if (state.screenOf[r] < 0) continue;
+                const row = state.tracked[r] | (added[r] || 0);
+                if (row !== 0 && row !== COVER_FULL_ROW) pc = false;
+            }
+            const to = mask | (1 << j);
+            list.push({ j, to, landing, cleared, pc });
+            if (!seen[to]) {
+                seen[to] = 1;
+                order.push(to);
+            }
+        }
+    }
+
+    const canFinish = new Uint8Array(1 << n);
+    const byCount = order.slice().sort((a, b) => popcount(b) - popcount(a));
+    for (const mask of byCount) {
+        if (mask === full) {
+            canFinish[mask] = 1;
+            continue;
+        }
+        const list = (edges.get(mask) || []).filter(edge => canFinish[edge.to] === 1);
+        edges.set(mask, list);
+        canFinish[mask] = list.length > 0 ? 1 : 0;
+    }
+    return { placements, full, edges, canFinish, states: order.length, buildable: canFinish[0] === 1 };
+};
+
+// Queue suffixes as a trie read from the last piece, shared by every setup of a run: node n's child for
+// piece p is next[n * 8 + p]. Node 0 is the empty suffix, and a node's index is the suffix id
+export class CoverSuffixes {
+    private next = new Int32Array(8 * 1024).fill(-1);
+    private count = 1;
+
+    constructor(private readonly limit: number) {}
+
+    intern(draws: Piece[]): number[] {
+        const ids: number[] = [];
+        let node = 0;
+        ids[draws.length] = node;
+        for (let i = draws.length - 1; i >= 0; i -= 1) {
+            const slot = node * 8 + draws[i];
+            let id = this.next[slot];
+            if (id < 0) {
+                if (this.count >= this.limit) throw COVER_MEMORY;
+                id = this.count;
+                this.count += 1;
+                if (this.count * 8 > this.next.length) {
+                    const grown = new Int32Array(this.next.length * 2).fill(-1);
+                    grown.set(this.next);
+                    this.next = grown;
+                }
+                this.next[slot] = id;
+            }
+            node = id;
+            ids[i] = node;
+        }
+        return ids;
+    }
+}
+
+// The memo and its limit and clock, shared by every setup of a run so the limit counts them all
+export interface CoverWalkContext {
+    memo: CoverMemo;
+    memoLimit: number;
+    deadline: number;
+    now: () => number;
+    calls: number;
+}
+
+export class CoverWalker {
+    private readonly placements: CoverPlacement[];
+    private readonly condition: PcFinderCondition;
+    private readonly srsPlus: boolean;
+    private readonly startMode: number;
+    // Per state: some order of the remaining placements meets the condition (MODE_UNMET) or keeps B2B
+    // (MODE_B2B). Independent of the queue, so a state that cannot is cut before any queue walks it
+    private readonly conditionFinish: Uint8Array;
+    // Some order of the whole setup meets the condition, whatever the queue
+    readonly conditionReachable: boolean;
+
+    // `setup` keeps the memo entries of setups apart; it must stay below 2^18
+    constructor(
+        private readonly graph: CoverGraph,
+        private readonly setup: number,
+        private readonly useHold: boolean,
+        private readonly context: CoverWalkContext,
+        rules: CoverConditionRules = { srsPlus: false },
+    ) {
+        this.placements = graph.placements;
+        this.condition = rules.condition || PC_FINDER_NO_CONDITION;
+        this.srsPlus = rules.srsPlus;
+        const kind = this.condition.kind;
+        this.startMode = kind === 'none' ? MODE_PLAIN : kind === 'b2b' ? MODE_B2B : MODE_UNMET;
+        this.conditionFinish = this.buildConditionFinish();
+        this.conditionReachable = this.startMode === MODE_PLAIN
+            ? graph.buildable : this.conditionFinish[0] === 1;
+    }
+
+    private buildConditionFinish(): Uint8Array {
+        const graph = this.graph;
+        const finish = new Uint8Array(graph.full + 1);
+        if (this.startMode === MODE_PLAIN || !graph.buildable) return finish;
+        const masks = Array.from(graph.edges.keys()).sort((a, b) => popcount(b) - popcount(a));
+        for (const mask of masks) {
+            if (mask === graph.full) {
+                finish[mask] = this.startMode === MODE_B2B ? 1 : 0;
+                continue;
+            }
+            for (const edge of graph.edges.get(mask) || []) {
+                // Every kept edge leads to a state that can finish, so a meeting edge only needs the plain rest
+                const ok = this.startMode === MODE_B2B
+                    ? coverEdgeKeepsB2b(edge, this.srsPlus) && finish[edge.to] === 1
+                    : finish[edge.to] === 1 || coverEdgeMeets(this.condition, this.placements[edge.j].piece, edge);
+                if (ok) {
+                    finish[mask] = 1;
+                    break;
+                }
+            }
+        }
+        return finish;
+    }
+
+    // Whether this queue builds the whole setup, meeting the condition unless `plain` is set; draws left over
+    // are not used. Throws COVER_TIMEOUT / COVER_MEMORY when cut short
+    canBuild(hold: Piece | 0, draws: Piece[], suffixIds: number[], plain: boolean = false): boolean {
+        const mode = plain ? MODE_PLAIN : this.startMode;
+        if (mode === MODE_PLAIN ? !this.graph.buildable : !this.conditionReachable) return false;
+        return this.solve(0, this.startHold(hold), draws, suffixIds, 0, mode);
+    }
+
+    private accepts(edge: CoverEdge, mode: number): boolean {
+        return mode !== MODE_B2B || coverEdgeKeepsB2b(edge, this.srsPlus);
+    }
+
+    private nextMode(edge: CoverEdge, mode: number): number {
+        return mode === MODE_UNMET && coverEdgeMeets(this.condition, this.placements[edge.j].piece, edge)
+            ? MODE_PLAIN : mode;
+    }
+
+    private canFinish(mask: number, mode: number): boolean {
+        return mode === MODE_PLAIN ? this.graph.canFinish[mask] === 1 : this.conditionFinish[mask] === 1;
+    }
+
+    private startHold(hold: Piece | 0): number {
+        // Without hold the initial hold piece is ignored
+        return this.useHold ? hold : 0;
+    }
+
+    private solve(mask: number, hold: number, draws: Piece[], suffixIds: number[], i: number, mode: number): boolean {
+        const graph = this.graph;
+        // MODE_UNMET never reaches the full set: the last placement either meets the condition or is not taken
+        if (mask === graph.full) return mode !== MODE_UNMET;
+        if (!this.canFinish(mask, mode)) return false;
+        const context = this.context;
+        context.calls += 1;
+        if ((context.calls & 2047) === 0 && context.now() > context.deadline) throw COVER_TIMEOUT;
+        // With hold, an empty hold before [A, ...rest] plays exactly like A held before rest
+        let keyHold = hold;
+        let keyI = i;
+        if (keyHold === 0 && this.useHold && keyI < draws.length) {
+            keyHold = draws[keyI];
+            keyI += 1;
+        }
+        const keyA = this.setup * 4096 + mask;
+        const keyB = suffixIds[keyI];
+        const keyC = keyHold * 4 + mode;
+        const cached = context.memo.get(keyA, keyB, keyC);
+        if (cached !== 0) return cached === 2;
+
+        const need = popcount(graph.full & ~mask);
+        const available = draws.length - i + (hold !== 0 ? 1 : 0);
+        let result = false;
+        if (available >= need) {
+            const edges = graph.edges.get(mask) || [];
+            for (const transition of pcFinderTransitions(hold, draws, i, this.useHold)) {
+                for (const edge of edges) {
+                    if (this.placements[edge.j].piece !== transition.piece || !this.accepts(edge, mode)) continue;
+                    const next = this.nextMode(edge, mode);
+                    if (this.solve(edge.to, transition.nextHold, draws, suffixIds, transition.nextI, next)) {
+                        result = true;
+                        break;
+                    }
+                }
+                if (result) break;
+            }
+        }
+        // Only finished states are stored, so an interrupted search never records a wrong answer
+        if (context.memo.size >= context.memoLimit) throw COVER_MEMORY;
+        context.memo.set(keyA, keyB, keyC, result ? 2 : 1);
+        return result;
+    }
+
+    // One sequence for a queue canBuild accepted (with the condition): at every state the first transition, and
+    // the first edge in it, whose continuation succeeds
+    witness(hold: Piece | 0, draws: Piece[], suffixIds: number[]): PcFinderStep[] {
+        const steps: PcFinderStep[] = [];
+        let mask = 0;
+        let mode = this.startMode;
+        let curHold = this.startHold(hold);
+        let i = 0;
+        while (mask !== this.graph.full) {
+            let taken: {
+                edge: CoverEdge; nextHold: number; nextI: number; hold: PcFinderHoldUse; mode: number;
+            } | undefined;
+            const edges = this.graph.edges.get(mask) || [];
+            for (const transition of pcFinderTransitions(curHold, draws, i, this.useHold)) {
+                for (const edge of edges) {
+                    if (this.placements[edge.j].piece !== transition.piece || !this.accepts(edge, mode)) continue;
+                    const next = this.nextMode(edge, mode);
+                    if (this.solve(edge.to, transition.nextHold, draws, suffixIds, transition.nextI, next)) {
+                        taken = {
+                            edge, nextHold: transition.nextHold, nextI: transition.nextI, hold: transition.hold,
+                            mode: next,
+                        };
+                        break;
+                    }
+                }
+                if (taken !== undefined) break;
+            }
+            if (taken === undefined) throw new Error('cover finder: no sequence for a queue reported as buildable');
+            const { edge } = taken;
+            const placement = this.placements[edge.j];
+            const step: PcFinderStep = {
+                piece: placement.piece,
+                rotation: edge.landing.rotation,
+                x: edge.landing.x,
+                y: edge.landing.y,
+                cells: placement.cells.slice(),
+                hold: taken.hold,
+                cleared: edge.cleared,
+                spin: SPIN_NAMES[edge.landing.spin],
+            };
+            if (edge.landing.spin > 0 && edge.landing.evidence !== undefined) step.evidence = edge.landing.evidence;
+            steps.push(step);
+            mask = edge.to;
+            mode = taken.mode;
+            curHold = taken.nextHold;
+            i = taken.nextI;
+        }
+        return steps;
+    }
+}

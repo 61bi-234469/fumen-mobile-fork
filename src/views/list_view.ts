@@ -42,6 +42,7 @@ import {
 } from './tree_mouse_interaction';
 import { handleTreeNodeDelete } from './tree_node_delete';
 import { editorOverlay } from './editor/editor_overlay';
+import { SOLVER_ICON } from './editor/editor_control_style';
 
 const TOOLS_HEIGHT = 50;
 
@@ -611,6 +612,8 @@ export const view: View<State, Actions> = (state, actions) => {
     const settingsOpened = state.listView.settingsOpened;
     const treeAiButtonBottom = TOOLS_HEIGHT + floatingBottomOffset + settingsButtonSize + 12;
 
+    const finderRunning = state.pcFinder.run.status === 'running' || state.coverFinder.run.status === 'running';
+    const solverRunning = state.coldClear.isRunning || finderRunning;
     const treeAiButtonStyle = style({
         position: 'fixed',
         bottom: px(treeAiButtonBottom),
@@ -619,7 +622,7 @@ export const view: View<State, Actions> = (state, actions) => {
         height: px(48),
         borderRadius: px(16),
         border: 'none',
-        background: state.coldClear.isRunning
+        background: solverRunning
             ? 'linear-gradient(135deg, #F87171 0%, #DC2626 100%)'
             : 'linear-gradient(135deg, #3B82F6 0%, #4F46E5 100%)',
         color: '#fff',
@@ -627,7 +630,7 @@ export const view: View<State, Actions> = (state, actions) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        boxShadow: state.coldClear.isRunning
+        boxShadow: solverRunning
             ? '0 8px 20px rgba(220,38,38,0.35), 0 2px 6px rgba(15,23,42,0.12)'
             : '0 8px 20px rgba(59,130,246,0.35), 0 2px 6px rgba(15,23,42,0.12)',
         zIndex: 100,
@@ -1100,19 +1103,22 @@ export const view: View<State, Actions> = (state, actions) => {
             }),
         ] : []),
 
-        // Add top-level page button (tree view only)
+        // Solver hub FAB (tree view only)
         ...(isTreeView ? [h('button', {
             key: 'tree-ai-menu',
             datatest: 'btn-tree-ai-menu',
+            title: i18n.Solver.OpenLabel(),
+            'aria-label': i18n.Solver.OpenLabel(),
             'data-cold-clear-running': state.coldClear.isRunning ? '1' : '0',
             className: 'corner-fab',
             style: treeAiButtonStyle,
-            onclick: () => actions.openColdClearMenuModal(),
+            onclick: () => actions.openSolverModal(),
         }, [
             h('i', {
                 className: 'material-icons',
                 style: style({ fontSize: px(24) }),
-            }, state.coldClear.isRunning ? 'stop' : 'auto_fix_high'),
+            }, state.coldClear.isRunning ? 'stop'
+                : finderRunning ? 'hourglass_top' : SOLVER_ICON),
         ])] : []),
 
     ]);

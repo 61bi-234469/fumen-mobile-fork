@@ -1,0 +1,229 @@
+import { datatest, visit } from '../support/common';
+import { operations } from '../support/operations';
+
+// Two colored O pieces in a 4x2 hole left of gray cells; the comment carries the queue `#Q=[](O)O`
+const COLORED_FUMEN = 'v115@RhTpF8TpF8JeAg0VAFLDmClcJSAVDEHBEooRBPoAVB?vAAAA';
+// The same gray cells on two pages, one colored O at the left on page 1 and at the right on page 2
+const MULTI_FUMEN = 'v115@RhRpBeF8RpBeF8JeAglRhxSRpFexSRpPeAg0AA';
+// A colored 4x4 square of I cells: it splits into I pieces in two ways
+const AMBIGUOUS_FUMEN = 'v115@9gzhFezhFezhFezhPeAgl';
+// Two upright I pieces and two O pieces in a 4x4 hole
+const HEAVY_FUMEN = 'v115@9gxhRpF8xhRpF8xhRpF8xhRpF8JeAgl';
+// A colored L on the floor of an empty board, so Mirror can be included
+const MIRROR_FUMEN = 'v115@ThglGeilQeAgl';
+// Tree: the origin page has two branches, each placing one O in the 4x2 hole
+const TREE_FUMEN = 'v115@VhF8DeF8JeAg02AFLLwCSIMSAT2J8DJzF7BTPvtCXP?vtCX1bxEBNv3B3GF7BNzttCX1bxEJN/mClcJSAT2AAAvhAT?JYAARhxSHexSReTKYAA';
+
+const expectPages = (text) => {
+    cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', text);
+};
+
+const countTreeNodes = (store) => {
+    cy.get(datatest('btn-list-view')).click();
+    cy.get('[title="Show pages in tree view"]').click();
+    cy.get('[datatest^="tree-node-"]').then(($nodes) => {
+        store.value = $nodes.length;
+    });
+    cy.get(datatest('btn-back-to-editor')).click();
+};
+
+describe('Cover finder', () => {
+    it('finds a colored setup buildable, steps through it, imports its steps and undoes in one step', () => {
+        visit({ mode: 'edit', fumen: COLORED_FUMEN });
+        expectPages('1 / 1');
+
+        operations.mode.utils.openCoverFinder();
+        // The input starts as *p7; an empty input uses the page queue
+        operations.coverFinder.setQueue('');
+        cy.get(datatest('select-cover-finder-source')).should('have.value', 'auto')
+            .find('option:selected').should('contain.text', 'Colored');
+        cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '1')
+            .and('have.attr', 'data-error', '');
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('have.attr', 'data-rate', 'possible');
+
+        operations.coverFinder.previewSetup(0);
+        cy.get(datatest('cover-finder-detail-queue')).should('contain.text', 'OO');
+        cy.get(datatest('btn-cover-finder-step-next')).click();
+        cy.get(datatest('btn-cover-finder-step-overview')).should('contain.text', '1 / 2');
+
+        operations.coverFinder.selectSetup(0);
+        // The folded options name the ones that are on
+        cy.get(datatest('btn-cover-finder-toggle-import-options')).should('have.attr', 'aria-expanded', 'false')
+            .and('contain.text', 'Include intermediate steps');
+        operations.coverFinder.openImportOptions();
+        cy.get(datatest('checkbox-cover-finder-include-steps')).should('be.checked');
+        operations.coverFinder.importSelected();
+        cy.get('.toast').should('contain.text', 'Imported 1 setup(s).');
+        expectPages('2 / 3');
+
+        operations.mode.tools.undo();
+        expectPages('1 / 1');
+    });
+
+    it('rates two pages together and copies the queues no setup builds', () => {
+        visit({ mode: 'edit', fumen: MULTI_FUMEN });
+
+        operations.mode.utils.openCoverFinder();
+        operations.coverFinder.setSource('multiPage');
+        cy.get(datatest('switch-cover-finder-range-all')).should('be.checked');
+        cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '2');
+        // *! deals the same queues as *p7 but differs from the default, so it counts as manual input
+        operations.coverFinder.setQueue('*!');
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('have.attr', 'data-rate', 'final')
+            .and('contain.text', 'Union');
+        cy.get(datatest('cover-finder-setup-0')).should('not.have.attr', 'data-success', '0');
+        cy.get(datatest('cover-finder-setup-1')).should('not.have.attr', 'data-success', '0');
+        cy.get(datatest('btn-cover-finder-copy-fails')).click();
+        cy.get('.toast').should('contain.text', 'queue(s)');
+
+        // Tree OFF imports one setup; the inline link turns Tree on and keeps the result importable
+        cy.get(datatest('btn-cover-finder-enable-tree')).click();
+        cy.get(datatest('btn-cover-finder-enable-tree')).should('not.exist');
+        cy.get(datatest('cover-finder-origin-mismatch')).should('not.exist');
+
+        // The pattern typed on page 1 is kept on page 2, with a way back to the page's own queue
+        operations.coverFinder.close();
+        cy.get(datatest('btn-next-page')).click();
+        operations.mode.utils.openCoverFinder();
+        cy.get(datatest('btn-cover-finder-toggle-setup')).then(($toggle) => {
+            if ($toggle.text().includes('Edit')) {
+                cy.wrap($toggle).click();
+            }
+        });
+        cy.get(datatest('cover-finder-stale-input')).should('contain.text', 'page 1');
+        cy.get(datatest('btn-cover-finder-reset-input')).click();
+        cy.get(datatest('cover-finder-stale-input')).should('not.exist');
+        cy.get(datatest('input-cover-finder-queue')).should('have.value', '*p7');
+    });
+
+    it('counts a setup only when it meets the condition, and tells a condition no setup can meet', () => {
+        visit({ mode: 'edit', fumen: COLORED_FUMEN });
+        operations.mode.utils.openCoverFinder();
+        operations.coverFinder.setQueue('OO');
+        // Two O pieces: no T, so no setup can make a T-Spin
+        operations.coverFinder.setCondition('tspin');
+        cy.get(datatest('select-cover-finder-tspin-lines')).should('be.visible');
+        cy.get(datatest('cover-finder-condition-note')).should('have.attr', 'data-error', 'conditionUnreachable');
+        cy.get(datatest('btn-cover-finder-run')).should('have.attr', 'aria-disabled', 'true');
+
+        // The last O clears two lines without a spin: under SRS that breaks B2B
+        operations.coverFinder.setCondition('b2b');
+        cy.get(datatest('cover-finder-condition-note')).should('have.attr', 'data-error', '')
+            .and('contain.text', 'B2B');
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('have.attr', 'data-rate', 'conditionUnmet');
+        cy.get(datatest('cover-finder-result-condition')).should('contain.text', 'B2B');
+        // The queue builds it, but not with the condition; the rate without it is shown apart
+        cy.get(datatest('cover-finder-plain-rate')).invoke('text').should('match', /Can be built|Success rate 100/)
+            .and('not.contain', '&#');
+        cy.get(datatest('cover-finder-setup-0')).should('have.attr', 'data-success', '0')
+            .and('not.have.attr', 'data-plain-success', '0');
+
+        // Without the condition the same setup is built again; the settings fold away after a run
+        cy.get(datatest('cover-finder-setup-0')).should('exist');
+        cy.get(datatest('btn-cover-finder-toggle-setup')).click();
+        operations.coverFinder.setCondition('none');
+        cy.get(datatest('cover-finder-condition-note')).should('not.exist');
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).invoke('attr', 'data-rate').should('match', /^(possible|final)$/);
+        cy.get(datatest('cover-finder-setup-0')).should('not.have.attr', 'data-success', '0');
+        cy.get(datatest('cover-finder-result-condition')).should('not.exist');
+    });
+
+    it('rates the setups as given and their mirrors apart when Mirror is included', () => {
+        visit({ mode: 'edit', fumen: MIRROR_FUMEN });
+        operations.mode.utils.openCoverFinder();
+        cy.get(datatest('select-cover-finder-mirror')).select('include');
+        cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '2');
+        operations.coverFinder.setQueue('*p7');
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('have.attr', 'data-rate', 'final');
+        cy.get(datatest('cover-finder-group-rates')).invoke('text')
+            .should('match', /^Normal \d+\.\d{2}% · Mirror \d+\.\d{2}%$/);
+    });
+
+    it('explains setups and options that cannot be used', () => {
+        visit({ mode: 'edit', fumen: COLORED_FUMEN });
+        operations.mode.utils.openCoverFinder();
+        // The gray cells sit on one side, so Mirror cannot be chosen
+        cy.get(datatest('select-cover-finder-mirror')).find('option[value="include"]').should('be.disabled');
+        cy.get(datatest('cover-finder-mirror-note')).should('contain.text', 'symmetric');
+        operations.coverFinder.close();
+
+        visit({ mode: 'edit', fumen: AMBIGUOUS_FUMEN });
+        operations.mode.utils.openCoverFinder();
+        operations.coverFinder.setQueue('*p7');
+        cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-error', 'ambiguous');
+        cy.get(datatest('btn-cover-finder-run')).should('have.attr', 'aria-disabled', 'true');
+    });
+
+    it('keeps searching after the dialog is closed and reports the end', () => {
+        visit({ mode: 'edit', fumen: HEAVY_FUMEN });
+        // A small search ends within a frame, so hold the worker's replies until the dialog is closed
+        const held = [];
+        let released = false;
+        cy.window().then((win) => {
+            const NativeWorker = win.Worker;
+            win.Worker = class extends NativeWorker {
+                set onmessage(handler) {
+                    super.onmessage = (event) => {
+                        if (released) {
+                            handler(event);
+                        } else {
+                            held.push(() => handler(event));
+                        }
+                    };
+                }
+            };
+        });
+        operations.mode.utils.openCoverFinder();
+        operations.coverFinder.setQueue('*p7');
+        operations.coverFinder.run();
+        operations.coverFinder.close();
+        cy.get(`${datatest('btn-cold-clear')} .material-icons`).should('have.text', 'hourglass_top');
+        cy.window().then((win) => {
+            released = true;
+            held.splice(0).forEach(deliver => win.setTimeout(deliver, 0));
+        });
+        cy.get('.toast', { timeout: 30000 }).should('contain.text', 'The setup rate search finished.');
+        cy.get(`${datatest('btn-cold-clear')} .material-icons`).should('not.have.text', 'hourglass_top');
+
+        // Reopening shows the result of the search that ran while closed
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('mdl-cover-finder')).should('be.visible');
+        cy.get(datatest('cover-finder-status')).should('have.attr', 'data-status', 'done');
+    });
+
+    it('compares the branches of a Tree node and imports both as branches', () => {
+        const before = {};
+        const after = {};
+
+        visit({ mode: 'edit', fumen: TREE_FUMEN, userSettings: { openTreeScreenOnTreeData: false } });
+        countTreeNodes(before);
+
+        operations.mode.utils.openCoverFinder();
+        cy.get(datatest('select-cover-finder-source')).find('option:selected').should('contain.text', 'Tree');
+        cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '2');
+        operations.coverFinder.setQueue('*p7');
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        operations.coverFinder.setIncludeSteps(false);
+        cy.get(datatest('btn-cover-finder-select-all')).click();
+        cy.get(datatest('cover-finder-setup-0')).should('have.attr', 'data-selected', 'true');
+        cy.get(datatest('cover-finder-setup-1')).should('have.attr', 'data-selected', 'true');
+        operations.coverFinder.importSelected();
+        cy.get('.toast').should('contain.text', 'Imported 2 setup(s).');
+
+        countTreeNodes(after);
+        cy.then(() => {
+            expect(after.value).to.eq(before.value + 2);
+        });
+    });
+});

@@ -1,0 +1,330 @@
+import { Piece, Rotation } from '../../enums';
+import { Field, PlayField } from '../../fumen/field';
+import { Move, Page } from '../../fumen/types';
+import { TreeNode } from '../../fumen/tree_types';
+import { PageFieldOperation, Pages, recomputeQuizFlags } from '../../pages';
+import { PcFinderTreeRef } from '../../pc_finder/plan';
+import { CoverTargetInput, CoverTargets, resolveCoverAutoSource, resolveCoverTargets } from '../targets';
+import { coverPlacementId, coverSetupId } from '../types';
+
+// Rows are written top to bottom; the last one is y = 0
+const fieldOf = (...rows: string[]): Field => new Field({ field: PlayField.load(...rows) });
+
+interface PageSpec {
+    field?: Field;
+    comment?: string;
+    piece?: Move;
+    lock?: boolean;
+    rise?: boolean;
+}
+
+const buildPages = (specs: PageSpec[]): Page[] => recomputeQuizFlags(specs.map((spec, index) => ({
+    index,
+    field: spec.field !== undefined || index === 0 ? { obj: spec.field || new Field({}) } : { ref: index - 1 },
+    comment: spec.comment !== undefined || index === 0 ? { text: spec.comment || '' } : { ref: 0 },
+    piece: spec.piece,
+    flags: { lock: spec.lock !== false, mirror: false, colorize: true, rise: spec.rise === true, quiz: false },
+})));
+
+const move = (type: Piece, x: number, y: number, rotation: Rotation = Rotation.Spawn): Move => (
+    { type, rotation, coordinate: { x, y } }
+);
+
+const NO_TREE: PcFinderTreeRef = { enabled: false, nodes: [], rootId: null, activeNodeId: null };
+
+const resolve = (pages: Page[], overrides: Partial<CoverTargetInput>): CoverTargets => resolveCoverTargets({
+    pages,
+    pageIndex: 0,
+    tree: NO_TREE,
+    source: 'colored',
+    pagesEnd: null,
+    rangeAll: true,
+    rangeStart: 0,
+    rangeEnd: 0,
+    mirror: 'off',
+    ...overrides,
+});
+
+const cellsOf = (targets: CoverTargets, index = 0) => (
+    targets.targets[index].placements.map(p => coverPlacementId(p)).sort()
+);
+
+describe('colored board', () => {
+    test('splits each colour into its pieces, keeping a row the colours fill', () => {
+        const pages = buildPages([{
+            lock: false,
+            field: fieldOf(
+                'OO__T_____',
+                'OO_TTT____',
+                'XXXXXXIIII',
+            ),
+        }]);
+        const targets = resolve(pages, {});
+        expect(targets.error).toBeNull();
+        expect(cellsOf(targets)).toEqual([
+            `${Piece.I}:6.7.8.9`, `${Piece.O}:10.11.20.21`, `${Piece.T}:13.14.15.24`,
+        ].sort());
+        expect(targets.baseRows[0]).toBe(0b0000111111);
+        expect(targets.baseRows[1]).toBe(0);
+        expect(targets.targets[0].canDrawDiagram).toBe(true);
+    });
+
+    test('reports cells that are not whole pieces', () => {
+        const base = { lock: false };
+        expect(resolve(buildPages([{ ...base, field: fieldOf('OOO_______') }]), {}).error)
+            .toEqual({ code: 'notMultipleOfFour', page: 0, piece: Piece.O });
+        expect(resolve(buildPages([{ ...base, field: fieldOf('TTTT______') }]), {}).error)
+            .toEqual({ code: 'shape', page: 0, piece: Piece.T });
+        const square = fieldOf('IIII______', 'IIII______', 'IIII______', 'IIII______');
+        expect(resolve(buildPages([{ ...base, field: square }]), {}).error)
+            .toEqual({ code: 'ambiguous', page: 0, piece: Piece.I });
+        expect(resolve(buildPages([{ ...base, field: fieldOf('XXXXXXXXXX', 'TTT_______', '_T________') }]), {}).error)
+            .toEqual({ code: 'baseFilledLine', page: 0 });
+        expect(resolve(buildPages([{ ...base }]), {}).error).toEqual({ code: 'noColored', page: 0 });
+    });
+
+    test('two separate pieces of one colour are both found', () => {
+        const pages = buildPages([{ lock: false, field: fieldOf('OO____OO__', 'OO____OO__') }]);
+        expect(cellsOf(resolve(pages, {}))).toEqual([`${Piece.O}:0.1.10.11`, `${Piece.O}:6.7.16.17`]);
+    });
+
+    test('a placed piece counts and its full row is not cleared', () => {
+        const pages = buildPages([{ field: fieldOf('XXXXXX____'), piece: move(Piece.I, 7, 0) }]);
+        const targets = resolve(pages, {});
+        expect(targets.error).toBeNull();
+        expect(cellsOf(targets)).toEqual([`${Piece.I}:6.7.8.9`]);
+    });
+
+    test('Lock without a piece does not clear the drawn row', () => {
+        const pages = buildPages([{ field: fieldOf('XXXXXXIIII') }]);
+        expect(cellsOf(resolve(pages, {}))).toEqual([`${Piece.I}:6.7.8.9`]);
+    });
+
+    test('a piece in the air is ignored', () => {
+        const pages = buildPages([{ field: fieldOf('OO________', 'OO________'), piece: move(Piece.T, 4, 10) }]);
+        expect(cellsOf(resolve(pages, {}))).toEqual([`${Piece.O}:0.1.10.11`]);
+    });
+});
+
+// Pages as INPUT makes them: each page places one piece and the next page starts from the result
+const sequence = (base: Field, moves: (Move | undefined)[]): Page[] => {
+    const pages = buildPages([{ field: base, piece: moves[0], lock: true }]);
+    const accessor = new Pages(pages);
+    for (let k = 1; k < moves.length; k += 1) {
+        accessor.insertRefPage(k);
+        accessor.pages[k].piece = moves[k];
+        accessor.pages[k].flags.lock = true;
+    }
+    return accessor.pages;
+};
+
+describe('page sequence', () => {
+    test('a placed origin page is the first placement', () => {
+        const pages = sequence(new Field({}), [move(Piece.I, 1, 0), move(Piece.O, 4, 0), move(Piece.T, 7, 0)]);
+        const targets = resolve(pages, { source: 'pages' });
+        expect(targets.error).toBeNull();
+        expect(targets.targets[0].label).toEqual({ kind: 'path', from: 0, to: 2, mirror: false });
+        expect(targets.targets[0].placements.map(p => p.piece)).toEqual([Piece.I, Piece.O, Piece.T]);
+        expect(targets.pageEnds).toEqual([0, 1, 2]);
+        expect(resolve(pages, { source: 'pages', pagesEnd: 1 }).targets[0].placements.length).toBe(2);
+    });
+
+    test('an origin without a piece starts from the next page', () => {
+        const pages = sequence(new Field({}), [undefined, move(Piece.I, 1, 0), move(Piece.O, 4, 0)]);
+        const targets = resolve(pages, { source: 'pages' });
+        expect(targets.targets[0].label).toEqual({ kind: 'path', from: 1, to: 2, mirror: false });
+    });
+
+    test('pages at the end without a placed piece are left out', () => {
+        const pages = sequence(new Field({}), [move(Piece.I, 1, 0), move(Piece.O, 4, 0), undefined]);
+        expect(resolve(pages, { source: 'pages' }).targets[0].label)
+            .toEqual({ kind: 'path', from: 0, to: 1, mirror: false });
+        expect(resolve(sequence(new Field({}), [undefined, undefined]), { source: 'pages' }).error)
+            .toEqual({ code: 'noPlacedPage' });
+    });
+
+    test('a locked piece in the air on the origin stops the run', () => {
+        const pages = sequence(new Field({}), [move(Piece.T, 4, 10), move(Piece.O, 4, 0)]);
+        expect(resolve(pages, { source: 'pages' }).error).toEqual({ code: 'pendingLockOrigin', page: 0 });
+    });
+
+    test('a page whose board was edited by hand is reported', () => {
+        const pages = sequence(new Field({}), [move(Piece.I, 1, 0), move(Piece.O, 4, 0), move(Piece.T, 7, 0)]);
+        // One gray cell added in the air, away from the T
+        const edited = new Pages(pages).getField(1, PageFieldOperation.All);
+        edited.setToPlayField(50, Piece.Gray);
+        pages[2] = { ...pages[2], field: { obj: edited } };
+        expect(resolve(pages, { source: 'pages' }).error).toEqual({ code: 'terrainEdited', page: 2 });
+        // A colour change alone is not an edit
+        const recolored = sequence(new Field({}), [move(Piece.I, 1, 0), move(Piece.O, 4, 0), move(Piece.T, 7, 0)]);
+        const after = new Pages(recolored).getField(1, PageFieldOperation.All);
+        const gray = after.copy();
+        gray.convertToGray();
+        recolored[2] = { ...recolored[2], field: { obj: gray } };
+        expect(resolve(recolored, { source: 'pages' }).error).toBeNull();
+    });
+
+    test('a page that is not placed inside the range is reported', () => {
+        const pages = sequence(new Field({}), [move(Piece.I, 1, 0), move(Piece.T, 4, 10), move(Piece.O, 4, 0)]);
+        expect(resolve(pages, { source: 'pages' }).error).toEqual({ code: 'pageNotPlaced', page: 1 });
+    });
+
+    test('tracks rows through a clear and numbers the filled-in rows', () => {
+        // Rows 1-21 are full but for column 0, so the O on top lands in a row that appears after the clear
+        const rows: string[] = ['__________'];
+        for (let y = 21; y >= 1; y -= 1) rows.push('_XXXXXXXXX');
+        rows.push('XXXXXX____');
+        const pages = sequence(fieldOf(...rows), [move(Piece.I, 7, 0), move(Piece.O, 8, 21)]);
+        const targets = resolve(pages, { source: 'pages' });
+        expect(targets.error).toBeNull();
+        expect(cellsOf(targets)).toEqual([`${Piece.I}:6.7.8.9`, `${Piece.O}:228.229.238.239`].sort());
+        expect(targets.targets[0].canDrawDiagram).toBe(false);
+    });
+});
+
+describe('multiple pages', () => {
+    test('one setup per coloured page, pages without colour skipped', () => {
+        const pages = buildPages([
+            { lock: false, field: fieldOf('XX________', 'XXOO______', 'XXOO______') },
+            { lock: false, field: fieldOf('XX________', 'XX________') },
+            { lock: false, field: fieldOf('XXII______', 'XXII______', 'XXII______', 'XXII______') },
+        ]);
+        pages[1].field = { obj: fieldOf('XX________', 'XX________') };
+        pages[2].field = { obj: fieldOf('XX________', 'XXIIII____', 'XX________') };
+        const targets = resolve(pages, { source: 'multiPage' });
+        expect(targets.error).toBeNull();
+        expect(targets.targets.map(t => t.label)).toEqual([
+            { kind: 'page', page: 0, mirror: false }, { kind: 'page', page: 2, mirror: false },
+        ]);
+    });
+
+    test('a different origin board is reported', () => {
+        const pages = buildPages([
+            { lock: false, field: fieldOf('XXOO______', 'XXOO______') },
+            { lock: false, field: fieldOf('X_OO______', 'XXOO______') },
+        ]);
+        expect(resolve(pages, { source: 'multiPage' }).error).toEqual({ code: 'baseMismatch', page: 1 });
+    });
+
+    test('equal setups are merged, the first kept', () => {
+        const pages = buildPages([
+            { lock: false, field: fieldOf('OO________', 'OO________') },
+            { lock: false, field: fieldOf('OO________', 'OO________') },
+        ]);
+        const targets = resolve(pages, { source: 'multiPage' });
+        expect(targets.targets.length).toBe(1);
+        expect(targets.duplicates).toEqual([{ kind: 'page', page: 1, mirror: false }]);
+    });
+
+    test('a range limits the pages', () => {
+        const pages = buildPages([
+            { lock: false, field: fieldOf('OO________', 'OO________') },
+            { lock: false, field: fieldOf('____OO____', '____OO____') },
+            { lock: false, field: fieldOf('________OO', '________OO') },
+        ]);
+        const targets = resolve(pages, { source: 'multiPage', rangeAll: false, rangeStart: 1, rangeEnd: 2 });
+        expect(targets.targets.map(t => t.label.kind === 'page' ? t.label.page : -1)).toEqual([1, 2]);
+    });
+});
+
+describe('tree branches', () => {
+    // Page 0 is the origin; one branch places I then O (pages 1, 2), the other places T (page 3)
+    const treePages = (): { pages: Page[]; tree: PcFinderTreeRef } => {
+        const pages = sequence(new Field({}), [undefined, move(Piece.I, 1, 0), move(Piece.O, 4, 0)]);
+        pages.push({
+            index: 3,
+            field: { obj: new Field({}) },
+            comment: { ref: 0 },
+            piece: move(Piece.T, 7, 0),
+            flags: { lock: true, mirror: false, colorize: true, rise: false, quiz: false },
+        });
+        const nodes: TreeNode[] = [
+            { id: 'a', parentId: null, pageIndex: 0, childrenIds: ['b', 'd'] },
+            { id: 'b', parentId: 'a', pageIndex: 1, childrenIds: ['c'] },
+            { id: 'c', parentId: 'b', pageIndex: 2, childrenIds: [] },
+            { id: 'd', parentId: 'a', pageIndex: 3, childrenIds: [] },
+        ];
+        return { pages, tree: { nodes, enabled: true, rootId: 'a', activeNodeId: 'a' } };
+    };
+
+    test('one setup per leaf, a later branch compared with its parent page', () => {
+        const { pages, tree } = treePages();
+        const targets = resolve(pages, { tree, source: 'tree' });
+        expect(targets.error).toBeNull();
+        expect(targets.targets.map(t => t.label)).toEqual([
+            { kind: 'path', from: 1, to: 2, mirror: false }, { kind: 'path', from: 3, to: 3, mirror: false },
+        ]);
+        expect(resolveCoverAutoSource(pages, 0, tree)).toBe('tree');
+    });
+
+    test('needs the tree', () => {
+        const { pages } = treePages();
+        expect(resolve(pages, { source: 'tree' }).error).toEqual({ code: 'notTree' });
+    });
+
+    test('a leaf origin has no branch', () => {
+        const { pages, tree } = treePages();
+        expect(resolve(pages, { tree, source: 'tree', pageIndex: 3 }).error).toEqual({ code: 'noLeaf' });
+    });
+
+    test('the page sequence follows single children only', () => {
+        const { pages, tree } = treePages();
+        expect(resolve(pages, { tree: { ...tree, activeNodeId: 'b' }, source: 'pages', pageIndex: 1 }).targets[0].label)
+            .toEqual({ kind: 'path', from: 1, to: 2, mirror: false });
+        expect(resolve(pages, { tree, source: 'pages' }).error).toEqual({ code: 'noPlacedPage' });
+    });
+});
+
+describe('mirror', () => {
+    const lPage = () => buildPages([{ lock: false, field: fieldOf('__L_______', 'LLL_______') }]);
+
+    test('include adds the mirrored setup with L and J swapped', () => {
+        const targets = resolve(lPage(), { mirror: 'include' });
+        expect(targets.targets.length).toBe(2);
+        expect(targets.targets[1].mirrorOf).toBe(0);
+        expect(targets.targets[1].label.mirror).toBe(true);
+        expect(targets.targets.map(t => t.groups)).toEqual([1, 2]);
+        expect(cellsOf(targets, 1)).toEqual([`${Piece.J}:7.8.9.17`]);
+        expect(targets.targets[1].preview.get(7, 1)).toBe(Piece.J);
+    });
+
+    test('only replaces each setup', () => {
+        const targets = resolve(lPage(), { mirror: 'only' });
+        expect(targets.targets.length).toBe(1);
+        expect(cellsOf(targets)).toEqual([`${Piece.J}:7.8.9.17`]);
+    });
+
+    test('a symmetric setup is merged with its mirror', () => {
+        const pages = buildPages([{ lock: false, field: fieldOf('____OO____', '____OO____') }]);
+        const targets = resolve(pages, { mirror: 'include' });
+        expect(targets.targets.length).toBe(1);
+        expect(targets.duplicates.length).toBe(1);
+        // The one setup left stands for both groups, so the Mirror rate is not left empty
+        expect(targets.targets[0].groups).toBe(3);
+    });
+
+    test('a page that mirrors another page keeps both groups whole', () => {
+        const pages = buildPages([
+            { lock: false, field: fieldOf('__L_______', 'LLL_______') },
+            { lock: false, field: fieldOf('_______J__', '_______JJJ') },
+        ]);
+        const targets = resolve(pages, { source: 'multiPage', mirror: 'include' });
+        // L, mirror(L) = J; J is a duplicate of mirror(L) and mirror(J) of L
+        expect(targets.targets.length).toBe(2);
+        expect(targets.targets.map(t => t.groups)).toEqual([3, 3]);
+    });
+
+    test('an asymmetric origin board cannot be mirrored', () => {
+        const pages = buildPages([{ lock: false, field: fieldOf('OO________', 'OOX_______') }]);
+        expect(resolve(pages, { mirror: 'include' }).error).toEqual({ code: 'mirrorAsymmetric' });
+        expect(resolve(pages, {}).error).toBeNull();
+        expect(resolve(pages, {}).symmetricBase).toBe(false);
+    });
+});
+
+test('placement and setup ids keep cells at index 64 and above apart', () => {
+    expect(coverPlacementId({ piece: Piece.I, cells: [0, 1, 2, 70] }))
+        .not.toBe(coverPlacementId({ piece: Piece.I, cells: [0, 1, 3, 6] }));
+    expect(coverSetupId([{ piece: Piece.O, cells: [0, 1, 10, 11] }, { piece: Piece.I, cells: [2, 3, 4, 5] }]))
+        .toBe(coverSetupId([{ piece: Piece.I, cells: [2, 3, 4, 5] }, { piece: Piece.O, cells: [0, 1, 10, 11] }]));
+});

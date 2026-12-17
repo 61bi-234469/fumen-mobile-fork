@@ -43,6 +43,7 @@ describe('view settings tree operation scope migration', () => {
             editorSidePanelWidth: null,
             pieceLayout: 'play',
             queueInputMode: 'quiz',
+            solverTool: 'pc',
             coldClearTopBranchCount: 3,
             coldClearHoldAllowed: true,
             coldClearSpeculate: true,
@@ -56,6 +57,24 @@ describe('view settings tree operation scope migration', () => {
             replayShowOpponent: true,
             replayAnalysisThinkMs: 100,
             replaySoldSlearBudget: 'standard',
+            pcFinderLines: 6,
+            pcFinderUseHold: false,
+            pcFinderUse180: false,
+            pcFinderDropMode: 'hard',
+            pcFinderSolutionLimit: 2000,
+            pcFinderTimeLimitSec: 120,
+            pcFinderCondition: 'b2b',
+            pcFinderTspinLines: 2,
+            pcFinderTspinMini: false,
+            pcFinderConditionTimeLimitSec: 600,
+            coverFinderUseHold: false,
+            coverFinderUse180: false,
+            coverFinderDropMode: 'hard',
+            coverFinderMirror: 'include',
+            coverFinderTimeLimitSec: 30,
+            coverFinderCondition: 'tspin',
+            coverFinderTspinLines: 3,
+            coverFinderTspinMini: false,
         });
 
         const saved = JSON.parse(localStorage.getItem('view-settings@1')!);
@@ -68,6 +87,7 @@ describe('view settings tree operation scope migration', () => {
         expect(saved.exportShowComments).toBe(false);
         expect(saved.pieceLayout).toBe('play');
         expect(saved.queueInputMode).toBe('quiz');
+        expect(saved.solverTool).toBe('pc');
         expect(saved.coldClearInputGuideEnabled).toBe(true);
         expect(saved.aiEngine).toBe('soldSlear');
         expect(saved.soldSlearBudget).toBe('t500');
@@ -75,6 +95,74 @@ describe('view settings tree operation scope migration', () => {
         expect(saved.buttonDropMovesSubtree).toBeUndefined();
         expect(localStorageWrapper.loadViewSettings().pieceLayout).toBe('play');
         expect(localStorageWrapper.loadViewSettings().queueInputMode).toBe('quiz');
+        expect(localStorageWrapper.loadViewSettings().solverTool).toBe('pc');
+        expect(localStorageWrapper.loadViewSettings()).toMatchObject({
+            pcFinderLines: 6,
+            pcFinderUseHold: false,
+            pcFinderUse180: false,
+            pcFinderDropMode: 'hard',
+            pcFinderSolutionLimit: 2000,
+            pcFinderTimeLimitSec: 120,
+            pcFinderCondition: 'b2b',
+            pcFinderTspinLines: 2,
+            pcFinderTspinMini: false,
+            pcFinderConditionTimeLimitSec: 600,
+            coverFinderUseHold: false,
+            coverFinderUse180: false,
+            coverFinderDropMode: 'hard',
+            coverFinderMirror: 'include',
+            coverFinderTimeLimitSec: 30,
+            coverFinderCondition: 'tspin',
+            coverFinderTspinLines: 3,
+            coverFinderTspinMini: false,
+        });
+    });
+
+    test('keeps the Cover tool and drops Cover options of the wrong type', () => {
+        localStorage.setItem('view-settings@1', JSON.stringify({
+            solverTool: 'cover', coverFinderUseHold: 1, coverFinderUse180: 'no', coverFinderDropMode: 'fast',
+            coverFinderMirror: 'both', coverFinderTimeLimitSec: '60',
+            coverFinderCondition: 'allspin', coverFinderTspinLines: '2', coverFinderTspinMini: 0,
+        }));
+        const loaded = localStorageWrapper.loadViewSettings();
+        expect(loaded.solverTool).toBe('cover');
+        expect(loaded.coverFinderUseHold).toBeUndefined();
+        expect(loaded.coverFinderUse180).toBeUndefined();
+        expect(loaded.coverFinderDropMode).toBeUndefined();
+        expect(loaded.coverFinderMirror).toBeUndefined();
+        expect(loaded.coverFinderTimeLimitSec).toBeUndefined();
+        expect(loaded.coverFinderCondition).toBeUndefined();
+        expect(loaded.coverFinderTspinLines).toBeUndefined();
+        expect(loaded.coverFinderTspinMini).toBeUndefined();
+    });
+
+    test('drops PC finder options of the wrong type so the defaults stay in effect', () => {
+        localStorage.setItem('view-settings@1', JSON.stringify({
+            pcFinderLines: '4', pcFinderUseHold: 1, pcFinderUse180: 'yes', pcFinderDropMode: 'fast',
+            pcFinderSolutionLimit: null, pcFinderTimeLimitSec: '60',
+            pcFinderCondition: 'perfect', pcFinderTspinLines: '2', pcFinderTspinMini: 0,
+            pcFinderConditionTimeLimitSec: true,
+        }));
+        const loaded = localStorageWrapper.loadViewSettings();
+        expect(loaded.pcFinderLines).toBeUndefined();
+        expect(loaded.pcFinderUseHold).toBeUndefined();
+        expect(loaded.pcFinderUse180).toBeUndefined();
+        expect(loaded.pcFinderDropMode).toBeUndefined();
+        expect(loaded.pcFinderSolutionLimit).toBeUndefined();
+        expect(loaded.pcFinderTimeLimitSec).toBeUndefined();
+        expect(loaded.pcFinderCondition).toBeUndefined();
+        expect(loaded.pcFinderTspinLines).toBeUndefined();
+        expect(loaded.pcFinderTspinMini).toBeUndefined();
+        expect(loaded.pcFinderConditionTimeLimitSec).toBeUndefined();
+    });
+
+    test('drops the removed All-Spin condition saved by an older build', () => {
+        localStorage.setItem('view-settings@1', JSON.stringify({
+            pcFinderCondition: 'allspin', pcFinderAllspinExcludeT: true,
+        }));
+        const loaded = localStorageWrapper.loadViewSettings() as any;
+        expect(loaded.pcFinderCondition).toBeUndefined();
+        expect(loaded.pcFinderAllspinExcludeT).toBeUndefined();
     });
 
     test('loads engine and budget settings as strings and drops non-string values', () => {

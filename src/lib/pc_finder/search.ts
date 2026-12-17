@@ -200,7 +200,7 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
         return;
     }
     if (success === 0) {
-        finish('complete', {}, { ids: [], optimal: true });
+        finish('complete', {});
         return;
     }
     if (isFull()) {
@@ -212,7 +212,8 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
     engine.deadline = hooks.now() + request.enumerateTimeLimitMs;
     const queueCounts: { [solutionId: string]: number } = {};
     // The successful queues each solution clears, by their index in successQueues
-    const coverage = new Map<string, number[]>();
+    const coverage = request.findMinimal && request.queues.kind === 'pattern'
+        ? new Map<string, number[]>() : undefined;
     try {
         for (let queueIndex = 0; queueIndex < successQueues.length; queueIndex += 1) {
             const draws = successQueues[queueIndex];
@@ -228,6 +229,7 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
                 if (!inThisQueue.has(id)) {
                     inThisQueue.add(id);
                     queueCounts[id] = (queueCounts[id] || 0) + 1;
+                    if (!coverage) return false;
                     const covered = coverage.get(id);
                     if (covered === undefined) {
                         coverage.set(id, [queueIndex]);
@@ -249,6 +251,10 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
             throw error;
         }
         finish(reason);
+        return;
+    }
+    if (!coverage || coverage.size < 2) {
+        finish('complete', queueCounts);
         return;
     }
     const entries: { id: string; queues: number[] }[] = [];

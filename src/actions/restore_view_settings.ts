@@ -131,6 +131,9 @@ export const restoreViewSettings = (
     if (settings.pcFinderSolutionLimit !== undefined) {
         pcFinder.solutionLimit = settings.pcFinderSolutionLimit;
     }
+    if (settings.pcFinderFindMinimal !== undefined) {
+        pcFinder.findMinimal = settings.pcFinderFindMinimal;
+    }
     if (settings.pcFinderTimeLimitSec !== undefined) {
         pcFinder.timeLimitSec = settings.pcFinderTimeLimitSec;
     }

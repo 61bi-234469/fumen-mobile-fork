@@ -427,6 +427,7 @@ export interface ViewSettings {
     pcFinderUse180: boolean;
     pcFinderDropMode: PcFinderDropMode;
     pcFinderSolutionLimit: number;
+    pcFinderFindMinimal: boolean;
     pcFinderTimeLimitSec: number;
     pcFinderCondition: PcFinderConditionKind;
     pcFinderTspinLines: number;
@@ -649,6 +650,7 @@ export const localStorageWrapper = {
             pcFinderDropMode: obj.pcFinderDropMode === 'soft' || obj.pcFinderDropMode === 'hard'
                 ? obj.pcFinderDropMode : undefined,
             pcFinderSolutionLimit: safer.number(obj.pcFinderSolutionLimit),
+            pcFinderFindMinimal: safer.boolean(obj.pcFinderFindMinimal),
             pcFinderTimeLimitSec: safer.number(obj.pcFinderTimeLimitSec),
             pcFinderCondition: ['none', 'tspin', 'quad', 'b2b'].indexOf(obj.pcFinderCondition) !== -1
                 ? obj.pcFinderCondition : undefined,

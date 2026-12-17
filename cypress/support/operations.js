@@ -1212,6 +1212,9 @@ export const operations = {
                 target.uncheck();
             }
         },
+        enableMinimal: () => {
+            cy.get(datatest('switch-pc-finder-minimal')).check({ force: true }).should('be.checked');
+        },
         toggleAdvanced: () => {
             cy.get(datatest('btn-pc-finder-advanced-toggle')).click();
         },

@@ -140,6 +140,24 @@ describe('pc finder engine: rules', () => {
         expect(first.fails.length).toBeGreaterThan(0);
     });
 
+    test('reusing a board across queues keeps the upper rows and target height distinct', () => {
+        const engine = new PcFinderEngine(SRS, LIMITS);
+        const rows = [255, 255, 255, 255, 255, 255];
+        const draws = [Piece.O, Piece.O, Piece.O];
+        expect(engine.canClear(rows, 6, 0, draws)).toBe(true);
+        expect(engine.canClear([255, 255, 255, 255, 255, 1020], 6, 0, draws)).toBe(false);
+        expect(engine.canClear(rows, 4, 0, draws)).toBe(true);
+        expect(engine.witness(rows, 4, 0, draws).steps().length).toBe(2);
+    });
+
+    test('a short queue fails a condition without spending another memo entry on plain search', () => {
+        const engine = new PcFinderEngine({
+            ...SRS, condition: { kind: 'quad' },
+        }, { ...LIMITS, memoLimit: 1 });
+        expect(engine.canClear(INPUT_A, 4, 0, [Piece.I])).toBe(false);
+        expect(engine.memoSize).toBe(1);
+    });
+
     test('six rows can be searched', () => {
         const rows = [255, 255, 255, 255, 255, 255];
         const outcome = run({ rows, queues: { kind: 'fixed', draws: [Piece.O, Piece.O, Piece.O] } });

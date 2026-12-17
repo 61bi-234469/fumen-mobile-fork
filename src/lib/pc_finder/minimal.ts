@@ -20,6 +20,48 @@ export interface PcFinderMinimalLimits {
 const CLOCK_INTERVAL = 256;
 export const PC_FINDER_MINIMAL_NODE_LIMIT = 2000000;
 
+const transpose = (sets: number[][], size: number): number[][] => {
+    const inverse: number[][] = Array.from({ length: size }, () => []);
+    sets.forEach((set, i) => {
+        for (const value of set) inverse[value].push(i);
+    });
+    return inverse;
+};
+
+// Compare each nonempty set only with possible supersets containing its rarest member.
+// Equal sets keep the first index. A partial pass is discarded when the deadline expires.
+const dominated = (
+    sets: number[][], inverse: number[][], removeSupersets: boolean, limits: PcFinderMinimalLimits,
+): Uint8Array | undefined => {
+    const removed = new Uint8Array(sets.length);
+    const member = new Uint8Array(inverse.length);
+    for (let a = 0; a < sets.length; a += 1) {
+        const own = sets[a];
+        if (removed[a] || own.length === 0) continue;
+        if (limits.now() > limits.deadline) return undefined;
+        let rare = own[0];
+        for (const value of own) {
+            if (inverse[value].length < inverse[rare].length) rare = value;
+        }
+        for (const b of inverse[rare]) {
+            const other = sets[b];
+            if (a === b || removed[b] || other.length < own.length) continue;
+            if (other.length === own.length && (removeSupersets ? a > b : b > a)) continue;
+            for (const value of other) member[value] = 1;
+            const contained = own.every(value => member[value] === 1);
+            for (const value of other) member[value] = 0;
+            if (!contained) continue;
+            if (removeSupersets) {
+                removed[b] = 1;
+            } else {
+                removed[a] = 1;
+                break;
+            }
+        }
+    }
+    return removed;
+};
+
 /**
  * Finds the smallest set of solutions covering every queue.
  * @param coverage For each solution id, the indices of the queues it clears. Queues no solution
@@ -54,67 +96,43 @@ export const findPcFinderMinimal = (
     }
 
     const solutionCount = coverage.length;
-    const elementsOf: number[][] = coverage.map(() => []);
-    elements.forEach((solutions, element) => {
-        for (const solution of solutions) {
-            elementsOf[solution].push(element);
-        }
-    });
-
-    // A solution whose elements another solution also covers is never needed. Of equal ones the first stays
-    const alive = new Uint8Array(solutionCount);
-    const member = new Uint8Array(elements.length);
-    for (let a = 0; a < solutionCount; a += 1) {
-        alive[a] = elementsOf[a].length > 0 ? 1 : 0;
-    }
+    // A harder queue makes easier ones redundant. Conversely a solution that covers more
+    // queues can replace a weaker one. Alternate the two reductions until neither changes.
+    let candidates = elements;
+    const forced: number[] = [];
     let reduced = true;
-    for (let a = 0; a < solutionCount && reduced; a += 1) {
-        if (!alive[a]) {
-            continue;
-        }
-        if (limits.now() > limits.deadline) {
-            reduced = false;
-            break;
-        }
-        const own = elementsOf[a];
-        let smallest = own[0];
-        for (const element of own) {
-            if (elements[element].length < elements[smallest].length) {
-                smallest = element;
-            }
-        }
-        for (const b of elements[smallest]) {
-            if (b === a || !alive[b] || elementsOf[b].length < own.length) {
-                continue;
-            }
-            if (elementsOf[b].length === own.length && b > a) {
-                continue;
-            }
-            for (const element of elementsOf[b]) {
-                member[element] = 1;
-            }
-            const covers = own.every(element => member[element] === 1);
-            for (const element of elementsOf[b]) {
-                member[element] = 0;
-            }
-            if (covers) {
-                alive[a] = 0;
-                break;
-            }
-        }
+    while (candidates.length > 0) {
+        const bySolution = transpose(candidates, solutionCount);
+        const weaker = dominated(bySolution, candidates, false, limits);
+        if (!weaker) { reduced = false; break; }
+        const rows = candidates.map(row => row.filter(solution => !weaker[solution]));
+        const redundant = dominated(rows, transpose(rows, solutionCount), true, limits);
+        if (!redundant) { reduced = false; break; }
+        candidates = rows.filter((row, index) => {
+            if (redundant[index]) return false;
+            // Every other queue this solution covers was just removed as a superset.
+            if (row.length > 1) return true;
+            forced.push(row[0]);
+            return false;
+        });
+        if (candidates.length === rows.length) break;
     }
-    const candidates: number[][] = elements.map(solutions => solutions.filter(solution => alive[solution] === 1));
+    candidates.sort((a, b) => a.length - b.length);
+    const elementsOf = transpose(candidates, solutionCount);
+    for (const row of candidates) {
+        row.sort((a, b) => elementsOf[b].length - elementsOf[a].length || a - b);
+    }
 
     // Greedy cover: the starting upper bound
     const greedy = (): number[] => {
-        const covered = new Uint8Array(elements.length);
-        let remaining = elements.length;
+        const covered = new Uint8Array(candidates.length);
+        let remaining = candidates.length;
         const chosen: number[] = [];
         while (remaining > 0) {
             let best = -1;
             let bestGain = 0;
             for (let solution = 0; solution < solutionCount; solution += 1) {
-                if (!alive[solution]) {
+                if (elementsOf[solution].length === 0) {
                     continue;
                 }
                 let gain = 0;
@@ -142,7 +160,7 @@ export const findPcFinderMinimal = (
 
     // Branch and bound: branch on the uncovered element with the fewest live candidates. A candidate tried
     // in an earlier branch is banned in the later ones, so no cover is visited twice
-    const coverCount = new Int32Array(elements.length);
+    const coverCount = new Int32Array(candidates.length);
     const banned = new Uint8Array(solutionCount);
     const mark = new Int32Array(solutionCount);
     let markStamp = 0;
@@ -169,14 +187,16 @@ export const findPcFinderMinimal = (
         let branch = -1;
         let branchSize = Infinity;
         let bound = 0;
-        const open: number[] = [];
-        for (let element = 0; element < elements.length; element += 1) {
+        for (let element = 0; element < candidates.length; element += 1) {
             if (coverCount[element] > 0) {
                 continue;
             }
             let size = 0;
+            let free = true;
             for (const solution of candidates[element]) {
-                size += banned[solution] ? 0 : 1;
+                if (banned[solution]) continue;
+                size += 1;
+                if (mark[solution] === markStamp) free = false;
             }
             if (size === 0) {
                 return;
@@ -185,30 +205,19 @@ export const findPcFinderMinimal = (
                 branch = element;
                 branchSize = size;
             }
-            open.push(element);
-        }
-        if (branch === -1) {
-            if (chosen.length < best.length) {
-                best = chosen.slice();
-            }
-            return;
-        }
-        for (const element of open) {
-            let free = true;
-            for (const solution of candidates[element]) {
-                if (!banned[solution] && mark[solution] === markStamp) {
-                    free = false;
-                    break;
-                }
-            }
+            // As soon as the disjoint queues rule out an improvement, the branch choice is irrelevant.
             if (free) {
                 bound += 1;
+                if (chosen.length + bound >= best.length) return;
                 for (const solution of candidates[element]) {
                     mark[solution] = markStamp;
                 }
             }
         }
-        if (chosen.length + bound >= best.length) {
+        if (branch === -1) {
+            if (chosen.length < best.length) {
+                best = chosen.slice();
+            }
             return;
         }
         const tried: number[] = [];
@@ -237,5 +246,5 @@ export const findPcFinderMinimal = (
     } else {
         optimal = false;
     }
-    return { optimal, ids: best.map(solution => coverage[solution].id) };
+    return { optimal, ids: forced.concat(best).map(solution => coverage[solution].id) };
 };

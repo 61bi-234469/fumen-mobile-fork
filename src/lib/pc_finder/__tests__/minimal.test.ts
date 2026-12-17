@@ -57,6 +57,14 @@ describe('pc finder minimal solution set', () => {
         expect(findPcFinderMinimal(coverage(sets), unlimited)).toEqual({ ids: ['a'], optimal: true });
     });
 
+    test('forced solutions survive reduction of redundant queues and a later search cutoff', () => {
+        const sets = { a: [0, 1], b: [1, 2, 3], c: [2, 4], d: [3, 4] };
+        const result = findPcFinderMinimal(coverage(sets), { ...unlimited, nodeLimit: 0 });
+        expect(result.optimal).toBe(false);
+        expect(result.ids).toContain('a');
+        expect(covers(sets, result.ids)).toBe(true);
+    });
+
     test('matches an exhaustive search on random inputs', () => {
         let seed = 12345;
         const random = (n: number): number => {

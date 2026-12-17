@@ -110,7 +110,7 @@ export class CoverBoard {
 
     // Every resting placement of `piece` on the board, keyed by its cells, with the most favourable spin.
     // `rows` is the whole board, 23 rows lowest first
-    placements(rows: number[], piece: Piece): Map<number, CoverLanding> {
+    placements(rows: number[], piece: Piece, targets?: Set<number>): Map<number, CoverLanding> {
         const result = new Map<number, CoverLanding>();
         const ranks = new Map<number, number[]>();
         this.rows = rows;
@@ -144,6 +144,7 @@ export class CoverBoard {
                     rest ^= bit;
                     const x = 29 - Math.clz32(bit);
                     const key = poseKey(shape, x, y);
+                    if (targets !== undefined && !targets.has(key)) continue;
                     const best = (spinnable & bit) !== 0 ? this.annotate(piece, rot, x, yi) : null;
                     const landing: CoverLanding = best !== null
                         ? best.landing : { x, y, rotation: rot as Rotation, spin: 0, tCorner: false };

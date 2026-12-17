@@ -38,6 +38,7 @@ export interface PcFinderRequest {
     softdrop: boolean;
     useHold: boolean;
     solutionLimit: number;
+    findMinimal?: boolean;
     timeLimitMs: number;
     enumerateTimeLimitMs: number;
     memoLimit: number;

@@ -163,6 +163,19 @@ describe('Cover engine', () => {
         }
     });
 
+    test('swapping hold and current shares the verdict but preserves the actual move', () => {
+        const graph = buildCoverGraph(Array(23).fill(0), [{ piece: Piece.I, cells: [0, 1, 2, 3] }],
+                                      new CoverBoard({ rotationSystem: 'srs', use180: false, softdrop: true }));
+        const ctx = context(1);
+        const walker = new CoverWalker(graph, 0, true, ctx);
+        const suffixes = new CoverSuffixes(16);
+        expect(walker.canBuild(Piece.I, [Piece.T], suffixes.intern([Piece.T]))).toBe(true);
+        const ids = suffixes.intern([Piece.I]);
+        expect(walker.canBuild(Piece.T, [Piece.I], ids)).toBe(true);
+        expect(walker.witness(Piece.T, [Piece.I], ids)[0].hold).toBe('none');
+        expect(ctx.memo.size).toBe(1);
+    });
+
     test('an unbuildable setup has no finishing path', () => {
         // An O floating in the air can never rest there
         const base = Array.from({ length: 23 }, () => 0);

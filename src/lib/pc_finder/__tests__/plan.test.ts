@@ -204,6 +204,7 @@ describe('buildPcFinderOrigin and buildPcFinderRequest', () => {
             softdrop: false,
             useHold: true,
             solutionLimit: 100,
+            findMinimal: false,
             timeLimitMs: 30000,
             enumerateTimeLimitMs: 30000,
         });

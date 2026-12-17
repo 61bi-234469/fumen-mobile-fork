@@ -136,23 +136,33 @@ export const buildCoverGraph = (
         if (mask === full) continue;
         const state = boardOf(baseRows, placements, mask, trackedCount);
         if (state.rows.length !== COVER_HEIGHT) continue;
-        const byPiece = new Map<Piece, Map<number, CoverLanding>>();
+        const targets = new Map<Piece, Set<number>>();
+        const keys: number[] = [];
         for (let j = 0; j < n; j += 1) {
             if ((mask >> j) & 1) continue;
             const placement = placements[j];
             const screen: number[] = [];
+            let supported = false;
             for (const cell of placement.cells) {
                 const y = state.screenOf[Math.floor(cell / COVER_WIDTH)];
                 if (y === undefined || y < 0) break;
+                if (y === 0 || (state.rows[y - 1] & (1 << (cell % COVER_WIDTH))) !== 0) supported = true;
                 screen.push(y * COVER_WIDTH + cell % COVER_WIDTH);
             }
-            if (screen.length !== 4) continue;
-            let landings = byPiece.get(placement.piece);
-            if (landings === undefined) {
-                landings = board.placements(state.rows, placement.piece);
-                byPiece.set(placement.piece, landings);
-            }
-            const landing = landings.get(coverCellsKey(screen));
+            if (!supported || screen.length !== 4) continue;
+            const key = coverCellsKey(screen);
+            keys[j] = key;
+            const wanted = targets.get(placement.piece);
+            if (wanted) wanted.add(key);
+            else targets.set(placement.piece, new Set([key]));
+        }
+        const byPiece = new Map<Piece, Map<number, CoverLanding>>();
+        targets.forEach((wanted, piece) => byPiece.set(piece, board.placements(state.rows, piece, wanted)));
+        // Preserve placement order for the representative, even when several targets use the same piece.
+        for (let j = 0; j < n; j += 1) {
+            if (keys[j] === undefined) continue;
+            const placement = placements[j];
+            const landing = byPiece.get(placement.piece)?.get(keys[j]);
             if (landing === undefined) continue;
 
             const added: { [row: number]: number } = {};
@@ -180,8 +190,9 @@ export const buildCoverGraph = (
     }
 
     const canFinish = new Uint8Array(1 << n);
-    const byCount = order.slice().sort((a, b) => popcount(b) - popcount(a));
-    for (const mask of byCount) {
+    // Breadth-first construction appends every successor after its predecessors.
+    for (let i = order.length - 1; i >= 0; i -= 1) {
+        const mask = order[i];
         if (mask === full) {
             canFinish[mask] = 1;
             continue;
@@ -329,9 +340,18 @@ export class CoverWalker {
             keyHold = draws[keyI];
             keyI += 1;
         }
+        // Either piece can be played, leaving the other held before the same suffix. Only the
+        // verdict is shared: witness() still follows the actual current/hold order.
+        let other = 0;
+        if (keyHold !== 0 && keyI < draws.length) {
+            const current = draws[keyI];
+            keyI += 1;
+            other = Math.max(keyHold, current);
+            keyHold = Math.min(keyHold, current);
+        }
         const keyA = this.setup * 4096 + mask;
         const keyB = suffixIds[keyI];
-        const keyC = keyHold * 4 + mode;
+        const keyC = (keyHold * 8 + other) * 4 + mode;
         const cached = context.memo.get(keyA, keyB, keyC);
         if (cached !== 0) return cached === 2;
 

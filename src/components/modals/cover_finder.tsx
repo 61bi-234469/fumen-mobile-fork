@@ -14,11 +14,10 @@ import {
     defaultCoverUiState, sortCoverSetups,
 } from '../../lib/cover_finder/state';
 import { CoverMirror, CoverSource, CoverTargetLabel } from '../../lib/cover_finder/targets';
-import {
-    coverFieldKey, coverPlanGeneration, coverRunGeneration, getCoverFieldPages, getCoverStepPages,
-} from '../../lib/cover_finder/thumbnails';
+import { coverRunGeneration, getCoverFieldPages, getCoverStepPages } from '../../lib/cover_finder/thumbnails';
 import { COVER_MAX_PIECES, COVER_MAX_SETUPS, CoverRepresentative } from '../../lib/cover_finder/types';
 import { generateThumbnail } from '../../lib/thumbnail';
+import { Page } from '../../lib/fumen/types';
 import { i18n } from '../../locales/keys';
 import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
@@ -40,6 +39,8 @@ interface CoverFinderModalProps {
     plan: CoverPlan;
     originStatus: CoverOriginStatus;
     pageIndex: number;
+    // The current page as one page to draw
+    currentPages: Page[] | null;
     pageCount: number;
     rotationSystem: RotationSystem;
     treeEnabled: boolean;
@@ -369,16 +370,9 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         value: index, label: i18n.CoverFinder.Target.PageNumber(index + 1),
     }));
 
-    const planGeneration = coverPlanGeneration(`${props.pageIndex}:${coverFieldKey(targets.baseField)}${
-        targets.shape !== null ? `:${targets.shape.id}` : ''}`);
-    // A Congruent run shows the shape as drawn; the other sources the board under the setups
-    const baseThumbSrc = targets.shape !== null
-        ? generateThumbnail(
-            getCoverFieldPages(planGeneration, 'shape', targets.shape.preview), 0, props.guideLineColor, true,
-        )
-        : generateThumbnail(
-            getCoverFieldPages(planGeneration, 'base', targets.baseField), 0, props.guideLineColor, true,
-        );
+    // The current page as the editor shows it, whatever the source reads from it
+    const baseThumbSrc = props.currentPages === null
+        ? '' : generateThumbnail(props.currentPages, 0, props.guideLineColor, true);
 
     const queueText = activeQueueTextOf(input);
     const patternFormat = queueFormatOf(input) === 'pattern';

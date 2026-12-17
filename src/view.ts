@@ -212,6 +212,7 @@ export const view: View<State, Actions> = (state, actions) => {
                 originStatus,
                 coverFinder: state.coverFinder,
                 pageIndex: state.fumen.currentIndex,
+                currentPages: getCurrentPageThumbnailPages(state.fumen.pages, state.fumen.currentIndex),
                 pageCount: state.fumen.pages.length,
                 rotationSystem: state.mode.rotationSystem,
                 treeEnabled: state.tree.enabled,

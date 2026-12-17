@@ -771,7 +771,7 @@
         HardDrop: 'Hard drop only',
         Drop: 'Drop',
         SolutionLimit: 'Solution limit',
-        FindMinimal: 'Find minimal set (up to 5 s extra)',
+        FindMinimal: 'Find minimal set',
         TimeLimit: 'Time limit',
         Seconds: '{{seconds}} s',
         Run: 'Search',

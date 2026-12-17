@@ -162,6 +162,13 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('btn-cold-clear-append-one-bag')).scrollIntoView().should('be.visible');
 
         cy.get(datatest('btn-cold-clear-evaluate-placed-spawn-score')).should('not.be.disabled');
+
+        cy.get(datatest('btn-cold-clear-sequence-search')).click();
+        cy.get(datatest('txt-cold-clear-mode-description'))
+            .should('have.text', 'Search full sequence from current queue');
+        cy.get(datatest('btn-cold-clear-evaluate-placed-spawn-score')).click();
+        cy.get(datatest('txt-cold-clear-mode-description'))
+            .should('have.text', 'Get the score for the currently placed piece');
     });
 
     it('shows why scoring is unavailable without starting a search', () => {

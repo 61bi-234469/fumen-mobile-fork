@@ -1335,6 +1335,15 @@ export const operations = {
             cy.get(datatest(`checkbox-cover-finder-setup-${index}`)).scrollIntoView().click();
             cy.get(datatest(`cover-finder-setup-${index}`)).should('have.attr', 'data-selected', 'true');
         },
+        // 取り込み後の文書を新しいタブで開く・共有リンクをコピー（この文書は変えない）
+        openInNewTab: () => {
+            cy.get(datatest('btn-cover-finder-open-new-tab')).should('have.attr', 'aria-disabled', 'false')
+                .scrollIntoView().click();
+        },
+        copyShareLink: () => {
+            cy.get(datatest('btn-cover-finder-copy-share-link')).should('have.attr', 'aria-disabled', 'false')
+                .scrollIntoView().click();
+        },
         importSelected: () => {
             cy.get(datatest('btn-cover-finder-import')).should('have.attr', 'aria-disabled', 'false').click();
             cy.get(datatest('mdl-cover-finder')).should('not.exist');

@@ -1,9 +1,8 @@
 import { Component, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
 import { ColdClearResult, RotationSystem, SolverTool, UserSettingsTab } from '../../states';
-import { Field } from '../../lib/fumen/field';
 import { generateThumbnail } from '../../lib/thumbnail';
-import { getPcFinderOriginThumbnailPages } from '../../lib/pc_finder/solution_pages';
+import { Page } from '../../lib/fumen/types';
 import { rotationSystemLabel } from '../../lib/input_snapshot';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { Piece } from '../../lib/enums';
@@ -63,7 +62,9 @@ interface ColdClearMenuModalProps {
     result: ColdClearResult | null;
     // Narrow screens only: settings shown above the result
     resultSetupOpen: boolean;
-    originField: Field | null;
+    // The current page as one page to draw, and its index
+    currentPages: Page[] | null;
+    pageIndex: number;
     rotationSystem: RotationSystem;
     guideLineColor: boolean;
     engine: AiEngineId;
@@ -152,7 +153,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         engine,
         result,
         resultSetupOpen,
-        originField,
+        currentPages,
+        pageIndex,
         rotationSystem,
         guideLineColor,
         engines,
@@ -571,13 +573,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         },
     ];
     const active = items.find(item => item.mode === mode)!;
-    const originThumbSrc = originField === null ? '' : generateThumbnail(
-        getPcFinderOriginThumbnailPages(
-            originField,
-            `ai:${setupNeeds.pageIndex}:${guideLineColor ? 1 : 0}:${originField.toPlayFieldPieces().join(',')}`,
-        ),
-        0, guideLineColor, true,
-    );
+    const originThumbSrc = currentPages === null ? '' : generateThumbnail(currentPages, 0, guideLineColor, true);
     const warning = modeError || (mode === 'single' && engine === 'coldClear'
         && thinkMs >= 5000 && speculate && nextLimit === null
         ? i18n.ColdClear.SequenceSearchCrashWarning() : undefined);
@@ -619,7 +615,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                     ) : undefined}
                     {setupShown ? (
                 <div key="cold-clear-menu-body" style={bodyStyle} ondestroy={() => coldClearQuizInput.clearAll()}>
-                    {originField !== null ? (
+                    {currentPages !== null ? (
                         <div key="ai-origin" datatest="ai-origin" style={style({
                             alignItems: 'center', display: 'flex', fontSize: px(13), gap: px(10),
                             margin: '10px 16px 0',
@@ -628,7 +624,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                 border: 'solid 1px #ccc', borderRadius: px(2), flexShrink: 0, width: px(42),
                             })}/>
                             <span key="ai-origin-text" style={style({ fontWeight: '500' })}>
-                                {i18n.PcFinder.Origin.Page(setupNeeds.pageIndex + 1)}
+                                {i18n.PcFinder.Origin.Page(pageIndex + 1)}
                                 {' · '}
                                 {rotationSystemLabel(rotationSystem)}
                             </span>

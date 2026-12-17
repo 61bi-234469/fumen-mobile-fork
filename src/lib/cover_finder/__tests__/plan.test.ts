@@ -47,13 +47,11 @@ describe('resolveCoverPlan', () => {
         const pages = [page(0, fieldOf('OO________', 'OO________', '____IIII__'))];
         const plan = resolveCoverPlan(planInput(pages, { input: withQueue('*p7') }));
         expect(plan.error).toBeNull();
+        // Without a choice the setups come from the current page
         expect(plan.selection.source).toBe('colored');
-        expect(plan.autoSource).toBe(true);
         expect(plan.maxPieces).toBe(2);
-        // A chosen source keeps what Auto would pick, for the Auto choice's label
         const chosen = resolveCoverPlan(planInput(pages, { input: withQueue('*p7', { source: 'multiPage' }) }));
         expect(chosen.selection.source).toBe('multiPage');
-        expect(chosen.autoResolved).toBe('colored');
         // Hold on and no piece in hold: one draw beyond the placements still matters
         expect(plan.required).toBe(2);
         expect(plan.total).toBe(7 * 6 * 5);

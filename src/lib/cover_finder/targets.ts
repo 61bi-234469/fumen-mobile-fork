@@ -697,29 +697,4 @@ export const resolveCoverTargets = (input: CoverTargetInput): CoverTargets => {
     };
 };
 
-// A coloured page in rows 0-22: what makes collectColoredPage give anything but null, without splitting it
-const hasColoredCells = (field: Field): boolean => {
-    for (let y = 0; y < COVER_HEIGHT; y += 1) {
-        for (let x = 0; x < COVER_WIDTH; x += 1) {
-            if (isMinoPiece(field.get(x, y))) return true;
-        }
-    }
-    return false;
-};
-
-// Which sources the current page can use, in the order the modal picks one by itself. Congruent is never
-// picked: it is chosen only by hand
-export const resolveCoverAutoSource = (pages: Page[], pageIndex: number, tree: PcFinderTreeRef): CoverSource => {
-    if (pages[pageIndex] === undefined) return 'colored';
-    if (hasColoredCells(readColoredPage(pages, pageIndex))) return 'colored';
-    if (tree.enabled) {
-        const paths = coverLeafPaths(pages, pageIndex, tree, 2);
-        if (paths !== null && paths.length >= 2) return 'tree';
-    }
-    const origin = resolvePcFinderOriginKind(pages, pageIndex);
-    const head = origin.kind === 'placed' ? [pageIndex] : [];
-    const following = trimTail(pages, head.concat(coverFollowingPages(pages, pageIndex, tree)));
-    return following.length > 0 ? 'pages' : 'colored';
-};
-
 export const coverFieldRows = rowsOf;

@@ -51,12 +51,12 @@ const mirrorPlacements = (placements: CoverPlacement[]): CoverPlacement[] => pla
 const ENUMERATION_OUT = new Error('cover finder: congruent enumeration budget');
 
 export interface CongruentLimits {
-    // Setups listed per setup kind; one more is `over`
-    maxSetups: number;
-    // Search nodes and graph steps of the listing and its checks
+    // Search nodes and graph steps of the listing and its checks; past it the listing stops as `partial`
     enumerationBudget: number;
     // Called now and then; throws to stop the whole preparation
     tick: (steps: number) => void;
+    // Keeps the memory of one more listed setup; false when there is no room, which stops the listing too
+    keep: (units: number) => boolean;
 }
 
 export const enumerateCongruentSetups = (
@@ -70,7 +70,6 @@ export const enumerateCongruentSetups = (
         limits.tick(steps);
         if (spent > limits.enumerationBudget) throw ENUMERATION_OUT;
     };
-    let over = false;
 
     const listGroup = (graph: CoverShapeGraph, bits: number, graphIndex: number): void => {
         if (!graph.buildable) return;
@@ -119,10 +118,7 @@ export const enumerateCongruentSetups = (
                 setups[known].groups |= bits;
                 return;
             }
-            if (setups.length >= limits.maxSetups) {
-                over = true;
-                throw ENUMERATION_OUT;
-            }
+            if (!limits.keep(list.length + 1)) throw ENUMERATION_OUT;
             indexOf.set(id, setups.length);
             setups.push({
                 placements: list, groups: bits, mirrorOf: null,
@@ -148,11 +144,12 @@ export const enumerateCongruentSetups = (
         visit(shape.fullLo, shape.fullHi);
     };
 
+    let complete = true;
     try {
         groups.forEach((group, index) => listGroup(group.graph, group.groups, index));
     } catch (error) {
         if (error !== ENUMERATION_OUT) throw error;
-        return { count: over ? { kind: 'over' } : { kind: 'unknown', found: setups.length }, setups: [] };
+        complete = false;
     }
 
     if (mirror === 'include') {
@@ -161,7 +158,10 @@ export const enumerateCongruentSetups = (
             if (other !== undefined && other < index) setup.mirrorOf = other;
         });
     }
-    return { setups, count: { kind: 'exact', count: setups.length } };
+    return {
+        setups,
+        count: complete ? { kind: 'exact', count: setups.length } : { kind: 'partial', found: setups.length },
+    };
 };
 
 // The subset graph of a setup found on `graph`: the states reached by its own placements. Equal to the graph

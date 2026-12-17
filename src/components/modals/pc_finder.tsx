@@ -7,7 +7,7 @@ import {
     pcFinderConditionBlock, PcFinderOriginStatus, PcFinderPlan, PcFinderPlanError,
 } from '../../lib/pc_finder/plan';
 import {
-    getPcFinderOriginThumbnailPages, getPcFinderStepPages, getPcFinderThumbnailPages,
+    getPcFinderStepPages, getPcFinderThumbnailPages,
 } from '../../lib/pc_finder/solution_pages';
 import { PcFinderOriginKind } from '../../lib/pc_finder/start';
 import {
@@ -20,6 +20,7 @@ import {
     PcFinderSolution, PcFinderStep,
 } from '../../lib/pc_finder/types';
 import { generateThumbnail } from '../../lib/thumbnail';
+import { Page } from '../../lib/fumen/types';
 import { i18n } from '../../locales/keys';
 import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
@@ -30,7 +31,8 @@ import {
 } from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import {
-    selectStyle, SolverContent, SolverFooter, SolverModal, solverOptionSummary, WIDE_LAYOUT_MIN_WIDTH,
+    FinderShareLinks, selectStyle, SolverContent, SolverFooter, SolverModal, solverOptionSummary,
+    WIDE_LAYOUT_MIN_WIDTH,
 } from './solver_tabs';
 
 interface PcFinderModalProps {
@@ -39,6 +41,8 @@ interface PcFinderModalProps {
     validLines: number[];
     originStatus: PcFinderOriginStatus;
     pageIndex: number;
+    // The current page as one page to draw
+    currentPages: Page[] | null;
     rotationSystem: RotationSystem;
     treeEnabled: boolean;
     importBlock: 'running' | 'ai' | 'originChanged' | 'noSelection' | null;
@@ -70,6 +74,7 @@ interface PcFinderModalProps {
         returnToPcFinderOrigin: () => void;
         enableTreeForPcFinder: () => void;
         importPcFinderSolutions: () => void;
+        sharePcFinderSolutions: (data: { mode: 'open' | 'copy' }) => void;
         openUserSettingsModal: (data?: { initialTab?: UserSettingsTab }) => void;
     };
 }
@@ -396,11 +401,8 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
     const inputOriginPage = solverInputOriginOf(ui, pcFinder.input);
     const staleInputPage = inputOriginPage !== null && inputOriginPage !== props.pageIndex ? inputOriginPage : null;
 
-    const originThumbKey = `${props.pageIndex}:${plan.start.kind}:${plan.start.rows.join(',')}`
-        + `:${props.guideLineColor ? 1 : 0}`;
-    const originThumbSrc = generateThumbnail(
-        getPcFinderOriginThumbnailPages(plan.start.field, originThumbKey), 0, props.guideLineColor, true,
-    );
+    const originThumbSrc = props.currentPages === null
+        ? '' : generateThumbnail(props.currentPages, 0, props.guideLineColor, true);
 
     // Dynamic quick-insert pattern chips
     const neededCount = (() => {
@@ -1060,6 +1062,10 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                 {importOptions.map(importCheckbox)}
                             </div>
                         ) : undefined as any}
+                        <FinderShareLinks openDatatest="btn-pc-finder-open-new-tab"
+                                          copyDatatest="btn-pc-finder-copy-share-link"
+                                          enabled={props.importBlock === null || props.importBlock === 'ai'}
+                                          onShare={mode => actions.sharePcFinderSolutions({ mode })}/>
                     </div>
                 ) : undefined as any}
 

@@ -17,9 +17,7 @@ import { CoverMirror, CoverSource, CoverTargetLabel } from '../../lib/cover_find
 import {
     coverFieldKey, coverPlanGeneration, coverRunGeneration, getCoverFieldPages, getCoverStepPages,
 } from '../../lib/cover_finder/thumbnails';
-import {
-    COVER_CONGRUENT_MAX_SETUPS, COVER_MAX_PIECES, COVER_MAX_SETUPS, CoverRepresentative,
-} from '../../lib/cover_finder/types';
+import { COVER_MAX_PIECES, COVER_MAX_SETUPS, CoverRepresentative } from '../../lib/cover_finder/types';
 import { generateThumbnail } from '../../lib/thumbnail';
 import { i18n } from '../../locales/keys';
 import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
@@ -32,7 +30,8 @@ import {
 } from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import {
-    selectStyle, SolverContent, SolverFooter, SolverModal, solverOptionSummary, WIDE_LAYOUT_MIN_WIDTH,
+    FinderShareLinks, selectStyle, SolverContent, SolverFooter, SolverModal, solverOptionSummary,
+    WIDE_LAYOUT_MIN_WIDTH,
 } from './solver_tabs';
 import type { CoverImportBlock } from '../../actions/cover_finder_import';
 
@@ -72,6 +71,7 @@ interface CoverFinderModalProps {
         copyCoverFinderFailQueues: () => void;
         returnToCoverFinderOrigin: () => void;
         importCoverFinderSetups: () => void;
+        shareCoverFinderSetups: (data: { mode: 'open' | 'copy' }) => void;
         openUserSettingsModal: (data?: { initialTab?: UserSettingsTab }) => void;
     };
 }
@@ -168,8 +168,7 @@ const congruentOutcomeText = (run: CoverRun): string => {
     default: break;
     }
     const counted = run.congruent.count;
-    const countText = counted.kind === 'exact' ? C.Count(count(counted.count))
-        : counted.kind === 'over' ? C.Over(count(COVER_CONGRUENT_MAX_SETUPS)) : C.Unknown(count(counted.found));
+    const countText = counted.kind === 'exact' ? C.Count(count(counted.count)) : C.Partial(count(counted.found));
     // The setups still count without the condition: say how many there are
     return run.congruent.outcome === 'conditionUnreachable' ? `${countText} · ${C.ConditionUnreachable()}` : countText;
 };
@@ -423,32 +422,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         {select({
                             key: 'select-cover-finder-source',
                             label: i18n.CoverFinder.Target.Source(),
-                            value: input.source !== null ? input.source : 'auto',
-                            choices: [{
-                                value: 'auto',
-                                label: i18n.CoverFinder.Target.Auto(
-                                    coverSourceName(props.plan.autoResolved),
-                                ),
-                            }].concat(COVER_SOURCES.map(item => ({
-                                value: item,
-                                label: coverSourceName(item),
-                                disabled: item === 'tree' && !props.treeEnabled,
-                            }))),
-                            onChange: value => actions.setCoverFinderInput({
-                                source: value === 'auto' ? null : value as CoverSource,
-                                pagesEnd: null,
-                            }),
+                            value: source,
+                            choices: COVER_SOURCES.map(item => ({ value: item, label: coverSourceName(item) })),
+                            onChange: value => actions.setCoverFinderInput({ source: value as CoverSource }),
                         })}
-                        {source === 'pages' && targets.pageEnds.length > 1 ? select({
-                            key: 'select-cover-finder-pages-end',
-                            label: i18n.CoverFinder.Target.PagesEnd(),
-                            value: input.pagesEnd !== null && targets.pageEnds.indexOf(input.pagesEnd) !== -1
-                                ? input.pagesEnd : targets.pageEnds[targets.pageEnds.length - 1],
-                            choices: targets.pageEnds.map(page => ({
-                                value: page, label: i18n.CoverFinder.Target.PageNumber(page + 1),
-                            })),
-                            onChange: value => actions.setCoverFinderInput({ pagesEnd: Number(value) }),
-                        }) : undefined as any}
                     </div>
                     {source === 'multiPage' ? (
                         <div key="range-row" style={rowStyle}>
@@ -760,8 +737,8 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     const order = hasRun ? sortCoverSetups(run, ui.sort) : [];
     const list = coverListOf(run, ui, order);
     const congruentRun = origin !== undefined && origin.selection.source === 'congruent';
-    // A Congruent run lists its setups only when it counted them all; without a list there is nothing to import
-    const listed = !congruentRun || (run.congruent !== undefined && run.congruent.count.kind === 'exact');
+    // A Congruent run lists every setup it found; without a list there is nothing to import
+    const listed = !congruentRun || (run.congruent !== undefined && 0 < run.setups.length);
     const exampleOpen = congruentRun && ui.previewExample === true && run.unionRepresentative !== undefined;
 
     const resultSection = () => {
@@ -784,7 +761,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             ? { normal: percent(run.groupSuccess[0], run.total), mirror: percent(run.groupSuccess[1], run.total) }
             : null;
         const selectable = run.setups.filter(setup => setup.representative !== undefined).length;
-        const hideZeroOn = ui.hideZero !== false && ui.minimalOnly !== true;
+        const hideZeroOn = ui.hideZero === true && ui.minimalOnly !== true;
         const minimalTooMany = run.minimal !== undefined && props.treeEnabled
             && PC_FINDER_IMPORT_LIMIT < run.minimal.setups.length;
         const allSelected = selectable > 0 && run.selected.length >= Math.min(selectable, PC_FINDER_IMPORT_LIMIT);
@@ -992,8 +969,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     <div key="congruent-outcome" datatest="cover-finder-congruent-outcome"
                          data-outcome={run.congruent !== undefined ? run.congruent.outcome : ''}
                          data-count={run.congruent !== undefined ? run.congruent.count.kind : ''}
-                         data-setups={run.congruent !== undefined && run.congruent.count.kind === 'exact'
-                             ? `${run.congruent.count.count}` : ''}
+                         data-setups={run.congruent !== undefined ? `${run.setups.length}` : ''}
                          style={style({
                              alignItems: 'baseline', color: '#333', display: 'flex', flexWrap: 'wrap', fontSize: px(12),
                              gap: px(8), marginTop: px(6),
@@ -1075,6 +1051,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                 {importOptions.map(importCheckbox)}
                             </div>
                         ) : undefined as any}
+                        <FinderShareLinks openDatatest="btn-cover-finder-open-new-tab"
+                                          copyDatatest="btn-cover-finder-copy-share-link"
+                                          enabled={props.importBlock === null || props.importBlock === 'ai'}
+                                          onShare={mode => actions.shareCoverFinderSetups({ mode })}/>
                     </div>
                 ) : undefined as any}
 

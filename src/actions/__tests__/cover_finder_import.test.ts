@@ -6,6 +6,7 @@ import { Field } from '../../lib/fumen/field';
 import { Page } from '../../lib/fumen/types';
 import { PageFieldOperation, Pages, resolvePageCommentText } from '../../lib/pages';
 import { calculateTreeLayout } from '../../lib/fumen/tree_utils';
+import { decode } from '../../lib/fumen/fumen';
 import { buildCoverOrigin, buildCoverRequest, CoverPlanInput, resolveCoverPlan } from '../../lib/cover_finder/plan';
 import { runCoverSearch } from '../../lib/cover_finder/search';
 import {
@@ -59,6 +60,8 @@ jest.mock('../../lib/cold_clear/ColdClearWrapper', () => ({
 
 const mockShowToast = jest.fn();
 jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToast(...args) }));
+const mockCopyText = jest.fn();
+jest.mock('../../lib/clipboard_copy', () => ({ copyTextToClipboard: (text: string) => mockCopyText(text) }));
 
 (global as any).__tasks = [];
 
@@ -387,6 +390,53 @@ describe('importCoverFinderSetups', () => {
         expect((global as any).__tasks).toHaveLength(0);
         // The steps still import: every page shows the board as it is then
         expect(coverImportBlock(createState(tall, pages, { importIncludeSteps: true }))).toBeNull();
+    });
+
+    const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+    const pagesOfUrl = (url: string) => decode(decodeURIComponent(url.split('#?d=')[1]));
+
+    test('opens the document as the import would leave it in a new tab, and leaves this one as it is', async () => {
+        const pages = [twoOPage()];
+        const state = createState(solve(pages, 0, 'OO'), pages, { importIncludeSteps: true });
+        const tab = { location: { href: '' }, close: jest.fn() };
+        const open = jest.spyOn(window, 'open').mockReturnValue(tab as any);
+        try {
+            const result = coverFinderImportActions.shareCoverFinderSetups({ mode: 'open' })(state);
+            // The tab is opened during the click, before the URL is known
+            expect(open).toHaveBeenCalledWith('', '_blank');
+            expect(result === undefined || result.fumen === undefined).toBe(true);
+            await flush();
+            expect(tab.location.href).toContain('#?d=v115%40');
+            expect(await pagesOfUrl(tab.location.href)).toHaveLength(3);
+            expect((global as any).__tasks).toHaveLength(0);
+            expect(state.fumen.pages).toHaveLength(1);
+        } finally {
+            open.mockRestore();
+        }
+    });
+
+    test('copies the share link of that document', async () => {
+        const pages = [twoOPage()];
+        const state = createState(solve(pages, 0, 'OO'), pages, { importIncludeSteps: false });
+        mockCopyText.mockResolvedValue(true);
+        coverFinderImportActions.shareCoverFinderSetups({ mode: 'copy' })(state);
+        await flush();
+        expect(mockCopyText).toHaveBeenCalledTimes(1);
+        expect(await pagesOfUrl(mockCopyText.mock.calls[0][0])).toHaveLength(2);
+        expect(mockShowToast).toHaveBeenCalledTimes(1);
+    });
+
+    test('shares nothing while a setup cannot be imported', () => {
+        const pages = [twoOPage()];
+        const run = solve(pages, 0, 'OO');
+        const state = createState({ ...run, status: 'running' }, pages);
+        const open = jest.spyOn(window, 'open');
+        try {
+            expect(coverFinderImportActions.shareCoverFinderSetups({ mode: 'open' })(state)).toBeUndefined();
+            expect(open).not.toHaveBeenCalled();
+        } finally {
+            open.mockRestore();
+        }
     });
 });
 

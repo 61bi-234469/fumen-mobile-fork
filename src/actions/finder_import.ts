@@ -15,6 +15,10 @@ import {
 } from '../lib/fumen/tree_utils';
 import { PageFieldOperation, Pages, recomputeQuizFlags, resolvePageCommentText } from '../lib/pages';
 import { showToast } from '../lib/toast';
+import { copyTextToClipboard } from '../lib/clipboard_copy';
+import { encode } from '../lib/fumen/fumen';
+import { buildShareUrl } from '../lib/share_url';
+import { i18n } from '../locales/keys';
 import { embedInputSnapshotsInPages } from '../lib/input_snapshot';
 import { HistoryTreeState, toPrimitivePage, toSnapshotTask } from '../history_task';
 import { normalizeTreeAndPages } from './tree_operations';
@@ -424,4 +428,60 @@ export const runFinderImport = (state: State, importInto: (state: State) => Next
         return undefined;
     }
     return { ...settled, ...result };
+};
+
+export type FinderShareMode = 'open' | 'copy';
+
+// The pages of the document after the import as the share URL encodes them, with the tree in #TREE=
+const sharePagesOf = (candidate: FinderImportCandidate): Page[] => {
+    const tree = candidate.tree;
+    if (!tree.enabled) {
+        return candidate.pages;
+    }
+    const serialized = hasTreeData(tree) ? serialize(tree) : createTreeFromPages(candidate.pages);
+    return embedTreeInPages(candidate.pages, serialized);
+};
+
+// Shares the document as the import would leave it, without changing this one: opens it in a new tab, whose
+// URL carries it, or copies that URL. The tab is opened right away, while the click still allows it
+const shareFinderImport = (candidate: FinderImportCandidate, mode: FinderShareMode): void => {
+    const tab = mode === 'open' ? window.open('', '_blank') : null;
+    (async () => {
+        let url: string;
+        try {
+            url = buildShareUrl(await encode(sharePagesOf(candidate)));
+        } catch (error) {
+            console.error(error);
+            if (tab !== null) {
+                tab.close();
+            }
+            showToast(`${i18n.Toast.FailedToExportUrl()}: ${error}`);
+            return;
+        }
+        if (mode === 'copy') {
+            showToast(await copyTextToClipboard(url) ? i18n.Toast.CopiedShareUrl() : i18n.Toast.FailedToCopy(), 1000);
+            return;
+        }
+        if (tab !== null) {
+            tab.location.href = url;
+        } else if (window.open(url, '_blank') === null) {
+            showToast(i18n.PcFinder.Toast.TabBlocked(), 5000);
+        }
+    })();
+};
+
+// Like runFinderImport, but the document stays as it is: only the edit in progress is settled
+export const runFinderShare = (
+    state: State, mode: FinderShareMode, build: (state: State) => FinderImportCandidate | null,
+): NextState => {
+    const settled = sequence(state, [
+        actions.commitRectSelection(),
+        actions.removeUnsettledItems(),
+        actions.commitCommentText(),
+    ]);
+    const candidate = build({ ...state, ...settled });
+    if (candidate !== null) {
+        shareFinderImport(candidate, mode);
+    }
+    return Object.keys(settled).length === 0 ? undefined : settled;
 };

@@ -24,7 +24,9 @@ const mirrorCells = (cells: number[]): number[] => cells.map(cell => cell - (cel
 
 const SRS: CoverBoardRules = { rotationSystem: 'srs', use180: false, softdrop: true };
 const budget = () => new CoverPrepareBudget(1e9, Infinity, () => 0);
-const limits = (maxSetups = 500, enumerationBudget = 1e7) => ({ maxSetups, enumerationBudget, tick: () => undefined });
+const limits = (enumerationBudget = 1e7, keep: (units: number) => boolean = () => true) => ({
+    enumerationBudget, keep, tick: () => undefined,
+});
 
 const shapeGraph = (base: number[], cells: number[], rules = SRS) => buildCoverShapeGraph(
     base, new CoverShapeIndex(cells), new CoverBoard(rules), budget(),
@@ -56,13 +58,21 @@ describe('enumerateCongruentSetups', () => {
         });
     });
 
-    test('stops past the limit as over, and out of budget as unknown', () => {
+    test('out of budget or memory, keeps the setups listed so far as partial', () => {
         const graph = shapeGraph(rows(), rect(0, 4, 4));
-        expect(enumerateCongruentSetups([{ graph, groups: 1 }], 'off', limits(100)))
-            .toEqual({ count: { kind: 'over' }, setups: [] });
-        const unknown = enumerateCongruentSetups([{ graph, groups: 1 }], 'off', limits(500, 200));
-        expect(unknown.count.kind).toBe('unknown');
-        expect(unknown.setups).toEqual([]);
+        const all = enumerateCongruentSetups([{ graph, groups: 1 }], 'off', limits());
+        const outOfBudget = enumerateCongruentSetups([{ graph, groups: 1 }], 'off', limits(2000));
+        expect(outOfBudget.count).toEqual({ kind: 'partial', found: outOfBudget.setups.length });
+        expect(outOfBudget.setups.length).toBeLessThan(117);
+        expect(outOfBudget.setups.map(setup => coverSetupId(setup.placements)))
+            .toEqual(all.setups.slice(0, outOfBudget.setups.length).map(setup => coverSetupId(setup.placements)));
+        let room = 30;
+        const outOfMemory = enumerateCongruentSetups([{ graph, groups: 1 }], 'off', limits(1e7, () => {
+            room -= 1;
+            return room >= 0;
+        }));
+        expect(outOfMemory.count).toEqual({ kind: 'partial', found: 30 });
+        expect(outOfMemory.setups).toHaveLength(30);
     });
 
     test('a mirrored shape is judged on its own: the spawn is not symmetric', () => {
@@ -152,20 +162,41 @@ describe('runCoverSearch with a shape', () => {
         expect(done.minimal.setups).toHaveLength(12);
     });
 
-    test('past the limit: only the union, with one example', () => {
-        const responses = run(request(shapeOf(rect(0, 4, 6)), {
-            queues: { kind: 'pattern', pattern: '*p6', length: 6 }, useHold: false,
-        }));
+    const sixRows = (memoLimit: number) => run(request(shapeOf(rect(0, 4, 6)), {
+        memoLimit, queues: { kind: 'pattern', pattern: '*p6', length: 6 }, useHold: false,
+    }));
+
+    test('a 4x6 block: every one of its 2003 setups is listed and rated', () => {
+        const responses = sixRows(8000000);
         const prepared = responses[0] as any;
-        expect(prepared.congruent.count).toEqual({ kind: 'over' });
-        expect(prepared.congruent.setups).toEqual([]);
-        expect(prepared.states).toEqual([]);
+        expect(prepared.congruent.count).toEqual({ kind: 'exact', count: 2003 });
+        expect(prepared.congruent.setups).toHaveLength(2003);
         const done = last(responses);
+        expect(done.setupSuccess).toHaveLength(2003);
+        expect(done.unionSuccess).toBe(40);
+        expect(done.minimal.setups.length).toBeGreaterThan(0);
+        expect(responses.some((r: any) => r.newUnionRepresentative !== undefined)).toBe(false);
+    });
+
+    test('out of memory, the setups listed so far are rated; with none listed, one example is sent', () => {
+        const some = sixRows(320000);
+        const prepared = some[0] as any;
+        expect(prepared.congruent.count.kind).toBe('partial');
+        const found = prepared.congruent.count.found;
+        expect(found).toBeGreaterThan(0);
+        expect(found).toBeLessThan(2003);
+        expect(prepared.congruent.setups).toHaveLength(found);
+        expect(last(some).setupSuccess).toHaveLength(found);
+        expect(last(some).minimal).toBeUndefined();
+
+        const none = sixRows(160000);
+        expect((none[0] as any).congruent.count).toEqual({ kind: 'partial', found: 0 });
+        const done = last(none);
+        expect(done.type).toBe('done');
         expect(done.setupSuccess).toEqual([]);
-        expect(done.minimal).toBeUndefined();
-        const examples = responses.map((r: any) => r.newUnionRepresentative).filter(Boolean);
-        expect(examples).toHaveLength(done.unionSuccess > 0 ? 1 : 0);
-        if (examples.length > 0) expect(examples[0].setup).toBe(-1);
+        const examples = none.map((r: any) => r.newUnionRepresentative).filter(Boolean);
+        expect(examples).toHaveLength(1);
+        expect(examples[0].setup).toBe(-1);
     });
 
     test('cells left over: every queue fails without a walk', () => {

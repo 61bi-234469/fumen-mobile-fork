@@ -21,6 +21,34 @@ export function clearThumbnailCache(pages: Page[]): void {
     bulkMeasuredPages.delete(pages);
 }
 
+let currentPageThumbnailCache: { key: string; pages: Page[] } | null = null;
+
+// One page showing a page as the editor does: its board with its own piece on top. generateThumbnail caches by
+// the identity of the array, and pages are edited in place, so the array is kept per content instead
+export const getCurrentPageThumbnailPages = (pages: Page[], pageIndex: number): Page[] | null => {
+    const page = pages[pageIndex];
+    if (page === undefined) {
+        return null;
+    }
+    const field = new Pages(pages).getField(pageIndex, PageFieldOperation.Command);
+    const piece = page.piece;
+    const key = `${field.toPlayFieldPieces().join(',')}|${piece !== undefined
+        ? `${piece.type}:${piece.rotation}:${piece.coordinate.x},${piece.coordinate.y}` : ''}`;
+    if (currentPageThumbnailCache === null || currentPageThumbnailCache.key !== key) {
+        currentPageThumbnailCache = {
+            key,
+            pages: [{
+                piece,
+                index: 0,
+                field: { obj: field },
+                comment: { text: '' },
+                flags: { lock: false, mirror: false, colorize: true, rise: false, quiz: false },
+            }],
+        };
+    }
+    return currentPageThumbnailCache.pages;
+};
+
 const normalizeThumbnailRenderScale = (renderScale: number | undefined): number => {
     if (renderScale === undefined || !isFinite(renderScale)) {
         return 1;

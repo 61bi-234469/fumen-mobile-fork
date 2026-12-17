@@ -68,6 +68,8 @@ jest.mock('../../lib/cold_clear/ColdClearWrapper', () => ({
 
 const mockShowToast = jest.fn();
 jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToast(...args) }));
+const mockCopyText = jest.fn();
+jest.mock('../../lib/clipboard_copy', () => ({ copyTextToClipboard: (text: string) => mockCopyText(text) }));
 
 (global as any).__tasks = [];
 (global as any).__registeredWith = [];
@@ -843,6 +845,43 @@ describe('importPcFinderSolutions', () => {
         expect(replaced.pcFinder.run.status).toBe('idle');
         expect(replaced.pcFinder.run.solutions).toHaveLength(0);
         expect(replaced.pcFinder.run.runId).toBe(state.pcFinder.run.runId + 1);
+    });
+
+    const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+    const pagesOfUrl = (url: string) => decode(decodeURIComponent(url.split('#?d=')[1]));
+
+    test('shares the document as the import would leave it, also while an AI is running', async () => {
+        const pages = [keyPage(0, 'a')];
+        const state = { ...createState(pages, 'OO'), coldClear: { isRunning: true } };
+        const tab = { location: { href: '' }, close: jest.fn() };
+        const open = jest.spyOn(window, 'open').mockReturnValue(tab as any);
+        mockCopyText.mockResolvedValue(true);
+        try {
+            pcFinderImportActions.sharePcFinderSolutions({ mode: 'open' })(state);
+            expect(open).toHaveBeenCalledWith('', '_blank');
+            pcFinderImportActions.sharePcFinderSolutions({ mode: 'copy' })(state);
+            await flush();
+            const opened = await pagesOfUrl(tab.location.href);
+            expect(opened.length).toBeGreaterThan(1);
+            expect(await pagesOfUrl(mockCopyText.mock.calls[0][0])).toHaveLength(opened.length);
+            expect((global as any).__tasks).toHaveLength(0);
+            expect(state.fumen.pages).toHaveLength(1);
+        } finally {
+            open.mockRestore();
+        }
+    });
+
+    test('a blocked tab is reported', async () => {
+        const state = createState([keyPage(0, 'a')], 'OO');
+        const open = jest.spyOn(window, 'open').mockReturnValue(null);
+        try {
+            pcFinderImportActions.sharePcFinderSolutions({ mode: 'open' })(state);
+            await flush();
+            expect(open).toHaveBeenCalledTimes(2);
+            expect(mockShowToast).toHaveBeenCalledTimes(1);
+        } finally {
+            open.mockRestore();
+        }
     });
 });
 

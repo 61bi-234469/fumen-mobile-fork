@@ -221,19 +221,19 @@ describe('the list of a congruent run', () => {
     const order = (length: number) => Array.from({ length }, (_, index) => length - 1 - index);
 
     test('the UI of a new run starts from these values', () => {
-        expect(COVER_RESULT_UI).toEqual({ listLimit: 50, hideZero: true, minimalOnly: false, previewExample: false });
+        expect(COVER_RESULT_UI).toEqual({ listLimit: 50, hideZero: false, minimalOnly: false, previewExample: false });
         expect(defaultCoverUiState).toMatchObject(COVER_RESULT_UI);
     });
 
-    test('hides 0% by default, keeps the order and cuts at the limit', () => {
+    test('shows 0% by default, keeps the order and cuts at the limit', () => {
         const ui = { ...defaultCoverUiState, listLimit: 2 };
-        expect(coverListOf(run([0, 3, 1, 2]), ui, order(4))).toEqual({ matching: [3, 2, 1], shown: [3, 2] });
-        expect(coverListOf(run([0, 3, 1, 2]), { ...ui, hideZero: false, listLimit: 50 }, order(4)))
-            .toEqual({ matching: [3, 2, 1, 0], shown: [3, 2, 1, 0] });
+        expect(coverListOf(run([0, 3, 1, 2]), ui, order(4))).toEqual({ matching: [3, 2, 1, 0], shown: [3, 2] });
+        expect(coverListOf(run([0, 3, 1, 2]), { ...ui, hideZero: true, listLimit: 50 }, order(4)))
+            .toEqual({ matching: [3, 2, 1], shown: [3, 2, 1] });
     });
 
     test('Minimal shows its setups, whatever hides 0%', () => {
-        const ui = { ...defaultCoverUiState, minimalOnly: true };
+        const ui = { ...defaultCoverUiState, hideZero: true, minimalOnly: true };
         expect(coverListOf(run([0, 3, 1, 2], [1, 3]), ui, order(4)).matching).toEqual([3, 1]);
         // Without a Minimal set the chip has nothing to show: the list stays as it was
         expect(coverListOf(run([0, 3, 1, 2]), ui, order(4)).matching).toEqual([3, 2, 1]);

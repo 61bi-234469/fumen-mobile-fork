@@ -22,10 +22,8 @@ export interface CoverShapeRequest {
 export type CongruentCount =
     // Every buildable setup was listed
     | { kind: 'exact'; count: number }
-    // More than COVER_CONGRUENT_MAX_SETUPS
-    | { kind: 'over' }
-    // The listing ran out of budget after `found` setups
-    | { kind: 'unknown'; found: number };
+    // The listing stopped at its search or memory budget; the `found` setups listed until then are rated
+    | { kind: 'partial'; found: number };
 
 export type CongruentOutcome = 'ok' | 'untileable' | 'unbuildable' | 'conditionUnreachable';
 
@@ -42,7 +40,7 @@ export interface CongruentPreparedSetup {
 export interface CongruentPrepared {
     outcome: CongruentOutcome;
     count: CongruentCount;
-    // Only when the count is exact; in the order of the prepared arrays
+    // Every setup listed, in the order of the prepared arrays
     setups: CongruentPreparedSetup[];
     // States of each shape graph
     shapeStates: number[];
@@ -92,8 +90,8 @@ export interface CoverDelta {
     groupSuccess: number[];
     newFailQueues: string[];
     newRepresentatives: CoverRepresentative[];
-    // A Congruent run without per-setup results: the first queue some group builds with the condition,
-    // sent once (`setup` is -1)
+    // A Congruent run that listed no setup: the first queue some group builds with the condition, sent once
+    // (`setup` is -1)
     newUnionRepresentative?: CoverRepresentative;
 }
 
@@ -116,13 +114,17 @@ export type CoverResponse =
 
 export const COVER_MAX_PIECES = 12;
 export const COVER_MAX_SETUPS = 100;
-// Congruent: setups listed with their own rates; more is `over`
-export const COVER_CONGRUENT_MAX_SETUPS = 500;
+// Congruent: memo namespace of the first shape graph's walker; the setups' walkers use 0, 1, 2, ... below it
+export const COVER_GROUP_NAMESPACE = (1 << 24) - 2;
+// Congruent: shares of the preparation's memory the listed setups, then their graphs may fill; the rest is
+// left to the walkers. Past them the listing stops and the setups listed so far are rated
+export const COVER_LISTING_SHARE = 0.5;
+export const COVER_SETUP_GRAPH_SHARE = 0.75;
 // Congruent: units of memory the preparation may keep (states, edges and memo entries of every graph; a unit
 // is about 100 bytes), at most 3/8 of the memo limit
 export const COVER_PREPARE_LIMIT = 3000000;
 // Congruent: search nodes and graph steps of listing the setups
-export const COVER_ENUMERATION_BUDGET = 5000000;
+export const COVER_ENUMERATION_BUDGET = 20000000;
 export const COVER_WIDTH = 10;
 export const COVER_HEIGHT = 23;
 export const COVER_FULL_ROW = (1 << COVER_WIDTH) - 1;

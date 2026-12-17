@@ -130,21 +130,6 @@ const buildThumbnailPages = (originField: Field, solution: PcFinderSolution): Pa
 // generateThumbnail caches by the identity of the pages array, so each solution keeps one array
 const thumbnailPages = new Map<string, Page[]>();
 const stepPagesCache = new Map<string, Page[] | null>();
-let originThumbnailCache: { key: string; pages: Page[] } | null = null;
-
-export const getPcFinderOriginThumbnailPages = (originField: Field, cacheKey: string): Page[] => {
-    if (originThumbnailCache !== null && originThumbnailCache.key === cacheKey) {
-        return originThumbnailCache.pages;
-    }
-    const pages: Page[] = [{
-        index: 0,
-        field: { obj: originField.copy() },
-        comment: { text: '' },
-        flags: { lock: false, mirror: false, colorize: true, rise: false, quiz: false },
-    }];
-    originThumbnailCache = { pages, key: cacheKey };
-    return pages;
-};
 
 export const getPcFinderThumbnailPages = (originField: Field, solution: PcFinderSolution): Page[] => {
     let pages = thumbnailPages.get(solution.id);
@@ -170,5 +155,4 @@ export const getPcFinderStepPages = (
 export const clearPcFinderThumbnailPages = (): void => {
     thumbnailPages.clear();
     stepPagesCache.clear();
-    originThumbnailCache = null;
 };

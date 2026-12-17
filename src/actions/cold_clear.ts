@@ -1691,12 +1691,6 @@ const previewPlacedScore = (
 }], rank);
 
 // The board the search starts from, shown at the top of the AI tab
-export const resolveColdClearOriginField = (state: Readonly<State>, pageIndex: number): Field | null => (
-    0 <= pageIndex && pageIndex < state.fumen.pages.length
-        ? new Pages(state.fumen.pages).getField(pageIndex, PageFieldOperation.Command)
-        : null
-);
-
 export const isCurrentColdClearResult = (state: Readonly<State>, result: ColdClearResult): boolean => (
     state.fumen.currentIndex === result.pageIndex && state.fumen.pages === result.originPages
 );

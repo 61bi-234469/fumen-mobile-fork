@@ -33,11 +33,11 @@ import {
     coldClearModeError,
     resolveCurrentColdClearMenuQueueState,
     canClearCommentForColdClearQueue,
-    resolveColdClearOriginField,
     resolveColdClearSearchSetupNeeds,
 } from './actions/cold_clear';
 import { aiEngineRotationMismatch, availableAiEngines, resolveAiEngine } from './lib/ai_engine';
 import { SOLVER_DEFAULT_PATTERN } from './lib/solver_queue';
+import { getCurrentPageThumbnailPages } from './lib/thumbnail';
 
 export const view: View<State, Actions> = (state, actions) => {
     const pageCount = state.fumen.pages.length;
@@ -193,6 +193,7 @@ export const view: View<State, Actions> = (state, actions) => {
             validLines: resolveCurrentPcFinderValidLines(state),
             originStatus: resolveCurrentPcFinderOriginStatus(state),
             pageIndex: state.fumen.currentIndex,
+            currentPages: getCurrentPageThumbnailPages(state.fumen.pages, state.fumen.currentIndex),
             rotationSystem: state.mode.rotationSystem,
             treeEnabled: state.tree.enabled,
             importBlock: pcFinderImportBlock(state),
@@ -232,7 +233,8 @@ export const view: View<State, Actions> = (state, actions) => {
                 modeError: state.coldClear.isRunning ? undefined : coldClearModeError(state),
                 result: state.coldClear.result,
                 resultSetupOpen: state.coldClear.resultSetupOpen === true,
-                originField: resolveColdClearOriginField(state, setupNeeds.pageIndex),
+                currentPages: getCurrentPageThumbnailPages(state.fumen.pages, state.fumen.currentIndex),
+                pageIndex: state.fumen.currentIndex,
                 rotationSystem: state.mode.rotationSystem,
                 guideLineColor: state.fumen.guideLineColor,
                 queueFormat: state.coldClear.queueFormat ?? 'slots',

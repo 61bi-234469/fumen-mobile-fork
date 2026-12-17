@@ -39,6 +39,11 @@ export class CoverPrepareBudget {
         this.tick(1);
     }
 
+    // Whether at most this share of the limit is kept
+    within(share: number): boolean {
+        return this.used <= this.limit * share;
+    }
+
     tick(steps: number): void {
         this.ticks += steps;
         if (this.ticks >= 256) {

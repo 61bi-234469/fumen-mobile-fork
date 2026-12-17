@@ -210,11 +210,11 @@ describe('cover finder actions', () => {
             ...createState(),
             coverFinder: {
                 ...createState().coverFinder,
-                ui: { ...createState().coverFinder.ui, listLimit: 150, hideZero: false, minimalOnly: true },
+                ui: { ...createState().coverFinder.ui, listLimit: 150, hideZero: true, minimalOnly: true },
             },
         }, 'startCoverFinderSearch');
         expect(started.coverFinder.ui).toMatchObject({
-            listLimit: 50, hideZero: true, minimalOnly: false, previewExample: false,
+            listLimit: 50, hideZero: false, minimalOnly: false, previewExample: false,
         });
         // tslint:disable-next-line:no-var-requires
         const { coverFinderRuntime } = require('../../lib/cover_finder/state');

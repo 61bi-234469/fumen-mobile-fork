@@ -40,8 +40,12 @@ describe('Cover finder', () => {
         cy.get(datatest('select-cover-finder-time-limit')).scrollIntoView().should('be.visible');
         // The input starts as *p7; an empty input uses the page queue
         operations.coverFinder.setQueue('');
-        cy.get(datatest('select-cover-finder-source')).should('have.value', 'auto')
-            .find('option:selected').should('contain.text', 'Colored');
+        // The source starts at the current page; Multi-page and Congruent are the other choices
+        cy.get(datatest('select-cover-finder-source')).should('have.value', 'colored')
+            .find('option:selected').should('contain.text', 'Current page');
+        cy.get(datatest('select-cover-finder-source')).find('option').then(($options) => {
+            expect($options.toArray().map(option => option.value)).to.deep.eq(['colored', 'multiPage', 'congruent']);
+        });
         cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '1')
             .and('have.attr', 'data-error', '');
         operations.coverFinder.run();
@@ -190,13 +194,13 @@ describe('Cover finder', () => {
             .and('have.attr', 'data-count', 'exact')
             .and('have.attr', 'data-setups', '117');
 
-        // 0% is hidden by default; without it the list is cut at 50 until asked for more
+        // Every setup is listed, 0% too, 50 at a time until asked for more; the chip hides 0%
         const cards = 'a[datatest^="cover-finder-setup-"]';
-        cy.get(cards).should('have.length', 24);
-        operations.coverFinder.toggleHideZero();
         cy.get(cards).should('have.length', 50);
         operations.coverFinder.showMore();
         cy.get(cards).should('have.length', 100);
+        operations.coverFinder.toggleHideZero();
+        cy.get(cards).should('have.length', 24);
 
         cy.get(datatest('btn-cover-finder-enable-tree')).click();
         cy.get(datatest('cover-finder-origin-mismatch')).should('not.exist');
@@ -258,15 +262,19 @@ describe('Cover finder', () => {
         cy.get(datatest('cover-finder-status')).should('have.attr', 'data-status', 'done');
     });
 
-    it('compares the branches of a Tree node and imports both as branches', () => {
+    it('shares the import in a new tab or as a link, and imports several setups as Tree branches', () => {
         const before = {};
         const after = {};
+        const tab = { location: { href: '' }, close: () => undefined };
 
         visit({ mode: 'edit', fumen: TREE_FUMEN, userSettings: { openTreeScreenOnTreeData: false } });
         countTreeNodes(before);
+        cy.window().then((win) => {
+            cy.stub(win, 'open').as('open').returns(tab);
+        });
 
         operations.mode.utils.openCoverFinder();
-        cy.get(datatest('select-cover-finder-source')).find('option:selected').should('contain.text', 'Tree');
+        operations.coverFinder.setSource('multiPage');
         cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '2');
         operations.coverFinder.setQueue('*p7');
         operations.coverFinder.run();
@@ -275,6 +283,16 @@ describe('Cover finder', () => {
         cy.get(datatest('btn-cover-finder-select-all')).click();
         cy.get(datatest('cover-finder-setup-0')).should('have.attr', 'data-selected', 'true');
         cy.get(datatest('cover-finder-setup-1')).should('have.attr', 'data-selected', 'true');
+
+        // The tab opens during the click and is sent to the share URL of the imported document
+        operations.coverFinder.openInNewTab();
+        cy.get('@open').should('have.been.calledOnceWith', '', '_blank');
+        cy.wrap(tab).its('location.href').should('match', /#\?d=v115%40/);
+        operations.coverFinder.copyShareLink();
+        cy.get('.toast').should('contain.text', 'Copied share URL');
+        // Neither changes this document
+        cy.get(datatest('mdl-cover-finder')).should('be.visible');
+
         operations.coverFinder.importSelected();
         cy.get('.toast').should('contain.text', 'Imported 2 setup(s).');
 

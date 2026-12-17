@@ -11,9 +11,9 @@ import { buildCoverGraph, CoverGraph, CoverSuffixes, CoverWalkContext, CoverWalk
 import { CoverMemo } from './memo';
 import { buildCoverShapeGraph, CoverPrepareBudget, CoverShapeGraph, CoverShapeIndex } from './shape_graph';
 import {
-    COVER_CONGRUENT_MAX_SETUPS, COVER_ENUMERATION_BUDGET, COVER_GROUP_NORMAL, COVER_MEMORY, COVER_PREPARE_LIMIT,
-    COVER_TIMEOUT, CongruentCount, CongruentOutcome, CoverDelta, CoverMinimal, CoverRepresentative, CoverRequest,
-    CoverResponse,
+    COVER_ENUMERATION_BUDGET, COVER_GROUP_NAMESPACE, COVER_GROUP_NORMAL, COVER_LISTING_SHARE, COVER_MEMORY,
+    COVER_PREPARE_LIMIT, COVER_SETUP_GRAPH_SHARE, COVER_TIMEOUT, CongruentCount, CongruentOutcome, CoverDelta,
+    CoverMinimal, CoverRepresentative, CoverRequest, CoverResponse,
 } from './types';
 import { findMinimalCover } from '../pc_finder/minimal';
 
@@ -243,8 +243,8 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
     hooks.post({ runId, type: 'done', ...flush() });
 };
 
-// A Congruent run: the shape graph of each group judges the union, and when the setups were all listed, each
-// setup's own graph judges it too, but only for queues the union builds (a queue no setup builds fails them all)
+// A Congruent run: the shape graph of each group judges the union, and each listed setup's own graph judges
+// it too, but only for queues the union builds (a queue no setup builds fails them all)
 const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void => {
     const { runId } = request;
     const shape = request.shape!;
@@ -311,15 +311,15 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
     let outcome: CongruentOutcome;
     let count: CongruentCount = { kind: 'exact', count: 0 };
     let setups: CongruentSetup[] = [];
-    let setupGraphs: CoverGraph[] = [];
-    let setupWalkers: CoverWalker[] = [];
+    const setupGraphs: CoverGraph[] = [];
+    const setupWalkers: CoverWalker[] = [];
     try {
         graphs = shapes.map(({ cells }) => buildCoverShapeGraph(
             request.baseRows, new CoverShapeIndex(cells), board, budget,
         ));
         // Shape graphs get namespaces past every setup's
         groupWalkers = graphs.map((graph, index) => new CoverWalker(
-            graph, COVER_CONGRUENT_MAX_SETUPS + index, request.useHold, context, rules, keep,
+            graph, COVER_GROUP_NAMESPACE + index, request.useHold, context, rules, keep,
         ));
         if (graphs[0].untileable) {
             outcome = 'untileable';
@@ -331,18 +331,28 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
             const listed = enumerateCongruentSetups(
                 graphs.map((graph, index) => ({ graph, groups: shapes[index].groups })), shape.mirror,
                 {
-                    maxSetups: COVER_CONGRUENT_MAX_SETUPS, enumerationBudget: COVER_ENUMERATION_BUDGET,
+                    enumerationBudget: COVER_ENUMERATION_BUDGET,
                     tick: steps => budget.tick(steps),
+                    keep: (units) => {
+                        if (!budget.within(COVER_LISTING_SHARE)) return false;
+                        budget.hold(units);
+                        return true;
+                    },
                 },
             );
             count = listed.count;
             setups = listed.setups;
-            setupGraphs = setups.map(setup => congruentSetupGraph(
-                graphs[setup.source.graph], setup.source.placements, keep,
-            ));
-            setupWalkers = setupGraphs.map((graph, index) => new CoverWalker(
-                graph, index, request.useHold, context, rules, keep,
-            ));
+            // Each listed setup gets its own graph while they fit; the rest are left out of the list
+            for (const setup of setups) {
+                if (!budget.within(COVER_SETUP_GRAPH_SHARE)) break;
+                const graph = congruentSetupGraph(graphs[setup.source.graph], setup.source.placements, keep);
+                setupWalkers.push(new CoverWalker(graph, setupGraphs.length, request.useHold, context, rules, keep));
+                setupGraphs.push(graph);
+            }
+            if (setupGraphs.length < setups.length) {
+                setups = setups.slice(0, setupGraphs.length);
+                count = { kind: 'partial', found: setups.length };
+            }
         }
         budget.tick(256);
     } catch (error) {
@@ -410,7 +420,7 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
                     && (!conditional || (groupConditional && walker.canBuild(hold, queue, suffixIds))));
             });
             const anyBuilt = groupBuilt.some(built => built);
-            if (count.kind === 'exact' && groupPlain.some(plain => plain)) {
+            if (setups.length > 0 && groupPlain.some(plain => plain)) {
                 for (const list of positions) list.length = 0;
                 if (hold !== 0) positions[hold].push(0);
                 for (let i = 0; i < queue.length; i += 1) positions[queue[i]].push(i + (hold === 0 ? 0 : 1));
@@ -433,7 +443,7 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
                     }
                 });
             }
-            if (count.kind !== 'exact' && anyBuilt && !unionShown) {
+            if (setups.length === 0 && anyBuilt && !unionShown) {
                 const g = groupBuilt.indexOf(true);
                 const steps = groupWalkers[g].witness(hold, queue, suffixIds);
                 union = { hold, steps, setup: -1, queue: pcFinderQueueText(draws) };

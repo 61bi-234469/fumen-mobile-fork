@@ -12,12 +12,14 @@ import { CoverRun, CoverRunOrigin, CoverUiState, defaultCoverUiState } from '../
 import { coverSolutionOf } from '../lib/cover_finder/thumbnails';
 import { HistoryTreeState } from '../history_task';
 import {
-    applyFinderImport, buildFinderImport, FinderImportFailure, finderImportFail, FinderImportResult,
-    finderTreeStateOf, runFinderImport,
+    applyFinderImport, buildFinderImport, FinderImportCandidate, FinderImportFailure, finderImportFail,
+    FinderImportResult, FinderShareMode, finderTreeStateOf, runFinderImport, runFinderShare,
 } from './finder_import';
 
 export interface CoverFinderImportActions {
     importCoverFinderSetups: () => action;
+    // The document as the import would leave it, opened in a new tab or copied as a share URL
+    shareCoverFinderSetups: (data: { mode: FinderShareMode }) => action;
 }
 
 export interface CoverFinderImportInput {
@@ -204,7 +206,8 @@ export const coverImportBlock = (state: Readonly<State>, originMatches?: boolean
     return null;
 };
 
-const importInto = (state: State): NextState => {
+// The document after importing the selected setups; null, with a toast, when it cannot be built
+const buildCurrentCoverFinderImport = (state: State): FinderImportCandidate | null => {
     const run = state.coverFinder.run;
     const ui = state.coverFinder.ui ?? defaultCoverUiState;
     let result: FinderImportResult;
@@ -226,29 +229,51 @@ const importInto = (state: State): NextState => {
     }
     if (!result.ok) {
         showToast(failureMessage(result.reason), 5000);
+        return null;
+    }
+    return result.candidate;
+};
+
+const importInto = (state: State): NextState => {
+    const candidate = buildCurrentCoverFinderImport(state);
+    if (candidate === null) {
         return undefined;
     }
-    return applyFinderImport(state, result.candidate, {
-        imported: run.selected.length,
+    const ui = state.coverFinder.ui ?? defaultCoverUiState;
+    return applyFinderImport(state, candidate, {
+        imported: state.coverFinder.run.selected.length,
         toast: imported => i18n.CoverFinder.Toast.Imported(imported),
         closeModal: modal => ({ ...modal, coverFinder: false }),
         openTreeAfterImport: ui.openTreeAfterImport,
     });
 };
 
+const toastBlock = (block: CoverImportBlock): void => {
+    if (block === 'ai') {
+        showToast(i18n.PcFinder.Toast.AiRunning(), 5000);
+    } else if (block === 'originChanged') {
+        showToast(i18n.CoverFinder.Toast.OriginChanged(), 5000);
+    } else if (block === 'diagram') {
+        showToast(i18n.CoverFinder.Import.DiagramUnavailable(), 5000);
+    }
+};
+
 export const coverFinderImportActions: Readonly<CoverFinderImportActions> = {
     importCoverFinderSetups: () => (state): NextState => {
         const block = coverImportBlock(state);
         if (block !== null) {
-            if (block === 'ai') {
-                showToast(i18n.PcFinder.Toast.AiRunning(), 5000);
-            } else if (block === 'originChanged') {
-                showToast(i18n.CoverFinder.Toast.OriginChanged(), 5000);
-            } else if (block === 'diagram') {
-                showToast(i18n.CoverFinder.Import.DiagramUnavailable(), 5000);
-            }
+            toastBlock(block);
             return undefined;
         }
         return runFinderImport(state, importInto);
+    },
+    shareCoverFinderSetups: ({ mode }) => (state): NextState => {
+        // A running AI only keeps the import from changing this document; sharing leaves it as it is
+        const block = coverImportBlock(state);
+        if (block !== null && block !== 'ai') {
+            toastBlock(block);
+            return undefined;
+        }
+        return runFinderShare(state, mode, buildCurrentCoverFinderImport);
     },
 };

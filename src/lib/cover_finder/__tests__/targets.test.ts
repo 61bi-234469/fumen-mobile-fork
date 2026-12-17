@@ -5,7 +5,7 @@ import { TreeNode } from '../../fumen/tree_types';
 import { PageFieldOperation, Pages, recomputeQuizFlags } from '../../pages';
 import { PcFinderTreeRef } from '../../pc_finder/plan';
 import {
-    clearCoverCongruentCache, CoverTargetInput, CoverTargets, resolveCoverAutoSource, resolveCoverTargets,
+    clearCoverCongruentCache, CoverTargetInput, CoverTargets, resolveCoverTargets,
 } from '../targets';
 import { coverPlacementId, coverSetupId } from '../types';
 
@@ -256,7 +256,6 @@ describe('tree branches', () => {
         expect(targets.targets.map(t => t.label)).toEqual([
             { kind: 'path', from: 1, to: 2, mirror: false }, { kind: 'path', from: 3, to: 3, mirror: false },
         ]);
-        expect(resolveCoverAutoSource(pages, 0, tree)).toBe('tree');
     });
 
     test('needs the tree', () => {
@@ -399,14 +398,6 @@ describe('congruent shape', () => {
         clearCoverCongruentCache();
         expect(shapeOf(pages).shape).not.toBe(before);
         expect(shapeOf(pages).shape).toEqual(before);
-    });
-
-    test('is never picked by Auto, and Auto picks Colored for any coloured cell', () => {
-        expect(resolveCoverAutoSource(buildPages([{ lock: false, field: fieldOf('TT______TT') }]), 0, NO_TREE))
-            .toBe('colored');
-        // No coloured cell: Auto goes on to the pages that follow, as before
-        const placed = buildPages([{ field: fieldOf('XXXXXX____') }, { piece: move(Piece.O, 6, 0) }]);
-        expect(resolveCoverAutoSource(placed, 0, NO_TREE)).toBe('pages');
     });
 
     test('the rising row stays with the board and out of the shape, and is part of what is read', () => {

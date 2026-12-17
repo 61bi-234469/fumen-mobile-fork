@@ -12,11 +12,13 @@ import { PcFinderSolution } from '../lib/pc_finder/types';
 import { HistoryTreeState } from '../history_task';
 import {
     applyFinderImport, buildFinderImport, FinderImportCandidate, FinderImportFailure, finderImportFail,
-    FinderImportResult, finderTreeStateOf, runFinderImport,
+    FinderImportResult, FinderShareMode, finderTreeStateOf, runFinderImport, runFinderShare,
 } from './finder_import';
 
 export interface PcFinderImportActions {
     importPcFinderSolutions: () => action;
+    // The document as the import would leave it, opened in a new tab or copied as a share URL
+    sharePcFinderSolutions: (data: { mode: FinderShareMode }) => action;
 }
 
 export type PcFinderImportFailure = FinderImportFailure;
@@ -145,15 +147,21 @@ export const pcFinderImportBlock = (
     return run.origin === undefined || run.selectedIds.length === 0 ? 'noSelection' : null;
 };
 
-const importInto = (state: State): NextState => {
+const selectedSolutionsOf = (state: Readonly<State>): PcFinderSolution[] => {
+    const run = state.pcFinder.run;
+    return run.selectedIds
+        .map(id => run.solutions.find(solution => solution.id === id))
+        .filter((solution): solution is PcFinderSolution => solution !== undefined);
+};
+
+// The document after importing the selected solutions; null, with a toast, when it cannot be built
+const buildCurrentPcFinderImport = (state: State): PcFinderImportCandidate | null => {
     const run = state.pcFinder.run;
     const origin = run.origin;
     if (origin === undefined) {
-        return undefined;
+        return null;
     }
-    const solutions = run.selectedIds
-        .map(id => run.solutions.find(solution => solution.id === id))
-        .filter((solution): solution is PcFinderSolution => solution !== undefined);
+    const solutions = selectedSolutionsOf(state);
 
     let result: PcFinderImportResult;
     try {
@@ -176,10 +184,18 @@ const importInto = (state: State): NextState => {
     }
     if (!result.ok) {
         showToast(failureMessage(result.reason), 5000);
+        return null;
+    }
+    return result.candidate;
+};
+
+const importInto = (state: State): NextState => {
+    const candidate = buildCurrentPcFinderImport(state);
+    if (candidate === null) {
         return undefined;
     }
-    return applyFinderImport(state, result.candidate, {
-        imported: solutions.length,
+    return applyFinderImport(state, candidate, {
+        imported: selectedSolutionsOf(state).length,
         toast: imported => i18n.PcFinder.Toast.Imported(imported),
         closeModal: modal => ({ ...modal, pcFinder: false }),
         openTreeAfterImport: Boolean(state.pcFinder.ui?.openTreeAfterImport),
@@ -199,5 +215,16 @@ export const pcFinderImportActions: Readonly<PcFinderImportActions> = {
         }
 
         return runFinderImport(state, importInto);
+    },
+    sharePcFinderSolutions: ({ mode }) => (state): NextState => {
+        // A running AI only keeps the import from changing this document; sharing leaves it as it is
+        const block = pcFinderImportBlock(state);
+        if (block !== null && block !== 'ai') {
+            if (block === 'originChanged') {
+                showToast(i18n.PcFinder.Toast.OriginChanged(), 5000);
+            }
+            return undefined;
+        }
+        return runFinderShare(state, mode, buildCurrentPcFinderImport);
     },
 };

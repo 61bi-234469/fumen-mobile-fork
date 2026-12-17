@@ -18,7 +18,7 @@ import {
     CoverFinderInput, CoverFinderOptions, CoverRunOrigin, CoverRunTarget, CoverTargetSelection,
 } from './state';
 import {
-    coverFieldRows, CoverSource, CoverTargetError, CoverTargets, resolveCoverAutoSource, resolveCoverTargets,
+    coverFieldRows, CoverSource, CoverTargetError, CoverTargets, resolveCoverTargets,
 } from './targets';
 import { COVER_FULL_ROW, COVER_HEIGHT, COVER_WIDTH, CoverPlacement, CoverRequest } from './types';
 
@@ -42,10 +42,6 @@ export interface CoverPlanInput {
 
 export interface CoverPlan {
     selection: CoverTargetSelection;
-    // The source was picked from the page rather than by the user
-    autoSource: boolean;
-    // What Auto picks on this page, shown in the Auto choice even while another source is chosen
-    autoResolved: CoverSource;
     targets: CoverTargets;
     nodeId: string | null;
     inputKind: PcFinderInputKind | null;
@@ -111,13 +107,10 @@ const formatQueue = (hold: Piece | null, text: string): string => (
 
 export const resolveCoverSelection = (
     pages: Page[], pageIndex: number, tree: PcFinderTreeRef, input: CoverFinderInput, options: CoverFinderOptions,
-): { selection: CoverTargetSelection; autoSource: boolean; autoResolved: CoverSource } => {
-    const autoSource = input.source === null;
-    const autoResolved = resolveCoverAutoSource(pages, pageIndex, tree);
-    const source: CoverSource = input.source !== null ? input.source : autoResolved;
+): { selection: CoverTargetSelection } => {
+    // Without a choice the setups are read from the current page
+    const source: CoverSource = input.source !== null ? input.source : 'colored';
     return {
-        autoSource,
-        autoResolved,
         selection: {
             source,
             pagesEnd: input.pagesEnd,
@@ -135,7 +128,7 @@ const targetsOf = (
 
 export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
     const { options, pages, pageIndex, tree } = input;
-    const { selection, autoSource, autoResolved } = resolveCoverSelection(
+    const { selection } = resolveCoverSelection(
         pages, pageIndex, tree, input.input, options,
     );
     const targets = targetsOf(pages, pageIndex, tree, selection);
@@ -147,8 +140,6 @@ export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
         : targets.targets.reduce((max, target) => Math.max(max, target.placements.length), 0);
     const plan: CoverPlan = {
         selection,
-        autoSource,
-        autoResolved,
         targets,
         maxPieces,
         nodeId: resolvePcFinderNodeId(tree, pageIndex),

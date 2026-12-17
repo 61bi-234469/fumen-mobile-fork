@@ -25,7 +25,8 @@ export interface CoverFinderOptions {
 }
 
 export const COVER_MIRRORS: CoverMirror[] = ['off', 'include', 'only'];
-export const COVER_SOURCES: CoverSource[] = ['colored', 'pages', 'multiPage', 'tree', 'congruent'];
+// The sources the modal offers: the current page, a range of pages, and the shape of the current page
+export const COVER_SOURCES: CoverSource[] = ['colored', 'multiPage', 'congruent'];
 export const COVER_FAIL_PREVIEW = 200;
 
 export const defaultCoverFinderOptions: CoverFinderOptions = {
@@ -58,7 +59,7 @@ export const normalizeCoverFinderOptions = (options: Partial<CoverFinderOptions>
 };
 
 export interface CoverFinderInput extends SolverQueueInput {
-    // null: picked from the current page
+    // null: the current page ('colored')
     source: CoverSource | null;
     // Last page of the page sequence; null for its default end
     pagesEnd: number | null;
@@ -150,7 +151,7 @@ export interface CoverRun {
     errorMessage?: string;
     // A Congruent run once the worker has prepared it; the setups and the origin's targets come with it
     congruent?: { outcome: CongruentOutcome; count: CongruentCount; shapeStates: number[] };
-    // A Congruent run without per-setup results: one queue that builds the shape, and how
+    // A Congruent run that listed no setup: one queue that builds the shape, and how
     unionRepresentative?: CoverRepresentative;
     minimal?: CoverMinimal;
 }
@@ -189,7 +190,7 @@ export const COVER_LIST_STEP = 50;
 // The parts of the UI state a new run starts from again
 export const COVER_RESULT_UI: Pick<CoverUiState, 'listLimit' | 'hideZero' | 'minimalOnly' | 'previewExample'> = {
     listLimit: COVER_LIST_STEP,
-    hideZero: true,
+    hideZero: false,
     minimalOnly: false,
     previewExample: false,
 };
@@ -372,7 +373,7 @@ export const coverListOf = (
         return { shown: order, matching: order };
     }
     const minimal = ui.minimalOnly === true && run.minimal !== undefined ? run.minimal.setups : null;
-    const hideZero = ui.hideZero !== false && minimal === null;
+    const hideZero = ui.hideZero === true && minimal === null;
     const matching = order.filter(index => (
         minimal !== null ? minimal.indexOf(index) !== -1 : !hideZero || run.setups[index].success > 0
     ));

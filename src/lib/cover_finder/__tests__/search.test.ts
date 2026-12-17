@@ -83,6 +83,16 @@ describe('runCoverSearch', () => {
         expect(noHold.setupSuccess).toEqual([0]);
     });
 
+    test('checks repeated pieces within reach, including an initial hold, before spending memo space', () => {
+        const setups = [{ placements: [I_FLAT, { piece: Piece.I, cells: [10, 11, 12, 13] }] }];
+        const input = request({ setups, hold: Piece.I, queues: { kind: 'fixed', draws: [Piece.T, Piece.I] } });
+        expect(last(run(input)).setupSuccess).toEqual([1]);
+        const missing = last(run({
+            ...input, memoLimit: 0, queues: { kind: 'fixed', draws: [Piece.T, Piece.O, Piece.I] },
+        }));
+        expect(missing).toMatchObject({ type: 'done', setupSuccess: [0] });
+    });
+
     test('is deterministic', () => {
         const input = request({
             setups: [{ placements: [I_FLAT, T_ON_FLOOR] }],

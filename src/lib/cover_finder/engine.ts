@@ -329,9 +329,18 @@ export class CoverWalker {
             keyHold = draws[keyI];
             keyI += 1;
         }
+        // Either piece can be played, leaving the other held before the same suffix. Only the
+        // verdict is shared: witness() still follows the actual current/hold order.
+        let other = 0;
+        if (keyHold !== 0 && keyI < draws.length) {
+            const current = draws[keyI];
+            keyI += 1;
+            other = Math.max(keyHold, current);
+            keyHold = Math.min(keyHold, current);
+        }
         const keyA = this.setup * 4096 + mask;
         const keyB = suffixIds[keyI];
-        const keyC = keyHold * 4 + mode;
+        const keyC = (keyHold * 8 + other) * 4 + mode;
         const cached = context.memo.get(keyA, keyB, keyC);
         if (cached !== 0) return cached === 2;
 

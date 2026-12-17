@@ -43,6 +43,7 @@ export const PC_FINDER_PIECES: Piece[] = [Piece.I, Piece.L, Piece.O, Piece.Z, Pi
 const FULL = 1023;
 const WIDTH = 10;
 const MAX_H = 6;
+const CANDIDATE_CACHE_BITS = 11;  // At most 2048 board/piece pairs per engine
 const MAX_ROWS = MAX_H + 5;
 
 const SHAPES: number[][][] = [];
@@ -279,6 +280,11 @@ const solutionId = (placed: number[]): string => (
 export class PcFinderEngine {
     private readonly kicks: PcFinderKick[][][];
     private readonly memo = new MemoMap();
+    // Different queue suffixes revisit the same board. Keep a bounded, direct-mapped cache of the
+    // internal candidate lists only. Public placements may ask for different spin and parity handling.
+    private readonly candidateCache: ({
+        lo: number; hi: number; tag: number; candidates: PcFinderPlacement[];
+    } | undefined)[] = [];
     // Queue suffixes as a trie read from the last piece: node n's child for piece p is suffixNext[n * 8 + p].
     // Node 0 is the empty suffix, and a node's index is the suffix id
     private suffixNext = new Int32Array(8 * 1024).fill(-1);
@@ -343,7 +349,21 @@ export class PcFinderEngine {
 
     // The placements the search tries: viable ones only, with spins only where the condition counts them
     private candidates(rows: number[], h: number, piece: Piece): PcFinderPlacement[] {
-        return this.generate(rows, h, piece, this.spinNeeded[piece], true);
+        // Three 10-bit rows per word. Check the entire key on a hit, including empty top rows.
+        let lo = 0;
+        let hi = 0;
+        for (let r = 0; r < h; r += 1) {
+            if (r < 3) lo = (lo << 10) | rows[r];
+            else hi = (hi << 10) | rows[r];
+        }
+        const tag = h * 8 + piece;
+        const hash = lo ^ Math.imul(hi, 0x85EBCA6B) ^ Math.imul(tag, 0xC2B2AE35);
+        const slot = Math.imul(hash ^ (hash >>> 16), 0x27D4EB2F) >>> (32 - CANDIDATE_CACHE_BITS);
+        const entry = this.candidateCache[slot];
+        if (entry && entry.lo === lo && entry.hi === hi && entry.tag === tag) return entry.candidates;
+        const candidates = this.generate(rows, h, piece, this.spinNeeded[piece], true);
+        this.candidateCache[slot] = { lo, hi, tag, candidates };
+        return candidates;
     }
 
     // Reachability is flooded one board row at a time: bit (x + 2) of a row mask is the pose at column x

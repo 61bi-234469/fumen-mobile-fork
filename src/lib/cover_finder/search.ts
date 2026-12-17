@@ -122,6 +122,14 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
         conditionReachable: walkers.map(walker => walker.conditionReachable),
     });
     const suffixes = new CoverSuffixes(SUFFIX_LIMIT);
+    // A setup of n placements can see only the first n pieces, plus one with hold. Count an
+    // initial hold as position zero. Record where the last required copy of each piece must occur.
+    const requirements = graphs.map(({ placements }) => {
+        const counts = new Map<Piece, number>();
+        for (const { piece } of placements) counts.set(piece, (counts.get(piece) || 0) + 1);
+        return Array.from(counts, ([piece, count]) => ({ piece, index: count - 1 }));
+    });
+    const positions: number[][] = Array.from({ length: 8 }, () => []);
 
     for (const draws of queues) {
         // A queue counts only once every setup has its verdict; one cut short is in no count
@@ -129,8 +137,18 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
         const plainSuccess: boolean[] = [];
         const found: CoverRepresentative[] = [];
         try {
-            const suffixIds = suffixes.intern(draws);
+            for (const list of positions) list.length = 0;
+            if (hold !== 0) positions[hold].push(0);
+            for (let i = 0; i < draws.length; i += 1) positions[draws[i]].push(i + (hold === 0 ? 0 : 1));
+            let suffixIds: number[] | undefined;
             for (let s = 0; s < setupCount; s += 1) {
+                const end = graphs[s].placements.length + (request.useHold ? 1 : 0);
+                if (!requirements[s].every(({ piece, index }) => positions[piece][index] < end)) {
+                    plainSuccess.push(false);
+                    success.push(false);
+                    continue;
+                }
+                if (suffixIds === undefined) suffixIds = suffixes.intern(draws);
                 // The plain walk first: a queue that cannot build the setup at all cannot meet the condition,
                 // and a met condition continues in the plain walk's memo entries
                 const plain = walkers[s].canBuild(hold, draws, suffixIds, true);
@@ -179,6 +197,11 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
             pendingRepresentatives.push(representative);
         }
         const now = hooks.now();
+        // A queue rejected entirely by the piece checks never reaches the walker's clock check.
+        if (processed < total && now > context.deadline) {
+            stop('time');
+            return;
+        }
         if (now - lastPost >= PROGRESS_INTERVAL_MS) {
             lastPost = now;
             hooks.post({ runId, type: 'progress', ...flush() });

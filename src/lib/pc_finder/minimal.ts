@@ -169,14 +169,16 @@ export const findPcFinderMinimal = (
         let branch = -1;
         let branchSize = Infinity;
         let bound = 0;
-        const open: number[] = [];
         for (let element = 0; element < elements.length; element += 1) {
             if (coverCount[element] > 0) {
                 continue;
             }
             let size = 0;
+            let free = true;
             for (const solution of candidates[element]) {
-                size += banned[solution] ? 0 : 1;
+                if (banned[solution]) continue;
+                size += 1;
+                if (mark[solution] === markStamp) free = false;
             }
             if (size === 0) {
                 return;
@@ -185,30 +187,19 @@ export const findPcFinderMinimal = (
                 branch = element;
                 branchSize = size;
             }
-            open.push(element);
-        }
-        if (branch === -1) {
-            if (chosen.length < best.length) {
-                best = chosen.slice();
-            }
-            return;
-        }
-        for (const element of open) {
-            let free = true;
-            for (const solution of candidates[element]) {
-                if (!banned[solution] && mark[solution] === markStamp) {
-                    free = false;
-                    break;
-                }
-            }
+            // As soon as the disjoint queues rule out an improvement, the branch choice is irrelevant.
             if (free) {
                 bound += 1;
+                if (chosen.length + bound >= best.length) return;
                 for (const solution of candidates[element]) {
                     mark[solution] = markStamp;
                 }
             }
         }
-        if (chosen.length + bound >= best.length) {
+        if (branch === -1) {
+            if (chosen.length < best.length) {
+                best = chosen.slice();
+            }
             return;
         }
         const tried: number[] = [];

@@ -764,6 +764,7 @@ export const resources = {
         HardDrop: 'Hard drop のみ',
         Drop: 'Drop',
         SolutionLimit: '解一覧の上限',
+        FindMinimal: '最小解集合を探索（最大5秒追加）',
         TimeLimit: '制限時間',
         Seconds: '{{seconds}} 秒',
         Run: '探索する',

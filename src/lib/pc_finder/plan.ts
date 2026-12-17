@@ -227,6 +227,7 @@ export const buildPcFinderRequest = (
         softdrop: options.dropMode === 'soft',
         useHold: options.useHold,
         solutionLimit: options.solutionLimit,
+        findMinimal: options.findMinimal && plan.queues.kind === 'pattern',
         timeLimitMs: pcFinderTimeLimitSec(options) * 1000,
         enumerateTimeLimitMs: PC_FINDER_ENUMERATE_TIME_LIMIT_MS,
     };

@@ -582,6 +582,12 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                     condition: value as PcFinderConditionKind,
                                 }),
                             })}
+                            {plan.inputKind === 'pattern' ? toggle({
+                                key: 'switch-pc-finder-minimal',
+                                label: i18n.PcFinder.FindMinimal(),
+                                checked: options.findMinimal,
+                                onChange: checked => actions.setPcFinderOptions({ findMinimal: checked }),
+                            }) : undefined as any}
                         </div>
 
                         {options.condition === 'tspin' ? (

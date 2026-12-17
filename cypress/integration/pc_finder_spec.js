@@ -140,6 +140,20 @@ describe('PC finder', () => {
         });
     });
 
+    it('offers the minimal filter only after opting in for a pattern', () => {
+        visit({ mode: 'edit', fumen: PLAIN_FUMEN });
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setQueue('LJ');
+        cy.get(datatest('switch-pc-finder-minimal')).should('not.exist');
+        operations.pcFinder.setQueue('[OLJ]p2');
+        cy.get(datatest('switch-pc-finder-minimal')).should('not.be.checked');
+        operations.pcFinder.enableMinimal();
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('btn-pc-finder-filter-minimal')).click();
+        cy.get(datatest('pc-finder-minimal-note')).should('have.attr', 'data-optimal', 'true');
+    });
+
     it('imports result-only solutions to the right on the same lane in Tree mode when chosen', () => {
         visit({ mode: 'edit', fumen: PLAIN_FUMEN });
         enableTreeMode();
@@ -151,6 +165,7 @@ describe('PC finder', () => {
         operations.pcFinder.waitDone();
 
         // Linear-lane option is available only for result-only imports and hides when steps are included
+        cy.get(datatest('btn-pc-finder-filter-minimal')).should('not.exist');
         operations.pcFinder.openImportOptions();
         cy.get(datatest('checkbox-pc-finder-linear-lane')).should('exist').and('not.be.checked');
         // Verify custom checkbox label does not pick up Materialize's 35px pseudo-checkbox padding

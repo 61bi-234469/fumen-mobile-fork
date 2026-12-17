@@ -18,6 +18,7 @@ export interface PcFinderOptions {
     use180: boolean;
     dropMode: PcFinderDropMode;
     solutionLimit: number;
+    findMinimal: boolean;
     timeLimitSec: number;
     condition: PcFinderConditionKind;
     // 0 accepts any T-spin clear
@@ -38,6 +39,7 @@ export const defaultPcFinderOptions: PcFinderOptions = {
     use180: true,
     dropMode: 'soft',
     solutionLimit: 500,
+    findMinimal: false,
     timeLimitSec: 60,
     condition: 'none',
     tspinLines: 0,
@@ -59,6 +61,7 @@ export const normalizePcFinderOptions = (options: Partial<PcFinderOptions>): PcF
         use180: typeof options.use180 === 'boolean' ? options.use180 : base.use180,
         dropMode: options.dropMode === 'hard' ? 'hard' : 'soft',
         solutionLimit: nearest(options.solutionLimit as number, PC_FINDER_SOLUTION_LIMITS, base.solutionLimit),
+        findMinimal: options.findMinimal === true,
         timeLimitSec: nearest(options.timeLimitSec as number, PC_FINDER_TIME_LIMITS, base.timeLimitSec),
         condition: PC_FINDER_CONDITIONS.indexOf(options.condition as PcFinderConditionKind) !== -1
             ? options.condition as PcFinderConditionKind : base.condition,

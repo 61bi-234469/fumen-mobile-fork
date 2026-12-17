@@ -107,6 +107,7 @@ describe('editorPanelActions', () => {
                 pcFinderUse180: true,
                 pcFinderDropMode: 'soft',
                 pcFinderSolutionLimit: 500,
+                pcFinderFindMinimal: false,
                 pcFinderTimeLimitSec: 60,
                 pcFinderCondition: 'none',
                 pcFinderTspinLines: 0,

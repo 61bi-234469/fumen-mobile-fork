@@ -107,14 +107,15 @@ describe('pc finder search', () => {
             });
         }
         expect(done.type === 'done' && done.queueCounts).toEqual(expected);
+        expect(done.type === 'done' && done.minimal).toBeUndefined();
         const ids = solutionsOf(responses).map(solution => solution.id);
         expect(ids.slice().sort()).toEqual(Object.keys(expected).sort());
         // No solution is sent twice, so the representative sequence never changes
         expect(new Set(ids).size).toBe(ids.length);
     });
 
-    test('a complete enumeration sends the smallest set of solutions that covers every successful queue', () => {
-        const responses = collect({});
+    test('an opted-in enumeration sends the smallest set that covers every successful queue', () => {
+        const responses = collect({ findMinimal: true });
         const done = responses[responses.length - 1];
         const reached: Set<string>[] = [];
         for (const draws of queues()) {
@@ -154,7 +155,7 @@ describe('pc finder search', () => {
 
     test('a list filled by the representatives skips the enumeration but finishes the rate', () => {
         const full = collect({});
-        const responses = collect({ solutionLimit: 2 });
+        const responses = collect({ solutionLimit: 2, findMinimal: true });
         expect(responses.map(response => response.type)).toEqual(['rateDone', 'done']);
         const done = responses[1];
         const reference = full[full.length - 1];

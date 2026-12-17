@@ -799,6 +799,7 @@ export const i18n = {
         HardDrop: () => t('PcFinder.HardDrop'),
         Drop: () => t('PcFinder.Drop'),
         SolutionLimit: () => t('PcFinder.SolutionLimit'),
+        FindMinimal: () => t('PcFinder.FindMinimal'),
         TimeLimit: () => t('PcFinder.TimeLimit'),
         Seconds: (seconds: number) => t('PcFinder.Seconds', { seconds }),
         Run: () => t('PcFinder.Run'),

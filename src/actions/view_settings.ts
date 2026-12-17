@@ -159,6 +159,7 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         pcFinderUse180: pcFinder.use180,
         pcFinderDropMode: pcFinder.dropMode,
         pcFinderSolutionLimit: pcFinder.solutionLimit,
+        pcFinderFindMinimal: pcFinder.findMinimal,
         pcFinderTimeLimitSec: pcFinder.timeLimitSec,
         pcFinderCondition: pcFinder.condition,
         pcFinderTspinLines: pcFinder.tspinLines,

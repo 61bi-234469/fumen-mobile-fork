@@ -93,6 +93,33 @@ describe('runCoverSearch', () => {
         expect(missing).toMatchObject({ type: 'done', setupSuccess: [0] });
     });
 
+    test('a short setup shares a memo entry across unused tails and reports the original queue', () => {
+        for (const hold of [0, Piece.I]) {
+            const responses = run(request({
+                hold,
+                memoLimit: 1,
+                setups: [{ placements: [I_FLAT] }, { placements: [I_FLAT, T_ON_FLOOR, O_FLOATING] }],
+                queues: {
+                    kind: 'pattern', pattern: hold === 0 ? 'TI,[LJS]p2' : 'T,[LJS]p2', length: hold === 0 ? 4 : 3,
+                },
+            }));
+            const done = last(responses);
+            expect(done).toMatchObject({ type: 'done', processed: 6, setupSuccess: [6, 0] });
+            expect(done.newRepresentatives[0].queue).toHaveLength(hold === 0 ? 4 : 3);
+            expect(done.newRepresentatives[0].steps[0].hold).toBe(hold === 0 ? 'stock' : 'swap');
+        }
+    });
+
+    test('does not walk a setup when every possible first piece is unsupported', () => {
+        const done = last(run(request({
+            memoLimit: 0,
+            setups: [{ placements: [I_FLAT, T_ON_FLOOR] }],
+            queues: { kind: 'fixed', draws: [Piece.T, Piece.I] },
+            useHold: false,
+        })));
+        expect(done).toMatchObject({ type: 'done', setupSuccess: [0] });
+    });
+
     test('is deterministic', () => {
         const input = request({
             setups: [{ placements: [I_FLAT, T_ON_FLOOR] }],

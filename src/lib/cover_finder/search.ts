@@ -6,8 +6,9 @@ import { PcFinderStep, pcFinderQueueText } from '../pc_finder/types';
 import { CoverBoard } from './board';
 import { buildCoverGraph, CoverGraph, CoverSuffixes, CoverWalkContext, CoverWalker } from './engine';
 import { CoverMemo } from './memo';
-import { COVER_GROUP_NORMAL } from './targets';
-import { COVER_MEMORY, COVER_TIMEOUT, CoverDelta, CoverRepresentative, CoverRequest, CoverResponse } from './types';
+import {
+    COVER_GROUP_NORMAL, COVER_MEMORY, COVER_TIMEOUT, CoverDelta, CoverRepresentative, CoverRequest, CoverResponse,
+} from './types';
 
 export interface CoverSearchHooks {
     now: () => number;
@@ -130,6 +131,9 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
         return Array.from(counts, ([piece, count]) => ({ piece, index: count - 1 }));
     });
     const positions: number[][] = Array.from({ length: 8 }, () => []);
+    const starts = graphs.map(graph => (graph.edges.get(0) || []).reduce(
+        (bits, edge) => bits | (1 << graph.placements[edge.j].piece), 0,
+    ));
 
     for (const draws of queues) {
         // A queue counts only once every setup has its verdict; one cut short is in no count
@@ -140,23 +144,36 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
             for (const list of positions) list.length = 0;
             if (hold !== 0) positions[hold].push(0);
             for (let i = 0; i < draws.length; i += 1) positions[draws[i]].push(i + (hold === 0 ? 0 : 1));
-            let suffixIds: number[] | undefined;
+            let first = draws.length > 0 ? 1 << draws[0] : 0;
+            if (hold !== 0) first |= 1 << hold;
+            else if (request.useHold && draws.length > 1) first |= 1 << draws[1];
+            // Shorter setups cannot see the tail of a longer setup's queue. Share one prefix per length,
+            // keeping the full draws for the representative's queue label.
+            const prefixes: { queue: Piece[]; suffixIds: number[] }[] = [];
             for (let s = 0; s < setupCount; s += 1) {
                 const end = graphs[s].placements.length + (request.useHold ? 1 : 0);
-                if (!requirements[s].every(({ piece, index }) => positions[piece][index] < end)) {
+                if (!graphs[s].buildable || (graphs[s].full !== 0 && (starts[s] & first) === 0)
+                    || !requirements[s].every(({ piece, index }) => (
+                        index < positions[piece].length && positions[piece][index] < end
+                    ))) {
                     plainSuccess.push(false);
                     success.push(false);
                     continue;
                 }
-                if (suffixIds === undefined) suffixIds = suffixes.intern(draws);
+                const length = Math.min(draws.length, end - (hold === 0 ? 0 : 1));
+                if (prefixes[length] === undefined) {
+                    const queue = length === draws.length ? draws : draws.slice(0, length);
+                    prefixes[length] = { queue, suffixIds: suffixes.intern(queue) };
+                }
+                const { queue, suffixIds } = prefixes[length];
                 // The plain walk first: a queue that cannot build the setup at all cannot meet the condition,
                 // and a met condition continues in the plain walk's memo entries
-                const plain = walkers[s].canBuild(hold, draws, suffixIds, true);
-                const built = plain && (!conditional || walkers[s].canBuild(hold, draws, suffixIds));
+                const plain = walkers[s].canBuild(hold, queue, suffixIds, true);
+                const built = plain && (!conditional || walkers[s].canBuild(hold, queue, suffixIds));
                 plainSuccess.push(plain);
                 success.push(built);
                 if (built && !hasRepresentative[s]) {
-                    const steps: PcFinderStep[] = walkers[s].witness(hold, draws, suffixIds);
+                    const steps: PcFinderStep[] = walkers[s].witness(hold, queue, suffixIds);
                     found.push({ hold, steps, setup: s, queue: pcFinderQueueText(draws) });
                 }
             }

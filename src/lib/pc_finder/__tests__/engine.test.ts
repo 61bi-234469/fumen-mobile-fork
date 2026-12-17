@@ -150,6 +150,14 @@ describe('pc finder engine: rules', () => {
         expect(engine.witness(rows, 4, 0, draws).steps().length).toBe(2);
     });
 
+    test('a short queue fails a condition without spending another memo entry on plain search', () => {
+        const engine = new PcFinderEngine({
+            ...SRS, condition: { kind: 'quad' },
+        }, { ...LIMITS, memoLimit: 1 });
+        expect(engine.canClear(INPUT_A, 4, 0, [Piece.I])).toBe(false);
+        expect(engine.memoSize).toBe(1);
+    });
+
     test('six rows can be searched', () => {
         const rows = [255, 255, 255, 255, 255, 255];
         const outcome = run({ rows, queues: { kind: 'fixed', draws: [Piece.O, Piece.O, Piece.O] } });

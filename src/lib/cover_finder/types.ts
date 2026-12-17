@@ -1,6 +1,9 @@
 import { Piece } from '../enums';
 import { PcFinderCondition, PcFinderQueues, PcFinderRotationSystem, PcFinderStep } from '../pc_finder/types';
 
+export const COVER_GROUP_NORMAL = 1;
+export const COVER_GROUP_MIRROR = 2;
+
 // One placement of a setup. cells: tracked row * 10 + column, sorted, four of them. Tracked rows 0-22 are the
 // origin board's rows; rows filled in above it after a clear are numbered 23, 24, ... in the order they appear
 export interface CoverPlacement {

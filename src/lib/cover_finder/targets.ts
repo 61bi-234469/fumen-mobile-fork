@@ -11,6 +11,7 @@ import { PcFinderTreeRef, resolvePcFinderNodeId } from '../pc_finder/plan';
 import { PcFinderPageQueue, resolvePcFinderOriginKind } from '../pc_finder/start';
 import {
     COVER_FULL_ROW, COVER_HEIGHT, COVER_MAX_PIECES, COVER_MAX_SETUPS, COVER_WIDTH, CoverPlacement, coverSetupId,
+    COVER_GROUP_MIRROR, COVER_GROUP_NORMAL,
 } from './types';
 
 export type CoverSource = 'colored' | 'pages' | 'multiPage' | 'tree';
@@ -30,8 +31,7 @@ export type CoverTargetLabel =
     | { kind: 'page'; page: number; mirror: boolean }
     | { kind: 'path'; from: number; to: number; mirror: boolean };
 
-export const COVER_GROUP_NORMAL = 1;
-export const COVER_GROUP_MIRROR = 2;
+export { COVER_GROUP_NORMAL, COVER_GROUP_MIRROR };
 
 export interface CoverTarget {
     // Sorted placement ids joined by `|`; equal ids are the same setup

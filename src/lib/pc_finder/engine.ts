@@ -175,6 +175,7 @@ const RESTRICT_PARTIAL_CLEAR = 1;  // clears one to three rows
 const RESTRICT_OPEN_COLUMN = 2;    // fills the last column that is empty in all four rows
 const RESTRICT_LAST_I = 4;         // spends the last I on anything but a quad
 const RESTRICT_LAST_T = 8;         // spends the last T without meeting the T-spin condition
+const RESTRICT_T_CLEAR = 16;       // SRS B2B needs both a quad and a T-spin clear
 
 // Open-addressing map from a key of three 32-bit words to 1 or 2; far smaller than Map.
 // The value sits in the top two bits of the first word, whose key part is 30 bits; 0 there marks an empty slot.
@@ -284,7 +285,7 @@ export class PcFinderEngine {
     // internal candidate lists only. Public placements may ask for different spin and parity handling.
     private readonly candidateCache: ({
         lo: number; hi: number; tag: number; candidates: PcFinderPlacement[];
-    } | undefined)[] = [];
+    } | undefined)[] = Array.from({ length: 1 << CANDIDATE_CACHE_BITS }, () => undefined);
     // Queue suffixes as a trie read from the last piece: node n's child for piece p is suffixNext[n * 8 + p].
     // Node 0 is the empty suffix, and a node's index is the suffix id
     private suffixNext = new Int32Array(8 * 1024).fill(-1);
@@ -730,9 +731,9 @@ export class PcFinderEngine {
         const need = (h * WIDTH - filledCells) / 4;
         const available = draws.length - i + (hold !== 0 ? 1 : 0);
         let result = false;
-        let hopeless = false;
+        let hopeless = available < need;
         let restrict = 0;
-        if (mode !== MODE_PLAIN && this.pruning) {
+        if (!hopeless && mode !== MODE_PLAIN && this.pruning) {
             let remT = hold === Piece.T ? 1 : 0;
             let remI = hold === Piece.I ? 1 : 0;
             for (let k = i; k < draws.length; k += 1) {
@@ -744,7 +745,7 @@ export class PcFinderEngine {
                 || !this.solve(rows, h, hold, draws, suffixIds, i, MODE_PLAIN);
             if (!hopeless) restrict = this.restrictions(h, remT, remI, mode);
         }
-        if (available >= need && !hopeless) {
+        if (!hopeless) {
             for (const transition of this.transitions(hold, draws, i)) {
                 if (this.tryPiece(rows, h, transition, draws, suffixIds, mode, restrict)) { result = true; break; }
             }
@@ -788,6 +789,10 @@ export class PcFinderEngine {
             if (h === 4) restrict |= RESTRICT_PARTIAL_CLEAR | RESTRICT_OPEN_COLUMN;
             return restrict;
         }
+        if (mode === MODE_B2B && !this.srsPlus && h > 4 && 3 * remT < h) {
+            // T-spins alone cannot cover these rows, and a quad still leaves at least one row.
+            return (remI === 1 ? RESTRICT_LAST_I : 0) | (remT === 1 ? RESTRICT_T_CLEAR : 0);
+        }
         return mode === MODE_UNMET && this.condition.kind === 'tspin' && remT === 1 ? RESTRICT_LAST_T : 0;
     }
 
@@ -825,6 +830,11 @@ export class PcFinderEngine {
         for (const p of this.candidates(rows, h, transition.piece)) {
             if (!this.accepts(p, mode)) continue;
             const next = this.nextMode(p, mode);
+            if (next === MODE_UNMET && this.pruning) {
+                const condition = this.condition;
+                const minimum = condition.kind === 'quad' ? 4 : condition.kind === 'tspin' ? condition.lines : 0;
+                if (h - p.cleared < minimum) continue;
+            }
             if (restrict !== 0 && this.restricted(p, next, restrict)) continue;
             if (this.solve(p.rowsAfter, h - p.cleared, transition.nextHold, draws, suffixIds, transition.nextI, next)) {
                 return true;
@@ -840,6 +850,7 @@ export class PcFinderEngine {
             if ((after[0] | after[1] | after[2] | after[3]) === FULL) return true;
         }
         if ((restrict & RESTRICT_LAST_I) !== 0 && p.piece === Piece.I && p.cleared !== 4) return true;
+        if ((restrict & RESTRICT_T_CLEAR) !== 0 && p.piece === Piece.T && p.cleared === 0) return true;
         return (restrict & RESTRICT_LAST_T) !== 0 && p.piece === Piece.T && next === MODE_UNMET;
     }
 
@@ -981,7 +992,12 @@ export class PcFinderEngine {
             // Whether the board was emptied on the way is part of the state: paths that differ only in
             // that must both be walked, or the early-PC mark of a solution is lost. So is the condition's
             // progress, or a path that met it could be dropped as a repeat of one that did not
-            const stateKey = `${suffixIds[i]}|${curHold}|${earlyPc ? 1 : 0}|${mode}|${solutionId(placed)}`;
+            // seen belongs to one queue. After k placements with hold enabled, the first k+1
+            // available pieces minus the placed pieces determine the one left over (held or
+            // current); the rest of the queue is fixed. Without hold, k alone fixes the suffix.
+            // Each sorted placement id fits in 27 bits, so two code units encode it exactly.
+            let stateKey = String.fromCharCode(mode * 2 + (earlyPc ? 1 : 0));
+            for (const id of placed) stateKey += String.fromCharCode(id >>> 16, id & 0xFFFF);
             if (seen.has(stateKey)) return;
             if (seen.size >= this.limits.seenLimit) throw PC_FINDER_MEMORY;
             seen.add(stateKey);
@@ -996,7 +1012,9 @@ export class PcFinderEngine {
                         continue;
                     }
                     const tracked = this.track(p, curRows, curH, map);
-                    placed.push(tracked.id);
+                    let at = placed.length;
+                    while (at > 0 && placed[at - 1] > tracked.id) at -= 1;
+                    placed.splice(at, 0, tracked.id);
                     path.push({
                         rows: curRows,
                         h: curH,
@@ -1010,7 +1028,7 @@ export class PcFinderEngine {
                         p.rowsAfter, nextH, transition.nextHold, transition.nextI, tracked.nextMap,
                         earlyPc || (p.empty && nextH > 0), next,
                     );
-                    placed.pop();
+                    placed.splice(at, 1);
                     path.pop();
                 }
             }

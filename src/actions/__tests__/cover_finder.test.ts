@@ -173,6 +173,64 @@ describe('cover finder actions', () => {
         expect(dispatch(noSequence, 'toggleCoverFinderSetup', { index: 0 })).toBe(noSequence);
     });
 
+    test('Minimal becomes the selection: its setups with a sequence, one without the tree, none over the limit', () => {
+        const withRun = (setups: number, minimal: number[], treeEnabled: boolean) => {
+            const state = createState();
+            const representative = { setup: 0, hold: 0, queue: 'OO', steps: [] };
+            return {
+                ...state,
+                tree: { ...state.tree, enabled: treeEnabled },
+                coverFinder: {
+                    ...state.coverFinder,
+                    run: {
+                        ...state.coverFinder.run,
+                        status: 'done',
+                        selected: [9],
+                        setups: Array.from({ length: setups }, (_, index) => (
+                            index === 1 ? { success: 0, plainSuccess: 0 }
+                                : { representative, success: 1, plainSuccess: 1 }
+                        )),
+                        minimal: { setups: minimal, optimal: true },
+                    },
+                },
+            };
+        };
+        const selectedOf = (state: any) => dispatch(state, 'selectCoverMinimal').coverFinder.run.selected;
+        expect(selectedOf(withRun(5, [3, 1, 0], true))).toEqual([3, 0]);
+        expect(selectedOf(withRun(5, [3, 1, 0], false))).toEqual([3]);
+        const many = withRun(102, Array.from({ length: 102 }, (_, index) => index).filter(i => i !== 1), true);
+        expect(selectedOf(many)).toEqual([9]);
+        expect(mockShowToast).toHaveBeenCalled();
+        const none = createState();
+        expect(dispatch(none, 'selectCoverMinimal')).toBe(none);
+    });
+
+    test('a new search starts the result UI over, and replacing the document forgets the shapes read', () => {
+        const started = dispatch({
+            ...createState(),
+            coverFinder: {
+                ...createState().coverFinder,
+                ui: { ...createState().coverFinder.ui, listLimit: 150, hideZero: false, minimalOnly: true },
+            },
+        }, 'startCoverFinderSearch');
+        expect(started.coverFinder.ui).toMatchObject({
+            listLimit: 50, hideZero: true, minimalOnly: false, previewExample: false,
+        });
+        // tslint:disable-next-line:no-var-requires
+        const { coverFinderRuntime } = require('../../lib/cover_finder/state');
+        // tslint:disable-next-line:no-var-requires
+        const { resolveCoverTargets } = require('../../lib/cover_finder/targets');
+        const pages = createState().fumen.pages;
+        const read = () => resolveCoverTargets({
+            pages, pageIndex: 0, tree: createState().tree, source: 'congruent', pagesEnd: null, rangeAll: true,
+            rangeStart: 0, rangeEnd: 0, mirror: 'off',
+        }).shape;
+        const first = read();
+        expect(read()).toBe(first);
+        coverFinderRuntime.clearCaches();
+        expect(read()).not.toBe(first);
+    });
+
     test('copies every fail queue', async () => {
         let state = dispatch(createState(), 'startCoverFinderSearch');
         state = dispatch(state, 'onCoverFinderMessage', {

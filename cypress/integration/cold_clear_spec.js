@@ -208,11 +208,8 @@ describe('Cold Clear menu', () => {
         operations.aiMenu.waitForResult('placed');
         cy.get(datatest('ai-result-viewer')).should('contain', 'Score');
         operations.aiMenu.importResult();
-        // A placed-score run returns to the editor PAINT tray so the score comment
-        // remains visible after the evaluation finishes.
-        cy.get(datatest('btn-paint-mode'), { timeout: 15000 })
-            .should('have.attr', 'aria-pressed', 'true');
-        cy.get(datatest('tray-paint-pen'), { timeout: 15000 }).should('exist');
+        cy.get(datatest('btn-back-to-editor')).click();
+        operations.mode.comment.open();
         cy.get(datatest('text-comment'), { timeout: 15000 })
             .invoke('val')
             .should('match', /^score=/);
@@ -271,7 +268,7 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('btn-cold-clear')).click();
         cy.get(datatest('ai-origin')).should('contain', 'Page 1');
 
-        // The label text toggles its checkbox
+        operations.aiMenu.openAdvanced();
         cy.get(datatest('toggle-cold-clear-hold-allowed')).should('be.checked');
         cy.contains('label', 'Hold usage').click();
         cy.get(datatest('toggle-cold-clear-hold-allowed')).should('not.be.checked');
@@ -312,20 +309,20 @@ describe('Cold Clear menu', () => {
         ensureTreeGraphView();
 
         cy.get(datatest('btn-tree-ai-menu')).click();
+        cy.get(datatest('input-cold-clear-top-branch-count')).should('not.exist');
+        cy.get(datatest('btn-cold-clear-top-branches-search')).should('not.contain', '×').click();
         cy.get(datatest('input-cold-clear-top-branch-count')).scrollIntoView()
             .should('be.visible').and('not.be.disabled');
 
-        cy.get(datatest('input-cold-clear-top-branch-count')).should('have.css', 'color', 'rgb(117, 117, 117)');
         cy.get(datatest('input-cold-clear-top-branch-count')).clear().type('7').blur();
         cy.get(datatest('input-cold-clear-top-branch-count')).should('have.value', '7');
-        cy.get(datatest('btn-cold-clear-top-branches-search')).should('not.contain', '×').click();
         cy.get(datatest('input-cold-clear-top-branch-count')).should('have.css', 'color', 'rgb(55, 65, 81)');
         cy.get(datatest('btn-ai-run')).should('be.enabled').click();
 
         cy.get(datatest('input-cold-clear-top-branch-count')).should('be.disabled');
     });
 
-    it('offers buttons to set the queue and turn Lock on when the search cannot start', () => {
+    it('offers immediate queue input and a Lock shortcut when the search cannot start', () => {
         cy.viewport(320, 568);
         visit({ mode: 'edit', lng: 'en', flagsHidden: false });
         operations.mode.flags.open();
@@ -334,11 +331,10 @@ describe('Cold Clear menu', () => {
         ensureTreeGraphView();
 
         cy.get(datatest('btn-tree-ai-menu')).click();
-        cy.get(datatest('btn-cold-clear-setup-queue')).should('be.visible');
         cy.get(datatest('btn-cold-clear-setup-lock')).should('be.visible').click();
         cy.get(datatest('btn-cold-clear-setup-lock')).should('not.exist');
 
-        cy.get(datatest('btn-cold-clear-setup-queue')).click();
+        cy.get(datatest('input-cold-clear-queue')).click();
         cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
         cy.get(datatest('mdl-input-window')).should('not.exist');
         cy.get(datatest('input-cold-clear-queue')).should('be.focused').and('be.visible');
@@ -456,10 +452,10 @@ describe('Cold Clear menu', () => {
             openAiMenuWithQueue('#Q=[](T)SILZJO');
             operations.aiMenu.switchEngineTo('soldSlear');
 
+            cy.get(datatest('btn-cold-clear-top-branches-search')).click();
             cy.get(datatest('input-cold-clear-top-branch-count')).scrollIntoView()
                 .should('have.attr', 'max', '20');
             cy.get(datatest('input-cold-clear-top-branch-count')).clear().type('18').blur();
-            cy.get(datatest('btn-cold-clear-top-branches-search')).click();
             cy.get(datatest('btn-ai-run')).should('be.enabled').click();
 
             operations.aiMenu.waitForResult('top3');
@@ -501,6 +497,8 @@ describe('Cold Clear menu', () => {
                     }
                     operations.aiMenu.waitForResult('placed');
                     operations.aiMenu.importResult();
+                    cy.get(datatest('btn-back-to-editor')).click();
+                    operations.mode.comment.open();
                     cy.get(datatest('text-comment')).invoke('val')
                         .should('match', /^score=-?\d+\.\d{2} \| #Q=\[\]\(T\)IOLJSZ$/);
                 });
@@ -527,7 +525,26 @@ describe('Cold Clear menu', () => {
         });
     });
 
-    it('respawns the current piece edited in the AI menu', () => {
+    it('searches with a draft over a regular comment and preserves the source after import and undo', () => {
+        visit({ mode: 'edit', lng: 'en' });
+        operations.mode.comment.open();
+        cy.get(datatest('text-comment')).clear().type('original note').blur();
+        cy.get(datatest('btn-cold-clear')).click();
+        cy.get(datatest('input-cold-clear-queue')).should('have.value', '').type('TIOLJSZ');
+        cy.get(datatest('tab-solver-pc')).click();
+        cy.get(datatest('tab-solver-ai')).click();
+        cy.get(datatest('input-cold-clear-queue')).should('have.value', 'TIOLJSZ');
+        cy.get(datatest('btn-ai-run')).should('be.enabled').click();
+        operations.aiMenu.waitForResult('single');
+        operations.aiMenu.importResult();
+        cy.get('[datatest^="tree-node-"]').its('length').should('be.greaterThan', 1);
+        operations.mode.tools.undo();
+        cy.get(datatest('btn-back-to-editor')).click();
+        operations.mode.comment.open();
+        cy.get(datatest('text-comment')).should('have.value', 'original note');
+    });
+
+    it('keeps the spawned piece and original queue after editing CURRENT in the AI menu', () => {
         visit({ mode: 'edit', lng: 'en' });
         operations.mode.comment.open();
         cy.get(datatest('text-comment')).clear().type('#Q=[Z](S)L').blur();
@@ -536,13 +553,11 @@ describe('Cold Clear menu', () => {
 
         cy.get(datatest('btn-cold-clear')).click();
         cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
+        cy.get(datatest('btn-cold-clear-queue-add-O')).should('not.be.visible');
         cy.get(datatest('pane-cold-clear-current')).click();
         cy.get(datatest('btn-cold-clear-queue-add-O')).click();
         cy.get(datatest('btn-cold-clear-menu-close')).click();
         operations.mode.comment.open();
-        cy.get(datatest('text-comment')).should('have.value', '#Q=[Z](O)L');
-
-        operations.mode.tools.undo();
         cy.get(datatest('text-comment')).should('have.value', '#Q=[Z](S)L');
         operations.mode.piece.open();
         operations.mode.piece.harddrop();
@@ -580,11 +595,13 @@ describe('Cold Clear menu', () => {
 
         cy.get(datatest('toggle-cold-clear-queue-b2b')).should('not.exist');
         cy.get(datatest('btn-cold-clear-queue-add-T')).click();
+        operations.aiMenu.openAdvanced();
         cy.get(datatest('input-cold-clear-queue-b2b')).scrollIntoView().should('have.value', '0')
             .clear().type('3').blur();
+        cy.get(datatest('input-cold-clear-queue-b2b')).should('have.value', '3');
         cy.get(datatest('btn-cold-clear-menu-close')).click();
         cy.get(datatest('mdl-cold-clear-menu')).should('not.exist');
-        cy.get(datatest('text-comment')).should('have.value', 'b2b=3 | #Q=[]()T');
+        cy.get(datatest('text-comment')).should('have.value', '');
     });
 
     it('inserts piece buttons at the cursor position in AI menu #Q= quiz mode', () => {
@@ -630,6 +647,6 @@ describe('Cold Clear menu', () => {
 
         cy.get(datatest('btn-cold-clear-menu-close')).click();
         operations.mode.comment.open();
-        cy.get(datatest('text-comment')).should('have.value', '#Q=[S](J)ILZO');
+        cy.get(datatest('text-comment')).should('have.value', '');
     });
 });

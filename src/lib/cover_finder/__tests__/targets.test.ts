@@ -4,7 +4,9 @@ import { Move, Page } from '../../fumen/types';
 import { TreeNode } from '../../fumen/tree_types';
 import { PageFieldOperation, Pages, recomputeQuizFlags } from '../../pages';
 import { PcFinderTreeRef } from '../../pc_finder/plan';
-import { CoverTargetInput, CoverTargets, resolveCoverAutoSource, resolveCoverTargets } from '../targets';
+import {
+    clearCoverCongruentCache, CoverTargetInput, CoverTargets, resolveCoverAutoSource, resolveCoverTargets,
+} from '../targets';
 import { coverPlacementId, coverSetupId } from '../types';
 
 // Rows are written top to bottom; the last one is y = 0
@@ -319,6 +321,105 @@ describe('mirror', () => {
         expect(resolve(pages, { mirror: 'include' }).error).toEqual({ code: 'mirrorAsymmetric' });
         expect(resolve(pages, {}).error).toBeNull();
         expect(resolve(pages, {}).symmetricBase).toBe(false);
+    });
+});
+
+describe('congruent shape', () => {
+    const shapeOf = (pages: Page[], overrides: Partial<CoverTargetInput> = {}) => (
+        resolve(pages, { source: 'congruent', ...overrides })
+    );
+
+    test('takes every coloured cell whatever its colour, the gray ones as the board', () => {
+        clearCoverCongruentCache();
+        const targets = shapeOf(buildPages([{
+            lock: false,
+            field: fieldOf(
+                'TS________',
+                'IIZ_______',
+                'XJLL______',
+            ),
+        }]));
+        expect(targets.error).toBeNull();
+        expect(targets.targets).toEqual([]);
+        expect(targets.shape).not.toBeNull();
+        expect(targets.shape!.cells).toEqual([1, 2, 3, 10, 11, 12, 20, 21]);
+        expect(targets.shape!.mirrorCells).toEqual([6, 7, 8, 17, 18, 19, 28, 29]);
+        expect(targets.shape!.symmetric).toBe(false);
+        expect(targets.shape!.pieceCount).toBe(2);
+        expect(targets.shape!.id).toBe('shape:1.2.3.10.11.12.20.21');
+        expect(targets.baseRows[0]).toBe(1);
+        expect(targets.baseField.get(1, 0)).toBe(Piece.Empty);
+    });
+
+    test('the colours do not change the shape', () => {
+        const a = shapeOf(buildPages([{ lock: false, field: fieldOf('IIII______') }]));
+        const b = shapeOf(buildPages([{ lock: false, field: fieldOf('TSZO______') }]));
+        expect(a.shape!.id).toBe(b.shape!.id);
+    });
+
+    test('a symmetric shape mirrors onto itself', () => {
+        const targets = shapeOf(buildPages([{ lock: false, field: fieldOf('____OO____', '____OO____') }]));
+        expect(targets.shape!.symmetric).toBe(true);
+        expect(targets.shape!.mirrorCells).toEqual(targets.shape!.cells);
+    });
+
+    test('reports a shape that cannot be pieces', () => {
+        const page = (field: Field, extra: Partial<PageSpec> = {}) => buildPages([{ field, lock: false, ...extra }]);
+        expect(shapeOf(page(new Field({}))).error).toEqual({ code: 'noColored', page: 0 });
+        expect(shapeOf(page(fieldOf('TTT_______'))).error)
+            .toEqual({ code: 'shapeNotMultipleOfFour', page: 0, count: 3 });
+        // Four cells, but in two parts of two
+        expect(shapeOf(page(fieldOf('TT______TT'))).error).toEqual({ code: 'shapeUntileable', page: 0 });
+        expect(shapeOf(page(fieldOf('TTTT______', 'XXXXXXXXXX'))).error)
+            .toEqual({ code: 'baseFilledLine', page: 0 });
+        expect(shapeOf(page(fieldOf('TTTT______'), { rise: true })).error).toEqual({ code: 'rise', page: 0 });
+        const many = fieldOf('TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT');
+        expect(shapeOf(page(many)).error).toEqual({ code: 'tooManyPieces', page: 0, count: 15 });
+        expect(shapeOf(page(fieldOf('TTT_______'))).shape).toBeNull();
+    });
+
+    test('mirror needs a symmetric board, and the error leaves no shape', () => {
+        const pages = buildPages([{ lock: false, field: fieldOf('OO________', 'OOX_______') }]);
+        const mirrored = shapeOf(pages, { mirror: 'include' });
+        expect(mirrored.error).toEqual({ code: 'mirrorAsymmetric' });
+        expect(mirrored.shape).toBeNull();
+        expect(shapeOf(pages).error).toBeNull();
+    });
+
+    test('the page is read again once it changes or the cache is cleared', () => {
+        const pages = buildPages([{ lock: false, field: fieldOf('IIII______') }]);
+        const first = shapeOf(pages).shape;
+        expect(shapeOf(pages).shape).toBe(first);
+        pages[0].field.obj!.setToPlayField(4, Piece.I);
+        pages[0].field.obj!.setToPlayField(5, Piece.I);
+        pages[0].field.obj!.setToPlayField(6, Piece.I);
+        pages[0].field.obj!.setToPlayField(7, Piece.I);
+        expect(shapeOf(pages).shape!.cells).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        const before = shapeOf(pages).shape;
+        clearCoverCongruentCache();
+        expect(shapeOf(pages).shape).not.toBe(before);
+        expect(shapeOf(pages).shape).toEqual(before);
+    });
+
+    test('is never picked by Auto, and Auto picks Colored for any coloured cell', () => {
+        expect(resolveCoverAutoSource(buildPages([{ lock: false, field: fieldOf('TT______TT') }]), 0, NO_TREE))
+            .toBe('colored');
+        // No coloured cell: Auto goes on to the pages that follow, as before
+        const placed = buildPages([{ field: fieldOf('XXXXXX____') }, { piece: move(Piece.O, 6, 0) }]);
+        expect(resolveCoverAutoSource(placed, 0, NO_TREE)).toBe('pages');
+    });
+
+    test('the rising row stays with the board and out of the shape, and is part of what is read', () => {
+        clearCoverCongruentCache();
+        const field = fieldOf('IIII______');
+        field.setToSentLine(3, Piece.Gray);
+        const pages = buildPages([{ field, lock: false }]);
+        const targets = shapeOf(pages);
+        expect(targets.shape!.cells).toEqual([0, 1, 2, 3]);
+        expect(targets.baseField.get(3, -1)).toBe(Piece.Gray);
+        expect(targets.baseRows[0]).toBe(0);
+        pages[0].field.obj!.setToSentLine(3, Piece.Empty);
+        expect(shapeOf(pages).baseField.get(3, -1)).toBe(Piece.Empty);
     });
 });
 

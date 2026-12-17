@@ -95,14 +95,17 @@ const pageOf = (index: number, field: Field, text = ''): Page => ({
 });
 
 // Runs the real search for the colored setups of the given page, as the start action would
-const solve = (pages: Page[], pageIndex: number, queueText: string, tree: any = NO_TREE): CoverRun => {
+const solve = (
+    pages: Page[], pageIndex: number, queueText: string, tree: any = NO_TREE,
+    extra: Partial<CoverPlanInput['input']> = {},
+): CoverRun => {
     const input: CoverPlanInput = {
         pages,
         pageIndex,
         tree,
         rotationSystem: 'srs',
         options: defaultCoverFinderOptions,
-        input: { ...initialCoverFinderInput, queueText },
+        input: { ...initialCoverFinderInput, queueText, ...extra },
     };
     const plan = resolveCoverPlan(input);
     expect(plan.error).toBeNull();
@@ -246,6 +249,61 @@ describe('buildCoverFinderImport', () => {
         expect(result.candidate.pages).toHaveLength(4);
         const originNode = result.candidate.tree.nodes.find((node: any) => node.pageIndex === 0);
         expect(originNode.childrenIds).toHaveLength(3);
+    });
+});
+
+describe('a congruent run', () => {
+    // A 4x2 hole in two gray rows, coloured in one colour; its splits (II, OO, JJ, LL) need a piece twice
+    const holePage = (): Page => pageOf(0, coloredField([1008, 1008], [[Piece.T, [0, 1, 2, 3, 10, 11, 12, 13]]]));
+    const solveShape = (pages: Page[]) => solve(pages, 0, '*,*', NO_TREE, { source: 'congruent' });
+    const importOf = (run: CoverRun, pages: Page[], selected: number[]) => buildCoverFinderImport({
+        run, pages, selected, currentIndex: 0, tree: NO_TREE, rotationSystem: 'srs', pageRotationLimit: 0,
+        includeSteps: true, linearLane: false,
+    });
+
+    test('imports a listed setup from the origin targets the worker prepared', () => {
+        const pages = [holePage()];
+        const run = solveShape(pages);
+        expect(run.status).toBe('done');
+        expect(run.congruent!.count.kind).toBe('exact');
+        expect(run.origin!.targets.length).toBe(run.setups.length);
+        const index = run.setups.findIndex(setup => setup.representative !== undefined);
+        expect(index).not.toBe(-1);
+        const result = importOf(run, pages, [index]);
+        expect(result.ok).toBe(true);
+        expect(result.candidate.pages).toHaveLength(3);
+        // A moved shape is another result
+        const moved = [pageOf(0, coloredField([1008 >> 1 | 512, 1008 >> 1 | 512],
+            [[Piece.T, [1, 2, 3, 4, 11, 12, 13, 14]]]))];
+        expect(importOf(run, moved, [index])).toEqual({ ok: false, reason: 'changed' });
+    });
+
+    test('refuses picks that the run does not list, and more than the import limit', () => {
+        const pages = [holePage()];
+        const run = solveShape(pages);
+        expect(importOf(run, pages, [run.setups.length])).toEqual({ ok: false, reason: 'invalid' });
+        // A run that lists no setups (over the limit, or stopped before the worker prepared them)
+        const unlisted = { ...run, setups: [], origin: { ...run.origin!, targets: [] } };
+        expect(importOf(unlisted, pages, [0])).toEqual({ ok: false, reason: 'invalid' });
+        const index = run.setups.findIndex(setup => setup.representative !== undefined);
+        const many = {
+            ...run,
+            setups: Array.from({ length: 101 }, () => run.setups[index]),
+            origin: { ...run.origin!, targets: Array.from({ length: 101 }, () => run.origin!.targets[index]) },
+            selected: Array.from({ length: 101 }, (_, i) => i),
+        };
+        expect(importOf(many, pages, many.selected)).toEqual({ ok: false, reason: 'invalid' });
+        const state = {
+            coverFinder: { run: many, ui: require('../../lib/cover_finder/state').defaultCoverUiState },
+            coldClear: { isRunning: false },
+            replay: { analysis: { status: 'idle' } },
+            fumen: { pages, currentIndex: 0 },
+            tree: NO_TREE,
+            mode: { rotationSystem: 'srs' },
+        } as any;
+        expect(coverImportBlock(state)).toBe('tooMany');
+        const unlistedState = { ...state, coverFinder: { ...state.coverFinder, run: { ...unlisted, selected: [0] } } };
+        expect(coverImportBlock(unlistedState)).toBe('noSelection');
     });
 });
 

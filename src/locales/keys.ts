@@ -617,7 +617,6 @@ export const i18n = {
         TopBranchCountLabel: () => t('ColdClear.TopBranchCountLabel'),
         NextLimitPrefix: () => t('ColdClear.NextLimitPrefix'),
         NextLimitSuffix: () => t('ColdClear.NextLimitSuffix'),
-        SetupQueueButton: () => t('ColdClear.SetupQueueButton'),
         SetupLockButton: () => t('ColdClear.SetupLockButton'),
         SettingsSectionTitle: () => t('ColdClear.SettingsSectionTitle'),
         HoldAllowedLabel: () => t('ColdClear.HoldAllowedLabel'),
@@ -627,9 +626,7 @@ export const i18n = {
         CloseResult: () => t('ColdClear.CloseResult'),
         ToggleBranch: (number: number) => t('ColdClear.ToggleBranch', { number }),
         OutsideTop: (count: number) => t('ColdClear.OutsideTop', { count }),
-        ImportScore: () => t('ColdClear.ImportScore'),
         TreeImportHint: () => t('ColdClear.TreeImportHint'),
-        ScoreImportHint: () => t('ColdClear.ScoreImportHint'),
         BranchProgress: (current: number, total: number) =>
             t('ColdClear.BranchProgress', { current, total }),
         QueueStateUnavailable: () => t('ColdClear.QueueStateUnavailable'),
@@ -717,6 +714,8 @@ export const i18n = {
         SoldSlearBudgetTime: (ms: number) => t('ColdClear.SoldSlearBudgetTime', { ms }),
     },
     Solver: {
+        HoldOff: () => t('Solver.HoldOff'),
+        RotationOff: () => t('Solver.RotationOff'),
         OpenLabel: () => t('Solver.OpenLabel'),
         Tabs: {
             Ai: () => t('Solver.Tabs.Ai'),
@@ -786,6 +785,7 @@ export const i18n = {
         EditConditions: () => t('PcFinder.EditConditions'),
         HideConditions: () => t('PcFinder.HideConditions'),
         AdvancedOptions: () => t('PcFinder.AdvancedOptions'),
+        SearchDetails: () => t('PcFinder.SearchDetails'),
         AdvancedSummary: (limit: string, seconds: number) => t('PcFinder.AdvancedSummary', { limit, seconds }),
         Hint: {
             PageQueue: (queue: string) => t('PcFinder.Hint.PageQueue', { queue }),
@@ -964,6 +964,8 @@ export const i18n = {
             PageNumber: (page: number) => t('CoverFinder.Target.PageNumber', { page }),
             Summary: (count: number, pieces: number) => t('CoverFinder.Target.Summary', { count, pieces }),
             Duplicates: (count: number) => t('CoverFinder.Target.Duplicates', { count }),
+            Congruent: () => t('CoverFinder.Target.Congruent'),
+            ShapeSummary: (cells: number, pieces: number) => t('CoverFinder.Target.ShapeSummary', { cells, pieces }),
         },
         Error: {
             NoColored: (page: number) => t('CoverFinder.Error.NoColored', { page }),
@@ -984,6 +986,33 @@ export const i18n = {
             MirrorAsymmetric: () => t('CoverFinder.Error.MirrorAsymmetric'),
             TooManyPieces: (count: number, limit: number) => t('CoverFinder.Error.TooManyPieces', { count, limit }),
             TooManySetups: (count: number, limit: number) => t('CoverFinder.Error.TooManySetups', { count, limit }),
+            ShapeNotMultipleOfFour: (page: number, count: number) =>
+                t('CoverFinder.Error.ShapeNotMultipleOfFour', { page, count }),
+            ShapeUntileable: (page: number) => t('CoverFinder.Error.ShapeUntileable', { page }),
+            TryCongruent: () => t('CoverFinder.Error.TryCongruent'),
+        },
+        Congruent: {
+            Rate: () => t('CoverFinder.Congruent.Rate'),
+            Count: (count: string) => t('CoverFinder.Congruent.Count', { count }),
+            Over: (limit: string) => t('CoverFinder.Congruent.Over', { limit }),
+            Unknown: (count: string) => t('CoverFinder.Congruent.Unknown', { count }),
+            Untileable: () => t('CoverFinder.Congruent.Untileable'),
+            Unbuildable: () => t('CoverFinder.Congruent.Unbuildable'),
+            ConditionUnreachable: () => t('CoverFinder.Congruent.ConditionUnreachable'),
+            Preparing: () => t('CoverFinder.Congruent.Preparing'),
+            ShowExample: () => t('CoverFinder.Congruent.ShowExample'),
+            NoExample: () => t('CoverFinder.Congruent.NoExample'),
+            Example: () => t('CoverFinder.Congruent.Example'),
+            Label: (number: number) => t('CoverFinder.Congruent.Label', { number }),
+        },
+        Filter: {
+            HideZero: (count: string) => t('CoverFinder.Filter.HideZero', { count }),
+            Minimal: (count: number) => t('CoverFinder.Filter.Minimal', { count }),
+            Optimal: () => t('CoverFinder.Filter.Optimal'),
+            Approximate: () => t('CoverFinder.Filter.Approximate'),
+            MinimalHint: () => t('CoverFinder.Filter.MinimalHint'),
+            SelectMinimal: () => t('CoverFinder.Filter.SelectMinimal'),
+            Shown: (shown: string, total: string) => t('CoverFinder.Filter.Shown', { shown, total }),
         },
         Mirror: {
             Label: () => t('CoverFinder.Mirror.Label'),

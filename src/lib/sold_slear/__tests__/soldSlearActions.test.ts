@@ -279,11 +279,12 @@ describe('Sold Slear in the Cold Clear actions', () => {
         })) as any;
         const runId = start.coldClear.runId;
         const setCommentText = jest.fn();
+        const addColdClearBranches = jest.fn();
         initColdClearActions({
+            addColdClearBranches,
             setCommentText,
             coldClearFinishSearch: jest.fn(),
-            changeToDrawerScreen: jest.fn(),
-            changeToDrawingToolMode: jest.fn(),
+            changeToTreeViewScreen: jest.fn(),
         } as any);
         const running = makeState({ piece, runId, commentText: comment, isRunning: true, runType: 'placed' });
 
@@ -298,9 +299,12 @@ describe('Sold Slear in the Cold Clear actions', () => {
             ],
         })(running);
         expect(preview?.coldClear?.result?.rank).toBe('rank 2/2');
-        expect(setCommentText).not.toHaveBeenCalled();
+        expect(addColdClearBranches).not.toHaveBeenCalled();
         coldClearActions.importColdClearResult()({ ...running, ...preview });
-        expect(setCommentText).toHaveBeenCalledWith({ pageIndex: 0, text: 'score=-1.50 | b2b=3 | #Q=[](T)SZ' });
+        expect(setCommentText).not.toHaveBeenCalled();
+        expect(addColdClearBranches.mock.calls[0][0].pages[0]).toMatchObject({
+            piece, comment: { text: 'score=-1.50 | b2b=3 | #Q=[](T)SZ' },
+        });
     });
 
     // 推奨手（rescue で値が最大でない）が先頭、返却外の手が後ろに並んでも、順位は探索値で決まる

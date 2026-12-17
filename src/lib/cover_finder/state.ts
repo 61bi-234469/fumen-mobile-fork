@@ -6,10 +6,10 @@ import {
     PC_FINDER_CONDITIONS, PC_FINDER_TIME_LIMITS, PcFinderConditionKind, PcFinderDropMode, PcFinderInputKind,
     PcFinderTspinLines,
 } from '../pc_finder/state';
-import { PcFinderRotationSystem } from '../pc_finder/types';
+import { pcFinderPieceLetter, PcFinderRotationSystem } from '../pc_finder/types';
 import { SOLVER_DEFAULT_PATTERN, SolverQueueInput, SolverQueueSlot } from '../solver_queue';
 import { CoverMirror, CoverSource, CoverTargetLabel } from './targets';
-import { CoverRepresentative, CoverResponse } from './types';
+import { CongruentCount, CongruentOutcome, CoverMinimal, CoverRepresentative, CoverResponse } from './types';
 
 export interface CoverFinderOptions {
     useHold: boolean;
@@ -25,7 +25,7 @@ export interface CoverFinderOptions {
 }
 
 export const COVER_MIRRORS: CoverMirror[] = ['off', 'include', 'only'];
-export const COVER_SOURCES: CoverSource[] = ['colored', 'pages', 'multiPage', 'tree'];
+export const COVER_SOURCES: CoverSource[] = ['colored', 'pages', 'multiPage', 'tree', 'congruent'];
 export const COVER_FAIL_PREVIEW = 200;
 
 export const defaultCoverFinderOptions: CoverFinderOptions = {
@@ -148,6 +148,11 @@ export interface CoverRun {
     // Setup indices to import, in the order they were picked
     selected: number[];
     errorMessage?: string;
+    // A Congruent run once the worker has prepared it; the setups and the origin's targets come with it
+    congruent?: { outcome: CongruentOutcome; count: CongruentCount; shapeStates: number[] };
+    // A Congruent run without per-setup results: one queue that builds the shape, and how
+    unionRepresentative?: CoverRepresentative;
+    minimal?: CoverMinimal;
 }
 
 export type CoverSort = 'rate' | 'input';
@@ -171,7 +176,23 @@ export interface CoverUiState {
     quizInputOriginPageIndex?: number | null;
     // Slot the piece buttons fill in the Slots notation; 'next' when unset
     queueSlotFocus?: SolverQueueSlot;
+    // Congruent results: setups drawn in the list, setups without success hidden, only the Minimal set,
+    // the example sequence open in the detail
+    listLimit?: number;
+    hideZero?: boolean;
+    minimalOnly?: boolean;
+    previewExample?: boolean;
 }
+
+export const COVER_LIST_STEP = 50;
+
+// The parts of the UI state a new run starts from again
+export const COVER_RESULT_UI: Pick<CoverUiState, 'listLimit' | 'hideZero' | 'minimalOnly' | 'previewExample'> = {
+    listLimit: COVER_LIST_STEP,
+    hideZero: true,
+    minimalOnly: false,
+    previewExample: false,
+};
 
 export const defaultCoverUiState: CoverUiState = {
     setupCollapsed: false,
@@ -186,6 +207,7 @@ export const defaultCoverUiState: CoverUiState = {
     importOptionsOpen: false,
     inputOriginPageIndex: null,
     quizInputOriginPageIndex: null,
+    ...COVER_RESULT_UI,
 };
 
 export interface CoverFinderState {
@@ -228,13 +250,52 @@ export const startCoverRun = (runId: number, origin: CoverRunOrigin, total: numb
     status: 'running',
     startedAt: now,
     setups: origin.targets.map(() => ({ success: 0, plainSuccess: 0 })),
+    // A Congruent run has its groups before any setup: a run stopped before the worker answers still has them
+    groupSuccess: origin.selection.source === 'congruent'
+        ? (origin.selection.mirror === 'include' ? [0, 0] : [0]) : [],
 });
+
+// The origin's targets and the run's setups of a prepared Congruent run, in one order
+const congruentTargets = (
+    run: CoverRun, response: Extract<CoverResponse, { type: 'prepared' }>,
+): Pick<CoverRun, 'origin' | 'setups'> => {
+    const origin = run.origin!;
+    const setups = response.congruent!.setups;
+    const targets: CoverRunTarget[] = setups.map((setup, index) => {
+        const preview = origin.baseField.copy();
+        for (const placement of setup.placements) {
+            for (const cell of placement.cells) preview.setToPlayField(cell, placement.piece);
+        }
+        return {
+            preview,
+            label: { index, kind: 'congruent', mirror: setup.mirror },
+            canDrawDiagram: true,
+            pieceCount: setup.placements.length,
+            pieces: setup.placements.map(p => pcFinderPieceLetter(p.piece)).sort().join(''),
+            mirrorOf: setup.mirrorOf,
+        };
+    });
+    return {
+        origin: { ...origin, targets },
+        setups: setups.map((_, index) => ({
+            success: 0,
+            plainSuccess: 0,
+            buildable: response.buildable[index],
+            states: response.states[index],
+            conditionReachable: response.conditionReachable[index],
+        })),
+    };
+};
 
 // Applies one worker message. The caller has already checked that the run is running and the id matches
 export const applyCoverResponse = (run: CoverRun, response: CoverResponse, now: number): CoverRun => {
     const elapsedMs = now - run.startedAt;
     if (response.type === 'error') {
         return { ...run, elapsedMs, status: 'failed', errorMessage: response.message };
+    }
+    if (response.type === 'prepared' && response.congruent !== undefined && run.origin !== undefined) {
+        const { outcome, count, shapeStates } = response.congruent;
+        return { ...run, ...congruentTargets(run, response), elapsedMs, congruent: { outcome, count, shapeStates } };
     }
     if (response.type === 'prepared') {
         return {
@@ -272,10 +333,14 @@ export const applyCoverResponse = (run: CoverRun, response: CoverResponse, now: 
         groupSuccess: response.groupSuccess,
         failQueues: response.newFailQueues.length > 0 ? run.failQueues.concat(response.newFailQueues) : run.failQueues,
     };
+    if (response.newUnionRepresentative !== undefined && run.unionRepresentative === undefined) {
+        next.unionRepresentative = response.newUnionRepresentative;
+    }
     switch (response.type) {
     case 'progress': return next;
     case 'stopped': return { ...next, status: 'stopped', stopReason: response.reason };
-    default: return { ...next, status: 'done' };
+    default: return response.minimal !== undefined
+        ? { ...next, status: 'done', minimal: response.minimal } : { ...next, status: 'done' };
     }
 };
 
@@ -296,6 +361,23 @@ export const sortCoverSetups = (run: CoverRun, sort: CoverSort): number[] => {
     const indices = run.setups.map((_, index) => index);
     if (sort === 'input') return indices;
     return indices.sort((a, b) => run.setups[b].success - run.setups[a].success || a - b);
+};
+
+// The setups of a Congruent run drawn in the list: the sort order, without those the chips hide, cut at the limit
+export const coverListOf = (
+    run: CoverRun, ui: CoverUiState, order: number[],
+): { shown: number[]; matching: number[] } => {
+    const congruent = run.origin !== undefined && run.origin.selection.source === 'congruent';
+    if (!congruent) {
+        return { shown: order, matching: order };
+    }
+    const minimal = ui.minimalOnly === true && run.minimal !== undefined ? run.minimal.setups : null;
+    const hideZero = ui.hideZero !== false && minimal === null;
+    const matching = order.filter(index => (
+        minimal !== null ? minimal.indexOf(index) !== -1 : !hideZero || run.setups[index].success > 0
+    ));
+    const limit = ui.listLimit !== undefined ? ui.listLimit : COVER_LIST_STEP;
+    return { matching, shown: matching.slice(0, limit) };
 };
 
 // The side effects of a run (the worker and the clock) live in the action module; it registers how to

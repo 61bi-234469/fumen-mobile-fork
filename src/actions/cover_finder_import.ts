@@ -6,6 +6,7 @@ import { Page } from '../lib/fumen/types';
 import { showToast } from '../lib/toast';
 import { buildSolutionPages, buildSolutionResultPage } from '../lib/pc_finder/solution_pages';
 import { PcFinderTreeRef } from '../lib/pc_finder/plan';
+import { PC_FINDER_IMPORT_LIMIT } from '../lib/pc_finder/types';
 import { buildCoverSignature, CoverPlan, resolveCoverOriginStatus, resolveCoverPlan } from '../lib/cover_finder/plan';
 import { CoverRun, CoverRunOrigin, CoverUiState, defaultCoverUiState } from '../lib/cover_finder/state';
 import { coverSolutionOf } from '../lib/cover_finder/thumbnails';
@@ -94,11 +95,19 @@ const replanAtOrigin = (
     return signature === origin.signature ? plan : null;
 };
 
+// Every picked setup exists in the run and in its origin, and has a sequence to import
+const selectionValid = (run: CoverRun, selected: number[]): boolean => run.origin !== undefined
+    && selected.every(index => (
+        run.setups[index] !== undefined && run.setups[index].representative !== undefined
+        && run.origin!.targets[index] !== undefined
+    ));
+
 // Builds the document as it would be after the import, without touching the given pages
 export const buildCoverFinderImport = (input: CoverFinderImportInput): FinderImportResult => {
     const { run, selected } = input;
     const origin = run.origin;
-    if (origin === undefined || selected.length === 0 || input.pages[input.currentIndex] === undefined) {
+    if (origin === undefined || selected.length === 0 || selected.length > PC_FINDER_IMPORT_LIMIT
+        || !selectionValid(run, selected) || input.pages[input.currentIndex] === undefined) {
         return finderImportFail('invalid');
     }
     // The result is only valid for the origin it was computed from; the board and setups come from the
@@ -122,7 +131,9 @@ export const buildCoverFinderImport = (input: CoverFinderImportInput): FinderImp
             const chains: Page[][] = [];
             for (const index of input.tree.enabled ? selected : selected.slice(0, 1)) {
                 const setup = run.setups[index];
-                const target = plan.targets.targets[index];
+                // The origin's own targets: a Congruent plan lists none, and for the other sources the
+                // signature shows the plan's targets to be the same setups
+                const target = origin.targets[index];
                 if (setup === undefined || setup.representative === undefined || target === undefined) {
                     return null;
                 }
@@ -130,7 +141,7 @@ export const buildCoverFinderImport = (input: CoverFinderImportInput): FinderImp
                 if (!input.includeSteps && !target.canDrawDiagram) {
                     return null;
                 }
-                const solution = coverSolutionOf(setup.representative, origin.targets[index].pieces);
+                const solution = coverSolutionOf(setup.representative, target.pieces);
                 const chain = input.includeSteps
                     ? buildSolutionPages(baseField, solution, colorize)
                     : buildSolutionResultPage(baseField, solution, colorize, coverResultComment(run, index));
@@ -155,7 +166,7 @@ const failureMessage = (reason: FinderImportFailure): string => {
     }
 };
 
-export type CoverImportBlock = 'running' | 'ai' | 'originChanged' | 'noSelection' | 'diagram' | null;
+export type CoverImportBlock = 'running' | 'ai' | 'originChanged' | 'noSelection' | 'tooMany' | 'diagram' | null;
 
 // Why the import cannot start now; null when it can. originMatches is passed by a caller that already
 // resolved the origin status for this render
@@ -167,8 +178,11 @@ export const coverImportBlock = (state: Readonly<State>, originMatches?: boolean
     if (state.coldClear.isRunning || state.replay.analysis.status === 'running') {
         return 'ai';
     }
-    if (run.origin === undefined || run.selected.length === 0) {
+    if (run.origin === undefined || run.selected.length === 0 || !selectionValid(run, run.selected)) {
         return 'noSelection';
+    }
+    if (run.selected.length > PC_FINDER_IMPORT_LIMIT) {
+        return 'tooMany';
     }
     const matches = originMatches !== undefined ? originMatches : resolveCoverOriginStatus(
         {

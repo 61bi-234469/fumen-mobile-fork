@@ -29,7 +29,9 @@ import {
     activeQueueTextOf, queueFormatOf, SolverQueueFormat, solverInputOriginOf,
 } from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
-import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
+import {
+    selectStyle, SolverContent, SolverFooter, SolverModal, solverOptionSummary, WIDE_LAYOUT_MIN_WIDTH,
+} from './solver_tabs';
 
 interface PcFinderModalProps {
     pcFinder: PcFinderState;
@@ -634,29 +636,6 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     </div>
 
                     <div key="options" style={sectionStyle}>
-                        <div key="switches" style={rowStyle}>
-                            {toggle({
-                                key: 'switch-pc-finder-hold',
-                                label: i18n.PcFinder.UseHold(),
-                                checked: options.useHold,
-                                onChange: checked => actions.setPcFinderOptions({ useHold: checked }),
-                            })}
-                            {props.rotationSystem === 'srsPlus' ? toggle({
-                                key: 'switch-pc-finder-180',
-                                label: i18n.PcFinder.Use180(),
-                                checked: options.use180,
-                                onChange: checked => actions.setPcFinderOptions({ use180: checked }),
-                            }) : undefined as any}
-                            {toggle({
-                                key: 'switch-pc-finder-hard-drop-only',
-                                label: i18n.PcFinder.HardDropOnly(),
-                                checked: options.dropMode === 'hard',
-                                onChange: checked => actions.setPcFinderOptions({
-                                    dropMode: checked ? 'hard' : 'soft',
-                                }),
-                            })}
-                        </div>
-
                         {conditionError !== null || conditional || 0 < unavailable.length ? (
                             <div key="condition-note" datatest="pc-finder-condition-note"
                                  data-error={conditionError !== null ? conditionError.code : ''}
@@ -697,8 +676,8 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             <a href="#" key="advanced-toggle" datatest="btn-pc-finder-advanced-toggle"
                                aria-expanded={ui.advancedOpen ? 'true' : 'false'}
                                style={style({
-                                   alignItems: 'center', color: '#444', display: 'inline-flex', fontSize: px(12),
-                                   gap: px(6),
+                                   alignItems: 'center', color: '#444', display: 'inline-flex', fontSize: px(13),
+                                   gap: px(6), flexWrap: 'wrap', padding: '6px 0',
                                })}
                                onclick={prevent(() => actions.setPcFinderUi({ advancedOpen: !ui.advancedOpen }))}>
                                 <span key="caret">{ui.advancedOpen ? '▾' : '▸'}</span>
@@ -706,36 +685,63 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                     {i18n.PcFinder.AdvancedOptions()}
                                 </span>
                                 <span key="summary" style={labelStyle}>
-                                    {i18n.PcFinder.AdvancedSummary(
-                                        count(options.solutionLimit), pcFinderTimeLimitSec(options),
-                                    )}
+                                    {[
+                                        i18n.PcFinder.AdvancedSummary(
+                                            count(options.solutionLimit), pcFinderTimeLimitSec(options),
+                                        ),
+                                        solverOptionSummary(options, props.rotationSystem === 'srsPlus'),
+                                    ].filter(Boolean).join(' · ')}
                                 </span>
                             </a>
                             {ui.advancedOpen ? (
-                                <div key="limits" style={rowStyle}>
-                                    {select({
-                                        key: 'select-pc-finder-solution-limit',
-                                        label: i18n.PcFinder.SolutionLimit(),
-                                        value: options.solutionLimit,
-                                        choices: PC_FINDER_SOLUTION_LIMITS.map(value => ({
-                                            value, label: count(value),
-                                        })),
-                                        onChange: value => actions.setPcFinderOptions({
-                                            solutionLimit: Number(value),
-                                        }),
-                                    })}
-                                    {select({
-                                        key: 'select-pc-finder-time-limit',
-                                        label: i18n.PcFinder.TimeLimit(),
-                                        // A conditional search keeps its own, longer limit
-                                        value: conditional ? options.conditionTimeLimitSec : options.timeLimitSec,
-                                        choices: PC_FINDER_TIME_LIMITS.map(value => ({
-                                            value, label: i18n.PcFinder.Seconds(value),
-                                        })),
-                                        onChange: value => actions.setPcFinderOptions(conditional
-                                            ? { conditionTimeLimitSec: Number(value) }
-                                            : { timeLimitSec: Number(value) }),
-                                    })}
+                                <div key="advanced-body">
+                                    <div key="switches" style={rowStyle}>
+                                        {toggle({
+                                            key: 'switch-pc-finder-hold',
+                                            label: i18n.PcFinder.UseHold(),
+                                            checked: options.useHold,
+                                            onChange: checked => actions.setPcFinderOptions({ useHold: checked }),
+                                        })}
+                                        {props.rotationSystem === 'srsPlus' ? toggle({
+                                            key: 'switch-pc-finder-180',
+                                            label: i18n.PcFinder.Use180(),
+                                            checked: options.use180,
+                                            onChange: checked => actions.setPcFinderOptions({ use180: checked }),
+                                        }) : undefined as any}
+                                        {toggle({
+                                            key: 'switch-pc-finder-hard-drop-only',
+                                            label: i18n.PcFinder.HardDropOnly(),
+                                            checked: options.dropMode === 'hard',
+                                            onChange: checked => actions.setPcFinderOptions({
+                                                dropMode: checked ? 'hard' : 'soft',
+                                            }),
+                                        })}
+                                    </div>
+                                    <div key="limits" style={rowStyle}>
+                                        {select({
+                                            key: 'select-pc-finder-solution-limit',
+                                            label: i18n.PcFinder.SolutionLimit(),
+                                            value: options.solutionLimit,
+                                            choices: PC_FINDER_SOLUTION_LIMITS.map(value => ({
+                                                value, label: count(value),
+                                            })),
+                                            onChange: value => actions.setPcFinderOptions({
+                                                solutionLimit: Number(value),
+                                            }),
+                                        })}
+                                        {select({
+                                            key: 'select-pc-finder-time-limit',
+                                            label: i18n.PcFinder.TimeLimit(),
+                                            // A conditional search keeps its own, longer limit
+                                            value: conditional ? options.conditionTimeLimitSec : options.timeLimitSec,
+                                            choices: PC_FINDER_TIME_LIMITS.map(value => ({
+                                                value, label: i18n.PcFinder.Seconds(value),
+                                            })),
+                                            onChange: value => actions.setPcFinderOptions(conditional
+                                                ? { conditionTimeLimitSec: Number(value) }
+                                                : { timeLimitSec: Number(value) }),
+                                        })}
+                                    </div>
                                 </div>
                             ) : undefined as any}
                         </div>
@@ -939,21 +945,25 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     </div>
                 </div>
 
-                <div key="basis" style={labelStyle}>
-                    {i18n.PcFinder.Result.Basis(origin.pageIndex + 1, kindLabel(origin.kind), origin.queueLabel)}
-                </div>
-                <div key="options" style={labelStyle}>
-                    {i18n.PcFinder.Result.Options(
-                        rotation, origin.options.lines,
-                        origin.options.useHold ? i18n.PcFinder.Result.On() : i18n.PcFinder.Result.Off(), drop,
-                    )}
-                </div>
                 {origin.options.condition !== 'none' ? (
                     <div key="condition" datatest="pc-finder-result-condition" style={labelStyle}>
                         {i18n.PcFinder.Result.Condition(conditionLabel(origin.options))}
                     </div>
                 ) : undefined as any}
 
+                <div key="rate" datatest="pc-finder-rate" data-rate={rate.key}
+                     style={style({
+                         color: '#333', fontSize: px(19), fontWeight: 'bold',
+                         marginTop: px(4),
+                     })}>
+                    {rate.text}
+                </div>
+                {origin.options.condition !== 'none' ? (
+                    <div key="pc-rate" datatest="pc-finder-pc-rate"
+                         style={style({ color: MUTED_COLOR, fontSize: px(12) })}>
+                        {i18n.PcFinder.Rate.Plain(plainRateOf(run, origin))}
+                    </div>
+                ) : undefined as any}
                 {run.total > 0 ? (
                     <div key="progress-bar" aria-hidden="true" style={style({
                         background: '#e0e0e0',
@@ -991,19 +1001,18 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     </div>
                 </div>
 
-                <div key="rate" datatest="pc-finder-rate" data-rate={rate.key}
-                     style={style({
-                         borderTop: 'solid 1px #e0e0e0', color: '#333', fontSize: px(17), fontWeight: 'bold',
-                         marginTop: px(8), paddingTop: px(6),
-                     })}>
-                    {rate.text}
-                </div>
-                {origin.options.condition !== 'none' ? (
-                    <div key="pc-rate" datatest="pc-finder-pc-rate"
-                         style={style({ color: MUTED_COLOR, fontSize: px(12) })}>
-                        {i18n.PcFinder.Rate.Plain(plainRateOf(run, origin))}
+                <details key="search-details">
+                    <summary>{i18n.PcFinder.SearchDetails()}</summary>
+                    <div key="basis" style={labelStyle}>
+                        {i18n.PcFinder.Result.Basis(origin.pageIndex + 1, kindLabel(origin.kind), origin.queueLabel)}
                     </div>
-                ) : undefined as any}
+                    <div key="options" style={labelStyle}>
+                        {i18n.PcFinder.Result.Options(
+                            rotation, origin.options.lines,
+                            origin.options.useHold ? i18n.PcFinder.Result.On() : i18n.PcFinder.Result.Off(), drop,
+                        )}
+                    </div>
+                </details>
                 <div key="list-status" datatest="pc-finder-list-status" data-list={list.key}
                      style={style({ fontSize: px(12), marginTop: px(2) })}>
                     {list.text}

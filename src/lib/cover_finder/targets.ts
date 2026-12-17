@@ -14,7 +14,7 @@ import {
     COVER_GROUP_MIRROR, COVER_GROUP_NORMAL,
 } from './types';
 
-export type CoverSource = 'colored' | 'pages' | 'multiPage' | 'tree';
+export type CoverSource = 'colored' | 'pages' | 'multiPage' | 'tree' | 'congruent';
 export type CoverMirror = 'off' | 'include' | 'only';
 
 // Page numbers are page indices (0-based); the modal shows them 1-based
@@ -25,11 +25,16 @@ export type CoverTargetError =
     | { code: 'pageNotPlaced' | 'terrainEdited' | 'pendingLockOrigin'; page: number }
     | { code: 'noPlacedPage' | 'noLeaf' | 'notTree' | 'mirrorAsymmetric' }
     | { code: 'tooManyPieces'; page: number; count: number }
-    | { code: 'tooManySetups'; count: number };
+    | { code: 'tooManySetups'; count: number }
+    // Congruent: the coloured cells are not a whole number of pieces, or a part of them is not
+    | { code: 'shapeNotMultipleOfFour'; page: number; count: number }
+    | { code: 'shapeUntileable'; page: number };
 
 export type CoverTargetLabel =
     | { kind: 'page'; page: number; mirror: boolean }
-    | { kind: 'path'; from: number; to: number; mirror: boolean };
+    | { kind: 'path'; from: number; to: number; mirror: boolean }
+    // A congruent setup, numbered from 0 in the order the worker listed it
+    | { kind: 'congruent'; index: number; mirror: boolean };
 
 export { COVER_GROUP_NORMAL, COVER_GROUP_MIRROR };
 
@@ -49,6 +54,20 @@ export interface CoverTarget {
     groups: number;
 }
 
+// The shape of a Congruent run: every coloured cell, whatever its colour
+export interface CoverShape {
+    // Tracked ids (row * 10 + column), ascending; rows are all 0-22
+    cells: number[];
+    // The shape mirrored (x -> 9 - x), ascending; equal to cells for a symmetric shape
+    mirrorCells: number[];
+    symmetric: boolean;
+    pieceCount: number;
+    // Stands for the setups in the signature
+    id: string;
+    // The page as drawn, for the thumbnail of the shape
+    preview: Field;
+}
+
 export interface CoverTargets {
     source: CoverSource;
     originPageIndex: number;
@@ -63,6 +82,8 @@ export interface CoverTargets {
     symmetricBase: boolean;
     // Pages the page-sequence source can end at (its default end is the last one)
     pageEnds: number[];
+    // Source 'congruent' only, and only without an error
+    shape: CoverShape | null;
     error: CoverTargetError | null;
 }
 
@@ -468,6 +489,115 @@ const collectMultiPage = (input: CoverTargetInput): Collected | Failure => {
     return { baseField, items, pageEnds: [] };
 };
 
+interface CongruentRead {
+    base: Field;
+    baseRows: number[];
+    cells: number[];
+    // Set when the cells cannot be a shape whatever the flags say
+    error: CoverTargetError | null;
+    shape: CoverShape | null;
+}
+
+// The last pages read for Congruent, by the cells of the page as drawn: the modal plans on every render, and
+// while a result's origin is another page it reads both the current page and the origin
+const CONGRUENT_CACHE_SIZE = 2;
+let congruentCache: { key: string; page: number; read: CongruentRead }[] = [];
+
+export const clearCoverCongruentCache = (): void => {
+    congruentCache = [];
+};
+
+const readCongruent = (field: Field, page: number): CongruentRead => {
+    let key = '';
+    for (let y = -1; y < COVER_HEIGHT; y += 1) {
+        for (let x = 0; x < COVER_WIDTH; x += 1) key += String.fromCharCode(48 + field.get(x, y));
+    }
+    const cached = congruentCache.find(entry => entry.key === key && entry.page === page);
+    if (cached !== undefined) {
+        return cached.read;
+    }
+    const base = emptyField();
+    const cells: number[] = [];
+    for (let y = 0; y < COVER_HEIGHT; y += 1) {
+        for (let x = 0; x < COVER_WIDTH; x += 1) {
+            const cell = field.get(x, y);
+            if (cell === Piece.Gray) base.setToPlayField(y * COVER_WIDTH + x, Piece.Gray);
+            else if (isMinoPiece(cell)) cells.push(y * COVER_WIDTH + x);
+        }
+    }
+    // The garbage row stays with the origin board, as for the coloured page
+    for (let x = 0; x < COVER_WIDTH; x += 1) {
+        const cell = field.get(x, -1);
+        if (cell !== Piece.Empty) base.add(x, -1, cell);
+    }
+    const baseRows = rowsOf(base);
+    const read: CongruentRead = { base, baseRows, cells, error: null, shape: null };
+    if (cells.length === 0) {
+        read.error = { page, code: 'noColored' };
+    } else if (baseRows.some(row => row === COVER_FULL_ROW)) {
+        read.error = { page, code: 'baseFilledLine' };
+    } else if (cells.length % 4 !== 0) {
+        read.error = { page, code: 'shapeNotMultipleOfFour', count: cells.length };
+    } else if (cells.length / 4 > COVER_MAX_PIECES) {
+        read.error = { page, code: 'tooManyPieces', count: cells.length / 4 };
+    } else if (!partsFit(cells)) {
+        read.error = { page, code: 'shapeUntileable' };
+    } else {
+        const mirrorCells = cells
+            .map(cell => Math.floor(cell / COVER_WIDTH) * COVER_WIDTH + (COVER_WIDTH - 1 - cell % COVER_WIDTH))
+            .sort((a, b) => a - b);
+        const symmetric = mirrorCells.every((cell, i) => cell === cells[i]);
+        read.shape = {
+            cells, mirrorCells, symmetric, pieceCount: cells.length / 4, id: `shape:${cells.join('.')}`,
+            preview: field,
+        };
+    }
+    congruentCache = [{ key, page, read }].concat(congruentCache).slice(0, CONGRUENT_CACHE_SIZE);
+    return read;
+};
+
+// Every 4-connected part of the cells has a multiple of four cells: the shape test that is sure and cheap.
+// Whether it splits into tetrominoes is decided by the worker
+const partsFit = (cells: number[]): boolean => {
+    const left = new Set(cells);
+    for (const start of cells) {
+        if (!left.has(start)) continue;
+        left.delete(start);
+        const stack = [start];
+        let size = 0;
+        while (stack.length > 0) {
+            const cell = stack.pop()!;
+            size += 1;
+            const x = cell % COVER_WIDTH;
+            const near = [x > 0 ? cell - 1 : -1, x < COVER_WIDTH - 1 ? cell + 1 : -1, cell - COVER_WIDTH,
+                cell + COVER_WIDTH];
+            for (const other of near) {
+                if (left.has(other)) {
+                    left.delete(other);
+                    stack.push(other);
+                }
+            }
+        }
+        if (size % 4 !== 0) return false;
+    }
+    return true;
+};
+
+const resolveCongruent = (input: CoverTargetInput, empty: CoverTargets): CoverTargets => {
+    const { pages, pageIndex } = input;
+    const page = pages[pageIndex];
+    const read = readCongruent(readColoredPage(pages, pageIndex), pageIndex);
+    const symmetricBase = read.baseRows.every(row => mirrorRow(row) === row);
+    const withBase = { ...empty, symmetricBase, baseField: read.base, baseRows: read.baseRows };
+    let error: CoverTargetError | null = read.error;
+    if (error === null || error.code !== 'noColored') {
+        if (page.flags.rise) error = { page: pageIndex, code: 'rise' };
+        else if (page.flags.mirror) error = { page: pageIndex, code: 'mirrorFlag' };
+    }
+    if (error === null && input.mirror !== 'off' && !symmetricBase) error = { code: 'mirrorAsymmetric' };
+    return error !== null ? { ...withBase, error } : { ...withBase, shape: read.shape };
+};
+
 export const resolveCoverTargets = (input: CoverTargetInput): CoverTargets => {
     const { pages, pageIndex } = input;
     const pageQueue = pages[pageIndex] !== undefined ? resolvePcFinderOriginKind(pages, pageIndex).queueBefore : null;
@@ -481,9 +611,11 @@ export const resolveCoverTargets = (input: CoverTargetInput): CoverTargets => {
         duplicates: [],
         symmetricBase: true,
         pageEnds: [],
+        shape: null,
         error: null,
     };
     if (pages[pageIndex] === undefined) return { ...empty, error: { code: 'noColored', page: pageIndex } };
+    if (input.source === 'congruent') return resolveCongruent(input, empty);
 
     let collected: Collected | Failure;
     switch (input.source) {
@@ -565,11 +697,21 @@ export const resolveCoverTargets = (input: CoverTargetInput): CoverTargets => {
     };
 };
 
-// Which sources the current page can use, in the order the modal picks one by itself
+// A coloured page in rows 0-22: what makes collectColoredPage give anything but null, without splitting it
+const hasColoredCells = (field: Field): boolean => {
+    for (let y = 0; y < COVER_HEIGHT; y += 1) {
+        for (let x = 0; x < COVER_WIDTH; x += 1) {
+            if (isMinoPiece(field.get(x, y))) return true;
+        }
+    }
+    return false;
+};
+
+// Which sources the current page can use, in the order the modal picks one by itself. Congruent is never
+// picked: it is chosen only by hand
 export const resolveCoverAutoSource = (pages: Page[], pageIndex: number, tree: PcFinderTreeRef): CoverSource => {
     if (pages[pageIndex] === undefined) return 'colored';
-    const colored = collectColoredPage(pages, pageIndex);
-    if (colored !== null) return 'colored';
+    if (hasColoredCells(readColoredPage(pages, pageIndex))) return 'colored';
     if (tree.enabled) {
         const paths = coverLeafPaths(pages, pageIndex, tree, 2);
         if (paths !== null && paths.length >= 2) return 'tree';

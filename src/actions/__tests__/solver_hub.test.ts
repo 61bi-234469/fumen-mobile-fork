@@ -1,11 +1,7 @@
 /** @jest-environment jsdom */
 
 jest.mock('../../actions', () => ({ actions: {}, main: {} }));
-jest.mock('../cold_clear', () => ({
-    coldClearActions: {
-        seedQueuePreviewFromSpawnedPiece: () => () => undefined,
-    },
-}));
+jest.mock('../cold_clear', () => ({ coldClearActions: {} }));
 jest.mock('../view_settings', () => ({
     persistViewSettings: jest.fn(),
 }));

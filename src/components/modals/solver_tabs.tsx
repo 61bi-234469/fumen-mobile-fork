@@ -7,6 +7,14 @@ import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 export const WIDE_LAYOUT_MIN_WIDTH = 820;
 export const selectStyle = style({ display: 'block', fontSize: px(13), height: px(30), margin: '0', width: 'auto' });
 
+export const solverOptionSummary = (
+    options: { useHold: boolean; use180: boolean; dropMode: string }, supports180: boolean,
+): string => [
+    !options.useHold ? i18n.Solver.HoldOff() : '',
+    supports180 && !options.use180 ? i18n.Solver.RotationOff() : '',
+    options.dropMode === 'hard' ? i18n.PcFinder.HardDropOnly() : '',
+].filter(Boolean).join(' · ');
+
 interface SolverTabsProps {
     active: SolverTool;
     // Whether each tool has a search running; the AI one also locks switching

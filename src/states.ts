@@ -592,6 +592,7 @@ export interface State {
         // エディタ AI とリプレイ解析で共有するエンジン選択
         engine: AiEngineId;
         soldSlearBudget: SoldSlearBudgetId;
+        solverDraft?: { pageIndex: number; originPage: Page; originComment: string | null; text: string };
         queuePreview: { pageIndex: number; text: string; historyKey?: string; seeded?: boolean } | null;
         // Notation of the AI tab's queue editor; Slots when unset
         queueFormat?: SolverQueueFormat;

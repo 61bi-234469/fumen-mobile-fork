@@ -224,7 +224,6 @@ export const view: View<State, Actions> = (state, actions) => {
         })() : state.modal.coldClearMenu ? (() => {
             const setupNeeds = resolveColdClearSearchSetupNeeds(state);
             return ColdClearMenuModal({
-                canClearComment,
                 actions,
                 currentQueueState,
                 setupNeeds,

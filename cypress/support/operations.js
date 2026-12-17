@@ -1011,7 +1011,13 @@ export const operations = {
             cy.get(datatest('btn-ai-result-import')).should('be.enabled').click();
             cy.get(datatest('mdl-cold-clear-menu')).should('not.exist');
         },
+        openAdvanced: () => {
+            cy.get(datatest('btn-ai-advanced-toggle')).then(($toggle) => {
+                if (!$toggle.parent().prop('open')) cy.wrap($toggle).click();
+            });
+        },
         switchEngineTo: (engine) => {
+            operations.aiMenu.openAdvanced();
             cy.get(datatest('select-ai-engine')).select(engine).should('have.value', engine);
         },
     },
@@ -1184,6 +1190,9 @@ export const operations = {
             cy.get(datatest('select-pc-finder-condition')).should('have.value', kind);
         },
         setHardDropOnly: (enabled) => {
+            cy.get(datatest('btn-pc-finder-advanced-toggle')).then(($toggle) => {
+                if ($toggle.attr('aria-expanded') !== 'true') cy.wrap($toggle).click();
+            });
             const target = cy.get(datatest('switch-pc-finder-hard-drop-only'));
             if (enabled) {
                 target.check({ force: true });
@@ -1271,6 +1280,33 @@ export const operations = {
             cy.get(datatest('select-cover-finder-condition')).select(condition);
             cy.get(datatest('select-cover-finder-condition')).should('have.value', condition);
         },
+        // Hold は詳細設定（<details>）の中にある
+        setHold: (enabled) => {
+            cy.get(datatest('btn-cover-finder-advanced-toggle')).then(($toggle) => {
+                if (!$toggle.parent().prop('open')) cy.wrap($toggle).click();
+            });
+            const target = cy.get(datatest('switch-cover-finder-hold'));
+            if (enabled) {
+                target.check({ force: true });
+            } else {
+                target.uncheck({ force: true });
+            }
+            cy.get(datatest('switch-cover-finder-hold')).should(enabled ? 'be.checked' : 'not.be.checked');
+        },
+        // Congruent の一覧: 0% を隠すチップ・Minimal のチップ・Minimal を選択・さらに表示
+        toggleHideZero: () => {
+            cy.get(datatest('btn-cover-finder-filter-hide-zero')).scrollIntoView().click();
+        },
+        toggleMinimal: () => {
+            cy.get(datatest('btn-cover-finder-filter-minimal')).scrollIntoView().click();
+        },
+        selectMinimal: () => {
+            cy.get(datatest('btn-cover-finder-select-minimal')).should('have.attr', 'aria-disabled', 'false')
+                .scrollIntoView().click();
+        },
+        showMore: () => {
+            cy.get(datatest('btn-cover-finder-show-more')).scrollIntoView().click();
+        },
         openImportOptions: () => {
             openImportOptions('btn-cover-finder-toggle-import-options');
         },
@@ -1298,6 +1334,15 @@ export const operations = {
         selectSetup: (index) => {
             cy.get(datatest(`checkbox-cover-finder-setup-${index}`)).scrollIntoView().click();
             cy.get(datatest(`cover-finder-setup-${index}`)).should('have.attr', 'data-selected', 'true');
+        },
+        // 取り込み後の文書を新しいタブで開く・共有リンクをコピー（この文書は変えない）
+        openInNewTab: () => {
+            cy.get(datatest('btn-cover-finder-open-new-tab')).should('have.attr', 'aria-disabled', 'false')
+                .scrollIntoView().click();
+        },
+        copyShareLink: () => {
+            cy.get(datatest('btn-cover-finder-copy-share-link')).should('have.attr', 'aria-disabled', 'false')
+                .scrollIntoView().click();
         },
         importSelected: () => {
             cy.get(datatest('btn-cover-finder-import')).should('have.attr', 'aria-disabled', 'false').click();

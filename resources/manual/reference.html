@@ -44,11 +44,11 @@
   <div class="topbar-spacer"></div>
   <div class="topbar-actions">
     <button type="button" class="pill-btn search-trigger" data-open-search aria-label="マニュアルを検索">
-      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">検索…</span></span>
+      <span class="search-label"><span aria-hidden="true" class="magnifier"></span><span class="search-text">検索…</span></span>
       <kbd>Ctrl K</kbd>
     </button>
     <button type="button" id="theme-toggle" class="icon-btn" aria-label="テーマを切り替え" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
-    <a class="pill-btn" href="./en/reference.html">English</a>
+    <a class="pill-btn" data-language href="./en/reference.html">English</a>
     <a class="pill-btn primary" href="../index.html">アプリを開く</a>
   </div>
 </header>
@@ -68,9 +68,9 @@
           <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUTモード</span></a></li>
           <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List・Tree・サイドパネル</span></a></li>
       </ul>
-      <div class="sidebar-group-title">AI・データ連携・リプレイ</div>
+      <div class="sidebar-group-title">探索・共有・リプレイ</div>
       <ul class="nav-list">
-          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI分析 &amp; AIガイド</span></a></li>
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>SOLVE / AI</span></a></li>
           <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>取り込み・書き出し</span></a></li>
           <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO リプレイ</span></a></li>
       </ul>
@@ -82,7 +82,7 @@
     <div class="sidebar-footer">
       <a href="../index.html">アプリへ戻る</a>
       <a href="../help.html">Help・ライセンス</a>
-      <a href="./en/reference.html">English manual</a>
+      <a data-language href="./en/reference.html">English manual</a>
       <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
     </div>
   </aside>
@@ -104,7 +104,7 @@
         </ul>
       </details>
       <section class="doc-section" id="settings">
-        <h2>ユーザー設定</h2>
+        <h2><a href="#settings"><span aria-hidden="true">01</span>ユーザー設定</a></h2>
         <p>Reader・Edit・List・Treeの右下の歯車、またはメニューの<strong>Settings</strong>から開き、<strong>保存</strong>で反映します。モーダル上部に<strong>キックテーブル</strong>が常設され、その下に4つのタブが並びます。</p>
         <div class="callout info">
           <span class="callout-title">キックテーブル（クラシック / SRS / SRS+）</span>
@@ -128,14 +128,14 @@
               <li><strong>ハンドリング（DAS・ARR・DCD・SDF）：</strong>PIECEとINPUTでの移動・落下の感度を調整します。ARRを0にすると端まで即移動します。</li>
               <li><strong>出現時の先行回転：</strong>HOLDにすると、回転キー・ボタンを押したまま出現したミノがその向きに回った状態で出現します。</li>
               <li><strong>キー設定の変更：</strong>対象欄を選んで割り当てたいキーを押します。×ボタンで割り当てをクリアでき、<strong>ショートカットラベル表示</strong>をオンにすると各ボタン右下に割り当てキーが表示されます。</li>
-              <li><strong>AIの設定と保存先：</strong>AIエンジンや思考時間などはAIメニューで設定します。すべての設定はブラウザ内に保存され、サイトデータを削除すると初期化されます。</li>
+              <li><strong>AIの設定と保存先：</strong>AIエンジンや思考時間などはSOLVEのAIタブで設定します。すべての設定はブラウザ内に保存され、サイトデータを削除すると初期化されます。</li>
             </ul>
           </div>
         </details>
       </section>
 
       <section class="doc-section" id="cheatsheet">
-        <h2>操作チートシート（長押し・右クリック・キーボード）</h2>
+        <h2><a href="#cheatsheet"><span aria-hidden="true">02</span>操作チートシート（長押し・右クリック・キーボード）</a></h2>
         <p>カテゴリで絞り込んで、よく使う短縮操作を素早く確認できます。</p>
         <div class="filter-bar" data-filter-group="cheat-table" role="group" aria-label="操作カテゴリで絞り込む">
           <button type="button" class="filter-chip active" data-filter="all" aria-pressed="true">すべて</button>
@@ -177,28 +177,28 @@
       </section>
 
       <section class="doc-section" id="trouble">
-        <h2>困ったとき（FAQ）</h2>
-        <details class="fold" open>
+        <h2><a href="#trouble"><span aria-hidden="true">03</span>困ったとき（FAQ）</a></h2>
+        <details id="faq-list" class="fold" open>
           <summary>Listでページを並べ替えられない</summary>
           <div class="fold-body">ツリーモードがオンの間は、Listでのドラッグ並べ替えが無効になります。ツリー構造を保ったままTree画面でノードを移動するか、ツリーモードを解除してください。</div>
         </details>
-        <details class="fold">
+        <details id="faq-ai" class="fold">
           <summary>AIを実行できない／AIガイドが表示されない</summary>
           <div class="fold-body">キュー（<code>#Q=</code>）が設定されているか、ページのLockがオン（Mirror・Riseはオフ）か、消去されていない完成行が残っていないか確認してください。スコア取得ではCURRENTと同じミノを接地させたページが必要です。AIガイドが出ない場合は、ボタン上に赤字で表示される理由（キューなし・ミノ不一致・NEXT不足・消去待ちなど）を確認してください。また、別の探索やリプレイ解析の実行中は開始できません。</div>
         </details>
-        <details class="fold">
+        <details id="faq-image" class="fold">
           <summary>盤面画像がうまく読み込めない</summary>
           <div class="fold-body">取り込みモーダルの<strong>画像を確認して取り込む</strong>から<strong>クリップボード</strong>または<strong>ファイルを選択</strong>を開き、10列のグリッド枠と<strong>行数</strong>・<strong>微調整</strong>で盤面に合わせてください。ガイド点など小さい印までブロックになる場合は、<strong>小さい色マーカーもブロックとして取り込む</strong>をオフにしてください。</div>
         </details>
-        <details class="fold">
+        <details id="faq-replay" class="fold">
           <summary>TETR.IOリプレイ（.ttrm）を読み込めない</summary>
           <div class="fold-body">2人対戦の.ttrmファイル（8MB以内）か確認してください。一部のラウンドだけ再現できない場合は、ラウンドメニューで「再現不可」となり選択できません。すべて読み込めないときは、エラー欄に原因が表示されます。</div>
         </details>
-        <details class="fold">
+        <details id="faq-tree" class="fold">
           <summary>ツリー構造が消えてしまった</summary>
           <div class="fold-body">1ページ目コメントの <code>#TREE=...</code> が残っているか確認してください。この文字列を削除した後に保存・共有すると、元のツリー構造は復元できないことがあります。直前の操作であればUndoで戻せます。</div>
         </details>
-        <details class="fold">
+        <details id="faq-settings" class="fold">
           <summary>設定が初期状態に戻った／共有相手と見え方が違う</summary>
           <div class="fold-body">設定はブラウザ内に保存されるため、サイトデータ削除や別端末では引き継がれません。共有相手と見え方が違う場合は、キックテーブル、「上部の空白行を省略」、ツリーモードなどの設定を確認してください。</div>
         </details>
@@ -210,7 +210,7 @@
         <div class="doc-footer-links">
           <a href="../index.html">アプリへ戻る</a>
           <a href="../help.html">Help・ライセンス</a>
-          <a href="./en/reference.html">English manual</a>
+          <a data-language href="./en/reference.html">English manual</a>
           <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
         </div>
         <p>このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
@@ -231,13 +231,13 @@
 <div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="マニュアルを検索">
   <div class="search-dialog">
     <div class="search-input-row">
-      <span aria-hidden="true">⌕</span>
-      <input id="search-input" type="search" autocomplete="off" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
+      <span aria-hidden="true" class="magnifier"></span>
+      <input id="search-input" type="search" autocomplete="off" aria-label="マニュアルを検索" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
       <button type="button" id="search-close" class="icon-btn" aria-label="閉じる">✕</button>
     </div>
     <div id="search-results" class="search-results" data-empty="一致する項目が見つかりませんでした。別のキーワードをお試しください。" data-prompt="キーワードを入力すると全ページから検索します。"></div>
     <div class="search-tips">
-      <span>ショートカット: Ctrl+K または /</span>
+      <span>↑↓ 選択　Enter 移動</span>
       <span><kbd>Esc</kbd> 閉じる</span>
     </div>
   </div>

@@ -47,13 +47,11 @@ describe('resolveCoverPlan', () => {
         const pages = [page(0, fieldOf('OO________', 'OO________', '____IIII__'))];
         const plan = resolveCoverPlan(planInput(pages, { input: withQueue('*p7') }));
         expect(plan.error).toBeNull();
+        // Without a choice the setups come from the current page
         expect(plan.selection.source).toBe('colored');
-        expect(plan.autoSource).toBe(true);
         expect(plan.maxPieces).toBe(2);
-        // A chosen source keeps what Auto would pick, for the Auto choice's label
         const chosen = resolveCoverPlan(planInput(pages, { input: withQueue('*p7', { source: 'multiPage' }) }));
         expect(chosen.selection.source).toBe('multiPage');
-        expect(chosen.autoResolved).toBe('colored');
         // Hold on and no piece in hold: one draw beyond the placements still matters
         expect(plan.required).toBe(2);
         expect(plan.total).toBe(7 * 6 * 5);
@@ -226,5 +224,63 @@ describe('the condition', () => {
         const plainPlan = resolveCoverPlan(plainInput);
         const plainRequest = buildCoverRequest(plainPlan, buildCoverOrigin(plainPlan, plainInput)!, 1, 1000)!;
         expect(plainRequest.condition).toEqual({ kind: 'none' });
+    });
+});
+
+describe('congruent', () => {
+    const square = () => [page(0, fieldOf('TTTT______', 'TTTT______', 'TTTT______', 'TTTT______'))];
+    const congruentInput = (pages: Page[], options = {}) => planInput(pages, {
+        input: withQueue('*p4', { source: 'congruent' }),
+        options: { ...defaultCoverFinderOptions, useHold: false, ...options },
+    });
+
+    test('the shape gives the draws, and the request carries the shape instead of setups', () => {
+        const input = congruentInput(square(), { mirror: 'include' });
+        const plan = resolveCoverPlan(input);
+        expect(plan.error).toBeNull();
+        expect(plan.maxPieces).toBe(4);
+        expect(plan.required).toBe(4);
+        expect(plan.total).toBe(840);
+        const origin = buildCoverOrigin(plan, input)!;
+        expect(origin.targets).toEqual([]);
+        const request = buildCoverRequest(plan, origin, 1, 1000)!;
+        expect(request.setups).toEqual([]);
+        expect(request.groups).toEqual([]);
+        expect(request.shape).toEqual({
+            cells: [0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22, 23, 30, 31, 32, 33],
+            mirrorCells: [6, 7, 8, 9, 16, 17, 18, 19, 26, 27, 28, 29, 36, 37, 38, 39],
+            symmetric: false,
+            mirror: 'include',
+        });
+    });
+
+    test('the origin follows the shape, not its colours', () => {
+        const input = congruentInput(square());
+        const origin = buildCoverOrigin(resolveCoverPlan(input), input)!;
+        const recoloured = [page(0, fieldOf('IIII______', 'OOOO______', 'SSSS______', 'ZZZZ______'))];
+        expect(resolveCoverOriginStatus(congruentInput(recoloured), origin).kind).toBe('match');
+        const moved = [page(0, fieldOf('_TTTT_____', '_TTTT_____', '_TTTT_____', '_TTTT_____'))];
+        expect(resolveCoverOriginStatus(congruentInput(moved), origin).kind).toBe('changed');
+    });
+
+    test('a condition is refused only when too few rows can be completed', () => {
+        const quad = resolveCoverPlan(congruentInput(square(), { condition: 'quad' }));
+        expect(quad.error).toEqual({ code: 'conditionUnreachable', condition: 'quad' });
+        // Three rows of the well complete; Quad needs four
+        const well = [page(0, fieldOf('_________T', 'XXXXXXXXXT', 'XXXXXXXXXT', 'XXXXXXXXXT'))];
+        expect(resolveCoverPlan(congruentInput(well, { condition: 'quad' })).error).toEqual({
+            code: 'conditionUnreachable', condition: 'quad',
+        });
+        const filled = [page(0, fieldOf('XXXXXXXXXT', 'XXXXXXXXXT', 'XXXXXXXXXT', 'XXXXXXXXXT'))];
+        expect(resolveCoverPlan(congruentInput(filled, { condition: 'quad' })).error).toBeNull();
+        // Whether a split has a T is the worker's to find
+        expect(resolveCoverPlan(congruentInput(filled, { condition: 'tspin' })).error).toBeNull();
+        expect(resolveCoverPlan(congruentInput(square(), { condition: 'b2b' })).error).toBeNull();
+    });
+
+    test('a shape error stops the plan', () => {
+        const plan = resolveCoverPlan(congruentInput([page(0, fieldOf('TTT_______'))]));
+        expect(plan.error).toEqual({ code: 'shapeNotMultipleOfFour', page: 0, count: 3 });
+        expect(plan.targets.shape).toBeNull();
     });
 });

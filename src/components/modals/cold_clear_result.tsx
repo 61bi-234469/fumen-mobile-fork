@@ -202,7 +202,7 @@ export const ColdClearViewer: Component<{
                 </div>
             </div> : undefined}
             <p style={style({ fontSize: px(12), color: '#546477' })}>
-                {placed ? i18n.ColdClear.ScoreImportHint() : i18n.ColdClear.TreeImportHint()}
+                {i18n.ColdClear.TreeImportHint()}
             </p>
         </div>
     );
@@ -230,7 +230,7 @@ export const ColdClearResultButtons: Component<{
             <button type="button" className="waves-effect waves-light btn" datatest="btn-ai-result-import"
                     disabled={count === 0} style={style({ padding: '0 12px', margin: 0 })}
                     onclick={() => actions.importColdClearResult()}>
-                {result.kind === 'placed' ? i18n.ColdClear.ImportScore() : i18n.PcFinder.Import.Button(count)}
+                {i18n.PcFinder.Import.Button(count)}
             </button>
             <button type="button" className="waves-effect waves-teal btn-flat" datatest="btn-ai-run"
                     disabled={!canRerun} style={style({ margin: 0, padding: '0 10px' })}

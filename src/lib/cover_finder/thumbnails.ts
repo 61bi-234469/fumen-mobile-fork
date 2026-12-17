@@ -7,8 +7,7 @@ import { buildSolutionPages } from '../pc_finder/solution_pages';
 import { PcFinderSolution } from '../pc_finder/types';
 import { CoverRepresentative } from './types';
 
-// One generation per run (or per plan while nothing ran); the previous one stays so that switching
-// between the plan and the result does not rebuild every picture
+// One generation per run; the previous one stays so that a new run does not rebuild every picture at once
 const MAX_GENERATIONS = 2;
 const generations = new Map<string, Map<string, Page[] | null>>();
 
@@ -36,12 +35,6 @@ const fieldPages = (field: Field): Page[] => [{
 }];
 
 export const coverRunGeneration = (runId: number): string => `run:${runId}`;
-export const coverPlanGeneration = (signature: string): string => `plan:${signature}`;
-
-// Every cell's piece, garbage row included, so recolouring the origin board also renews its picture
-export const coverFieldKey = (field: Field): string => (
-    `${field.toPlayFieldPieces().join('')}:${field.toSentLintPieces().join('')}`
-);
 
 export const getCoverFieldPages = (generation: string, key: string, field: Field): Page[] => {
     const pages = generationOf(generation);

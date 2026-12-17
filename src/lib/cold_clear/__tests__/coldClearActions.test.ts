@@ -206,7 +206,7 @@ function makeColdClearState(overrides: {
             userSettings: false,
             listViewReplace: false,
             listViewMenu: false,
-            coldClearMenu: true,
+            coldClearMenu: false,
         },
         tree: {
             enabled: treeEnabled,
@@ -1782,6 +1782,7 @@ describe('coldClearActions run isolation', () => {
 
         const mockActions: any = {
             setCommentText: jest.fn().mockReturnValue(() => ({ comment: { updated: true } })),
+            addColdClearBranches: jest.fn(),
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
@@ -1810,12 +1811,11 @@ describe('coldClearActions run isolation', () => {
         expect(mockActions.setCommentText).not.toHaveBeenCalled();
         coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
-        expect(mockActions.setCommentText).toHaveBeenCalledWith({
-            pageIndex: 0,
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        expect(mockActions.addColdClearBranches.mock.calls[0][0].pages[0].comment).toEqual({
             text: 'score=12.34 | #Q=[](I)O',
         });
-        expect(mockActions.changeToDrawerScreen).toHaveBeenCalledWith({});
-        expect(mockActions.changeToDrawingToolMode).toHaveBeenCalledTimes(1);
+        expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
     });
 
     test('evaluatePlacedSpawnMinoScore keeps hold/queue unchanged when current and hold are same', () => {
@@ -1830,6 +1830,7 @@ describe('coldClearActions run isolation', () => {
 
         const mockActions: any = {
             setCommentText: jest.fn().mockReturnValue(() => ({ comment: { updated: true } })),
+            addColdClearBranches: jest.fn(),
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
@@ -1858,10 +1859,11 @@ describe('coldClearActions run isolation', () => {
         expect(mockActions.setCommentText).not.toHaveBeenCalled();
         coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
-        expect(mockActions.setCommentText).toHaveBeenCalledWith({
-            pageIndex: 0,
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        expect(mockActions.addColdClearBranches.mock.calls[0][0].pages[0].comment).toEqual({
             text: 'score=7.00 | #Q=[T](T)SZTILJSZO',
         });
+        expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
     });
 
     test('evaluatePlacedSpawnMinoScore keeps queue unchanged for empty-hold hold-used path', () => {
@@ -1876,6 +1878,7 @@ describe('coldClearActions run isolation', () => {
 
         const mockActions: any = {
             setCommentText: jest.fn().mockReturnValue(() => ({ comment: { updated: true } })),
+            addColdClearBranches: jest.fn(),
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
@@ -1904,10 +1907,11 @@ describe('coldClearActions run isolation', () => {
         expect(mockActions.setCommentText).not.toHaveBeenCalled();
         coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
-        expect(mockActions.setCommentText).toHaveBeenCalledWith({
-            pageIndex: 0,
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        expect(mockActions.addColdClearBranches.mock.calls[0][0].pages[0].comment).toEqual({
             text: 'score=5.50 | #Q=[](O)ITL',
         });
+        expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
     });
 
     test('evaluatePlacedSpawnMinoScore matches exact placement even when inferred hold differs', () => {
@@ -1922,6 +1926,7 @@ describe('coldClearActions run isolation', () => {
 
         const mockActions: any = {
             setCommentText: jest.fn().mockReturnValue(() => ({ comment: { updated: true } })),
+            addColdClearBranches: jest.fn(),
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
@@ -1950,10 +1955,11 @@ describe('coldClearActions run isolation', () => {
         expect(mockActions.setCommentText).not.toHaveBeenCalled();
         coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
-        expect(mockActions.setCommentText).toHaveBeenCalledWith({
-            pageIndex: 0,
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        expect(mockActions.addColdClearBranches.mock.calls[0][0].pages[0].comment).toEqual({
             text: 'score=6.50 | #Q=[T](T)SZTILJSZO',
         });
+        expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
     });
 
     test('evaluatePlacedSpawnMinoScore matches equivalent occupied cells for O piece rotation-center drift', () => {
@@ -1968,6 +1974,7 @@ describe('coldClearActions run isolation', () => {
 
         const mockActions: any = {
             setCommentText: jest.fn().mockReturnValue(() => ({ comment: { updated: true } })),
+            addColdClearBranches: jest.fn(),
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
@@ -1996,10 +2003,11 @@ describe('coldClearActions run isolation', () => {
         expect(mockActions.setCommentText).not.toHaveBeenCalled();
         coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
-        expect(mockActions.setCommentText).toHaveBeenCalledWith({
-            pageIndex: 0,
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        expect(mockActions.addColdClearBranches.mock.calls[0][0].pages[0].comment).toEqual({
             text: 'score=3.00 | #Q=[](O)I',
         });
+        expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
     });
 
     test('evaluatePlacedSpawnMinoScore writes max printable score to comment', () => {
@@ -2014,6 +2022,7 @@ describe('coldClearActions run isolation', () => {
 
         const mockActions: any = {
             setCommentText: jest.fn().mockReturnValue(() => ({ comment: { updated: true } })),
+            addColdClearBranches: jest.fn(),
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
@@ -2042,10 +2051,11 @@ describe('coldClearActions run isolation', () => {
         expect(mockActions.setCommentText).not.toHaveBeenCalled();
         coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
-        expect(mockActions.setCommentText).toHaveBeenCalledWith({
-            pageIndex: 0,
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        expect(mockActions.addColdClearBranches.mock.calls[0][0].pages[0].comment).toEqual({
             text: 'score=1000000.00 | #Q=[](I)O',
         });
+        expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
     });
 
     test('evaluatePlacedSpawnMinoScore sends current piece at the front of the search queue', () => {
@@ -2066,6 +2076,7 @@ describe('coldClearActions run isolation', () => {
 
         const mockActions: any = {
             setCommentText: jest.fn().mockReturnValue(() => ({ comment: { updated: true } })),
+            addColdClearBranches: jest.fn(),
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
@@ -2094,10 +2105,11 @@ describe('coldClearActions run isolation', () => {
         expect(mockActions.setCommentText).not.toHaveBeenCalled();
         coldClearActions.importColdClearResult()({ ...runningState, ...finished });
 
-        expect(mockActions.setCommentText).toHaveBeenCalledWith({
-            pageIndex: 0,
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        expect(mockActions.addColdClearBranches.mock.calls[0][0].pages[0].comment).toEqual({
             text: 'score=11.50 | #Q=[O](T)SSZ',
         });
+        expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
     });
 
     test('evaluatePlacedSpawnMinoScore keeps duplicate current piece in the search queue', () => {
@@ -2145,6 +2157,7 @@ describe('coldClearActions run isolation', () => {
 
         const mockActions: any = {
             setCommentText: jest.fn().mockReturnValue(() => ({ comment: { updated: true } })),
+            addColdClearBranches: jest.fn(),
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
@@ -2182,12 +2195,11 @@ describe('coldClearActions run isolation', () => {
         coldClearActions.importColdClearResult()({ ...runningState, ...result });
 
         expect(result).toBeDefined();
-        expect(mockActions.setCommentText).toHaveBeenCalledWith({
-            pageIndex: 0,
+        expect(mockActions.setCommentText).not.toHaveBeenCalled();
+        expect(mockActions.addColdClearBranches.mock.calls[0][0].pages[0].comment).toEqual({
             text: 'outsideTop=10000 | #Q=[](I)O',
         });
-        expect(mockActions.changeToDrawerScreen).toHaveBeenCalledWith({});
-        expect(mockActions.changeToDrawingToolMode).toHaveBeenCalledTimes(1);
+        expect(mockActions.changeToTreeViewScreen).toHaveBeenCalledTimes(1);
     });
 
     test('evaluatePlacedSpawnMinoScore treats invalid score as no-result', () => {
@@ -2364,8 +2376,15 @@ describe('coldClearActions run isolation', () => {
         expect(wrapperCtor).not.toHaveBeenCalled();
     });
 
+    // Limit the stub to the six draws of one shuffle. Source-map sorting also uses Math.random.
+    const mockOneBagShuffle = () => {
+        const spy = jest.spyOn(Math, 'random');
+        for (let i = 0; i < 6; i += 1) spy.mockReturnValueOnce(0);
+        return spy;
+    };
+
     test('appendColdClearOneBagToComment appends shuffled 1bag to existing queue comment', () => {
-        const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+        const randomSpy = mockOneBagShuffle();
         const setCommentText = jest.fn().mockReturnValue(() => ({}));
         initColdClearActions({ setCommentText } as any);
 
@@ -2384,7 +2403,7 @@ describe('coldClearActions run isolation', () => {
     });
 
     test('appendColdClearOneBagToComment creates queue when current comment is not queue text', () => {
-        const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+        const randomSpy = mockOneBagShuffle();
         const setCommentText = jest.fn().mockReturnValue(() => ({}));
         initColdClearActions({ setCommentText } as any);
 
@@ -2415,7 +2434,7 @@ describe('coldClearActions run isolation', () => {
     });
 
     test('toggleInfinitePieceQueue creates a random queue when the comment is empty', () => {
-        const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+        const randomSpy = mockOneBagShuffle();
         const state = makeColdClearState({ commentText: '' });
         const { currentState, result, setCommentText, spawnPiece, changePieceAction } = runInfiniteQueueToggle(state);
 
@@ -2432,7 +2451,7 @@ describe('coldClearActions run isolation', () => {
     });
 
     test('resets seven-bag gray progress when enabling infinite queue', () => {
-        const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+        const randomSpy = mockOneBagShuffle();
         const state: any = makeColdClearState({ commentText: '' });
         state.mode.sevenBagGrayEnabled = true;
         state.fumen.pages[0].internal = {
@@ -2467,7 +2486,7 @@ describe('coldClearActions run isolation', () => {
     });
 
     test('toggleInfinitePieceQueue warns before replacing a non-queue comment', () => {
-        const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+        const randomSpy = mockOneBagShuffle();
         const state = makeColdClearState({ commentText: 'memo' });
         const { currentState, setCommentText, spawnPiece, changePieceAction } = runInfiniteQueueToggle(state);
 
@@ -2486,7 +2505,7 @@ describe('coldClearActions run isolation', () => {
     });
 
     test('toggleInfinitePieceQueue appends one whole bag when the existing queue is below seven', () => {
-        const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0);
+        const randomSpy = mockOneBagShuffle();
         const state = makeColdClearState({ commentText: 'I' });
         const { currentState, setCommentText, spawnPiece, changePieceAction } = runInfiniteQueueToggle(state);
 
@@ -3158,6 +3177,61 @@ describe('coldClearActions run isolation', () => {
         expect(result.coldClear.queuePreview.text).toBe('#Q=[Z]()LI');
         expect(registerHistoryTask).toHaveBeenCalledTimes(1);
         expect(reopenCurrentPage).toHaveBeenCalledTimes(1);
+    });
+
+    test('AI appends a bag without changing the page, B2B level or Combo', () => {
+        const commentText = 'b2b=3 | combo=2 | #Q=[S](T)I';
+        const state = makeColdClearState({ commentText });
+        state.modal.coldClearMenu = true;
+        const edit = coldClearActions.appendColdClearOneBagToComment()(state);
+        const queue = resolveCurrentColdClearMenuQueueState({ ...state, ...edit } as any);
+        expect(queue).toMatchObject({ current: Piece.T, hold: Piece.S, b2bLevel: 3, combo: 2 });
+        expect(queue?.queue).toHaveLength(8);
+        expect(state.fumen.pages[0].comment.text).toBe(commentText);
+    });
+
+    test('AI keeps a spawned piece unchanged while searching a different draft CURRENT', () => {
+        const state = makeColdClearState({ commentText: '#Q=[](I)OS' });
+        state.modal.coldClearMenu = true;
+        state.fumen.pages[0].piece = {
+            type: Piece.I, rotation: Rotation.Spawn, coordinate: { x: 4, y: 18 },
+        };
+        const edit = coldClearActions.setSolverQueueDraft({
+            current: Piece.T, hold: null, queue: [Piece.O, Piece.S], b2b: false, combo: 0,
+        })(state);
+        expect(canStartColdClearSequenceSearch({ ...state, ...edit } as any)).toBe(true);
+        expect(state.fumen.pages[0].piece.type).toBe(Piece.I);
+        expect(state.fumen.pages[0].comment.text).toBe('#Q=[](I)OS');
+    });
+
+    test('AI inherits a placed piece from the start of a raw queue without consuming it twice', () => {
+        const state = makeColdClearState({ commentText: 'TIOLJSZ' });
+        state.modal.coldClearMenu = true;
+        state.fumen.pages[0].piece = {
+            type: Piece.T, rotation: Rotation.Spawn, coordinate: { x: 4, y: 0 },
+        };
+        expect(resolveCurrentColdClearMenuQueueState(state)).toMatchObject({
+            current: Piece.T, queue: [Piece.I, Piece.O, Piece.L, Piece.J, Piece.S, Piece.Z],
+        });
+        expect(state.fumen.pages[0].comment.text).toBe('TIOLJSZ');
+    });
+
+    test('AI uses a local queue for a normal comment and keeps the editor unchanged', () => {
+        const state = {
+            ...makeColdClearState({ commentText: 'original note' }), modal: { coldClearMenu: true },
+        } as any;
+        expect(resolveCurrentColdClearMenuQueueState(state)).toMatchObject({ current: null, queue: [] });
+        const edited = { ...state, ...coldClearActions.setSolverQueueDraft({
+            current: Piece.T, hold: Piece.Z, queue: [Piece.I], b2b: 3, combo: 2,
+        })(state) };
+        expect(edited.coldClear.queuePreview).toBeNull();
+        expect(resolveCurrentColdClearMenuQueueState(edited)).toMatchObject({
+            current: Piece.T, hold: Piece.Z, queue: [Piece.I], b2bLevel: 3, combo: 2,
+        });
+        expect(resolveCurrentColdClearMenuQueueState({ ...edited, modal: {} })).toBeNull();
+        expect(state.fumen.pages[0].comment.text).toBe('original note');
+        state.fumen.pages[0].comment.text = '#Q=[](O)S';
+        expect(resolveCurrentColdClearMenuQueueState(edited)).toMatchObject({ current: Piece.O, queue: [Piece.S] });
     });
 
     test('resolveCurrentColdClearMenuQueueState returns editable empty state for empty comment', () => {

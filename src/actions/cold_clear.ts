@@ -217,6 +217,10 @@ export interface ColdClearActions {
     applyInfinitePieceQueueMode: (data: { enabled: boolean }) => action;
     swapCurrentPieceWithHoldQueue: () => action;
     returnCurrentPieceToQueue: () => action;
+    setSolverQueueDraft: (data: {
+        hold: Piece | null; current: Piece | null; queue: Piece[];
+        b2b: boolean | number; combo: number; suffix?: string;
+    }) => action;
     previewColdClearQueueComment: (data: {
         hold: Piece | null;
         current: Piece | null;
@@ -756,6 +760,44 @@ export const canClearCommentForColdClearQueue = (
     return !parsed;
 };
 
+// Solver inputs never participate in the editor's preview / history lifecycle.
+const searchPreview = (state: Readonly<State>) => {
+    if (!state.modal?.coldClearMenu) return state.coldClear.queuePreview;
+    const draft = state.coldClear.solverDraft;
+    const pageIndex = state.fumen.currentIndex;
+    const page = state.fumen.pages[pageIndex];
+    const text = resolveCommentTextFromPage(state.fumen.pages, pageIndex);
+    if (draft && draft.originPage === page && draft.pageIndex === pageIndex && draft.originComment === text) {
+        return draft;
+    }
+
+    // A plain sequence can supply CURRENT for an already placed piece without changing its comment.
+    const piece = page?.piece;
+    if (!piece || !isMinoPiece(piece.type)) return null;
+    const parsed = text && parseQueueStateComment(text);
+    if (!parsed || parsed.current !== null || parsed.queue[0] !== piece.type) return null;
+    return {
+        pageIndex,
+        text: buildScoredQueueComment(
+            parseScoreFromComment(text) ?? undefined, parsed.hold, piece.type, parsed.queue.slice(1),
+            parsed.b2bLevel, parsed.combo, parsed.suffix,
+        ),
+    };
+};
+
+const withSolverDraft = (state: Readonly<State>, text: string): NextState => ({
+    coldClear: {
+        ...state.coldClear,
+        result: null,
+        solverDraft: {
+            text,
+            pageIndex: state.fumen.currentIndex,
+            originPage: state.fumen.pages[state.fumen.currentIndex],
+            originComment: resolveCommentTextFromPage(state.fumen.pages, state.fumen.currentIndex),
+        },
+    },
+});
+
 export const resolveCurrentColdClearMenuQueueState = (
     state: Readonly<State>,
 ): ColdClearMenuQueueState | null => {
@@ -763,12 +805,13 @@ export const resolveCurrentColdClearMenuQueueState = (
     const commentText = resolveCommentTextWithPreview(
         state.fumen.pages,
         pageIndex,
-        state.coldClear.queuePreview,
+        searchPreview(state),
     );
     if (commentText === null) {
         return null;
     }
-    if (commentText === '') {
+    const parsed = parseQueueStateComment(commentText);
+    if (commentText === '' || (!parsed && state.modal?.coldClearMenu)) {
         return {
             pageIndex,
             hold: null,
@@ -781,7 +824,6 @@ export const resolveCurrentColdClearMenuQueueState = (
         };
     }
 
-    const parsed = parseQueueStateComment(commentText);
     if (!parsed) {
         return null;
     }
@@ -915,7 +957,7 @@ const resolveSingleSearchInput = (
     const parsedResult = parseQueueCommentResultFromPage(
         state.fumen.pages,
         target.pageIndex,
-        state.coldClear.queuePreview,
+        searchPreview(state),
     );
     if (parsedResult.error === 'invalidQuizChain') {
         return { error: 'invalidQuizChain' };
@@ -929,14 +971,19 @@ const resolveSingleSearchInput = (
     if (!parsedSearchQueue) {
         return { error: 'invalidQueueComment' };
     }
-    if (page.piece !== undefined
-        && isMinoPiece(page.piece.type)
+    const pages = new Pages(state.fumen.pages);
+    if (page.piece !== undefined && isMinoPiece(page.piece.type)
         && page.piece.type !== parsedSearchQueue.current) {
-        return { error: 'currentPieceMismatch' };
+        const { type, rotation, coordinate: { x, y } } = page.piece;
+        const field = pages.getField(target.pageIndex, PageFieldOperation.Command);
+        if (!state.modal?.coldClearMenu
+            || (field.canPut(type, rotation, x, y) && field.isOnGround(type, rotation, x, y))) {
+            return { error: 'currentPieceMismatch' };
+        }
     }
 
     const searchStart = resolveSearchStartState(
-        new Pages(state.fumen.pages),
+        pages,
         target.pageIndex,
         page,
         parsedSearchQueue,
@@ -1230,7 +1277,7 @@ const resolvePlacedSpawnInput = (
     const parsedResult = parseQueueCommentResultFromPage(
         state.fumen.pages,
         target.pageIndex,
-        state.coldClear.queuePreview,
+        searchPreview(state),
     );
     if (parsedResult.error === 'invalidQuizChain') {
         return { error: 'invalidQuizChain' };
@@ -1305,33 +1352,15 @@ export const isColdClearSearchBlockedByHoldQueue = (
     return queueState !== null && queueState.hold === null;
 };
 
-// 探索できない理由のうち、AIメニューのボタンで直せるもの（キュー未設定・Lock OFF）。
 export interface ColdClearSearchSetupNeeds {
     pageIndex: number;
-    queue: boolean;
     lock: boolean;
 }
 
 export const resolveColdClearSearchSetupNeeds = (state: Readonly<State>): ColdClearSearchSetupNeeds => {
-    const none = { pageIndex: state.fumen.currentIndex, queue: false, lock: false };
     const target = resolveTargetNode(state);
-    const page = target === null ? undefined : state.fumen.pages[target.pageIndex];
-    if (target === null || page === undefined) {
-        return none;
-    }
-
-    const parsedResult = parseQueueCommentResultFromPage(
-        state.fumen.pages,
-        target.pageIndex,
-        state.coldClear.queuePreview,
-    );
-    const queueMissing = parsedResult.error !== 'invalidQuizChain'
-        && (!parsedResult.parsed || resolveSearchQueueState(parsedResult.parsed) === null);
-    const lock = !page.flags.lock;
-    // Lock が通った後に、キューを使い切っていて探索できない場合も「キューを設定」で直せる
-    const queue = queueMissing
-        || (!lock && resolveSingleSearchInput(state).error === 'invalidQueueComment');
-    return { queue, lock, pageIndex: target.pageIndex };
+    const pageIndex = target?.pageIndex ?? state.fumen.currentIndex;
+    return { pageIndex, lock: !!target && !state.fumen.pages[pageIndex]?.flags.lock };
 };
 
 // pieceモードのホールドボタン用。AI探索のHold使用設定 (holdAllowed) とは独立して判定する
@@ -1444,9 +1473,6 @@ const getPlacedSpawnValidationError = (error: PlacedSpawnInputError) => {
     case 'invalidQuizChain':
         message = i18n.ColdClear.InvalidQuizChain();
         break;
-    case 'currentPieceMismatch':
-        message = i18n.ColdClear.CurrentPieceMismatch();
-        break;
     case 'missingPlacedPiece':
     case 'invalidPlacedPiece':
         message = i18n.ColdClear.PlacedPieceRequired();
@@ -1469,6 +1495,7 @@ const getPlacedSpawnValidationError = (error: PlacedSpawnInputError) => {
 
 const getSearchValidationError = (error: SearchInputError) => {
     let message = i18n.ColdClear.UsageHint();
+    if (error === 'currentPieceMismatch') return i18n.ColdClear.CurrentPieceMismatch();
 
     switch (error) {
     case 'unsupportedPageFlags':
@@ -1606,7 +1633,7 @@ const buildCommentWithAppendedOneBag = (currentComment: string): string => {
             parsed.hold,
             parsed.current,
             parsed.queue.concat(oneBag),
-            parsed.b2b,
+            parsed.b2bLevel,
             parsed.combo,
             parsed.suffix,
         );
@@ -1664,12 +1691,6 @@ const previewPlacedScore = (
 }], rank);
 
 // The board the search starts from, shown at the top of the AI tab
-export const resolveColdClearOriginField = (state: Readonly<State>, pageIndex: number): Field | null => (
-    0 <= pageIndex && pageIndex < state.fumen.pages.length
-        ? new Pages(state.fumen.pages).getField(pageIndex, PageFieldOperation.Command)
-        : null
-);
-
 export const isCurrentColdClearResult = (state: Readonly<State>, result: ColdClearResult): boolean => (
     state.fumen.currentIndex === result.pageIndex && state.fumen.pages === result.originPages
 );
@@ -2084,7 +2105,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             return undefined;
         }
 
-        commitQueuePreviewIfNeeded(state);
+        if (!state.modal?.coldClearMenu) commitQueuePreviewIfNeeded(state);
 
         const resolved = resolveSingleSearchInput(state);
         if (!resolved.input) {
@@ -2167,7 +2188,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             return undefined;
         }
 
-        commitQueuePreviewIfNeeded(state);
+        if (!state.modal?.coldClearMenu) commitQueuePreviewIfNeeded(state);
 
         const resolved = resolveTopBranchSearchInput(state);
         if (!resolved.input) {
@@ -2471,7 +2492,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             return undefined;
         }
 
-        commitQueuePreviewIfNeeded(state);
+        if (!state.modal?.coldClearMenu) commitQueuePreviewIfNeeded(state);
 
         const resolved = resolvePlacedSpawnInput(state);
         if (!resolved.input) {
@@ -2556,13 +2577,13 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             return undefined;
         }
 
-        commitQueuePreviewIfNeeded(state);
+        if (!state.modal?.coldClearMenu) commitQueuePreviewIfNeeded(state);
 
         const pageIndex = state.fumen.currentIndex;
         const resolution = resolveCommentWithPreview(
             state.fumen.pages,
             pageIndex,
-            state.coldClear.queuePreview,
+            searchPreview(state),
         );
         if (resolution.kind === 'invalidQuizChain') {
             reportCommentResolutionError(resolution, pageIndex);
@@ -2574,6 +2595,7 @@ export const coldClearActions: Readonly<ColdClearActions> = {
 
         const nextComment = buildCommentWithAppendedOneBag(resolution.text);
 
+        if (state.modal?.coldClearMenu) return withSolverDraft(state, nextComment);
         M.toast({
             html: i18n.ColdClear.OneBagAdded(),
             classes: 'top-toast',
@@ -2680,6 +2702,15 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         }
         runtimeActions.applyInfinitePieceQueueMode({ enabled: true });
         return undefined;
+    },
+
+    setSolverQueueDraft: ({ hold, current, queue, b2b, combo, suffix }) => (state): NextState => {
+        if (!state.modal?.coldClearMenu || state.coldClear.isRunning) return undefined;
+        const existing = resolveCurrentColdClearMenuQueueState(state);
+        if (!existing) return undefined;
+        return withSolverDraft(state, buildScoredQueueComment(
+            existing.score ?? undefined, hold, current, queue, b2b, combo, suffix ?? existing.suffix,
+        ));
     },
 
     applyInfinitePieceQueueMode: ({ enabled }) => (state): NextState => {
@@ -3158,30 +3189,22 @@ export const coldClearActions: Readonly<ColdClearActions> = {
             showToast(i18n.PcFinder.Import.OriginChanged());
             return coldClearActions.dismissColdClearResult()(state);
         }
-        if (result.kind === 'placed') {
-            const text = result.pages[0].comment.text;
-            if (text === undefined) return undefined;
-            appActions.setCommentText({ text, pageIndex: result.pageIndex });
-            appActions.changeToDrawerScreen({});
-            appActions.changeToDrawingToolMode();
-        } else {
-            const pages = result.pages.filter((_, index) => result.selected[index]);
-            const target = state.tree.enabled ? resolveTargetNode(state) : null;
-            if ((state.tree.enabled && !target) || pages.length === 0) return undefined;
-            appActions.addColdClearBranches({
-                pages,
-                parentNodeId: target?.nodeId ?? null,
-                focusFirstAdded: true,
-                addAsChildChain: result.kind === 'single',
-            });
-            appActions.changeToTreeViewScreen();
-            if (result.kind === 'top3') {
-                showToast(i18n.ColdClear.TopBranchesAdded(pages.length));
-            }
+        const pages = result.pages.filter((_, index) => result.selected[index]);
+        const target = state.tree.enabled ? resolveTargetNode(state) : null;
+        if ((state.tree.enabled && !target) || pages.length === 0) return undefined;
+        appActions.addColdClearBranches({
+            pages,
+            parentNodeId: target?.nodeId ?? null,
+            focusFirstAdded: true,
+            addAsChildChain: result.kind === 'single',
+        });
+        appActions.changeToTreeViewScreen();
+        if (result.kind === 'top3') {
+            showToast(i18n.ColdClear.TopBranchesAdded(pages.length));
         }
         return {
             modal: { ...state.modal, coldClearMenu: false },
-            coldClear: { ...state.coldClear, result: null },
+            coldClear: { ...state.coldClear, result: null, solverDraft: undefined },
         };
     },
 

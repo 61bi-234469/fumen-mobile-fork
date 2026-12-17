@@ -44,11 +44,11 @@
   <div class="topbar-spacer"></div>
   <div class="topbar-actions">
     <button type="button" class="pill-btn search-trigger" data-open-search aria-label="マニュアルを検索">
-      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">検索…</span></span>
+      <span class="search-label"><span aria-hidden="true" class="magnifier"></span><span class="search-text">検索…</span></span>
       <kbd>Ctrl K</kbd>
     </button>
     <button type="button" id="theme-toggle" class="icon-btn" aria-label="テーマを切り替え" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
-    <a class="pill-btn" href="./en/edit.html">English</a>
+    <a class="pill-btn" data-language href="./en/edit.html">English</a>
     <a class="pill-btn primary" href="../index.html">アプリを開く</a>
   </div>
 </header>
@@ -68,9 +68,9 @@
           <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUTモード</span></a></li>
           <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List・Tree・サイドパネル</span></a></li>
       </ul>
-      <div class="sidebar-group-title">AI・データ連携・リプレイ</div>
+      <div class="sidebar-group-title">探索・共有・リプレイ</div>
       <ul class="nav-list">
-          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI分析 &amp; AIガイド</span></a></li>
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>SOLVE / AI</span></a></li>
           <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>取り込み・書き出し</span></a></li>
           <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO リプレイ</span></a></li>
       </ul>
@@ -82,7 +82,7 @@
     <div class="sidebar-footer">
       <a href="../index.html">アプリへ戻る</a>
       <a href="../help.html">Help・ライセンス</a>
-      <a href="./en/edit.html">English manual</a>
+      <a data-language href="./en/edit.html">English manual</a>
       <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
     </div>
   </aside>
@@ -107,20 +107,20 @@
         </ul>
       </details>
       <section class="doc-section" id="edit-overview">
-        <h2>Edit画面のレイアウト</h2>
+        <h2><a href="#edit-overview"><span aria-hidden="true">01</span>Edit画面のレイアウト</a></h2>
   <figure class="shot" data-annotated="true">
     <div class="shot-frame">
-      <img src="./images/editor.png" alt="スマートフォン幅のEdit画面。盤面の右に取り込み・書き出し、ADD、INSERT、COPY、CUT、UTILS、INPUT、AI、PIECE、SELECT、PAINT、パレットが並び、盤面下にPAINTの操作トレイがあります。" loading="lazy">
+      <img src="./images/editor.png" width="412" height="860" alt="スマートフォン幅のEdit画面。盤面の右に取り込み・書き出し、ADD、INSERT、COPY、CUT、UTILS、INPUT、SOLVE、PIECE、SELECT、PAINT、パレットが並び、盤面下にPAINTの操作トレイがあります。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · スマートフォン幅のEdit画面。盤面の右に取り込み・書き出し、ADD、INSERT、COPY、CUT、UTILS、INPUT、SOLVE、PIECE、SELECT、PAINT、パレットが並び、盤面下にPAINTの操作トレイがあります。">
       <button type="button" class="pin" data-pin="1" style="left:88%;top:7%;" aria-label="1. 取り込み・書き出し">1</button>
       <button type="button" class="pin" data-pin="2" style="left:88%;top:42%;" aria-label="2. 右側の操作レールとパレット">2</button>
-      <button type="button" class="pin" data-pin="3" style="left:42%;top:83%;" aria-label="3. モード別操作トレイ">3</button>
+      <button type="button" class="pin" data-pin="3" style="left:42%;top:87%;" aria-label="3. モード別操作トレイ">3</button>
       <button type="button" class="pin" data-pin="4" style="left:49%;top:97%;" aria-label="4. 下部ページバー">4</button>
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>Edit画面。各番号をクリックまたはホバーすると対応する役割を確認できます。画像クリックで拡大します。</figcaption>
     <ol class="pin-legend">
       <li data-pin="1"><span class="pin-num">1</span><span><strong>取り込み・書き出し</strong> — 下向き矢印で取り込み、上向き矢印で書き出しを開く</span></li>
-      <li data-pin="2"><span class="pin-num">2</span><span><strong>右側の操作レールとパレット</strong> — ページ操作、UTILS、INPUT・AI、モード切替、色パレット</span></li>
+      <li data-pin="2"><span class="pin-num">2</span><span><strong>右側の操作レールとパレット</strong> — ページ操作、UTILS、INPUT・SOLVE、モード切替、色パレット</span></li>
       <li data-pin="3"><span class="pin-num">3</span><span><strong>モード別操作トレイ</strong> — 選択中のモードに応じたツールが並ぶ（PAINT・SELECTの再タップで表示切替）</span></li>
       <li data-pin="4"><span class="pin-num">4</span><span><strong>下部ページバー</strong> — List/Tree、Undo/Redo、ページ移動・サムネイル、+、設定、メニュー</span></li>
     </ol>
@@ -141,12 +141,12 @@
       </section>
 
       <section class="doc-section" id="paint">
-        <h2>PAINTで描く・SPAWNミノと変換する</h2>
+        <h2><a href="#paint"><span aria-hidden="true">02</span>PAINTで描く・SPAWNミノと変換する</a></h2>
         <div class="cards">
           <div class="card"><h3>Pen</h3><p>7色・黒・灰色から選び、タップまたはドラッグでブロックを置きます。選択色と同じ色のマスから始めたドラッグは消去になります。</p></div>
           <div class="card"><h3>Erase</h3><p>ブロックを消します。設定の<strong>消しゴムのドラッグでSPAWNミノも削除する</strong>がオンなら、通過したSPAWNミノも削除します。</p></div>
           <div class="card"><h3>Fill・Fill row</h3><p>Fillはつながった同じ色の範囲を、Fill rowはタップした列を穴として残した1行を塗ります（縦ドラッグで複数行）。黒（空）を選ぶと消去になります。</p></div>
-          <div class="card"><h3>COMP</h3><p>マスを4つ選んで別のマスに触れると、形からミノを推定して対応色で確定します。長押しすると色付きブロックとSPAWNミノを消し、灰色ブロックだけ残します。</p></div>
+          <div class="card"><h3>COMP</h3><p>確定前のミノでそろう行も強調表示されます。マスを4つ選んで別のマスに触れると、形からミノを推定して対応色で確定します。長押しすると色付きブロックとSPAWNミノを消し、灰色ブロックだけ残します。</p></div>
         </div>
         <div class="callout info">
           <span class="callout-title">グレーを保護しながら塗る・消す</span>
@@ -163,7 +163,7 @@
       </section>
 
       <section class="doc-section" id="rail">
-        <h2>右側の操作レール</h2>
+        <h2><a href="#rail"><span aria-hidden="true">03</span>右側の操作レール</a></h2>
         <div class="table-wrap">
           <table>
             <thead><tr><th>ボタン</th><th>タップ／クリック</th><th>長押し</th></tr></thead>
@@ -177,7 +177,7 @@
               <tr><td><strong>UTILS</strong></td><td>反転・グレー化・削除・Slide・Comment・TETR.IO Replayのパネルを開く</td><td>—</td></tr>
               <tr><td><strong>FLAGS</strong></td><td>Key page／Reference page・Lock・Rise・Mirror flagのパネルを開く（既定では非表示。設定の<strong>FLAGSを表示</strong>で表示）</td><td>—</td></tr>
               <tr><td><strong>INPUT</strong></td><td>INPUTモードへ切り替え</td><td>—</td></tr>
-              <tr><td><strong>AI</strong></td><td>AIメニュー（Cold Clear・Sold Slear）を開く</td><td>—</td></tr>
+              <tr><td><strong>SOLVE</strong></td><td><a href="./ai.html">AI / PC Finder / Cover</a></td><td>—</td></tr>
               <tr><td><strong>PIECE・SELECT・PAINT</strong></td><td>編集モードを切り替え</td><td><strong>PIECE</strong>：SPAWNミノを削除（INPUT中は盤面とミノをリセット）</td></tr>
             </tbody>
           </table>
@@ -186,10 +186,10 @@
       </section>
 
       <section class="doc-section" id="select">
-        <h2>SELECTで範囲選択・パーツ再利用</h2>
+        <h2><a href="#select"><span aria-hidden="true">04</span>SELECTで範囲選択・パーツ再利用</a></h2>
   <figure class="shot">
     <div class="shot-frame">
-      <img src="./images/select.png" alt="SELECTモードで盤面左下を5×4の範囲で選択し、範囲サイズとコピー、切り取り、回転、反転のボタンを表示した画面。" loading="lazy">
+      <img src="./images/select.png" width="412" height="860" alt="SELECTモードで盤面左下を5×4の範囲で選択し、範囲サイズとコピー、切り取り、回転、反転のボタンを表示した画面。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · SELECTモードで盤面左下を5×4の範囲で選択し、範囲サイズとコピー、切り取り、回転、反転のボタンを表示した画面。">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>SELECT。選択範囲のサイズとブロック数を確認しながら、コピー・切り取り・回転・反転を行えます。</figcaption>
@@ -205,10 +205,10 @@
       </section>
 
       <section class="doc-section" id="utils-flags">
-        <h2>UTILSとFLAGS</h2>
+        <h2><a href="#utils-flags"><span aria-hidden="true">05</span>UTILSとFLAGS</a></h2>
   <figure class="shot">
     <div class="shot-frame">
-      <img src="./images/utils.png" alt="PCのEdit画面でUTILSパネルを開いた状態。このページに適用、全ページに適用、削除、編集モード、TETR.IO Replayの各項目とヘッダーのピン留めボタンが並んでいます。" loading="lazy">
+      <img src="./images/utils.png" width="1366" height="820" alt="PCのEdit画面でUTILSパネルを開いた状態。このページに適用、全ページに適用、削除、編集モード、TETR.IO Replayの各項目とヘッダーのピン留めボタンが並んでいます。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · PCのEdit画面でUTILSパネルを開いた状態。このページに適用、全ページに適用、削除、編集モード、TETR.IO Replayの各項目とヘッダーのピン留めボタンが並んでいます。">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>UTILSパネル。見出しをドラッグして移動でき、ピン留めすると盤面を触りながら続けて操作できます。</figcaption>
@@ -218,13 +218,13 @@
           <li><strong>全ページに適用：</strong>左右反転、コメントを置換、コメントをリセット（ツリーデータは維持され、Undo可能）。</li>
           <li><strong>削除：</strong><strong>このページより前</strong>、<strong>このページより後</strong>、<strong>このページ以外</strong>、<strong>すべてリセット</strong>。</li>
           <li><strong>編集モード：</strong><strong>Slide</strong>は盤面を上下左右へ動かすトレイ（Up + gray、Up、Left、Right、Down、Done）を、<strong>Comment</strong>はBlank・Inheritのトレイを開きます。</li>
-          <li><strong>TETR.IO Replay：</strong><strong>TETR.IO Replayを開く (.ttrm)</strong>（読み込み中は<strong>読み込み中のTETR.IO Replayに戻る</strong>）でリプレイ画面へ移動します。</li>
+          <li><strong>ツール</strong>から<a href="./ai.html#pc-finder">パフェ探索</a>と<a href="./replay.html">TETR.IO Replay</a>を開けます。</li>
           <li><strong>FLAGS：</strong><strong>Key page</strong>／<strong>Reference page</strong>、<strong>Lock</strong>、<strong>Rise</strong>、<strong>Mirror flag</strong>を切り替えます。Lockがオンのページでは次ページへ進むときにライン消去を反映します。先頭ページと、Treeで分岐の始まりになるページ（親ノードが直前ページでないページ）はReference pageにできません。</li>
         </ul>
       </section>
 
       <section class="doc-section" id="pages-comments">
-        <h2>ページとコメントを管理する</h2>
+        <h2><a href="#pages-comments"><span aria-hidden="true">06</span>ページとコメントを管理する</a></h2>
         <div class="cards">
           <div class="card"><h3>前後へ移動</h3><p>下部の左右ボタンで移動します。長押しすると最初または最後のページへジャンプします。</p></div>
           <div class="card"><h3>サムネイル一覧</h3><p>ReaderとEditで下部のページ表示（例: <strong>4 / 16</strong>）またはメニューの<strong>Thumbnails</strong>を押すと全ページ一覧が開きます。ツリーモード中は分岐ごとに段を分けて並びます。ページが1枚だけのときは開きません。</p></div>
@@ -246,7 +246,7 @@
         <div class="doc-footer-links">
           <a href="../index.html">アプリへ戻る</a>
           <a href="../help.html">Help・ライセンス</a>
-          <a href="./en/edit.html">English manual</a>
+          <a data-language href="./en/edit.html">English manual</a>
           <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
         </div>
         <p>このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
@@ -270,13 +270,13 @@
 <div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="マニュアルを検索">
   <div class="search-dialog">
     <div class="search-input-row">
-      <span aria-hidden="true">⌕</span>
-      <input id="search-input" type="search" autocomplete="off" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
+      <span aria-hidden="true" class="magnifier"></span>
+      <input id="search-input" type="search" autocomplete="off" aria-label="マニュアルを検索" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
       <button type="button" id="search-close" class="icon-btn" aria-label="閉じる">✕</button>
     </div>
     <div id="search-results" class="search-results" data-empty="一致する項目が見つかりませんでした。別のキーワードをお試しください。" data-prompt="キーワードを入力すると全ページから検索します。"></div>
     <div class="search-tips">
-      <span>ショートカット: Ctrl+K または /</span>
+      <span>↑↓ 選択　Enter 移動</span>
       <span><kbd>Esc</kbd> 閉じる</span>
     </div>
   </div>

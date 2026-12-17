@@ -95,7 +95,6 @@ export const modalActions: Readonly<ModalActions> = {
         return sequence(state, [
             // Switching back from another solver must not edit the queue under a preview.
             result && !resume ? coldClearActions.dismissColdClearResult() : undefined,
-            resume ? undefined : coldClearActions.seedQueuePreviewFromSpawnedPiece(),
             nextState => ({
                 ...closePageStripState(nextState),
                 modal: {

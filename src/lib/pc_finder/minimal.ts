@@ -91,11 +91,23 @@ export const findPcFinderMinimal = (
             elements.push(solutions);
         }
     });
+    const { chosen, optimal } = findMinimalCover(elements, coverage.length, limits);
+    return { optimal, ids: chosen.map(solution => coverage[solution].id) };
+};
+
+/**
+ * The smallest set of candidates that has a member in every element.
+ * @param elements Per element, the candidates (0 to candidateCount - 1) in it, ascending and without
+ *     repeats; each element is a distinct set. The order decides which cover wins a tie.
+ */
+export const findMinimalCover = (
+    elements: number[][], candidateCount: number, limits: PcFinderMinimalLimits,
+): { chosen: number[]; optimal: boolean } => {
     if (elements.length === 0) {
-        return { ids: [], optimal: true };
+        return { chosen: [], optimal: true };
     }
 
-    const solutionCount = coverage.length;
+    const solutionCount = candidateCount;
     // A harder queue makes easier ones redundant. Conversely a solution that covers more
     // queues can replace a weaker one. Alternate the two reductions until neither changes.
     let candidates = elements;
@@ -246,5 +258,5 @@ export const findPcFinderMinimal = (
     } else {
         optimal = false;
     }
-    return { optimal, ids: forced.concat(best).map(solution => coverage[solution].id) };
+    return { optimal, chosen: forced.concat(best) };
 };

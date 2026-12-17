@@ -1,10 +1,12 @@
 import { Field } from '../../fumen/field';
 import {
-    applyCoverResponse, cancelCoverRun, CoverRunOrigin, coverFinderRuntime, coverPlainBuildFails,
+    applyCoverResponse, cancelCoverRun, COVER_RESULT_UI, coverListOf, CoverRunOrigin, coverFinderRuntime,
+    coverPlainBuildFails, defaultCoverUiState,
     defaultCoverFinderOptions,
     initialCoverFinderState, normalizeCoverFinderOptions, resetCoverFinderStateForNewDocument, sortCoverSetups,
     startCoverRun,
 } from '../state';
+import { Piece } from '../../enums';
 import { CoverDelta } from '../types';
 
 const origin = (count: number): CoverRunOrigin => ({
@@ -141,5 +143,104 @@ describe('a new document', () => {
         expect(next.input).toBe(initialCoverFinderState.input);
         expect(next.options).toBe(coverFinder.options);
         expect(resetCoverFinderStateForNewDocument({ coverFinder: initialCoverFinderState })).toBeUndefined();
+    });
+});
+
+describe('a congruent run', () => {
+    const congruentOrigin = (mirror: 'off' | 'include'): CoverRunOrigin => ({
+        ...origin(0),
+        selection: { ...origin(0).selection, mirror, source: 'congruent' },
+    });
+    const prepared = {
+        type: 'prepared' as const,
+        runId: 1,
+        states: [3, 5],
+        buildable: [true, true],
+        conditionReachable: [true, false],
+        congruent: {
+            outcome: 'ok' as const,
+            count: { kind: 'exact' as const, count: 2 },
+            shapeStates: [9],
+            setups: [
+                { placements: [{ piece: Piece.O, cells: [0, 1, 10, 11] }], groups: 1, mirrorOf: null, mirror: false },
+                { placements: [{ piece: Piece.I, cells: [2, 3, 4, 5] }], groups: 1, mirrorOf: null, mirror: true },
+            ],
+        },
+    };
+
+    test('has its groups from the start and no setups until the worker prepares them', () => {
+        expect(startCoverRun(1, congruentOrigin('off'), 10, 0).groupSuccess).toEqual([0]);
+        expect(startCoverRun(1, congruentOrigin('include'), 10, 0).groupSuccess).toEqual([0, 0]);
+        const run = startCoverRun(1, congruentOrigin('off'), 10, 0);
+        expect(run.setups).toEqual([]);
+        const stopped = applyCoverResponse(run, { ...delta({ processed: 0, unionSuccess: 0, unionFail: 0,
+            setupSuccess: [], setupPlainSuccess: [], plainUnionSuccess: 0, groupSuccess: [0], newFailQueues: [] }),
+            type: 'stopped', runId: 1, reason: 'time' }, 5);
+        expect(stopped.setups).toEqual([]);
+        expect(stopped.origin!.targets).toEqual([]);
+        expect(stopped.congruent).toBeUndefined();
+    });
+
+    test('prepared makes the origin targets and the setups together, in one order', () => {
+        const run = applyCoverResponse(startCoverRun(1, congruentOrigin('off'), 10, 0), prepared, 5);
+        expect(run.congruent).toEqual({ outcome: 'ok', count: { kind: 'exact', count: 2 }, shapeStates: [9] });
+        expect(run.origin!.targets.length).toBe(2);
+        expect(run.setups.length).toBe(2);
+        expect(run.origin!.targets[1]).toMatchObject({
+            label: { kind: 'congruent', index: 1, mirror: true }, pieces: 'I', pieceCount: 1, canDrawDiagram: true,
+        });
+        expect(run.origin!.targets[0].preview.get(1, 1)).toBe(Piece.O);
+        expect(run.setups[1]).toEqual({
+            success: 0, plainSuccess: 0, buildable: true, states: 5, conditionReachable: false,
+        });
+    });
+
+    test('keeps the first example and the Minimal set of a finished run', () => {
+        let run = applyCoverResponse(startCoverRun(1, congruentOrigin('off'), 10, 0), prepared, 5);
+        const example = (queue: string) => ({ queue, setup: -1, hold: 0 as const, steps: [] });
+        run = applyCoverResponse(run, {
+            ...delta({ setupSuccess: [3, 0], setupPlainSuccess: [3, 0] }), type: 'progress', runId: 1,
+            newUnionRepresentative: example('OI'),
+        }, 6);
+        run = applyCoverResponse(run, {
+            ...delta({ setupSuccess: [3, 0], setupPlainSuccess: [3, 0] }), type: 'done', runId: 1,
+            newUnionRepresentative: example('IO'), minimal: { setups: [0], optimal: true },
+        }, 7);
+        expect(run.unionRepresentative!.queue).toBe('OI');
+        expect(run.minimal).toEqual({ setups: [0], optimal: true });
+        expect(run.status).toBe('done');
+    });
+});
+
+describe('the list of a congruent run', () => {
+    const run = (successes: number[], minimal?: number[]) => ({
+        ...startCoverRun(1, { ...origin(0), selection: { ...origin(0).selection, source: 'congruent' } }, 10, 0),
+        setups: successes.map(success => ({ success, plainSuccess: success })),
+        ...(minimal !== undefined ? { minimal: { setups: minimal, optimal: true } } : {}),
+    });
+    const order = (length: number) => Array.from({ length }, (_, index) => length - 1 - index);
+
+    test('the UI of a new run starts from these values', () => {
+        expect(COVER_RESULT_UI).toEqual({ listLimit: 50, hideZero: false, minimalOnly: false, previewExample: false });
+        expect(defaultCoverUiState).toMatchObject(COVER_RESULT_UI);
+    });
+
+    test('shows 0% by default, keeps the order and cuts at the limit', () => {
+        const ui = { ...defaultCoverUiState, listLimit: 2 };
+        expect(coverListOf(run([0, 3, 1, 2]), ui, order(4))).toEqual({ matching: [3, 2, 1, 0], shown: [3, 2] });
+        expect(coverListOf(run([0, 3, 1, 2]), { ...ui, hideZero: true, listLimit: 50 }, order(4)))
+            .toEqual({ matching: [3, 2, 1], shown: [3, 2, 1] });
+    });
+
+    test('Minimal shows its setups, whatever hides 0%', () => {
+        const ui = { ...defaultCoverUiState, hideZero: true, minimalOnly: true };
+        expect(coverListOf(run([0, 3, 1, 2], [1, 3]), ui, order(4)).matching).toEqual([3, 1]);
+        // Without a Minimal set the chip has nothing to show: the list stays as it was
+        expect(coverListOf(run([0, 3, 1, 2]), ui, order(4)).matching).toEqual([3, 2, 1]);
+    });
+
+    test('other sources list every setup', () => {
+        const colored = { ...run([0, 1]), origin: origin(2) };
+        expect(coverListOf(colored, defaultCoverUiState, [0, 1])).toEqual({ matching: [0, 1], shown: [0, 1] });
     });
 });

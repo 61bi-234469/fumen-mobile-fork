@@ -56,6 +56,7 @@ import {
 } from './tree_operations';
 import { i18n } from '../locales/keys';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
+import { buildShareUrl } from '../lib/share_url';
 import { extractInputSnapshotsFromPages } from '../lib/input_snapshot';
 import { hasAnyQueuePiece, parseExplicitQuizQueueInput } from '../lib/piece_queue';
 
@@ -230,14 +231,6 @@ const resolveTetgramExport = (
         return { pages: segment.pages, tree: null };
     }
     return { pages: state.fumen.pages, tree: getExportTree(state) };
-};
-
-// 共有URLは d のみ。画面はひらいた側の初期画面設定に、ツリーは #TREE 埋め込みに委ねる
-// (?screen=/?tree=/?treeView= の解析は旧URL互換のため残っている)。
-const buildShareParams = (encoded: string): URLSearchParams => {
-    const params = new URLSearchParams();
-    params.set('d', `v115@${encoded}`);
-    return params;
 };
 
 export const extractRootToActiveSegmentPages = (state: Readonly<State>): { pages: Page[] } | { error: string } => {
@@ -686,9 +679,7 @@ export const listViewActions: Readonly<ListViewActions> = {
                 warnIfTreeCommentOverLimit(pagesToEncode, { everyTime: true });
                 const encoded = await encode(pagesToEncode);
 
-                const params = buildShareParams(encoded);
-                const base = `${window.location.origin}${window.location.pathname}`;
-                const url = `${base}#?${params.toString()}`;
+                const url = buildShareUrl(encoded);
                 openGeneratedUrl(url, state.listView.shortenUrls);
             } catch (error) {
                 console.error(error);
@@ -710,9 +701,7 @@ export const listViewActions: Readonly<ListViewActions> = {
                 // 6. Encode (no tree embedding)
                 const encoded = await encode(segment.pages);
 
-                const params = buildShareParams(encoded);
-                const base = `${window.location.origin}${window.location.pathname}`;
-                const url = `${base}#?${params.toString()}`;
+                const url = buildShareUrl(encoded);
                 openGeneratedUrl(url, state.listView.shortenUrls);
             } catch (error) {
                 console.error(error);
@@ -732,10 +721,7 @@ export const listViewActions: Readonly<ListViewActions> = {
                 }
 
                 const encoded = await encode(resolved.pages);
-                const params = buildShareParams(encoded);
-
-                const base = `${window.location.origin}${window.location.pathname}`;
-                const url = `${base}#?${params.toString()}`;
+                const url = buildShareUrl(encoded);
                 if (await copyTextToClipboard(url)) {
                     showToast(i18n.Toast.CopiedShareUrl(), 1000);
                 } else {

@@ -9,15 +9,15 @@ import {
 } from '../../lib/pc_finder/types';
 import { CoverOriginStatus, CoverPlan, CoverPlanError } from '../../lib/cover_finder/plan';
 import {
-    COVER_FAIL_PREVIEW, COVER_MIRRORS, COVER_SOURCES, CoverFinderInput, CoverFinderOptions, CoverFinderState,
-    coverPlainBuildFails, CoverRun, CoverRunOrigin, CoverSort, CoverUiState, defaultCoverUiState, sortCoverSetups,
+    COVER_FAIL_PREVIEW, COVER_LIST_STEP, COVER_MIRRORS, COVER_SOURCES, CoverFinderInput, CoverFinderOptions,
+    CoverFinderState, coverListOf, coverPlainBuildFails, CoverRun, CoverRunOrigin, CoverSort, CoverUiState,
+    defaultCoverUiState, sortCoverSetups,
 } from '../../lib/cover_finder/state';
 import { CoverMirror, CoverSource, CoverTargetLabel } from '../../lib/cover_finder/targets';
-import {
-    coverFieldKey, coverPlanGeneration, coverRunGeneration, getCoverFieldPages, getCoverStepPages,
-} from '../../lib/cover_finder/thumbnails';
+import { coverRunGeneration, getCoverFieldPages, getCoverStepPages } from '../../lib/cover_finder/thumbnails';
 import { COVER_MAX_PIECES, COVER_MAX_SETUPS, CoverRepresentative } from '../../lib/cover_finder/types';
 import { generateThumbnail } from '../../lib/thumbnail';
+import { Page } from '../../lib/fumen/types';
 import { i18n } from '../../locales/keys';
 import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
@@ -28,7 +28,10 @@ import {
     activeQueueTextOf, queueFormatOf, solverInputOriginOf,
 } from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
-import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
+import {
+    FinderShareLinks, selectStyle, SolverContent, SolverFooter, SolverModal, solverOptionSummary,
+    WIDE_LAYOUT_MIN_WIDTH,
+} from './solver_tabs';
 import type { CoverImportBlock } from '../../actions/cover_finder_import';
 
 interface CoverFinderModalProps {
@@ -36,6 +39,8 @@ interface CoverFinderModalProps {
     plan: CoverPlan;
     originStatus: CoverOriginStatus;
     pageIndex: number;
+    // The current page as one page to draw
+    currentPages: Page[] | null;
     pageCount: number;
     rotationSystem: RotationSystem;
     treeEnabled: boolean;
@@ -62,10 +67,12 @@ interface CoverFinderModalProps {
         stopCoverFinderSearch: () => void;
         toggleCoverFinderSetup: (data: { index: number }) => void;
         selectAllCoverFinderSetups: () => void;
+        selectCoverMinimal: () => void;
         previewCoverFinderSetup: (data: { index: number | null }) => void;
         copyCoverFinderFailQueues: () => void;
         returnToCoverFinderOrigin: () => void;
         importCoverFinderSetups: () => void;
+        shareCoverFinderSetups: (data: { mode: 'open' | 'copy' }) => void;
         openUserSettingsModal: (data?: { initialTab?: UserSettingsTab }) => void;
     };
 }
@@ -90,6 +97,7 @@ export const coverSourceName = (source: CoverSource): string => {
     case 'pages': return i18n.CoverFinder.Target.Pages();
     case 'multiPage': return i18n.CoverFinder.Target.MultiPage();
     case 'tree': return i18n.CoverFinder.Target.Tree();
+    case 'congruent': return i18n.CoverFinder.Target.Congruent();
     default: return i18n.CoverFinder.Target.Colored();
     }
 };
@@ -103,6 +111,10 @@ const mirrorName = (mirror: CoverMirror): string => {
 };
 
 export const coverLabelText = (label: CoverTargetLabel): string => {
+    if (label.kind === 'congruent') {
+        const number = i18n.CoverFinder.Congruent.Label(label.index + 1);
+        return label.mirror ? `${number} · ${i18n.CoverFinder.Label.Mirror()}` : number;
+    }
     const base = label.kind === 'page' || label.from === label.to
         ? i18n.CoverFinder.Label.Page((label.kind === 'page' ? label.page : label.from) + 1)
         : i18n.CoverFinder.Label.Path(label.from + 1, label.to + 1);
@@ -135,8 +147,31 @@ const errorText = (error: CoverPlanError, pageIndex: number): string => {
     case 'tooManyPieces': return E.TooManyPieces(error.count, COVER_MAX_PIECES);
     case 'conditionUnreachable': return error.condition === 'tspin'
         ? i18n.CoverFinder.Condition.UnreachableTSpin() : i18n.CoverFinder.Condition.UnreachableQuad();
+    case 'shapeNotMultipleOfFour': return E.ShapeNotMultipleOfFour(error.page + 1, error.count);
+    case 'shapeUntileable': return E.ShapeUntileable(error.page + 1);
     default: return E.TooManySetups(error.count, COVER_MAX_SETUPS);
     }
+};
+
+// Colored pages that do not split into pieces by colour can still be rated as a shape
+const suggestsCongruent = (error: CoverPlanError | null): boolean => (
+    error !== null && ['notMultipleOfFour', 'shape', 'ambiguous'].indexOf(error.code) !== -1
+);
+
+const congruentOutcomeText = (run: CoverRun): string => {
+    const C = i18n.CoverFinder.Congruent;
+    if (run.congruent === undefined) {
+        return run.status === 'running' ? C.Preparing() : '';
+    }
+    switch (run.congruent.outcome) {
+    case 'untileable': return C.Untileable();
+    case 'unbuildable': return C.Unbuildable();
+    default: break;
+    }
+    const counted = run.congruent.count;
+    const countText = counted.kind === 'exact' ? C.Count(count(counted.count)) : C.Partial(count(counted.found));
+    // The setups still count without the condition: say how many there are
+    return run.congruent.outcome === 'conditionUnreachable' ? `${countText} · ${C.ConditionUnreachable()}` : countText;
 };
 
 // Errors about the typed queue are shown under the input; every other one concerns the setups
@@ -178,7 +213,8 @@ const rateOf = (
         }
         return 0 < fail ? none : { key: 'undetermined', text: i18n.PcFinder.Rate.Undetermined() };
     }
-    if (pending <= 0 && success === 0 && none.key === 'conditionUnmet') {
+    // Congruent gives its rate even when only the condition failed; the breakdown tells the rest
+    if (pending <= 0 && success === 0 && none.key === 'conditionUnmet' && origin.selection.source !== 'congruent') {
         return none;
     }
     if (pending <= 0) {
@@ -206,6 +242,21 @@ const queueOf = (representative: CoverRepresentative): string => (
 const labelStyle = style({ color: MUTED_COLOR, fontSize: px(12), lineHeight: px(16) });
 const rowStyle = style({ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(10), marginTop: px(8) });
 const sectionStyle = style({ borderTop: 'solid 1px #e0e0e0', marginTop: px(10), paddingTop: px(8) });
+// The same chips as PC Finder's list filters
+const chipStyle = (active: boolean, disabled = false) => style({
+    alignItems: 'center',
+    background: active ? EDITOR_ACTIVE_COLOR : '#f5f5f5',
+    border: `solid 1px ${active ? EDITOR_ACTIVE_COLOR : '#d0d0d0'}`,
+    borderRadius: px(12),
+    color: active ? '#fff' : '#333',
+    cursor: disabled ? 'default' : 'pointer',
+    display: 'inline-flex',
+    fontSize: px(11),
+    lineHeight: px(20),
+    opacity: disabled ? 0.5 : 1,
+    padding: '0 8px',
+    whiteSpace: 'nowrap',
+});
 const quickFixStyle = style({
     background: '#fff',
     border: `solid 1px ${EDITOR_ACTIVE_COLOR}`,
@@ -319,10 +370,9 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         value: index, label: i18n.CoverFinder.Target.PageNumber(index + 1),
     }));
 
-    const planGeneration = coverPlanGeneration(`${props.pageIndex}:${coverFieldKey(targets.baseField)}`);
-    const baseThumbSrc = generateThumbnail(
-        getCoverFieldPages(planGeneration, 'base', targets.baseField), 0, props.guideLineColor, true,
-    );
+    // The current page as the editor shows it, whatever the source reads from it
+    const baseThumbSrc = props.currentPages === null
+        ? '' : generateThumbnail(props.currentPages, 0, props.guideLineColor, true);
 
     const queueText = activeQueueTextOf(input);
     const patternFormat = queueFormatOf(input) === 'pattern';
@@ -366,32 +416,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         {select({
                             key: 'select-cover-finder-source',
                             label: i18n.CoverFinder.Target.Source(),
-                            value: input.source !== null ? input.source : 'auto',
-                            choices: [{
-                                value: 'auto',
-                                label: i18n.CoverFinder.Target.Auto(
-                                    coverSourceName(props.plan.autoResolved),
-                                ),
-                            }].concat(COVER_SOURCES.map(item => ({
-                                value: item,
-                                label: coverSourceName(item),
-                                disabled: item === 'tree' && !props.treeEnabled,
-                            }))),
-                            onChange: value => actions.setCoverFinderInput({
-                                source: value === 'auto' ? null : value as CoverSource,
-                                pagesEnd: null,
-                            }),
+                            value: source,
+                            choices: COVER_SOURCES.map(item => ({ value: item, label: coverSourceName(item) })),
+                            onChange: value => actions.setCoverFinderInput({ source: value as CoverSource }),
                         })}
-                        {source === 'pages' && targets.pageEnds.length > 1 ? select({
-                            key: 'select-cover-finder-pages-end',
-                            label: i18n.CoverFinder.Target.PagesEnd(),
-                            value: input.pagesEnd !== null && targets.pageEnds.indexOf(input.pagesEnd) !== -1
-                                ? input.pagesEnd : targets.pageEnds[targets.pageEnds.length - 1],
-                            choices: targets.pageEnds.map(page => ({
-                                value: page, label: i18n.CoverFinder.Target.PageNumber(page + 1),
-                            })),
-                            onChange: value => actions.setCoverFinderInput({ pagesEnd: Number(value) }),
-                        }) : undefined as any}
                     </div>
                     {source === 'multiPage' ? (
                         <div key="range-row" style={rowStyle}>
@@ -430,10 +458,18 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                          })}>
                         {targetError !== null
                             ? errorText(targetError, props.pageIndex)
-                            : i18n.CoverFinder.Target.Summary(targets.targets.length, plan.maxPieces)}
+                            : targets.shape !== null
+                                ? i18n.CoverFinder.Target.ShapeSummary(targets.shape.cells.length, plan.maxPieces)
+                                : i18n.CoverFinder.Target.Summary(targets.targets.length, plan.maxPieces)}
                         {targetError === null && targets.duplicates.length > 0
                             ? ` · ${i18n.CoverFinder.Target.Duplicates(targets.duplicates.length)}` : ''}
                     </div>
+                    {source === 'colored' && suggestsCongruent(targetError) ? (
+                        <div key="try-congruent" datatest="cover-finder-try-congruent"
+                             style={style({ color: MUTED_COLOR, fontSize: px(12), marginTop: px(2) })}>
+                            {i18n.CoverFinder.Error.TryCongruent()}
+                        </div>
+                    ) : undefined as any}
                     {targetError !== null && targetError.code === 'classic' ? (
                         <a href="#" key="open-settings" datatest="btn-cover-finder-open-settings"
                            style={quickFixStyle}
@@ -587,26 +623,6 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     const optionsSection = () => (
         <div key="options" style={sectionStyle}>
             {conditionSection()}
-            <div key="switches" style={rowStyle}>
-                {toggle({
-                    key: 'switch-cover-finder-hold',
-                    label: i18n.PcFinder.UseHold(),
-                    checked: options.useHold,
-                    onChange: checked => actions.setCoverFinderOptions({ useHold: checked }),
-                })}
-                {props.rotationSystem === 'srsPlus' ? toggle({
-                    key: 'switch-cover-finder-180',
-                    label: i18n.PcFinder.Use180(),
-                    checked: options.use180,
-                    onChange: checked => actions.setCoverFinderOptions({ use180: checked }),
-                }) : undefined as any}
-                {toggle({
-                    key: 'switch-cover-finder-hard-drop-only',
-                    label: i18n.PcFinder.HardDropOnly(),
-                    checked: options.dropMode === 'hard',
-                    onChange: checked => actions.setCoverFinderOptions({ dropMode: checked ? 'hard' : 'soft' }),
-                })}
-            </div>
             <div key="selects" style={rowStyle}>
                 {select({
                     key: 'select-cover-finder-mirror',
@@ -620,15 +636,46 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     })),
                     onChange: value => actions.setCoverFinderOptions({ mirror: value as CoverMirror }),
                 })}
-                {select({
-                    key: 'select-cover-finder-time-limit',
-                    label: i18n.PcFinder.TimeLimit(),
-                    value: options.timeLimitSec,
-                    choices: PC_FINDER_TIME_LIMITS.map(value => ({ value, label: i18n.PcFinder.Seconds(value) })),
-                    onChange: value => actions.setCoverFinderOptions({ timeLimitSec: Number(value) }),
-                })}
             </div>
-            {!targets.symmetricBase && options.mirror === 'off' && targets.targets.length > 0 ? (
+            <details key="advanced">
+                <summary datatest="btn-cover-finder-advanced-toggle">
+                    {[
+                        i18n.PcFinder.AdvancedOptions(), i18n.PcFinder.Seconds(options.timeLimitSec),
+                        solverOptionSummary(options, props.rotationSystem === 'srsPlus'),
+                    ].filter(Boolean).join(' · ')}
+                </summary>
+                <div key="switches" style={rowStyle}>
+                    {toggle({
+                        key: 'switch-cover-finder-hold',
+                        label: i18n.PcFinder.UseHold(),
+                        checked: options.useHold,
+                        onChange: checked => actions.setCoverFinderOptions({ useHold: checked }),
+                    })}
+                    {props.rotationSystem === 'srsPlus' ? toggle({
+                        key: 'switch-cover-finder-180',
+                        label: i18n.PcFinder.Use180(),
+                        checked: options.use180,
+                        onChange: checked => actions.setCoverFinderOptions({ use180: checked }),
+                    }) : undefined as any}
+                    {toggle({
+                        key: 'switch-cover-finder-hard-drop-only',
+                        label: i18n.PcFinder.HardDropOnly(),
+                        checked: options.dropMode === 'hard',
+                        onChange: checked => actions.setCoverFinderOptions({ dropMode: checked ? 'hard' : 'soft' }),
+                    })}
+                </div>
+                <div key="limits" style={rowStyle}>
+                    {select({
+                        key: 'select-cover-finder-time-limit',
+                        label: i18n.PcFinder.TimeLimit(),
+                        value: options.timeLimitSec,
+                        choices: PC_FINDER_TIME_LIMITS.map(value => ({ value, label: i18n.PcFinder.Seconds(value) })),
+                        onChange: value => actions.setCoverFinderOptions({ timeLimitSec: Number(value) }),
+                    })}
+                </div>
+            </details>
+            {!targets.symmetricBase && options.mirror === 'off'
+                && (targets.targets.length > 0 || targets.shape !== null) ? (
                 <div key="mirror-note" datatest="cover-finder-mirror-note" style={style({
                     color: MUTED_COLOR, fontSize: px(12), marginTop: px(4),
                 })}>
@@ -682,6 +729,11 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     const previewIndex = hasRun && ui.previewSetup !== null && run.setups[ui.previewSetup] !== undefined
         ? ui.previewSetup : null;
     const order = hasRun ? sortCoverSetups(run, ui.sort) : [];
+    const list = coverListOf(run, ui, order);
+    const congruentRun = origin !== undefined && origin.selection.source === 'congruent';
+    // A Congruent run lists every setup it found; without a list there is nothing to import
+    const listed = !congruentRun || (run.congruent !== undefined && 0 < run.setups.length);
+    const exampleOpen = congruentRun && ui.previewExample === true && run.unionRepresentative !== undefined;
 
     const resultSection = () => {
         if (!hasRun || origin === undefined) {
@@ -703,6 +755,9 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             ? { normal: percent(run.groupSuccess[0], run.total), mirror: percent(run.groupSuccess[1], run.total) }
             : null;
         const selectable = run.setups.filter(setup => setup.representative !== undefined).length;
+        const hideZeroOn = ui.hideZero === true && ui.minimalOnly !== true;
+        const minimalTooMany = run.minimal !== undefined && props.treeEnabled
+            && PC_FINDER_IMPORT_LIMIT < run.minimal.setups.length;
         const allSelected = selectable > 0 && run.selected.length >= Math.min(selectable, PC_FINDER_IMPORT_LIMIT);
 
         const importCheckbox = (config: {
@@ -759,7 +814,9 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             </label>
         );
 
-        const importHint = props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
+        const importHint = !listed ? null
+            : props.importBlock === 'tooMany' ? i18n.CoverFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT)
+            : props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
             : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
                 : props.importBlock === 'diagram' ? i18n.CoverFinder.Import.DiagramUnavailable()
                     : props.importBlock !== 'originChanged' && !props.treeEnabled
@@ -842,25 +899,31 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </div>
                 </div>
 
-                <div key="basis" style={labelStyle}>
-                    {i18n.CoverFinder.Result.Basis(
-                        origin.pageIndex + 1, coverSourceName(origin.selection.source), origin.queueLabel,
-                    )}
-                </div>
-                <div key="options" style={labelStyle}>
-                    {i18n.CoverFinder.Result.Options(
-                        rotation,
-                        origin.options.useHold ? i18n.PcFinder.Result.On() : i18n.PcFinder.Result.Off(),
-                        drop,
-                        mirrorName(origin.options.mirror),
-                    )}
-                </div>
                 {resultConditional ? (
                     <div key="condition" datatest="cover-finder-result-condition" style={labelStyle}>
                         {i18n.PcFinder.Result.Condition(conditionLabel(origin.options))}
                     </div>
                 ) : undefined as any}
 
+                <div key="rate" datatest="cover-finder-rate" data-rate={rate.key}
+                     style={style({
+                         color: '#333', fontSize: px(19), fontWeight: 'bold',
+                         marginTop: px(4),
+                     })}>
+                    {`${congruentRun ? i18n.CoverFinder.Congruent.Rate()
+                        : single ? i18n.CoverFinder.Rate.Single() : i18n.CoverFinder.Rate.Union()}: ${rate.text}`}
+                </div>
+                {resultConditional ? (
+                    <div key="plain-rate" datatest="cover-finder-plain-rate"
+                         style={style({ color: MUTED_COLOR, fontSize: px(12) })}>
+                        {i18n.PcFinder.Rate.Plain(rateOf({
+                            unionSuccess: run.plainUnionSuccess,
+                            unionFail: run.processed - run.plainUnionSuccess,
+                            total: run.total,
+                            plainUnionSuccess: run.plainUnionSuccess,
+                        }, { ...origin, options: { ...origin.options, condition: 'none' } }).text)}
+                    </div>
+                ) : undefined as any}
                 {run.total > 0 ? (
                     <div key="progress-bar" aria-hidden="true" style={style({
                         background: '#e0e0e0', borderRadius: px(3), display: 'flex', height: px(6),
@@ -896,24 +959,49 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </div>
                 </div>
 
-                <div key="rate" datatest="cover-finder-rate" data-rate={rate.key}
-                     style={style({
-                         borderTop: 'solid 1px #e0e0e0', color: '#333', fontSize: px(17), fontWeight: 'bold',
-                         marginTop: px(8), paddingTop: px(6),
-                     })}>
-                    {`${single ? i18n.CoverFinder.Rate.Single() : i18n.CoverFinder.Rate.Union()}: ${rate.text}`}
-                </div>
-                {resultConditional ? (
-                    <div key="plain-rate" datatest="cover-finder-plain-rate"
-                         style={style({ color: MUTED_COLOR, fontSize: px(12) })}>
-                        {i18n.PcFinder.Rate.Plain(rateOf({
-                            unionSuccess: run.plainUnionSuccess,
-                            unionFail: run.processed - run.plainUnionSuccess,
-                            total: run.total,
-                            plainUnionSuccess: run.plainUnionSuccess,
-                        }, { ...origin, options: { ...origin.options, condition: 'none' } }).text)}
+                {congruentRun && congruentOutcomeText(run) !== '' ? (
+                    <div key="congruent-outcome" datatest="cover-finder-congruent-outcome"
+                         data-outcome={run.congruent !== undefined ? run.congruent.outcome : ''}
+                         data-count={run.congruent !== undefined ? run.congruent.count.kind : ''}
+                         data-setups={run.congruent !== undefined ? `${run.setups.length}` : ''}
+                         style={style({
+                             alignItems: 'baseline', color: '#333', display: 'flex', flexWrap: 'wrap', fontSize: px(12),
+                             gap: px(8), marginTop: px(6),
+                         })}>
+                        <span key="text">{congruentOutcomeText(run)}</span>
+                        {!listed && run.unionRepresentative !== undefined ? (
+                            <a href="#" key="example" datatest="btn-cover-finder-show-example"
+                               aria-pressed={exampleOpen ? 'true' : 'false'}
+                               style={style({ color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap' })}
+                               onclick={prevent(() => actions.setCoverFinderUi({
+                                   previewExample: !exampleOpen, previewSetup: null, stepIndex: -1,
+                               }))}>
+                                {i18n.CoverFinder.Congruent.ShowExample()}
+                            </a>
+                        ) : undefined as any}
+                        {!listed && run.unionRepresentative === undefined && run.status === 'done'
+                            && run.congruent !== undefined ? (
+                            <span key="no-example" style={labelStyle}>{i18n.CoverFinder.Congruent.NoExample()}</span>
+                        ) : undefined as any}
                     </div>
                 ) : undefined as any}
+
+                <details key="search-details">
+                    <summary>{i18n.PcFinder.SearchDetails()}</summary>
+                    <div key="basis" style={labelStyle}>
+                        {i18n.CoverFinder.Result.Basis(
+                            origin.pageIndex + 1, coverSourceName(origin.selection.source), origin.queueLabel,
+                        )}
+                    </div>
+                    <div key="options" style={labelStyle}>
+                        {i18n.CoverFinder.Result.Options(
+                            rotation,
+                            origin.options.useHold ? i18n.PcFinder.Result.On() : i18n.PcFinder.Result.Off(),
+                            drop,
+                            mirrorName(origin.options.mirror),
+                        )}
+                    </div>
+                </details>
                 {groupRates !== null ? (
                     <div key="group-rates" datatest="cover-finder-group-rates" style={labelStyle}>
                         {i18n.CoverFinder.Rate.Groups(groupRates.normal, groupRates.mirror)}
@@ -957,10 +1045,59 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                 {importOptions.map(importCheckbox)}
                             </div>
                         ) : undefined as any}
+                        <FinderShareLinks openDatatest="btn-cover-finder-open-new-tab"
+                                          copyDatatest="btn-cover-finder-copy-share-link"
+                                          enabled={props.importBlock === null || props.importBlock === 'ai'}
+                                          onShare={mode => actions.shareCoverFinderSetups({ mode })}/>
                     </div>
                 ) : undefined as any}
 
-                <div key="list-bar" style={style({
+                {congruentRun && listed && 0 < run.setups.length ? (
+                    <div key="filter-bar" style={style({
+                        alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(4), marginTop: px(8),
+                    })}>
+                        <a href="#" key="hide-zero" datatest="btn-cover-finder-filter-hide-zero"
+                           aria-pressed={hideZeroOn ? 'true' : 'false'}
+                           style={chipStyle(hideZeroOn)}
+                           onclick={prevent(() => actions.setCoverFinderUi({
+                               // Leaving Minimal turns hiding on, as the chip then shows it
+                               hideZero: ui.minimalOnly === true ? true : !hideZeroOn,
+                               minimalOnly: false,
+                               listLimit: COVER_LIST_STEP,
+                           }))}>
+                            {i18n.CoverFinder.Filter.HideZero(count(
+                                run.setups.filter(setup => setup.success === 0).length,
+                            ))}
+                        </a>
+                        {run.minimal !== undefined ? (
+                            <a href="#" key="minimal" datatest="btn-cover-finder-filter-minimal"
+                               aria-pressed={ui.minimalOnly === true ? 'true' : 'false'}
+                               title={i18n.CoverFinder.Filter.MinimalHint()}
+                               style={chipStyle(ui.minimalOnly === true)}
+                               onclick={prevent(() => actions.setCoverFinderUi({
+                                   minimalOnly: ui.minimalOnly !== true, listLimit: COVER_LIST_STEP,
+                               }))}>
+                                {`${i18n.CoverFinder.Filter.Minimal(run.minimal.setups.length)} ${run.minimal.optimal
+                                    ? i18n.CoverFinder.Filter.Optimal() : i18n.CoverFinder.Filter.Approximate()}`}
+                            </a>
+                        ) : undefined as any}
+                        {run.minimal !== undefined && !running ? (
+                            <a href="#" key="select-minimal" datatest="btn-cover-finder-select-minimal"
+                               aria-disabled={minimalTooMany ? 'true' : 'false'}
+                               title={minimalTooMany ? i18n.CoverFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT) : ''}
+                               style={chipStyle(false, minimalTooMany)}
+                               onclick={prevent(() => {
+                                   if (!minimalTooMany) {
+                                       actions.selectCoverMinimal();
+                                   }
+                               })}>
+                                {i18n.CoverFinder.Filter.SelectMinimal()}
+                            </a>
+                        ) : undefined as any}
+                    </div>
+                ) : undefined as any}
+
+                {!congruentRun || 0 < run.setups.length ? <div key="list-bar" style={style({
                     alignItems: 'flex-end', display: 'flex', flexWrap: 'wrap', gap: px(8), marginTop: px(8),
                 })}>
                     {select({
@@ -985,10 +1122,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                 : i18n.PcFinder.Filter.SelectAll(Math.min(selectable, PC_FINDER_IMPORT_LIMIT))}
                         </a>
                     ) : undefined as any}
-                </div>
+                </div> : undefined as any}
 
                 <div key="setups" style={style({ display: 'flex', flexWrap: 'wrap', gap: px(6), marginTop: px(8) })}>
-                    {order.map((index) => {
+                    {list.shown.map((index) => {
                         const setup = run.setups[index];
                         const target = origin.targets[index];
                         const selectOrder = run.selected.indexOf(index);
@@ -1063,6 +1200,24 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     })}
                 </div>
 
+                {list.shown.length < list.matching.length ? (
+                    <div key="more" style={style({
+                        alignItems: 'baseline', display: 'flex', flexWrap: 'wrap', fontSize: px(12), gap: px(8),
+                        marginTop: px(6),
+                    })}>
+                        <span key="shown" style={labelStyle}>
+                            {i18n.CoverFinder.Filter.Shown(count(list.shown.length), count(list.matching.length))}
+                        </span>
+                        <a href="#" key="show-more" datatest="btn-cover-finder-show-more"
+                           style={style({ color: EDITOR_ACTIVE_COLOR, fontWeight: '500' })}
+                           onclick={prevent(() => actions.setCoverFinderUi({
+                               listLimit: list.shown.length + COVER_LIST_STEP,
+                           }))}>
+                            {i18n.PcFinder.Solution.ShowMore(count(list.matching.length - list.shown.length))}
+                        </a>
+                    </div>
+                ) : undefined as any}
+
                 {0 < run.failQueues.length ? (
                     <div key="fails" style={style({
                         borderTop: 'solid 1px #eee', marginTop: px(10), paddingTop: px(8),
@@ -1105,42 +1260,57 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         );
     };
 
+    // The detail of one setup, or of the example sequence of a Congruent run that lists no setups
     const viewerSection = () => {
-        if (!hasRun || origin === undefined || previewIndex === null) {
+        if (!hasRun || origin === undefined || (previewIndex === null && !exampleOpen)) {
             return undefined as any;
         }
-        const setup = run.setups[previewIndex];
-        const target = origin.targets[previewIndex];
-        const representative = setup.representative;
+        const example = exampleOpen ? run.unionRepresentative! : null;
+        const target = previewIndex !== null && example === null ? origin.targets[previewIndex] : null;
+        const representative = example !== null ? example : run.setups[previewIndex!].representative;
+        const pieces = target !== null ? target.pieces
+            : example!.steps.map(step => pcFinderPieceLetter(step.piece)).sort().join('');
+        const previewKey = target !== null ? `setup:${previewIndex}` : 'example';
+        const previewField = target !== null ? target.preview : (() => {
+            const field = origin.baseField.copy();
+            for (const step of example!.steps) {
+                for (const cell of step.cells) field.setToPlayField(cell, step.piece);
+            }
+            return field;
+        })();
         const stepPages = representative !== undefined
-            ? getCoverStepPages(runGeneration, origin.baseField, representative, target.pieces, props.guideLineColor)
+            ? getCoverStepPages(runGeneration, origin.baseField, representative, pieces, props.guideLineColor)
             : null;
         const totalSteps = representative !== undefined ? representative.steps.length : 0;
         const activeStep = ui.stepIndex >= 0 && ui.stepIndex < totalSteps ? ui.stepIndex : -1;
         const thumbSrc = activeStep >= 0 && stepPages !== null && stepPages[activeStep] !== undefined
             ? generateThumbnail(stepPages, activeStep, props.guideLineColor, true)
             : generateThumbnail(
-                getCoverFieldPages(runGeneration, `setup:${previewIndex}`, target.preview), 0,
-                props.guideLineColor, true,
+                getCoverFieldPages(runGeneration, previewKey, previewField), 0, props.guideLineColor, true,
             );
-        const position = order.indexOf(previewIndex);
+        // Moving between setups follows the list as filtered, or the whole order for a setup it hides
+        const navOrder = previewIndex !== null && list.matching.indexOf(previewIndex) !== -1 ? list.matching : order;
+        const position = previewIndex !== null ? navOrder.indexOf(previewIndex) : -1;
         const canPrev = position > 0;
-        const canNext = position >= 0 && position < order.length - 1;
-        const isSelected = run.selected.indexOf(previewIndex) !== -1;
+        const canNext = position >= 0 && position < navOrder.length - 1;
+        const isSelected = previewIndex !== null && run.selected.indexOf(previewIndex) !== -1;
+        const canSelectDetail = representative !== undefined && !running && previewIndex !== null && example === null;
         const canStepPrev = activeStep >= 0;
         const canStepNext = activeStep < totalSteps - 1;
 
+        const detailStyle = style({
+            alignItems: 'flex-start',
+            background: '#fff',
+            borderTop: 'solid 1px #d0d0d0',
+            display: 'flex',
+            flexShrink: 0,
+            fontSize: px(12),
+            gap: wide ? px(10) : px(8),
+            padding: wide ? '8px 16px' : '8px 12px',
+        });
         return (
-            <div key="detail" datatest="cover-finder-setup-detail" style={style({
-                alignItems: 'flex-start',
-                background: '#fff',
-                borderTop: 'solid 1px #d0d0d0',
-                display: 'flex',
-                flexShrink: 0,
-                fontSize: px(12),
-                gap: wide ? px(10) : px(8),
-                padding: wide ? '8px 16px' : '8px 12px',
-            })}>
+            <div key={example !== null ? 'example' : 'detail'} style={detailStyle}
+                 datatest={example !== null ? 'cover-finder-example-detail' : 'cover-finder-setup-detail'}>
                 <div key="detail-thumb-box" style={style({
                     alignItems: 'flex-end',
                     background: '#000',
@@ -1163,24 +1333,27 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     <DetailControls
                         wide={wide}
                         item={{
-                            position: i18n.CoverFinder.Setup.SetupProgress(position + 1, order.length),
-                            navigable: order.length > 1,
+                            position: example !== null ? i18n.CoverFinder.Congruent.Example()
+                                : i18n.CoverFinder.Setup.SetupProgress(position + 1, navOrder.length),
+                            navigable: example === null && navOrder.length > 1,
                             prev: {
                                 datatest: 'btn-cover-finder-prev-setup',
                                 label: i18n.CoverFinder.Setup.PrevSetup(),
                                 enabled: canPrev,
-                                onPress: () => actions.previewCoverFinderSetup({ index: order[position - 1] }),
+                                onPress: () => actions.previewCoverFinderSetup({ index: navOrder[position - 1] }),
                             },
                             next: {
                                 datatest: 'btn-cover-finder-next-setup',
                                 label: i18n.CoverFinder.Setup.NextSetup(),
                                 enabled: canNext,
-                                onPress: () => actions.previewCoverFinderSetup({ index: order[position + 1] }),
+                                onPress: () => actions.previewCoverFinderSetup({ index: navOrder[position + 1] }),
                             },
                         }}
                         close={{
                             datatest: 'btn-cover-finder-close-preview',
-                            onClose: () => actions.previewCoverFinderSetup({ index: null }),
+                            onClose: () => (example !== null
+                                ? actions.setCoverFinderUi({ previewExample: false, stepIndex: -1 })
+                                : actions.previewCoverFinderSetup({ index: null })),
                         }}
                         steps={totalSteps > 0 ? {
                             prev: {
@@ -1203,13 +1376,15 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                 onPress: () => actions.setCoverFinderUi({ stepIndex: activeStep === -1 ? 0 : -1 }),
                             },
                         } : undefined}
-                        select={representative !== undefined && !running ? {
+                        select={canSelectDetail ? {
                             datatest: 'btn-cover-finder-detail-select',
                             selected: isSelected,
-                            onToggle: () => actions.toggleCoverFinderSetup({ index: previewIndex }),
+                            onToggle: () => actions.toggleCoverFinderSetup({ index: previewIndex! }),
                         } : undefined}
                     />
-                    <div key="label" style={style({ fontWeight: '500' })}>{coverLabelText(target.label)}</div>
+                    {target !== null ? (
+                        <div key="label" style={style({ fontWeight: '500' })}>{coverLabelText(target.label)}</div>
+                    ) : undefined as any}
                     {representative !== undefined ? (
                         <div key="sequence">
                             <div key="queue" datatest="cover-finder-detail-queue" style={style({
@@ -1308,7 +1483,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     {i18n.PcFinder.Close()}
                 </a>
                 <div key="footer-actions" style={style({ alignItems: 'center', display: 'flex', gap: px(6) })}>
-                    {hasRun && !running ? (
+                    {hasRun && !running && listed ? (
                         <a href="#" key="btn-import" datatest="btn-cover-finder-import"
                            className={prioritizeImport && canImport
                                ? 'waves-effect waves-light btn'

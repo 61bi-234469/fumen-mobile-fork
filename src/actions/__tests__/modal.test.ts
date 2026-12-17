@@ -3,12 +3,7 @@
  */
 
 jest.mock('../../actions', () => ({ actions: {}, main: {} }));
-jest.mock('../cold_clear', () => ({
-    coldClearActions: {
-        // openColdClearMenuModal calls this first in its sequence. No-op it.
-        seedQueuePreviewFromSpawnedPiece: () => () => undefined,
-    },
-}));
+jest.mock('../cold_clear', () => ({ coldClearActions: {} }));
 jest.mock('../view_settings', () => ({
     persistViewSettings: jest.fn(),
 }));

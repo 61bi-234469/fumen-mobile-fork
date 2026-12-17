@@ -44,6 +44,15 @@
 
     // --- Mobile sidebar drawer ---
     var menuBtn = document.getElementById('menu-toggle');
+    function syncFragment() {
+      var target = document.getElementById(location.hash.slice(1));
+      if (target && target.matches('details.fold')) target.open = true;
+      document.querySelectorAll('[data-language]').forEach(function (link) {
+        link.hash = location.hash;
+      });
+    }
+    syncFragment();
+    window.addEventListener('hashchange', syncFragment);
     var sidebar = document.getElementById('sidebar');
     var backdrop = document.getElementById('sidebar-backdrop');
     function setDrawer(open) {
@@ -125,6 +134,7 @@
     var lightboxImg = document.getElementById('lightbox-img');
     var lightboxCaption = document.getElementById('lightbox-caption');
     var lightboxClose = document.getElementById('lightbox-close');
+    var lastFocus;
 
     function openLightbox(img) {
       if (!lightbox || !lightboxImg) return;
@@ -137,16 +147,25 @@
       }
       lightbox.classList.add('open');
       lightbox.setAttribute('aria-hidden', 'false');
+      lastFocus = img;
+      lightboxClose.focus();
     }
 
     function closeLightbox() {
       if (!lightbox) return;
       lightbox.classList.remove('open');
       lightbox.setAttribute('aria-hidden', 'true');
+      if (lastFocus) lastFocus.focus({ preventScroll: true });
     }
 
     document.querySelectorAll('.shot-frame img').forEach(function (img) {
       img.addEventListener('click', function () { openLightbox(img); });
+      img.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openLightbox(img);
+        }
+      });
     });
     if (lightbox) {
       lightbox.addEventListener('click', function (e) {
@@ -190,7 +209,7 @@
     var promptLabel = searchResults ? searchResults.getAttribute('data-prompt') || '' : '';
 
     function normalize(str) {
-      return (str || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      return (str || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
     }
 
     function escapeHtml(str) {
@@ -240,12 +259,21 @@
         searchResults.innerHTML = '<div class="search-empty">' + escapeHtml(emptyLabel) + '</div>';
         return;
       }
-      var html = scored.slice(0, 18).map(function (item) {
+      var html = scored.map(function (item) {
         var e = item.entry;
+        var body = e.body.normalize('NFKC');
+        var lower = body.toLowerCase();
+        var term = terms.find(function (word) { return lower.includes(word); });
+        var at = term ? lower.indexOf(term) : 0;
+        var start = Math.max(0, at - 32);
+        var end = at + (term ? term.length : 0);
+        var snippet = (start ? '…' : '') + escapeHtml(body.slice(start, at))
+          + (term ? '<mark>' + escapeHtml(body.slice(at, end)) + '</mark>' : '')
+          + escapeHtml(body.slice(end, end + 85)) + (body.length > end + 85 ? '…' : '');
         return '<a class="search-hit" href="' + escapeHtml(e.href) + '">'
           + '<div class="search-hit-page">' + escapeHtml(e.pageTitle) + '</div>'
           + '<div class="search-hit-title">' + escapeHtml(e.title) + '</div>'
-          + (e.body ? '<div class="search-hit-body">' + escapeHtml(e.body) + '</div>' : '')
+          + '<div class="search-hit-body">' + snippet + '</div>'
           + '</a>';
       }).join('');
       searchResults.innerHTML = html;
@@ -253,17 +281,21 @@
 
     function openSearch() {
       if (!searchOverlay || !searchInput) return;
+      if (lightbox.classList.contains('open') || searchOverlay.classList.contains('open')) return;
+      setDrawer(false);
+      lastFocus = document.activeElement;
       searchOverlay.classList.add('open');
       searchOverlay.setAttribute('aria-hidden', 'false');
       searchInput.value = '';
       renderSearch('');
-      setTimeout(function () { searchInput.focus(); }, 20);
+      searchInput.focus();
     }
 
     function closeSearch() {
       if (!searchOverlay) return;
       searchOverlay.classList.remove('open');
       searchOverlay.setAttribute('aria-hidden', 'true');
+      if (lastFocus) lastFocus.focus({ preventScroll: true });
     }
 
     searchTriggers.forEach(function (el) {
@@ -290,6 +322,30 @@
 
     // --- Global keyboard shortcuts ---
     document.addEventListener('keydown', function (e) {
+      if (e.isComposing) return;
+      var dialog = document.querySelector('[role="dialog"].open');
+      if (dialog && e.key === 'Tab') {
+        var items = dialog.querySelectorAll('input,button,a[href]');
+        var first = items[0];
+        var last = items[items.length - 1];
+        if (document.activeElement === (e.shiftKey ? first : last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+      }
+      if (dialog === searchOverlay) {
+        var hits = Array.from(searchResults.querySelectorAll('a'));
+        var current = hits.indexOf(document.activeElement);
+        if (e.key === 'Enter' && document.activeElement === searchInput && hits.length) {
+          e.preventDefault();
+          hits[0].click();
+        }
+        if (hits.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+          e.preventDefault();
+          var next = current + (e.key === 'ArrowDown' ? 1 : -1);
+          (next < -1 ? hits[hits.length - 1] : hits[next] || searchInput).focus();
+        }
+      }
       if (e.key === 'Escape') {
         if (lightbox && lightbox.classList.contains('open')) {
           closeLightbox();

@@ -13,7 +13,8 @@ import {
 import { parseFieldText, looksLikeFieldText } from './text_parser';
 import { parseFieldImage } from './image_parser';
 
-export {
+// `export type` keeps the transpile-only development build from looking for these at runtime.
+export type {
     ClipboardImageError,
     ClipboardImageErrorKey,
     ClipboardParseError,

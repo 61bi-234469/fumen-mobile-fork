@@ -49,7 +49,9 @@ describe('PC finder', () => {
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
         cy.get(datatest('pc-finder-rate')).should('have.attr', 'data-rate', 'possible');
-        cy.get(datatest('pc-finder-progress')).should('contain.text', 'Success 1');
+        cy.get(datatest('pc-finder-progress')).should('be.visible').and('contain.text', 'Success 1');
+        cy.get(datatest('pc-finder-status')).should('be.visible');
+        cy.get(datatest('mdl-pc-finder')).find('details').should('not.have.attr', 'open');
         cy.get(datatest('pc-finder-list-status')).should('have.attr', 'data-list', 'complete');
 
         // Clicking the card previews without selecting; checkbox selects for import without changing preview

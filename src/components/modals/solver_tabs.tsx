@@ -7,6 +7,14 @@ import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 export const WIDE_LAYOUT_MIN_WIDTH = 820;
 export const selectStyle = style({ display: 'block', fontSize: px(13), height: px(30), margin: '0', width: 'auto' });
 
+export const solverOptionSummary = (
+    options: { useHold: boolean; use180: boolean; dropMode: string }, supports180: boolean,
+): string => [
+    !options.useHold ? i18n.Solver.HoldOff() : '',
+    supports180 && !options.use180 ? i18n.Solver.RotationOff() : '',
+    options.dropMode === 'hard' ? i18n.PcFinder.HardDropOnly() : '',
+].filter(Boolean).join(' · ');
+
 interface SolverTabsProps {
     active: SolverTool;
     // Whether each tool has a search running; the AI one also locks switching
@@ -177,6 +185,46 @@ const SolverTabs: Component<SolverTabsProps> = ({ active, running: runningOf, on
                     </a>
                 );
             })}
+        </div>
+    );
+};
+
+interface FinderShareLinksProps {
+    openDatatest: string;
+    copyDatatest: string;
+    enabled: boolean;
+    onShare: (mode: 'open' | 'copy') => void;
+}
+
+// Shares the document as the import would leave it, without changing this one
+export const FinderShareLinks: Component<FinderShareLinksProps> = (
+    { openDatatest, copyDatatest, enabled, onShare },
+) => {
+    const link = (mode: 'open' | 'copy', iconName: string, label: string) => (
+        <a href="#" key={mode} datatest={mode === 'open' ? openDatatest : copyDatatest}
+           aria-disabled={enabled ? 'false' : 'true'}
+           style={style({
+               alignItems: 'center', color: enabled ? EDITOR_ACTIVE_COLOR : '#9e9e9e', display: 'inline-flex',
+               fontSize: px(12), fontWeight: '500', gap: px(3), whiteSpace: 'nowrap',
+               cursor: enabled ? 'pointer' : 'default',
+           })}
+           onclick={(event: Event) => {
+               event.preventDefault();
+               if (enabled) {
+                   onShare(mode);
+               }
+           }}>
+            <i key="icon" className="material-icons notranslate" aria-hidden="true"
+               style={style({ fontSize: px(15) })}>{iconName}</i>
+            {label}
+        </a>
+    );
+    return (
+        <div key="share-links" style={style({
+            alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(12), marginTop: px(6),
+        })}>
+            {link('open', 'open_in_new', i18n.PcFinder.Import.OpenInNewTab())}
+            {link('copy', 'link', i18n.PcFinder.Import.CopyShareLink())}
         </div>
     );
 };

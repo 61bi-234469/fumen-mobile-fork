@@ -1,5 +1,8 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+
 const PRODUCTION_URL = 'https://61bi-234469.github.io/fumen-mobile-fork/';
 
 function escapeHtml(text) {
@@ -35,13 +38,35 @@ function pageHref(slug) {
 
 function siblingLangHref(lang, slug) {
   if (lang === 'ja') {
-    return slug === 'index' ? './en/' : `./en/${slug}.html`;
+    return `./en/${slug}.html`;
   }
-  return slug === 'index' ? '../' : `../${slug}.html`;
+  return `../${slug}.html`;
+}
+
+function renderField() {
+  const rows = [
+    '..........',
+    '....t.....',
+    '...ttt....',
+    '..........',
+    '..........',
+    '..........',
+    '......l...',
+    '.ss...loo.',
+    'ssj..lloo.',
+    'jjj..iiii.',
+  ];
+  const cells = rows.join('').split('').map(piece =>
+    piece === '.' ? '<i></i>' : `<i style="--cell:var(--mino-${piece})"></i>`
+  );
+  return `<div class="field-art" aria-hidden="true">${cells.join('')}</div>`;
 }
 
 function renderShot(lang, options) {
   const imgPrefix = lang === 'en' ? '../images/en/' : './images/';
+  // Reserve the PNG's dimensions so lazy loading cannot move a linked section.
+  const png = fs.readFileSync(path.join(__dirname, '../../resources/manual/images', lang === 'en' ? 'en' : '', options.file));
+  const dimensions = `width="${png.readUInt32BE(16)}" height="${png.readUInt32BE(20)}"`;
   const zoomHint = lang === 'en' ? 'Click to zoom' : 'クリックで拡大';
   const pins = Array.isArray(options.pins) ? options.pins : [];
   const annotatedAttr = pins.length > 0 ? ' data-annotated="true"' : '';
@@ -59,7 +84,7 @@ function renderShot(lang, options) {
   return [
     `  <figure class="shot"${annotatedAttr}>`,
     `    <div class="shot-frame">`,
-    `      <img src="${imgPrefix}${options.file}" alt="${escapeHtml(options.alt)}" loading="lazy">`,
+    `      <img src="${imgPrefix}${options.file}" ${dimensions} alt="${escapeHtml(options.alt)}" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="${escapeHtml(zoomHint + ' · ' + options.alt)}">`,
     pinButtons,
     `      <span class="shot-zoom-hint">${escapeHtml(zoomHint)}</span>`,
     `    </div>`,
@@ -115,8 +140,8 @@ function renderPage({ lang, page, pages, ui }) {
     : '';
 
   // Sections HTML
-  const sectionsHtml = page.sections.map((sec) => (
-    `      <section class="doc-section" id="${sec.id}">\n        <h2>${escapeHtml(sec.title)}</h2>\n${sec.html}\n      </section>`
+  const sectionsHtml = page.sections.map((sec, i) => (
+    `      <section class="doc-section" id="${sec.id}">\n        <h2><a href="#${sec.id}"><span aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>${escapeHtml(sec.title)}</a></h2>\n${sec.html}\n      </section>`
   )).join('\n\n');
 
   // Prev / Next pager
@@ -186,11 +211,11 @@ function renderPage({ lang, page, pages, ui }) {
   <div class="topbar-spacer"></div>
   <div class="topbar-actions">
     <button type="button" class="pill-btn search-trigger" data-open-search aria-label="${escapeHtml(ui.searchLabel)}">
-      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">${escapeHtml(ui.searchPlaceholderShort)}</span></span>
+      <span class="search-label"><span aria-hidden="true" class="magnifier"></span><span class="search-text">${escapeHtml(ui.searchPlaceholderShort)}</span></span>
       <kbd>Ctrl K</kbd>
     </button>
     <button type="button" id="theme-toggle" class="icon-btn" aria-label="${escapeHtml(ui.toggleTheme)}" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
-    <a class="pill-btn" href="${siblingLangHref(lang, page.slug)}">${escapeHtml(ui.otherLangLabel)}</a>
+    <a class="pill-btn" data-language href="${siblingLangHref(lang, page.slug)}">${escapeHtml(ui.otherLangLabel)}</a>
     <a class="pill-btn primary" href="${appPrefix}index.html">${escapeHtml(ui.openApp)}</a>
   </div>
 </header>
@@ -205,7 +230,7 @@ ${sidebarHtml}
     <div class="sidebar-footer">
       <a href="${appPrefix}index.html">${escapeHtml(ui.backToApp)}</a>
       <a href="${appPrefix}help.html">${escapeHtml(ui.backToHelp)}</a>
-      <a href="${siblingLangHref(lang, page.slug)}">${escapeHtml(ui.otherLangFull)}</a>
+      <a data-language href="${siblingLangHref(lang, page.slug)}">${escapeHtml(ui.otherLangFull)}</a>
       <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
     </div>
   </aside>
@@ -220,7 +245,7 @@ ${pagerHtml}
         <div class="doc-footer-links">
           <a href="${appPrefix}index.html">${escapeHtml(ui.backToApp)}</a>
           <a href="${appPrefix}help.html">${escapeHtml(ui.backToHelp)}</a>
-          <a href="${siblingLangHref(lang, page.slug)}">${escapeHtml(ui.otherLangFull)}</a>
+          <a data-language href="${siblingLangHref(lang, page.slug)}">${escapeHtml(ui.otherLangFull)}</a>
           <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
         </div>
         <p>${escapeHtml(ui.aiDisclosure)}</p>
@@ -239,8 +264,8 @@ ${tocListHtml}
 <div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="${escapeHtml(ui.searchLabel)}">
   <div class="search-dialog">
     <div class="search-input-row">
-      <span aria-hidden="true">⌕</span>
-      <input id="search-input" type="search" autocomplete="off" placeholder="${escapeHtml(ui.searchPlaceholder)}">
+      <span aria-hidden="true" class="magnifier"></span>
+      <input id="search-input" type="search" autocomplete="off" aria-label="${escapeHtml(ui.searchLabel)}" placeholder="${escapeHtml(ui.searchPlaceholder)}">
       <button type="button" id="search-close" class="icon-btn" aria-label="${escapeHtml(ui.closeLabel)}">✕</button>
     </div>
     <div id="search-results" class="search-results" data-empty="${escapeHtml(ui.searchNoResults)}" data-prompt="${escapeHtml(ui.searchPrompt)}"></div>
@@ -266,12 +291,23 @@ function buildSearchIndex(pages) {
   for (const page of pages) {
     const baseHref = pageHref(page.slug);
     for (const sec of page.sections) {
+      const body = sec.html.replace(/<details id="(faq-[\w-]+)"[^>]*>\s*<summary>(.*?)<\/summary>([\s\S]*?)<\/details>/g,
+        (_, id, title, answer) => {
+          entries.push({
+            pageTitle: page.title,
+            title: stripTags(title),
+            href: `${baseHref}#${id}`,
+            keywords: sec.title,
+            body: stripTags(answer),
+          });
+          return '';
+        });
       entries.push({
         pageTitle: page.title,
         title: sec.title,
         href: `${baseHref}#${sec.id}`,
         keywords: `${page.keywords || ''} ${sec.keywords || ''}`.trim(),
-        body: stripTags(sec.html).slice(0, 260),
+        body: stripTags(body),
       });
     }
   }
@@ -281,6 +317,7 @@ function buildSearchIndex(pages) {
 module.exports = {
   PRODUCTION_URL,
   renderShot,
+  renderField,
   renderPage,
   buildSearchIndex,
 };

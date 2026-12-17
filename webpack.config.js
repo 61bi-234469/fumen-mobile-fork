@@ -61,6 +61,7 @@ const shippedPackageLicenses = [
 
 module.exports = (_env, argv = {}) => {
     const mode = argv.mode || 'production';
+    const isDevelopment = mode === 'development';
     const isDebug = process.env.DEBUG_ON === undefined
         ? mode === 'development'
         : process.env.DEBUG_ON === 'true';
@@ -79,7 +80,21 @@ module.exports = (_env, argv = {}) => {
                 .replace(/<!-- SOLD_SLEAR:BEGIN -->[\s\S]*?<!-- SOLD_SLEAR:END -->/g, '');
     };
 
+    // Development builds skip ts-loader's type check (two TypeScript programs, one per instance,
+    // re-checked on every rebuild); `yarn typecheck` and CI still check types.
+    const tsLoader = (options = {}) => ({ loader: 'ts-loader', options: { ...options, transpileOnly: isDevelopment } });
+    const workerTsLoader = tsLoader({ instance: 'worker', configFile: 'tsconfig.worker.json' });
+
     return {
+    // Loader options (such as the env.ts replacements) are not part of the cache key, so key the
+    // cache on the values they depend on. The dev version stamp may show an earlier build time.
+    cache: isDevelopment
+        ? {
+            type: 'filesystem',
+            version: JSON.stringify({ isDebug, soldSlearEnabled }),
+            buildDependencies: { config: [__filename] },
+        }
+        : false,
     entry: {
         main: './src/actions.ts',
     },
@@ -116,23 +131,23 @@ module.exports = (_env, argv = {}) => {
             },
             {
                 test: /cold_clear[\\/](ColdClearWrapper|cold_clear\.worker)\.ts$/,
-                use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
+                use: [workerTsLoader],
             },
             {
                 test: /sold_slear[\\/]sold_slear\.worker\.ts$/,
-                use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
+                use: [workerTsLoader],
             },
             {
                 test: /ttrm[\\/](ReplayWorkerWrapper|replay\.worker)\.ts$/,
-                use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
+                use: [workerTsLoader],
             },
             {
                 test: /pc_finder[\\/](PcFinderWorkerWrapper|pc_finder\.worker)\.ts$/,
-                use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
+                use: [workerTsLoader],
             },
             {
                 test: /cover_finder[\\/](CoverFinderWorkerWrapper|cover_finder\.worker)\.ts$/,
-                use: [{ loader: 'ts-loader', options: { instance: 'worker', configFile: 'tsconfig.worker.json' } }],
+                use: [workerTsLoader],
             },
             {
                 test: /\.tsx?$/,
@@ -143,7 +158,7 @@ module.exports = (_env, argv = {}) => {
                     /pc_finder[\\/](PcFinderWorkerWrapper|pc_finder\.worker)\.ts$/,
                     /cover_finder[\\/](CoverFinderWorkerWrapper|cover_finder\.worker)\.ts$/,
                 ],
-                use: [{ loader: 'ts-loader', options: { compilerOptions: { module: 'esnext' } } }],
+                use: [tsLoader({ compilerOptions: { module: 'esnext' } })],
             },
             {
                 test: /\.css$/i,

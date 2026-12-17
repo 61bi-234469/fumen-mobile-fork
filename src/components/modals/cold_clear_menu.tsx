@@ -1,9 +1,8 @@
 import { Component, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
 import { ColdClearResult, RotationSystem, SolverTool, UserSettingsTab } from '../../states';
-import { Field } from '../../lib/fumen/field';
 import { generateThumbnail } from '../../lib/thumbnail';
-import { getPcFinderOriginThumbnailPages } from '../../lib/pc_finder/solution_pages';
+import { Page } from '../../lib/fumen/types';
 import { rotationSystemLabel } from '../../lib/input_snapshot';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { Piece } from '../../lib/enums';
@@ -33,7 +32,6 @@ import {
     flashQueuePanes,
     handleSlotPaste,
     notifyAppliedQueue,
-    pasteQueueFromClipboardIntoModal,
     PreviewQueueCommentPayload,
     QueueSlotTarget,
 } from './piece_queue_helpers';
@@ -43,7 +41,7 @@ import { budgetMillisOf, SOLD_SLEAR_BUDGET_IDS, SoldSlearBudgetId } from '../../
 import { selectStyle, SolverContent, SolverFooter, SolverModal, WIDE_LAYOUT_MIN_WIDTH } from './solver_tabs';
 import { ColdClearResultActions, ColdClearResultButtons, ColdClearViewer } from './cold_clear_result';
 import {
-    copySolverQueueText, queueButton, queueButtons, queueHeader, queueInput, queuePanel,
+    compactQueueOnCreate, copySolverQueueText, queueButton, queueButtons, queueHeader, queueInput, queuePanel,
     QueueClipboardButtons, QueueFormatSelect, queueTitle, readSolverQueueFromClipboard,
 } from './solver_queue';
 import { parsePcFinderPattern } from '../../lib/pc_finder/pattern';
@@ -64,7 +62,9 @@ interface ColdClearMenuModalProps {
     result: ColdClearResult | null;
     // Narrow screens only: settings shown above the result
     resultSetupOpen: boolean;
-    originField: Field | null;
+    // The current page as one page to draw, and its index
+    currentPages: Page[] | null;
+    pageIndex: number;
     rotationSystem: RotationSystem;
     guideLineColor: boolean;
     engine: AiEngineId;
@@ -91,7 +91,6 @@ interface ColdClearMenuModalProps {
     patternText: string;
     // 探索できない理由のうち、メニュー内のボタンで直せるもの
     setupNeeds: ColdClearSearchSetupNeeds;
-    canClearComment: boolean;
     actions: ColdClearResultActions & {
         closeColdClearMenuModal: () => void;
         toggleColdClearResultSetup: () => void;
@@ -110,9 +109,7 @@ interface ColdClearMenuModalProps {
         selectColdClearMode: (data: { mode: ColdClearResult['kind'] }) => void;
         setSoldSlearBudget: (data: { budget: string }) => void;
         openUserSettingsModal: (data?: { initialTab?: UserSettingsTab }) => void;
-        previewColdClearQueueComment: (data: PreviewQueueCommentPayload) => void;
-        commitColdClearQueueComment: () => void;
-        clearCommentForColdClearQueue: () => void;
+        setSolverQueueDraft: (data: PreviewQueueCommentPayload) => void;
         evaluatePlacedSpawnMinoScore: () => void;
         appendColdClearOneBagToComment: () => void;
         stopColdClearSearch: () => void;
@@ -156,7 +153,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         engine,
         result,
         resultSetupOpen,
-        originField,
+        currentPages,
+        pageIndex,
         rotationSystem,
         guideLineColor,
         engines,
@@ -180,20 +178,17 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         queueFormat,
         patternText,
         setupNeeds,
-        canClearComment,
         actions,
     },
 ) => {
     const closeMenu = () => {
         if (!isRunning) {
-            actions.commitColdClearQueueComment();
             actions.closeColdClearMenuModal();
         }
     };
 
     const switchSolver = (tool: SolverTool) => {
         if (!isRunning && tool !== 'ai') {
-            actions.commitColdClearQueueComment();
             if (tool === 'pc') {
                 actions.openPcFinderModal();
             } else {
@@ -387,7 +382,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
             return;
         }
         const next = updater(currentQueueState);
-        actions.previewColdClearQueueComment({
+        actions.setSolverQueueDraft({
             syncCurrentPiece,
             hold: next.hold,
             current: next.current,
@@ -427,7 +422,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         }
         coldClearQuizInput.clearAll();
         const payload = buildPreviewPayloadFromParsed(classified.parsed, coldClearQueueStateWithPageIndex);
-        actions.previewColdClearQueueComment(payload);
+        actions.setSolverQueueDraft(payload);
         notifyAppliedQueue({ ...classified.parsed, ...payload });
         setTimeout(() => flashQueuePanes(
             queueFormat === 'slots' ? COLD_CLEAR_SLOT_FLASH_SELECTORS : COLD_CLEAR_QUIZ_FLASH_SELECTORS,
@@ -551,28 +546,10 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         fontWeight: 700,
         cursor: 'pointer',
     });
-    // INPUTのキューモーダルへは切り替えず、このメニュー内の Queue State で編集させる
-    const setupQueue = () => {
-        const section = document.querySelector('[datatest="section-cold-clear-queue-state"]');
-        // Keep the tab strip in place. scrollIntoView also scrolls the modal and the document.
-        const body = section?.parentElement;
-        if (section && body) {
-            body.scrollTop += section.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
-        }
-        if (isQuizMode) {
-            focusColdClearQuizInput('next', { preventScroll: true });
-            return;
-        }
-        const input = document.querySelector('[datatest="input-cold-clear-queue"]') as HTMLInputElement | null;
-        if (input && !input.disabled) {
-            setQueueFocus('next');
-            input.focus({ preventScroll: true });
-        }
-    };
     const setupLock = () => {
         actions.changeLockFlag({ index: setupNeeds.pageIndex, enable: true });
     };
-    const showSetupRow = !isRunning && (setupNeeds.queue || setupNeeds.lock);
+    const showSetupRow = !isRunning && setupNeeds.lock;
     const effectiveTopBranchCount = Math.min(topBranchCount, capabilities.maxTopBranches);
 
     const items: MenuItem[] = [
@@ -596,13 +573,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
         },
     ];
     const active = items.find(item => item.mode === mode)!;
-    const originThumbSrc = originField === null ? '' : generateThumbnail(
-        getPcFinderOriginThumbnailPages(
-            originField,
-            `ai:${setupNeeds.pageIndex}:${guideLineColor ? 1 : 0}:${originField.toPlayFieldPieces().join(',')}`,
-        ),
-        0, guideLineColor, true,
-    );
+    const originThumbSrc = currentPages === null ? '' : generateThumbnail(currentPages, 0, guideLineColor, true);
     const warning = modeError || (mode === 'single' && engine === 'coldClear'
         && thinkMs >= 5000 && speculate && nextLimit === null
         ? i18n.ColdClear.SequenceSearchCrashWarning() : undefined);
@@ -644,7 +615,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                     ) : undefined}
                     {setupShown ? (
                 <div key="cold-clear-menu-body" style={bodyStyle} ondestroy={() => coldClearQuizInput.clearAll()}>
-                    {originField !== null ? (
+                    {currentPages !== null ? (
                         <div key="ai-origin" datatest="ai-origin" style={style({
                             alignItems: 'center', display: 'flex', fontSize: px(13), gap: px(10),
                             margin: '10px 16px 0',
@@ -653,24 +624,12 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                 border: 'solid 1px #ccc', borderRadius: px(2), flexShrink: 0, width: px(42),
                             })}/>
                             <span key="ai-origin-text" style={style({ fontWeight: '500' })}>
-                                {i18n.PcFinder.Origin.Page(setupNeeds.pageIndex + 1)}
+                                {i18n.PcFinder.Origin.Page(pageIndex + 1)}
                                 {' · '}
                                 {rotationSystemLabel(rotationSystem)}
                             </span>
                         </div>
                     ) : undefined}
-                    <label key="engine" style={style({ ...rowStyle, margin: '10px 16px 0' })}>
-                        <span style={settingLabel}>{i18n.ColdClear.EngineLabel()}</span>
-                        <select className="browser-default" datatest="select-ai-engine" style={selectStyle}
-                                value={engine} disabled={isRunning || analyzing || engines.length < 2}
-                                onchange={(event: Event) => actions.setAiEngine({
-                                    engine: (event.target as HTMLSelectElement).value,
-                                })}>
-                            {engines.map(id => <option key={id} value={id} selected={engine === id}>
-                                {engineDisplayName(id)}
-                            </option>)}
-                        </select>
-                    </label>
                     {isRunning && progress
                         ? <p key="cold-clear-progress" style={progressStyle}>
                             {i18n.ColdClear.Progress(progress.current, progress.total)}
@@ -680,19 +639,6 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                     <div key="cold-clear-menu-list" style={menuListStyle}>
                         {showSetupRow
                             ? <div key="cold-clear-setup-row" style={setupRowStyle}>
-                                {setupNeeds.queue
-                                    ? <button
-                                        key="btn-cold-clear-setup-queue"
-                                        datatest="btn-cold-clear-setup-queue"
-                                        style={setupButtonStyle}
-                                        onclick={(event: MouseEvent) => {
-                                            event.preventDefault();
-                                            setupQueue();
-                                        }}
-                                    >
-                                        {i18n.ColdClear.SetupQueueButton()}
-                                    </button>
-                                    : undefined}
                                 {setupNeeds.lock
                                     ? <button
                                         key="btn-cold-clear-setup-lock"
@@ -727,65 +673,11 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                     </div>
 
                     <div key="cold-clear-queue-state" datatest="section-cold-clear-queue-state"
+                         oncreate={compactQueueOnCreate(!!currentQueueState && !isPatternMode
+                             && (currentQueueState.current !== null || currentQueueState.queue.length > 0))}
                          style={style({ ...queuePanel, margin: '10px 16px 0' })}>
-                        {!currentQueueState ? <p style={queueTitle}>{i18n.ColdClear.QueueStateSectionTitle()}</p>
-                            : undefined}
                         {!currentQueueState
-                            ? (canClearComment
-                                ? <div>
-                                    <p style={descriptionStyle}>{i18n.ColdClear.QueueStateUnavailable()}</p>
-                                    <button
-                                        key="btn-cold-clear-clear-comment"
-                                        datatest="btn-cold-clear-clear-comment"
-                                        disabled={isRunning}
-                                        onclick={(event: MouseEvent) => {
-                                            event.preventDefault();
-                                            actions.clearCommentForColdClearQueue();
-                                        }}
-                                        style={style({
-                                            width: '100%',
-                                            marginTop: px(8),
-                                            padding: `${px(8)} ${px(12)}`,
-                                            border: '1px solid #e5e7eb',
-                                            borderRadius: '6px',
-                                            background: '#fff',
-                                            cursor: isRunning ? 'default' : 'pointer',
-                                            fontSize: px(13),
-                                            color: '#1976d2',
-                                        })}
-                                    >
-                                        {i18n.ColdClear.QueueStateClearAndEdit()}
-                                    </button>
-                                    <button
-                                        key="btn-cold-clear-queue-paste-overwrite"
-                                        datatest="btn-cold-clear-queue-paste-overwrite"
-                                        disabled={isRunning}
-                                        onclick={(event: MouseEvent) => {
-                                            event.preventDefault();
-                                            pasteQueueFromClipboardIntoModal({
-                                                currentQueueState: null,
-                                                previewQueue: actions.previewColdClearQueueComment,
-                                                requirePiece: true,
-                                            });
-                                        }}
-                                        style={style({
-                                            width: '100%',
-                                            marginTop: px(6),
-                                            padding: `${px(8)} ${px(12)}`,
-                                            border: '1px solid #1976d2',
-                                            borderRadius: '6px',
-                                            background: '#e3f2fd',
-                                            cursor: isRunning ? 'default' : 'pointer',
-                                            fontSize: px(13),
-                                            fontWeight: 700,
-                                            color: '#1976d2',
-                                        })}
-                                    >
-                                        {i18n.PieceQueue.PasteOverwriteLabel()}
-                                    </button>
-                                </div>
-                                : <p style={descriptionStyle}>{i18n.ColdClear.QueueStateUnavailable()}</p>
-                            )
+                            ? <p style={descriptionStyle}>{i18n.ColdClear.InvalidQuizChain()}</p>
                             : [
                                 currentQueueState.score !== null
                                     ? <p key="cold-clear-score-summary" style={summaryStyle}>
@@ -839,7 +731,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                     event,
                                                     canonicalQuizText,
                                                     currentQueueState: coldClearQueueStateWithPageIndex,
-                                                    previewQueue: actions.previewColdClearQueueComment,
+                                                    previewQueue: actions.setSolverQueueDraft,
                                                     setErrorBorder: setColdClearQuizErrorBorder,
                                                 });
                                             }}
@@ -847,7 +739,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 coldClearQuizInput.handlePaste({
                                                     event,
                                                     currentQueueState: coldClearQueueStateWithPageIndex,
-                                                    previewQueue: actions.previewColdClearQueueComment,
+                                                    previewQueue: actions.setSolverQueueDraft,
                                                     setErrorBorder: setColdClearQuizErrorBorder,
                                                     flashSelectors: COLD_CLEAR_QUIZ_FLASH_SELECTORS,
                                                 });
@@ -856,7 +748,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 coldClearQuizInput.handleKeyDown({
                                                     event,
                                                     currentQueueState: coldClearQueueStateWithPageIndex,
-                                                    previewQueue: actions.previewColdClearQueueComment,
+                                                    previewQueue: actions.setSolverQueueDraft,
                                                     setErrorBorder: setColdClearQuizErrorBorder,
                                                     flashSelectors: COLD_CLEAR_QUIZ_FLASH_SELECTORS,
                                                 });
@@ -865,7 +757,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                 coldClearQuizInput.handleChange({
                                                     event,
                                                     currentQueueState: coldClearQueueStateWithPageIndex,
-                                                    previewQueue: actions.previewColdClearQueueComment,
+                                                    previewQueue: actions.setSolverQueueDraft,
                                                     setErrorBorder: setColdClearQuizErrorBorder,
                                                 });
                                             }}
@@ -923,7 +815,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                         event,
                                                         target: 'hold',
                                                         currentQueueState: coldClearQueueStateWithPageIndex,
-                                                        previewQueue: actions.previewColdClearQueueComment,
+                                                        previewQueue: actions.setSolverQueueDraft,
                                                         flashSelectors: COLD_CLEAR_SLOT_FLASH_SELECTORS,
                                                     });
                                                 }}
@@ -988,7 +880,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                         event,
                                                         target: 'current',
                                                         currentQueueState: coldClearQueueStateWithPageIndex,
-                                                        previewQueue: actions.previewColdClearQueueComment,
+                                                        previewQueue: actions.setSolverQueueDraft,
                                                         flashSelectors: COLD_CLEAR_SLOT_FLASH_SELECTORS,
                                                     });
                                                 }}
@@ -1048,7 +940,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                         event,
                                                         target: 'next',
                                                         currentQueueState: coldClearQueueStateWithPageIndex,
-                                                        previewQueue: actions.previewColdClearQueueComment,
+                                                        previewQueue: actions.setSolverQueueDraft,
                                                         flashSelectors: COLD_CLEAR_SLOT_FLASH_SELECTORS,
                                                     });
                                                 }}
@@ -1060,7 +952,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                             structured,
                                                             coldClearQueueStateWithPageIndex,
                                                         );
-                                                        actions.previewColdClearQueueComment(payload);
+                                                        actions.setSolverQueueDraft(payload);
                                                         flashQueuePanes(COLD_CLEAR_SLOT_FLASH_SELECTORS);
                                                         notifyAppliedQueue({ ...structured, ...payload });
                                                         return;
@@ -1080,7 +972,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         </div>
                                     </div>,
                                 isPatternMode ? undefined as any
-                                    : <div key="cold-clear-queue-buttons-row" style={queueButtons}>
+                                    : <div key="cold-clear-queue-buttons-row" className="queue-keys"
+                                           style={queueButtons}>
                                     <div key="pieces" style={style({
                                         display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
                                         flex: '1 1 224px', gap: px(4),
@@ -1107,7 +1000,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                                             inputSelector: COLD_CLEAR_QUIZ_INPUT_SELECTOR,
                                                             currentQueueState: coldClearQueueStateWithPageIndex,
                                                             fallbackDisplayValue: quizDisplayValue,
-                                                            previewQueue: actions.previewColdClearQueueComment,
+                                                            previewQueue: actions.setSolverQueueDraft,
                                                             setErrorBorder: setColdClearQuizErrorBorder,
                                                         });
                                                         return;
@@ -1194,6 +1087,138 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         </button>
                                     </div>
                                 </div>,
+                            ]}
+                    </div>
+
+                    <div key="cold-clear-settings" style={sectionStyle}>
+                        {engine === 'soldSlear' ? <div key="sold-slear-budget-row" style={rowStyle}>
+                            <p style={settingLabel}>{i18n.ColdClear.SoldSlearBudgetLabel()}</p>
+                            <select
+                                key="select-sold-slear-budget"
+                                datatest="select-sold-slear-budget"
+                                value={soldSlearBudget}
+                                disabled={isRunning}
+                                onchange={(event: Event) => {
+                                    const target = event.target as HTMLSelectElement;
+                                    actions.setSoldSlearBudget({ budget: target.value });
+                                }}
+                                className="browser-default" style={style({ ...selectStyle, maxWidth: '65%' })}
+                            >
+                                {SOLD_SLEAR_BUDGET_IDS.map((id) => {
+                                    const millis = budgetMillisOf(id);
+                                    return <option key={`sold-slear-budget-${id}`} value={id}>
+                                        {millis === null
+                                            ? i18n.ColdClear.SoldSlearBudgetStandardDetail()
+                                            : i18n.ColdClear.SoldSlearBudgetTime(millis)}
+                                    </option>;
+                                })}
+                            </select>
+                        </div> : undefined}
+
+                        {engine !== 'soldSlear' ? <div key="cold-clear-think-time-row" style={rowStyle}>
+                            <p style={settingLabel}>{i18n.ColdClear.ThinkTimeLabel()}</p>
+                            <select
+                                key="select-cold-clear-think-time"
+                                datatest="select-cold-clear-think-time"
+                                value={String(thinkMs)}
+                                disabled={isRunning}
+                                onchange={(event: Event) => {
+                                    const target = event.target as HTMLSelectElement;
+                                    actions.setColdClearThinkMs({
+                                        thinkMs: Number(target.value),
+                                    });
+                                }}
+                                className="browser-default" style={style({ ...selectStyle, width: px(120) })}
+                            >
+                                {COLD_CLEAR_THINK_MS_PRESETS.map(ms =>
+                                    <option key={`think-${ms}`} value={String(ms)}>
+                                        {ms >= 1000 ? `${ms / 1000}s` : `${ms}ms`}
+                                    </option>,
+                                )}
+                            </select>
+                        </div> : undefined}
+
+                        {mode === 'top3' ? (
+                            <div key="cold-clear-top-branch-count-row" style={rowStyle}>
+                                <p style={style({ ...settingLabel, color: branchColor })}>
+                                    {i18n.ColdClear.TopBranchCountLabel()}
+                                </p>
+                                <input
+                                    key="input-cold-clear-top-branch-count"
+                                    datatest="input-cold-clear-top-branch-count"
+                                    type="number"
+                                    value={effectiveTopBranchCount}
+                                    min={COLD_CLEAR_TOP_BRANCH_COUNT_MIN}
+                                    max={Math.min(COLD_CLEAR_TOP_BRANCH_COUNT_MAX, capabilities.maxTopBranches)}
+                                    step={1}
+                                    disabled={isRunning}
+                                    oninput={onInputTopBranchCount}
+                                    onchange={commitTopBranchCount}
+                                    style={style({ ...numberInputStyle, color: branchColor })}
+                                />
+                            </div>
+                        ) : undefined}
+
+                        {rotationSystemMismatch
+                            ? <div key="txt-ai-rotation-warning" datatest="txt-ai-rotation-warning"
+                                   data-engine={engine}>
+                                <p style={warningStyle}>
+                                    {engine === 'soldSlear'
+                                        ? i18n.ColdClear.SoldSlearRotationWarning()
+                                        : i18n.ColdClear.ColdClearRotationWarning()}
+                                </p>
+                                <button
+                                    type="button"
+                                    key="btn-ai-open-rotation-settings"
+                                    datatest="btn-ai-open-rotation-settings"
+                                    style={rotationSettingsButtonStyle}
+                                    // 探索中はメニューを閉じられない（closeColdClearMenuModal が拒否する）ので、
+                                    // 設定だけが重なって開き、探索中に回転法則を変えられてしまう
+                                    disabled={isRunning}
+                                    onclick={() => {
+                                        if (isRunning) {
+                                            return;
+                                        }
+                                        // Menu モーダルの設定ボタンと同じく、閉じてから開く（M.Modal を重ねない）。
+                                        closeMenu();
+                                        actions.openUserSettingsModal({ initialTab: 'input' });
+                                    }}
+                                >
+                                    {i18n.ColdClear.OpenRotationSettings()}
+                                </button>
+                            </div>
+                            : undefined}
+
+                        <details key="advanced" style={style({ marginTop: px(10) })}>
+                            <summary datatest="btn-ai-advanced-toggle" style={sectionTitleStyle}>
+                                {[
+                                    i18n.PcFinder.AdvancedOptions(), engineDisplayName(engine),
+                                    capabilities.holdToggle && !holdAllowed ? i18n.Solver.HoldOff() : '',
+                                    nextLimit !== null ? `${i18n.PieceQueue.NextLabel()} ${nextLimit}` : '',
+                                    currentQueueState?.b2b
+                                        ? `${i18n.ColdClear.QueueB2BLabel()} ${currentQueueState.b2bLevel}` : '',
+                                    currentQueueState?.combo
+                                        ? `${i18n.ColdClear.QueueComboLabel()} ${currentQueueState.combo}` : '',
+                                ].filter(Boolean).join(' · ')}
+                            </summary>
+                            <label key="engine" style={style({ ...rowStyle, marginTop: px(8) })}>
+                                <span style={settingLabel}>{i18n.ColdClear.EngineLabel()}</span>
+                                <select className="browser-default" datatest="select-ai-engine" style={selectStyle}
+                                        value={engine} disabled={isRunning || analyzing || engines.length < 2}
+                                        onchange={(event: Event) => actions.setAiEngine({
+                                            engine: (event.target as HTMLSelectElement).value,
+                                        })}>
+                                    {engines.map(id => <option key={id} value={id} selected={engine === id}>
+                                        {engineDisplayName(id)}
+                                    </option>)}
+                                </select>
+                            </label>
+                            {engine === 'soldSlear'
+                                ? <div key="txt-ai-engine-notice" datatest="txt-ai-engine-notice">
+                                    <span style={noticeChipStyle}>{i18n.ColdClear.SoldSlearNotice()}</span>
+                                </div>
+                                : undefined}
+                            {currentQueueState ? (
                                 <div key="cold-clear-b2b-combo-row" style={rowStyle}>
                                     {b2bChain ? [
                                         <p key="b2b-label" style={labelStyle}>{i18n.ColdClear.QueueB2BLabel()}</p>,
@@ -1267,50 +1292,8 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                         }}
                                         style={numberInputStyle}
                                     />
-                                </div>,
-                            ]}
-                    </div>
-
-                    <div key="cold-clear-settings" style={sectionStyle}>
-                        <p style={sectionTitleStyle}>{i18n.ColdClear.SettingsSectionTitle()}</p>
-
-                        {engine === 'soldSlear'
-                            ? <div key="txt-ai-engine-notice" datatest="txt-ai-engine-notice">
-                                <span style={noticeChipStyle}>{i18n.ColdClear.SoldSlearNotice()}</span>
-                            </div>
-                            : undefined}
-
-                        {rotationSystemMismatch
-                            ? <div key="txt-ai-rotation-warning" datatest="txt-ai-rotation-warning"
-                                   data-engine={engine}>
-                                <p style={warningStyle}>
-                                    {engine === 'soldSlear'
-                                        ? i18n.ColdClear.SoldSlearRotationWarning()
-                                        : i18n.ColdClear.ColdClearRotationWarning()}
-                                </p>
-                                <button
-                                    type="button"
-                                    key="btn-ai-open-rotation-settings"
-                                    datatest="btn-ai-open-rotation-settings"
-                                    style={rotationSettingsButtonStyle}
-                                    // 探索中はメニューを閉じられない（closeColdClearMenuModal が拒否する）ので、
-                                    // 設定だけが重なって開き、探索中に回転法則を変えられてしまう
-                                    disabled={isRunning}
-                                    onclick={() => {
-                                        if (isRunning) {
-                                            return;
-                                        }
-                                        // Menu モーダルの設定ボタンと同じく、閉じてから開く（M.Modal を重ねない）。
-                                        // 編集中のキューは通常の Close と同じく確定する
-                                        closeMenu();
-                                        actions.openUserSettingsModal({ initialTab: 'input' });
-                                    }}
-                                >
-                                    {i18n.ColdClear.OpenRotationSettings()}
-                                </button>
-                            </div>
-                            : undefined}
-
+                                </div>
+                            ) : undefined}
                         {capabilities.holdToggle ? <label key="cold-clear-hold-allowed-row"
                             style={style({ ...rowStyle, cursor: isRunning ? 'default' : 'pointer' })}>
                             <span style={settingLabel}>{i18n.ColdClear.HoldAllowedLabel()}</span>
@@ -1378,53 +1361,6 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             <p style={labelStyle}>{i18n.ColdClear.NextLimitSuffix()}</p>
                         </div>
 
-                        {engine === 'soldSlear' ? <div key="sold-slear-budget-row" style={rowStyle}>
-                            <p style={settingLabel}>{i18n.ColdClear.SoldSlearBudgetLabel()}</p>
-                            <select
-                                key="select-sold-slear-budget"
-                                datatest="select-sold-slear-budget"
-                                value={soldSlearBudget}
-                                disabled={isRunning}
-                                onchange={(event: Event) => {
-                                    const target = event.target as HTMLSelectElement;
-                                    actions.setSoldSlearBudget({ budget: target.value });
-                                }}
-                                className="browser-default" style={style({ ...selectStyle, maxWidth: '65%' })}
-                            >
-                                {SOLD_SLEAR_BUDGET_IDS.map((id) => {
-                                    const millis = budgetMillisOf(id);
-                                    return <option key={`sold-slear-budget-${id}`} value={id}>
-                                        {millis === null
-                                            ? i18n.ColdClear.SoldSlearBudgetStandardDetail()
-                                            : i18n.ColdClear.SoldSlearBudgetTime(millis)}
-                                    </option>;
-                                })}
-                            </select>
-                        </div> : undefined}
-
-                        {engine !== 'soldSlear' ? <div key="cold-clear-think-time-row" style={rowStyle}>
-                            <p style={settingLabel}>{i18n.ColdClear.ThinkTimeLabel()}</p>
-                            <select
-                                key="select-cold-clear-think-time"
-                                datatest="select-cold-clear-think-time"
-                                value={String(thinkMs)}
-                                disabled={isRunning}
-                                onchange={(event: Event) => {
-                                    const target = event.target as HTMLSelectElement;
-                                    actions.setColdClearThinkMs({
-                                        thinkMs: Number(target.value),
-                                    });
-                                }}
-                                className="browser-default" style={style({ ...selectStyle, width: px(120) })}
-                            >
-                                {COLD_CLEAR_THINK_MS_PRESETS.map(ms =>
-                                    <option key={`think-${ms}`} value={String(ms)}>
-                                        {ms >= 1000 ? `${ms / 1000}s` : `${ms}ms`}
-                                    </option>,
-                                )}
-                            </select>
-                        </div> : undefined}
-
                         {capabilities.weightsPreset ? <div key="cold-clear-weights-preset-row" style={rowStyle}>
                             <p style={settingLabel}>{i18n.ColdClear.WeightsPresetLabel()}</p>
                             <select
@@ -1466,24 +1402,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                             ? <p style={warningStyle}>{i18n.ColdClear.SpeculateNextLimitHint()}</p>
                             : undefined}
 
-                        <div key="cold-clear-top-branch-count-row" style={rowStyle}>
-                            <p style={style({ ...settingLabel, color: branchColor })}>
-                                {i18n.ColdClear.TopBranchCountLabel()}
-                            </p>
-                            <input
-                                key="input-cold-clear-top-branch-count"
-                                datatest="input-cold-clear-top-branch-count"
-                                type="number"
-                                value={effectiveTopBranchCount}
-                                min={COLD_CLEAR_TOP_BRANCH_COUNT_MIN}
-                                max={Math.min(COLD_CLEAR_TOP_BRANCH_COUNT_MAX, capabilities.maxTopBranches)}
-                                step={1}
-                                disabled={isRunning}
-                                oninput={onInputTopBranchCount}
-                                onchange={commitTopBranchCount}
-                                style={style({ ...numberInputStyle, color: branchColor })}
-                            />
-                        </div>
+                        </details>
                     </div>
                 </div>) : undefined}
                     {result ? <ColdClearViewer result={result} engineName={engineDisplayName(engine)}

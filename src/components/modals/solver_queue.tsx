@@ -22,6 +22,15 @@ export const queueInput = style({
     boxSizing: 'border-box', fontFamily: 'monospace', fontSize: px(16), height: px(34), width: '100%', margin: '0',
 });
 export const queueButtons = style({ display: 'flex', flexWrap: 'wrap', gap: px(5), marginTop: px(8) });
+
+// Keep the keypad open once editing begins, including while tapping successive pieces.
+export const compactQueueOnCreate = (hasQueue: boolean) => (panel: HTMLElement) => {
+    if (!hasQueue) return;
+    panel.classList.add('queue-compact');
+    const expand = () => panel.classList.remove('queue-compact');
+    panel.addEventListener('focusin', expand, { once: true });
+    panel.addEventListener('click', expand, { once: true });
+};
 export const queueButton = style({
     background: '#fff', border: '1px solid #cbd5e1', borderRadius: px(6), color: '#334155', cursor: 'pointer',
     fontSize: px(13), fontWeight: 600, minHeight: px(32), minWidth: px(30), padding: '0 7px',
@@ -309,7 +318,8 @@ export const PatternQueue: Component<PatternQueueProps> = (props, children) => {
     );
 
     return (
-        <div key="queue-wrap" datatest={ids.panel} data-format={format} style={queuePanel}>
+        <div key="queue-wrap" datatest={ids.panel} data-format={format} style={queuePanel}
+             oncreate={compactQueueOnCreate(fixed && value.trim() !== '')}>
             <div key="header" style={queueHeader}>
                 <span style={queueTitle}>{i18n.SolverQueue.Title()}</span>
                 <QueueFormatSelect datatest={ids.format} value={format} disabled={running}
@@ -335,7 +345,7 @@ export const PatternQueue: Component<PatternQueueProps> = (props, children) => {
                     {i18n.PcFinder.QueueHelp()}
                 </div>
             ) : undefined}
-            <div key={fixed ? 'pieces-row' : 'presets'} style={queueButtons}>
+            <div key={fixed ? 'pieces-row' : 'presets'} className={fixed ? 'queue-keys' : ''} style={queueButtons}>
                 {pageText !== '' ? (
                     <button type="button" key="page" disabled={running} style={queueButton}
                             datatest={ids.page}

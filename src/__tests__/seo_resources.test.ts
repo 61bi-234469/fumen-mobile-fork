@@ -39,9 +39,9 @@ const pagePublicUrl = (lang: 'ja' | 'en', slug: string): string => {
 
 const siblingLangHref = (lang: 'ja' | 'en', slug: string): string => {
     if (lang === 'ja') {
-        return slug === 'index' ? './en/' : `./en/${slug}.html`;
+        return `./en/${slug}.html`;
     }
-    return slug === 'index' ? '../' : `../${slug}.html`;
+    return `../${slug}.html`;
 };
 
 const expectLocalReference = (
@@ -219,7 +219,7 @@ describe('static SEO resources', () => {
             }
         }
 
-        expect(jaImages.size).toBe(15);
+        expect(jaImages.size).toBe(17);
         expect(Array.from(enImages).sort()).toEqual(Array.from(jaImages).sort());
     });
 
@@ -237,6 +237,20 @@ describe('static SEO resources', () => {
                     expect(ids).toContain(anchor);
                 }
             }
+        }
+    });
+
+    test.each(['ja', 'en'])('offline search targets existing sections and FAQ answers in %s', (lang) => {
+        const source = read('manual', `search-${lang}.js`);
+        const json = source.slice(source.indexOf('=') + 1, source.lastIndexOf(';'));
+        const entries: { href: string }[] = JSON.parse(json);
+        const links = entries.map(entry => entry.href);
+        expect(links).toContain('./ai.html#pc-finder');
+        expect(links).toContain('./ai.html#cover');
+        expect(links).toContain('./reference.html#faq-tree');
+        for (const link of links) {
+            const [file, anchor] = link.split('#');
+            expect(read('manual', lang === 'en' ? 'en' : '', file)).toContain(`id="${anchor}"`);
         }
     });
 

@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="How to use Cold Clear and Sold Slear in Fumen Mobile Fork: Sequence Search, Branch Search, Get Score, search settings, and INPUT AI Guide.">
-  <title>AI analysis &amp; AI Guide | Fumen Mobile Fork User Manual</title>
+  <meta name="description" content="Learn to compare AI moves, find perfect clears, measure setup coverage and practice with AI Guide.">
+  <title>SOLVE — AI, PC Finder &amp; Cover | Fumen Mobile Fork User Manual</title>
   <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/ai.html">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Fumen Mobile Fork">
-  <meta property="og:title" content="AI analysis &amp; AI Guide | Fumen Mobile Fork User Manual">
-  <meta property="og:description" content="How to use Cold Clear and Sold Slear in Fumen Mobile Fork: Sequence Search, Branch Search, Get Score, search settings, and INPUT AI Guide.">
+  <meta property="og:title" content="SOLVE — AI, PC Finder &amp; Cover | Fumen Mobile Fork User Manual">
+  <meta property="og:description" content="Learn to compare AI moves, find perfect clears, measure setup coverage and practice with AI Guide.">
   <meta property="og:url" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/ai.html">
   <meta property="og:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/cold-clear.png">
   <meta property="og:image:alt" content="Fumen Mobile Fork AI menu">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="AI analysis &amp; AI Guide | Fumen Mobile Fork User Manual">
-  <meta name="twitter:description" content="How to use Cold Clear and Sold Slear in Fumen Mobile Fork: Sequence Search, Branch Search, Get Score, search settings, and INPUT AI Guide.">
+  <meta name="twitter:title" content="SOLVE — AI, PC Finder &amp; Cover | Fumen Mobile Fork User Manual">
+  <meta name="twitter:description" content="Learn to compare AI moves, find perfect clears, measure setup coverage and practice with AI Guide.">
   <meta name="twitter:image" content="https://61bi-234469.github.io/fumen-mobile-fork/manual/images/en/cold-clear.png">
   <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/ai.html">
   <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/manual/en/ai.html">
@@ -44,11 +44,11 @@
   <div class="topbar-spacer"></div>
   <div class="topbar-actions">
     <button type="button" class="pill-btn search-trigger" data-open-search aria-label="Search manual">
-      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">Search...</span></span>
+      <span class="search-label"><span aria-hidden="true" class="magnifier"></span><span class="search-text">Search...</span></span>
       <kbd>Ctrl K</kbd>
     </button>
     <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle light/dark theme" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
-    <a class="pill-btn" href="../ai.html">日本語</a>
+    <a class="pill-btn" data-language href="../ai.html">日本語</a>
     <a class="pill-btn primary" href="../../index.html">Open app</a>
   </div>
 </header>
@@ -70,7 +70,7 @@
       </ul>
       <div class="sidebar-group-title">AI, Import/Export &amp; Replay</div>
       <ul class="nav-list">
-          <li><a class="nav-link active" aria-current="page" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI analysis &amp; guide</span></a></li>
+          <li><a class="nav-link active" aria-current="page" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>SOLVE / AI</span></a></li>
           <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>Import &amp; export</span></a></li>
           <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO Replay</span></a></li>
       </ul>
@@ -82,34 +82,91 @@
     <div class="sidebar-footer">
       <a href="../../index.html">Back to app</a>
       <a href="../../help.html">Help &amp; licenses</a>
-      <a href="../ai.html">日本語マニュアル</a>
+      <a data-language href="../ai.html">日本語マニュアル</a>
       <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
     </div>
   </aside>
 
   <main id="main-content" class="content-wrap">
     <article class="content">
-      <div class="breadcrumbs"><a href="./index.html">Home</a> <span>/</span> <span>AI analysis &amp; AI Guide</span></div>
+      <div class="breadcrumbs"><a href="./index.html">Home</a> <span>/</span> <span>SOLVE — AI, PC Finder &amp; Cover</span></div>
       <header class="page-header">
-        <div class="page-kicker">AI Engines</div>
-        <h1>AI analysis &amp; AI Guide</h1>
-        <p class="page-lead">Switch between Cold Clear and Sold Slear to search sequences, compare candidate branches, score placements, or show a live AI Guide in INPUT.</p>
+        <div class="page-kicker">Search tools</div>
+        <h1>SOLVE — AI, PC Finder &amp; Cover</h1>
+        <p class="page-lead">Use AI to choose a move, PC Finder to empty the field, or Cover to test a specific build.</p>
       </header>
       <details class="mobile-toc">
         <summary>On this page</summary>
         <ul>
+        <li><a href="#solve">Which SOLVE tab should I use?</a></li>
+        <li><a href="#pc-finder">Find a perfect clear with PC Finder</a></li>
+        <li><a href="#cover">Compare setups with Cover</a></li>
         <li><a href="#ai-engines">Choosing between Cold Clear and Sold Slear</a></li>
-        <li><a href="#ai-searches">Three search modes &amp; Queue State</a></li>
+        <li><a href="#ai-searches">Three search modes &amp; Queue</a></li>
         <li><a href="#ai-settings">Search settings guide</a></li>
         <li><a href="#ai-guide">INPUT AI Guide</a></li>
         </ul>
       </details>
+      <section class="doc-section" id="solve">
+        <h2><a href="#solve"><span aria-hidden="true">01</span>Which SOLVE tab should I use?</a></h2>
+        <p>Open the starting page in Edit and tap <strong>SOLVE</strong> on the right. Look for the light bulb on narrow screens.</p>
+        <div class="cards">
+          <div class="card"><h3><a href="#ai-searches">AI →</a></h3><p>What should I play next? Preview a line or score your own placement.</p></div>
+          <div class="card"><h3><a href="#pc-finder">PC Finder →</a></h3><p>Can I empty the board? Find placements that fill the gaps.</p></div>
+          <div class="card"><h3><a href="#cover">Cover →</a></h3><p>Which queues can build this setup? Compare alternatives under identical rules.</p></div>
+        </div>
+        <h3>Read a queue</h3>
+        <p>In <code>#Q=[T](I)LO</code>, HOLD is T, CURRENT is I and NEXT is L then O. Choose <strong>Slots</strong> to edit individual entries or <strong>Quiz (#Q=)</strong> to type the whole string.</p>
+        <p>In <strong>Pattern (*p7)</strong>, <code>[IOT]p2</code> gives six ordered pairs of distinct pieces and <code>*p7</code> gives all 5,040 orders of a bag. In AI, <strong>Draw</strong> samples one sequence for CURRENT and NEXT, keeping HOLD. Use PC Finder or Cover for success rates across orders.</p>
+        <p class="note">If you see a notice about input from another page, check the starting page. Choose <strong>Use this page</strong> to use its queue.</p>
+      </section>
+
+      <section class="doc-section" id="pc-finder">
+        <h2><a href="#pc-finder"><span aria-hidden="true">02</span>Find a perfect clear with PC Finder</a></h2>
+        <ol class="steps">
+          <li><a href="../../index.html#/edit?d=v115@/gH8BeH8BeH8BeH8JeAgWVAFLDmClcJSAVDEHBEooRBPoAVBvAAAA" target="_blank" rel="noopener">Open a field with two empty columns ↗</a>. Select <strong>SOLVE → PC Finder</strong> or <strong>UTILS → PC Finder</strong>.</li>
+          <li>Set <strong>Lines</strong> to 4 and replace the pattern with <code>OO</code>. Eight empty cells need two pieces.</li>
+          <li>Press <strong>Search</strong>. Look for one success and a possible PC. Tap the diagram to preview the steps, then check the solution to keep it.</li>
+          <li>Import the completed diagram directly or turn on <strong>Import options → Include intermediate steps</strong> before choosing <strong>Import</strong>.</li>
+        </ol>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/pc-finder.png" width="412" height="860" alt="One OO solution fills the two left columns. Zero solutions are selected." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · One OO solution fills the two left columns. Zero solutions are selected.">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>Tap the diagram to preview. Check its top right corner to select it for import.</figcaption>
+  </figure>
+        <p><strong>Search unavailable?</strong> Check for blocks above Lines and uncleared rows. The number of empty cells in the region must be divisible by four. Choose SRS or SRS+ in <a href="./reference.html#settings">Settings</a>.</p>
+        <p>For multiple queues, keep undecided orders separate from failures. To get the <strong>Minimal</strong> filter, turn on <strong>Find minimal set</strong> before searching a pattern. The filter shows a small set of solutions that covers every successful order. If time ran out before proving minimality, a smaller set may exist.</p>
+      </section>
+
+      <section class="doc-section" id="cover">
+        <h2><a href="#cover"><span aria-hidden="true">03</span>Compare setups with Cover</a></h2>
+        <ol class="steps">
+          <li><a href="../../index.html#/edit?d=v115@RhTpF8TpF8JeAg0VAFLDmClcJSAVDEHBEooRBPoAVB?vAAAA" target="_blank" rel="noopener">Open two O pieces side by side ↗</a>. Select <strong>SOLVE → Cover</strong>.</li>
+          <li>Check that Source detects <strong>Colored</strong>. Gray cells are the starting terrain. The colored cells are the pieces to place.</li>
+          <li>Enter <code>OO</code> as the pattern and press <strong>Search</strong>. Tap the successful setup to inspect its two moves.</li>
+        </ol>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/cover-finder.png" width="412" height="860" alt="Cover shows a successful two-move build of the setup on page one with OO." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · Cover shows a successful two-move build of the setup on page one with OO.">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>One success in one order. Edit the conditions to try another pattern.</figcaption>
+  </figure>
+        <h3>Compare alternatives</h3>
+        <p>Use <strong>Pages</strong> for completed diagrams with identical gray terrain, <strong>Multi-page</strong> for successive placements, or <strong>Tree</strong> for branches below a node. If colored cells cannot be split into pieces unambiguously, try recording the placements as steps.</p>
+        <p>On symmetric terrain, set <strong>Mirror</strong> to Include to test mirrored builds too, or Only to test just the reflections. A T-Spin or Quad <strong>Condition</strong> requires that clear during the build itself.</p>
+        <p>Overall coverage counts each order once if any setup works, even when several succeed. Copy the orders no setup builds to investigate other options.</p>
+        <div class="callout info"><strong>Import from PC Finder and Cover</strong><br>With Tree off, import one result after the starting page. <a href="./tree.html#tree-view">Enable Tree</a> first to keep multiple branches. If the starting point changes, return to that page or run the search again.</div>
+      </section>
+
       <section class="doc-section" id="ai-engines">
-        <h2>Choosing between Cold Clear and Sold Slear</h2>
-        <p>Open the AI menu from <strong>AI</strong> on the Edit rail, or the AI button at the bottom right of Tree or the side panel. Click the engine name in the header (<strong>Cold Clear ⇄</strong>) to switch engines. Your selected engine also powers the INPUT AI Guide and Replay AI analysis.</p>
+        <h2><a href="#ai-engines"><span aria-hidden="true">04</span>Choosing between Cold Clear and Sold Slear</a></h2>
+        <p>Open <strong>SOLVE → AI</strong> in Edit, or use the light bulb in Tree or the side panel. The engine you select also powers AI Guide in INPUT and analysis in Replay.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Attribute</th><th>Cold Clear</th><th>Sold Slear (Preview build)</th></tr></thead>
+            <thead><tr><th>Attribute</th><th>Cold Clear</th><th>Sold Slear 1.4</th></tr></thead>
             <tbody>
               <tr><td><strong>Assumed rules</strong></td><td>SRS (T-Spin focused)</td><td>SRS+, 180° rotation, All-Spin (TETR.IO S2)</td></tr>
               <tr><td><strong>Recommended kick table</strong></td><td>SRS / SRS+ (warns in Classic)</td><td>SRS+ (elsewhere, warns that suggested moves may be unreachable)</td></tr>
@@ -123,25 +180,25 @@
         <p class="note">If the kick table does not match, use <strong>Change kick table</strong> in the warning to open Settings.</p>
           <figure class="shot">
     <div class="shot-frame">
-      <img src="../images/en/cold-clear.png" alt="Phone-width AI menu showing the Cold Clear engine switcher, Sequence Search, Branch Search, Get Score, and Queue State." loading="lazy">
+      <img src="../images/en/cold-clear.png" width="412" height="860" alt="Phone-width AI menu showing the Cold Clear engine switcher, Sequence Search, Branch Search, Get Score, and Queue." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · Phone-width AI menu showing the Cold Clear engine switcher, Sequence Search, Branch Search, Get Score, and Queue.">
       <span class="shot-zoom-hint">Click to zoom</span>
     </div>
-    <figcaption>AI menu. Switch engines in the header, choose a search mode, and scroll down for queue and search settings.</figcaption>
+    <figcaption>AI menu. Select an engine, choose a search mode, and scroll down for queue and search settings.</figcaption>
   </figure>
       </section>
 
       <section class="doc-section" id="ai-searches">
-        <h2>Three search modes &amp; Queue State</h2>
+        <h2><a href="#ai-searches"><span aria-hidden="true">05</span>Three search modes &amp; Queue</a></h2>
         <div class="cards">
-          <div class="card"><h3>Sequence Search</h3><p>Appends the AI's continuation through the end of the queue and switches to Tree. Best when you want one complete line first.</p></div>
-          <div class="card"><h3>Branch Search</h3><p>Adds the top candidate moves as sibling branches in Tree so you can compare alternatives side by side.</p></div>
-          <div class="card"><h3>Get Score</h3><p>Evaluates a placed piece matching CURRENT and writes <code>score=...</code> to the page comment. Sold Slear also shows its rank among candidates in a toast.</p></div>
+          <div class="card"><h3>Sequence Search</h3><p>Preview one continuation through the queue.</p></div>
+          <div class="card"><h3>Branch Search</h3><p>Set the number of candidates and select the lines to keep.</p></div>
+          <div class="card"><h3>Get Score</h3><p>Place the CURRENT piece on a supporting surface. Choose <strong>Apply score</strong> to record its evaluation in the comment.</p></div>
         </div>
-        <p class="note">Searches need a page with Lock on (Mirror and Rise off) and no uncleared complete lines. If something is missing, <strong>Set queue</strong> and <strong>Turn Lock on</strong> buttons appear in the menu. Running a search enables Tree mode automatically. Use <strong>Stop search</strong> in the menu to abort; progress also shows on the AI button.</p>
+        <p class="note">Searches need a page with Lock on (Mirror and Rise off) and no uncleared complete lines. If something is missing, <strong>Set queue</strong> and <strong>Turn Lock on</strong> buttons appear in the menu. Choose a mode and press <strong>Search</strong>. Use <strong>Import</strong> to add a sequence or selected branches to Tree. Close the preview to leave them out.</p>
 
-        <h3 id="ai-queue">Editing Queue State</h3>
+        <h3 id="ai-queue">Editing Queue</h3>
         <ul>
-          <li>Select HOLD, CURRENT, or NEXT and tap the <strong>I O T L J S Z</strong> buttons, or switch to <strong>#Q=</strong> mode to edit the text directly with cursor-aware piece buttons. Changing CURRENT respawns the board piece.</li>
+          <li>Select HOLD, CURRENT, or NEXT and tap the <strong>I O T L J S Z</strong> buttons, or switch to <strong>Quiz (#Q=)</strong> mode to edit the text directly with cursor-aware piece buttons. Changing CURRENT respawns the board piece.</li>
           <li>Use <strong>Paste</strong> and <strong>Copy</strong> to exchange <code>#Q=</code> strings or piece sequences via the clipboard.</li>
           <li><strong>Clear</strong> clears the active slot (or the whole queue in <strong>#Q=</strong> mode), and <strong>+1bag</strong> appends a random 7-piece bag to NEXT (in slot mode, while the NEXT slot is selected).</li>
           <li>Set <strong>B2B</strong> and <strong>Combo</strong> to match your position. Changes save to the page comment on <strong>Close</strong> or search start and support Undo.</li>
@@ -150,7 +207,7 @@
       </section>
 
       <section class="doc-section" id="ai-settings">
-        <h2>Search settings guide</h2>
+        <h2><a href="#ai-settings"><span aria-hidden="true">06</span>Search settings guide</a></h2>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Setting</th><th>What it does</th><th>Recommended starting point</th></tr></thead>
@@ -172,14 +229,14 @@
       </section>
 
       <section class="doc-section" id="ai-guide">
-        <h2>INPUT AI Guide</h2>
+        <h2><a href="#ai-guide"><span aria-hidden="true">07</span>INPUT AI Guide</a></h2>
         <p>Turn on <strong>AI Guide</strong> above HOLD in INPUT mode to display the AI's recommended move as translucent blocks with a dashed outline right on the board.</p>
         <ul>
           <li><strong>Tap to place:</strong> Tap or click the displayed guide on the board to place CURRENT there directly. If the move uses Hold, Hold executes automatically before placement, with spin detection intact.</li>
           <li><strong>Recalculation:</strong> Recomputes after every locked piece. Pressing Hold manually keeps the current guide visible until you lock.</li>
           <li><strong>Status indicators:</strong> The switch on the button shows on/off; while on, it reads <strong>Waiting</strong>, <strong>Thinking…</strong>, or <strong>Showing</strong>. When unavailable, a red reason appears (<strong>No queue</strong>, <strong>Wrong piece</strong>, <strong>Page flags</strong>, <strong>Need NEXT</strong>, <strong>Clear lines</strong>, <strong>No move</strong>, <strong>Previewing</strong>, or <strong>AI error</strong>).</li>
           <li><strong>Engine switch:</strong> Tap the engine name below the button to switch engines (not during a search or replay analysis).</li>
-          <li><strong>Shared settings:</strong> Uses the AI menu's selected engine, Hold usage, NEXT count, and think time / budget along with the page's B2B and Combo state.</li>
+          <li><strong>Shared settings:</strong> Uses the AI tab’s selected engine, Hold usage, NEXT count, and think time / budget along with the page's B2B and Combo state.</li>
         </ul>
       </section>
       <nav class="pager" aria-label="Page navigation">
@@ -190,7 +247,7 @@
         <div class="doc-footer-links">
           <a href="../../index.html">Back to app</a>
           <a href="../../help.html">Help &amp; licenses</a>
-          <a href="../ai.html">日本語マニュアル</a>
+          <a data-language href="../ai.html">日本語マニュアル</a>
           <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
         </div>
         <p>This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
@@ -201,8 +258,11 @@
   <aside class="toc" aria-label="On this page">
     <div class="toc-title">On this page</div>
     <ul>
+        <li><a href="#solve">Which SOLVE tab should I use?</a></li>
+        <li><a href="#pc-finder">Find a perfect clear with PC Finder</a></li>
+        <li><a href="#cover">Compare setups with Cover</a></li>
         <li><a href="#ai-engines">Choosing between Cold Clear and Sold Slear</a></li>
-        <li><a href="#ai-searches">Three search modes &amp; Queue State</a></li>
+        <li><a href="#ai-searches">Three search modes &amp; Queue</a></li>
         <li><a href="#ai-settings">Search settings guide</a></li>
         <li><a href="#ai-guide">INPUT AI Guide</a></li>
     </ul>
@@ -212,13 +272,13 @@
 <div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search manual">
   <div class="search-dialog">
     <div class="search-input-row">
-      <span aria-hidden="true">⌕</span>
-      <input id="search-input" type="search" autocomplete="off" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
+      <span aria-hidden="true" class="magnifier"></span>
+      <input id="search-input" type="search" autocomplete="off" aria-label="Search manual" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
       <button type="button" id="search-close" class="icon-btn" aria-label="Close">✕</button>
     </div>
     <div id="search-results" class="search-results" data-empty="No matching sections found. Try another keyword." data-prompt="Type keywords to search across all manual pages."></div>
     <div class="search-tips">
-      <span>Shortcut: Ctrl+K or /</span>
+      <span>↑↓ Select · Enter Open</span>
       <span><kbd>Esc</kbd> Close</span>
     </div>
   </div>

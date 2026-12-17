@@ -44,11 +44,11 @@
   <div class="topbar-spacer"></div>
   <div class="topbar-actions">
     <button type="button" class="pill-btn search-trigger" data-open-search aria-label="マニュアルを検索">
-      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">検索…</span></span>
+      <span class="search-label"><span aria-hidden="true" class="magnifier"></span><span class="search-text">検索…</span></span>
       <kbd>Ctrl K</kbd>
     </button>
     <button type="button" id="theme-toggle" class="icon-btn" aria-label="テーマを切り替え" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
-    <a class="pill-btn" href="./en/">English</a>
+    <a class="pill-btn" data-language href="./en/index.html">English</a>
     <a class="pill-btn primary" href="../index.html">アプリを開く</a>
   </div>
 </header>
@@ -68,9 +68,9 @@
           <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUTモード</span></a></li>
           <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List・Tree・サイドパネル</span></a></li>
       </ul>
-      <div class="sidebar-group-title">AI・データ連携・リプレイ</div>
+      <div class="sidebar-group-title">探索・共有・リプレイ</div>
       <ul class="nav-list">
-          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI分析 &amp; AIガイド</span></a></li>
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>SOLVE / AI</span></a></li>
           <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>取り込み・書き出し</span></a></li>
           <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO リプレイ</span></a></li>
       </ul>
@@ -82,7 +82,7 @@
     <div class="sidebar-footer">
       <a href="../index.html">アプリへ戻る</a>
       <a href="../help.html">Help・ライセンス</a>
-      <a href="./en/">English manual</a>
+      <a data-language href="./en/index.html">English manual</a>
       <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
     </div>
   </aside>
@@ -90,26 +90,20 @@
   <main id="main-content" class="content-wrap">
     <article class="content">
       <section class="hero">
-        <div class="hero-bar" aria-hidden="true">
-          <span style="background:var(--mino-i)"></span>
-          <span style="background:var(--mino-o)"></span>
-          <span style="background:var(--mino-t)"></span>
-          <span style="background:var(--mino-s)"></span>
-          <span style="background:var(--mino-z)"></span>
-          <span style="background:var(--mino-j)"></span>
-          <span style="background:var(--mino-l)"></span>
+        <div class="hero-copy">
+          <div class="edition">FUMEN MOBILE FORK &nbsp; / &nbsp; 操作ガイド</div>
+          <h1>テト譜の作り方</h1>
+          <p>盤面を1ページずつ記録して、手順を共有できます。まずは2ページのテト譜を作ってみましょう。</p>
+          <div class="hero-actions">
+            <a class="hero-btn solid" href="#quick-start">5ステップで作る →</a>
+            <a class="hero-btn ghost" href="#try-samples">サンプルを見る</a>
+          </div>
         </div>
-        <h1>Fumen Mobile Fork<br>ユーザーマニュアル</h1>
-        <p>テト譜の作成、ページと分岐の整理、実戦感覚のINPUT操作、AIによる盤面分析、画像取り込み、TETR.IOリプレイ解析までをスマートフォンとPCで行えます。</p>
-        <div class="hero-actions">
-          <a class="hero-btn solid" href="../index.html">アプリを開く</a>
-          <a class="hero-btn ghost" href="#quick-start">まず使ってみる</a>
-          <a class="hero-btn ghost" href="#try-samples">サンプルで試す</a>
-        </div>
+        <div class="field-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="--cell:var(--mino-t)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="--cell:var(--mino-t)"></i><i style="--cell:var(--mino-t)"></i><i style="--cell:var(--mino-t)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="--cell:var(--mino-l)"></i><i></i><i></i><i></i><i></i><i style="--cell:var(--mino-s)"></i><i style="--cell:var(--mino-s)"></i><i></i><i></i><i></i><i style="--cell:var(--mino-l)"></i><i style="--cell:var(--mino-o)"></i><i style="--cell:var(--mino-o)"></i><i></i><i style="--cell:var(--mino-s)"></i><i style="--cell:var(--mino-s)"></i><i style="--cell:var(--mino-j)"></i><i></i><i></i><i style="--cell:var(--mino-l)"></i><i style="--cell:var(--mino-l)"></i><i style="--cell:var(--mino-o)"></i><i style="--cell:var(--mino-o)"></i><i></i><i style="--cell:var(--mino-j)"></i><i style="--cell:var(--mino-j)"></i><i style="--cell:var(--mino-j)"></i><i></i><i></i><i style="--cell:var(--mino-i)"></i><i style="--cell:var(--mino-i)"></i><i style="--cell:var(--mino-i)"></i><i style="--cell:var(--mino-i)"></i><i></i></div>
       </section>
       <button type="button" class="home-search-box" data-open-search>
-        <span aria-hidden="true">⌕</span>
-        <span>知りたい機能を検索（例：画像取り込み、ツリー分岐、7bag、AIガイド、右クリック…）</span>
+        <span aria-hidden="true" class="magnifier"></span>
+        <span>全文検索　例：パフェ、画像、分岐</span>
         <span class="spacer"></span>
         <kbd>Ctrl K</kbd>
       </button>
@@ -117,55 +111,35 @@
         <summary>このページの目次</summary>
         <ul>
         <li><a href="#use-cases">やりたいことから探す</a></li>
-        <li><a href="#quick-start">まず使ってみる（最短5ステップ）</a></li>
+        <li><a href="#quick-start">2ページ作って共有する</a></li>
         <li><a href="#screens">5つの画面を使い分ける</a></li>
         <li><a href="#try-samples">サンプルをアプリで開いて試す</a></li>
         </ul>
       </details>
       <section class="doc-section" id="use-cases">
-        <h2>やりたいことから探す</h2>
+        <h2><a href="#use-cases"><span aria-hidden="true">01</span>やりたいことから探す</a></h2>
         <div class="hub-grid">
-          <a class="hub-card" href="./edit.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-i)">✎</span><h3>盤面を描いて編集する</h3></div>
-            <p>PAINT・PIECE・SELECTでの作譜、SPAWNミノとブロックの変換、UTILS・ページ操作をまとめて確認できます。</p>
-            <span class="hub-meta">盤面の編集へ →</span>
-          </a>
-          <a class="hub-card" href="./input.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-t)">▶</span><h3>実戦感覚でINPUT操作する</h3></div>
-            <p>HOLD・NEXT・B2B/COMBO・せり上がり・∞ 7bag・7bag gray・ステート保存ピンと共有URLの使い方。</p>
-            <span class="hub-meta">INPUTモードへ →</span>
-          </a>
-          <a class="hub-card" href="./tree.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-s)">⑂</span><h3>ListとTreeで分岐を整理する</h3></div>
-            <p>全ページ一覧、ツリーでの分岐作成・レーン並べ替え、PCのサイドパネルを使った並べて編集。</p>
-            <span class="hub-meta">List・Tree・サイドパネルへ →</span>
-          </a>
-          <a class="hub-card" href="./ai.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-j)">✦</span><h3>AIに最善手や評価を聞く</h3></div>
-            <p>Cold ClearとSold Slearの使い分け、連続探索・分岐探索・スコア取得、INPUTのAIガイド。</p>
-            <span class="hub-meta">AI分析・AIガイドへ →</span>
-          </a>
-          <a class="hub-card" href="./io.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-l)">⇄</span><h3>画像・URL・GIFを取り込み／書き出す</h3></div>
-            <p>スクショや画像ファイルからのクロップ認識、テキスト直接取り込み、PNG/GIFプレビューと外部サイト連携。</p>
-            <span class="hub-meta">取り込み・書き出しへ →</span>
-          </a>
-          <a class="hub-card" href="./replay.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-z)">◎</span><h3>TETR.IOリプレイを解析する</h3></div>
-            <p>.ttrmの再生、ガベージと死因の確認、AIによる手評価グラフ、好きな局面をEditへ取り出す手順。</p>
-            <span class="hub-meta">TETR.IOリプレイへ →</span>
-          </a>
+          <a class="hub-card" href="./edit.html#paint"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-i)"></span><span><strong>盤面を描く</strong><small>色を塗る、ミノに変換する</small></span></a>
+          <a class="hub-card" href="./input.html#input-overview"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-t)"></span><span><strong>手順を試す</strong><small>HOLD・NEXTを決めて練習する</small></span></a>
+          <a class="hub-card" href="./tree.html#tree-view"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-s)"></span><span><strong>別の手を残す</strong><small>同じ局面から手順を分岐する</small></span></a>
+          <a class="hub-card" href="./ai.html#ai-searches"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-j)"></span><span><strong>AIと手を比べる</strong><small>候補を並べて配置を評価する</small></span></a>
+          <a class="hub-card" href="./ai.html#pc-finder"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-j)"></span><span><strong>パフェを探す</strong><small>盤面を空にする手順を調べる</small></span></a>
+          <a class="hub-card" href="./ai.html#cover"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-j)"></span><span><strong>組める確率を調べる</strong><small>複数の地形をCoverで比べる</small></span></a>
+          <a class="hub-card" href="./io.html#image-import"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-l)"></span><span><strong>画像から作る</strong><small>スクショの盤面を切り出す</small></span></a>
+          <a class="hub-card" href="./io.html#export"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-l)"></span><span><strong>テト譜を共有する</strong><small>URL・PNG・GIFを書き出す</small></span></a>
+          <a class="hub-card" href="./replay.html#replay-load"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-z)"></span><span><strong>対戦を振り返る</strong><small>.ttrmから局面を取り出す</small></span></a>
+          <a class="hub-card" href="./reference.html#trouble"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-o)"></span><span><strong>困ったとき</strong><small>設定や操作の疑問を解決する</small></span></a>
         </div>
       </section>
 
       <section class="doc-section" id="quick-start">
-        <h2>まず使ってみる（最短5ステップ）</h2>
+        <h2><a href="#quick-start"><span aria-hidden="true">02</span>2ページ作って共有する</a></h2>
         <ol class="steps">
-          <li><a href="../index.html">Fumen Mobile Forkを開き</a>、最初のReader画面で下部の鉛筆アイコンから<strong>Edit</strong>へ移る。</li>
-          <li>右のパレットから色を選び、盤面をタップまたはドラッグしてブロックを置く。</li>
-          <li>下部の <strong>+</strong> で、盤面を引き継いだ次のページを作る。</li>
-          <li>左下のリストアイコンで全ページを確認する（長押しでTreeへ移動）。</li>
-          <li>右下の歯車で<strong>ユーザー設定</strong>、メニュー（⋮）から<strong>Image</strong>、<strong>Thumbnails</strong>、<strong>Reload</strong>、<strong>Help</strong>を開く。</li>
+          <li><a href="../index.html" target="_blank" rel="noopener">アプリを別タブで開く ↗</a>。Readerでは下の鉛筆を押して<strong>Edit</strong>へ。作業中のテト譜があれば、先に<a href="./io.html#export">URLを控えます</a>。</li>
+          <li><strong>PAINT</strong>で水色の I を選び、最下段の左端から右へ4マス塗ります。間違えたら下の<strong>Undo</strong>で戻します。</li>
+          <li>下の<strong>＋</strong>を押します。ページ表示が <strong>2 / 2</strong> になり、水色の4マスが残っていれば成功です。</li>
+          <li>黄色の O を選び、水色の右隣に2×2マスを描きます。下の左右の矢印でページを切り替え、黄色が2ページ目だけにあることを確認します。</li>
+          <li>右上の上向き矢印から<strong>URLをコピー</strong>。そのURLを新しいタブで開くと、相手に届く2ページを確認できます。</li>
         </ol>
         <div class="callout info">
           <span class="callout-title">スマートフォンとPCでの操作のコツ</span>
@@ -174,7 +148,7 @@
       </section>
 
       <section class="doc-section" id="screens">
-        <h2>5つの画面を使い分ける</h2>
+        <h2><a href="#screens"><span aria-hidden="true">03</span>5つの画面を使い分ける</a></h2>
         <div class="cards">
           <div class="card"><h3>Reader</h3><p>完成したテト譜を閲覧します。前後ページへの移動、アニメーション再生、コメント確認に向いています。鉛筆アイコンでEditへ移動します。</p></div>
           <div class="card"><h3>Edit</h3><p>盤面、ミノ、キュー、コメント、ページを編集します。PAINT・PIECE・INPUT・SELECTを切り替えて使います。</p></div>
@@ -186,7 +160,7 @@
       </section>
 
       <section class="doc-section" id="try-samples">
-        <h2>サンプルをアプリで開いて試す</h2>
+        <h2><a href="#try-samples"><span aria-hidden="true">04</span>サンプルをアプリで開いて試す</a></h2>
         <p>読むだけでなく、実際のサンプルデータを開いて操作感を確かめられます（新しいタブで開きます）。</p>
         <div class="sample-grid">
           <div class="sample-card">
@@ -201,7 +175,7 @@
           </div>
           <div class="sample-card">
             <h3>INPUT &amp; AI練習用盤面</h3>
-            <p><code>#Q=[T](I)LOJZS…</code> キュー付きの盤面です。レールの <strong>INPUT</strong> や <strong>AI</strong> を押してそのまま試せます。</p>
+            <p><code>#Q=[T](I)LOJZS…</code> キュー付きの盤面です。レールの <strong>INPUT</strong> や <strong>SOLVE → AI</strong> を押してそのまま試せます。</p>
             <a class="sample-cta" href="../index.html#?d=v115@0gR4CehlBeR4DeglAeRpzhBeglAeRpG8AeI8AeB8Je?AgWhAFLDmClcJSAVztSAVG88A4N88AZyaPCaNOMCMnPFDzA?AAA&amp;screen=edit" target="_blank" rel="noopener">盤面を開く ↗</a>
           </div>
         </div>
@@ -213,7 +187,7 @@
         <div class="doc-footer-links">
           <a href="../index.html">アプリへ戻る</a>
           <a href="../help.html">Help・ライセンス</a>
-          <a href="./en/">English manual</a>
+          <a data-language href="./en/index.html">English manual</a>
           <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
         </div>
         <p>このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
@@ -225,7 +199,7 @@
     <div class="toc-title">このページの目次</div>
     <ul>
         <li><a href="#use-cases">やりたいことから探す</a></li>
-        <li><a href="#quick-start">まず使ってみる（最短5ステップ）</a></li>
+        <li><a href="#quick-start">2ページ作って共有する</a></li>
         <li><a href="#screens">5つの画面を使い分ける</a></li>
         <li><a href="#try-samples">サンプルをアプリで開いて試す</a></li>
     </ul>
@@ -235,13 +209,13 @@
 <div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="マニュアルを検索">
   <div class="search-dialog">
     <div class="search-input-row">
-      <span aria-hidden="true">⌕</span>
-      <input id="search-input" type="search" autocomplete="off" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
+      <span aria-hidden="true" class="magnifier"></span>
+      <input id="search-input" type="search" autocomplete="off" aria-label="マニュアルを検索" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
       <button type="button" id="search-close" class="icon-btn" aria-label="閉じる">✕</button>
     </div>
     <div id="search-results" class="search-results" data-empty="一致する項目が見つかりませんでした。別のキーワードをお試しください。" data-prompt="キーワードを入力すると全ページから検索します。"></div>
     <div class="search-tips">
-      <span>ショートカット: Ctrl+K または /</span>
+      <span>↑↓ 選択　Enter 移動</span>
       <span><kbd>Esc</kbd> 閉じる</span>
     </div>
   </div>

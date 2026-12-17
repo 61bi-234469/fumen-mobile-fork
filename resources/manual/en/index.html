@@ -44,11 +44,11 @@
   <div class="topbar-spacer"></div>
   <div class="topbar-actions">
     <button type="button" class="pill-btn search-trigger" data-open-search aria-label="Search manual">
-      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">Search...</span></span>
+      <span class="search-label"><span aria-hidden="true" class="magnifier"></span><span class="search-text">Search...</span></span>
       <kbd>Ctrl K</kbd>
     </button>
     <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle light/dark theme" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
-    <a class="pill-btn" href="../">日本語</a>
+    <a class="pill-btn" data-language href="../index.html">日本語</a>
     <a class="pill-btn primary" href="../../index.html">Open app</a>
   </div>
 </header>
@@ -70,7 +70,7 @@
       </ul>
       <div class="sidebar-group-title">AI, Import/Export &amp; Replay</div>
       <ul class="nav-list">
-          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI analysis &amp; guide</span></a></li>
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>SOLVE / AI</span></a></li>
           <li><a class="nav-link" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>Import &amp; export</span></a></li>
           <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO Replay</span></a></li>
       </ul>
@@ -82,7 +82,7 @@
     <div class="sidebar-footer">
       <a href="../../index.html">Back to app</a>
       <a href="../../help.html">Help &amp; licenses</a>
-      <a href="../">日本語マニュアル</a>
+      <a data-language href="../index.html">日本語マニュアル</a>
       <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
     </div>
   </aside>
@@ -90,26 +90,20 @@
   <main id="main-content" class="content-wrap">
     <article class="content">
       <section class="hero">
-        <div class="hero-bar" aria-hidden="true">
-          <span style="background:var(--mino-i)"></span>
-          <span style="background:var(--mino-o)"></span>
-          <span style="background:var(--mino-t)"></span>
-          <span style="background:var(--mino-s)"></span>
-          <span style="background:var(--mino-z)"></span>
-          <span style="background:var(--mino-j)"></span>
-          <span style="background:var(--mino-l)"></span>
+        <div class="hero-copy">
+          <div class="edition">FUMEN MOBILE FORK &nbsp; / &nbsp; USER GUIDE</div>
+          <h1>Make a fumen</h1>
+          <p>Record a position on each page and share the sequence. Start with a two-page diagram.</p>
+          <div class="hero-actions">
+            <a class="hero-btn solid" href="#quick-start">Start in 5 steps →</a>
+            <a class="hero-btn ghost" href="#try-samples">Try examples</a>
+          </div>
         </div>
-        <h1>Fumen Mobile Fork<br>User Manual</h1>
-        <p>Create and edit fumen data, organize pages and branches, practice in INPUT mode, analyze boards with AI, import screenshots, and review TETR.IO replays on mobile or desktop.</p>
-        <div class="hero-actions">
-          <a class="hero-btn solid" href="../../index.html">Open app</a>
-          <a class="hero-btn ghost" href="#quick-start">Quick start</a>
-          <a class="hero-btn ghost" href="#try-samples">Try live samples</a>
-        </div>
+        <div class="field-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="--cell:var(--mino-t)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="--cell:var(--mino-t)"></i><i style="--cell:var(--mino-t)"></i><i style="--cell:var(--mino-t)"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style="--cell:var(--mino-l)"></i><i></i><i></i><i></i><i></i><i style="--cell:var(--mino-s)"></i><i style="--cell:var(--mino-s)"></i><i></i><i></i><i></i><i style="--cell:var(--mino-l)"></i><i style="--cell:var(--mino-o)"></i><i style="--cell:var(--mino-o)"></i><i></i><i style="--cell:var(--mino-s)"></i><i style="--cell:var(--mino-s)"></i><i style="--cell:var(--mino-j)"></i><i></i><i></i><i style="--cell:var(--mino-l)"></i><i style="--cell:var(--mino-l)"></i><i style="--cell:var(--mino-o)"></i><i style="--cell:var(--mino-o)"></i><i></i><i style="--cell:var(--mino-j)"></i><i style="--cell:var(--mino-j)"></i><i style="--cell:var(--mino-j)"></i><i></i><i></i><i style="--cell:var(--mino-i)"></i><i style="--cell:var(--mino-i)"></i><i style="--cell:var(--mino-i)"></i><i style="--cell:var(--mino-i)"></i><i></i></div>
       </section>
       <button type="button" class="home-search-box" data-open-search>
-        <span aria-hidden="true">⌕</span>
-        <span>Search features (e.g. image crop, tree branch, 7bag, AI guide, right-click...)</span>
+        <span aria-hidden="true" class="magnifier"></span>
+        <span>Search all guides for a tool or task</span>
         <span class="spacer"></span>
         <kbd>Ctrl K</kbd>
       </button>
@@ -123,49 +117,29 @@
         </ul>
       </details>
       <section class="doc-section" id="use-cases">
-        <h2>Choose what you want to do</h2>
+        <h2><a href="#use-cases"><span aria-hidden="true">01</span>Choose what you want to do</a></h2>
         <div class="hub-grid">
-          <a class="hub-card" href="./edit.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-i)">✎</span><h3>Draw and edit fields</h3></div>
-            <p>Use PAINT, PIECE, and SELECT, convert between SPAWN minos and paint blocks, and manage pages and comments.</p>
-            <span class="hub-meta">Edit the field →</span>
-          </a>
-          <a class="hub-card" href="./input.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-t)">▶</span><h3>Play and practice in INPUT</h3></div>
-            <p>Play directly from a HOLD/NEXT queue with B2B/COMBO, incoming garbage, ∞ 7bag, 7bag gray, save pins, and share URLs.</p>
-            <span class="hub-meta">INPUT mode →</span>
-          </a>
-          <a class="hub-card" href="./tree.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-s)">⑂</span><h3>Organize with List &amp; Tree</h3></div>
-            <p>Inspect all pages in List, manage branches and lane order in Tree, and edit side by side with the PC side panel.</p>
-            <span class="hub-meta">List, Tree &amp; Side panel →</span>
-          </a>
-          <a class="hub-card" href="./ai.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-j)">✦</span><h3>Analyze moves with AI</h3></div>
-            <p>Compare Cold Clear and Sold Slear, run sequence/branch searches or placement scoring, and use the live AI Guide.</p>
-            <span class="hub-meta">AI analysis &amp; guide →</span>
-          </a>
-          <a class="hub-card" href="./io.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-l)">⇄</span><h3>Import, export &amp; share</h3></div>
-            <p>Crop and recognize field screenshots, paste text directly, preview PNG/GIF exports, and open in external tools.</p>
-            <span class="hub-meta">Import &amp; export →</span>
-          </a>
-          <a class="hub-card" href="./replay.html">
-            <div class="hub-card-top"><span class="hub-icon" style="background:var(--mino-z)">◎</span><h3>Review TETR.IO replays</h3></div>
-            <p>Play back .ttrm matches, inspect garbage and cause of loss, run AI move analysis, and send any frame to Edit.</p>
-            <span class="hub-meta">TETR.IO Replay →</span>
-          </a>
+          <a class="hub-card" href="./edit.html#paint"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-i)"></span><span><strong>Draw a field</strong><small>Paint cells and convert pieces</small></span></a>
+          <a class="hub-card" href="./input.html#input-overview"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-t)"></span><span><strong>Practice a sequence</strong><small>Set HOLD and NEXT in INPUT</small></span></a>
+          <a class="hub-card" href="./tree.html#tree-view"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-s)"></span><span><strong>Keep alternative lines</strong><small>Branch from the same position</small></span></a>
+          <a class="hub-card" href="./ai.html#ai-searches"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-j)"></span><span><strong>Compare AI moves</strong><small>Preview branches and score a move</small></span></a>
+          <a class="hub-card" href="./ai.html#pc-finder"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-j)"></span><span><strong>Find a perfect clear</strong><small>Search for a path to an empty field</small></span></a>
+          <a class="hub-card" href="./ai.html#cover"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-j)"></span><span><strong>Check setup coverage</strong><small>Compare builds across queues</small></span></a>
+          <a class="hub-card" href="./io.html#image-import"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-l)"></span><span><strong>Start from an image</strong><small>Crop a board from a screenshot</small></span></a>
+          <a class="hub-card" href="./io.html#export"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-l)"></span><span><strong>Share a fumen</strong><small>Copy a URL or export a PNG or GIF</small></span></a>
+          <a class="hub-card" href="./replay.html#replay-load"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-z)"></span><span><strong>Review a match</strong><small>Extract a position from a .ttrm file</small></span></a>
+          <a class="hub-card" href="./reference.html#trouble"><span class="hub-icon" aria-hidden="true" style="--piece:var(--mino-o)"></span><span><strong>Troubleshoot</strong><small>Find answers and settings</small></span></a>
         </div>
       </section>
 
       <section class="doc-section" id="quick-start">
-        <h2>Quick start (5 steps)</h2>
+        <h2><a href="#quick-start"><span aria-hidden="true">02</span>Quick start (5 steps)</a></h2>
         <ol class="steps">
-          <li><a href="../../index.html">Open Fumen Mobile Fork</a>; it starts in Reader. Tap the pencil icon in the bottom bar to switch to <strong>Edit</strong>.</li>
-          <li>Pick a color from the right palette, then tap or drag across the field to place blocks.</li>
-          <li>Press <strong>+</strong> in the bottom bar to create the next page, carrying the field over.</li>
-          <li>Use the list icon at the bottom left to review all pages (long-press it to open Tree).</li>
-          <li>Open <strong>User Settings</strong> from the gear at the bottom right, and <strong>Image</strong>, <strong>Thumbnails</strong>, <strong>Reload</strong>, or <strong>Help</strong> from the menu (⋮).</li>
+          <li><a href="../../index.html" target="_blank" rel="noopener">Open the app in another tab ↗</a>. In Reader, tap the pencil to enter <strong>Edit</strong>. If you have work in progress, <a href="./io.html#export">copy its URL</a> first.</li>
+          <li>In <strong>PAINT</strong>, choose cyan I. Paint the four leftmost cells on the bottom row. Use <strong>Undo</strong> if needed.</li>
+          <li>Tap <strong>+</strong> at the bottom. Look for <strong>2 / 2</strong> and the same four cyan cells.</li>
+          <li>Choose yellow O. Paint a 2×2 square immediately to the right of the cyan cells. Use the page arrows to check that only page 2 has the square.</li>
+          <li>Tap the up arrow at the top right and choose <strong>Copy URL</strong>. Open the URL in a new tab to check both pages as your reader will see them.</li>
         </ol>
         <div class="callout info">
           <span class="callout-title">Mobile and desktop tips</span>
@@ -174,7 +148,7 @@
       </section>
 
       <section class="doc-section" id="screens">
-        <h2>The five screens</h2>
+        <h2><a href="#screens"><span aria-hidden="true">03</span>The five screens</a></h2>
         <div class="cards">
           <div class="card"><h3>Reader</h3><p>View finished fumen sequences, play animations, and read comments. Tap the pencil icon to switch to Edit.</p></div>
           <div class="card"><h3>Edit</h3><p>Edit the field, pieces, queues, comments, and pages across PAINT, PIECE, INPUT, and SELECT modes.</p></div>
@@ -186,7 +160,7 @@
       </section>
 
       <section class="doc-section" id="try-samples">
-        <h2>Try live samples in the app</h2>
+        <h2><a href="#try-samples"><span aria-hidden="true">04</span>Try live samples in the app</a></h2>
         <p>Open real sample data in a new tab to test the controls right away.</p>
         <div class="sample-grid">
           <div class="sample-card">
@@ -201,7 +175,7 @@
           </div>
           <div class="sample-card">
             <h3>INPUT &amp; AI practice board</h3>
-            <p>Includes a <code>#Q=[T](I)LOJZS...</code> queue. Tap <strong>INPUT</strong> or <strong>AI</strong> on the rail to start immediately.</p>
+            <p>Includes a <code>#Q=[T](I)LOJZS...</code> queue. Tap <strong>INPUT</strong> or <strong>SOLVE → AI</strong> on the rail to start immediately.</p>
             <a class="sample-cta" href="../../index.html#?d=v115@0gR4CehlBeR4DeglAeRpzhBeglAeRpG8AeI8AeB8Je?AgWhAFLDmClcJSAVztSAVG88A4N88AZyaPCaNOMCMnPFDzA?AAA&amp;screen=edit" target="_blank" rel="noopener">Open board ↗</a>
           </div>
         </div>
@@ -213,7 +187,7 @@
         <div class="doc-footer-links">
           <a href="../../index.html">Back to app</a>
           <a href="../../help.html">Help &amp; licenses</a>
-          <a href="../">日本語マニュアル</a>
+          <a data-language href="../index.html">日本語マニュアル</a>
           <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
         </div>
         <p>This manual is created and maintained with generative AI using the implementation and the live app as its basis.</p>
@@ -235,13 +209,13 @@
 <div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Search manual">
   <div class="search-dialog">
     <div class="search-input-row">
-      <span aria-hidden="true">⌕</span>
-      <input id="search-input" type="search" autocomplete="off" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
+      <span aria-hidden="true" class="magnifier"></span>
+      <input id="search-input" type="search" autocomplete="off" aria-label="Search manual" placeholder="Search features, terms, or issues (e.g. crop, 7bag, branch, garbage)">
       <button type="button" id="search-close" class="icon-btn" aria-label="Close">✕</button>
     </div>
     <div id="search-results" class="search-results" data-empty="No matching sections found. Try another keyword." data-prompt="Type keywords to search across all manual pages."></div>
     <div class="search-tips">
-      <span>Shortcut: Ctrl+K or /</span>
+      <span>↑↓ Select · Enter Open</span>
       <span><kbd>Esc</kbd> Close</span>
     </div>
   </div>

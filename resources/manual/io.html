@@ -44,11 +44,11 @@
   <div class="topbar-spacer"></div>
   <div class="topbar-actions">
     <button type="button" class="pill-btn search-trigger" data-open-search aria-label="マニュアルを検索">
-      <span class="search-label"><span aria-hidden="true">⌕</span><span class="search-text">検索…</span></span>
+      <span class="search-label"><span aria-hidden="true" class="magnifier"></span><span class="search-text">検索…</span></span>
       <kbd>Ctrl K</kbd>
     </button>
     <button type="button" id="theme-toggle" class="icon-btn" aria-label="テーマを切り替え" aria-pressed="false"><span data-theme-icon aria-hidden="true">☾</span></button>
-    <a class="pill-btn" href="./en/io.html">English</a>
+    <a class="pill-btn" data-language href="./en/io.html">English</a>
     <a class="pill-btn primary" href="../index.html">アプリを開く</a>
   </div>
 </header>
@@ -68,9 +68,9 @@
           <li><a class="nav-link" href="./input.html"><span class="nav-dot" style="background:#a855f7"></span><span>INPUTモード</span></a></li>
           <li><a class="nav-link" href="./tree.html"><span class="nav-dot" style="background:#22c55e"></span><span>List・Tree・サイドパネル</span></a></li>
       </ul>
-      <div class="sidebar-group-title">AI・データ連携・リプレイ</div>
+      <div class="sidebar-group-title">探索・共有・リプレイ</div>
       <ul class="nav-list">
-          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>AI分析 &amp; AIガイド</span></a></li>
+          <li><a class="nav-link" href="./ai.html"><span class="nav-dot" style="background:#3b82f6"></span><span>SOLVE / AI</span></a></li>
           <li><a class="nav-link active" aria-current="page" href="./io.html"><span class="nav-dot" style="background:#f97316"></span><span>取り込み・書き出し</span></a></li>
           <li><a class="nav-link" href="./replay.html"><span class="nav-dot" style="background:#ef4444"></span><span>TETR.IO リプレイ</span></a></li>
       </ul>
@@ -82,7 +82,7 @@
     <div class="sidebar-footer">
       <a href="../index.html">アプリへ戻る</a>
       <a href="../help.html">Help・ライセンス</a>
-      <a href="./en/io.html">English manual</a>
+      <a data-language href="./en/io.html">English manual</a>
       <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
     </div>
   </aside>
@@ -106,11 +106,11 @@
         </ul>
       </details>
       <section class="doc-section" id="import">
-        <h2>データを取り込む（クリップボード・画像・テキスト）</h2>
+        <h2><a href="#import"><span aria-hidden="true">01</span>データを取り込む（クリップボード・画像・テキスト）</a></h2>
         <p>Editの操作レールの取り込みボタン（↓）、List・Treeの下部バー、またはメニューから<strong>取り込み</strong>モーダルを開けます。</p>
           <figure class="shot">
     <div class="shot-frame">
-      <img src="./images/import-modal.png" alt="取り込みモーダル。上部に置き換え・末尾に追加の取り込み方法切替があり、クリップボードから、画像を確認して取り込む（クリップボード・ファイルを選択）、テキストからの各セクションが並んでいます。" loading="lazy">
+      <img src="./images/import-modal.png" width="412" height="860" alt="取り込みモーダル。上部に置き換え・末尾に追加の取り込み方法切替があり、クリップボードから、画像を確認して取り込む（クリップボード・ファイルを選択）、テキストからの各セクションが並んでいます。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · 取り込みモーダル。上部に置き換え・末尾に追加の取り込み方法切替があり、クリップボードから、画像を確認して取り込む（クリップボード・ファイルを選択）、テキストからの各セクションが並んでいます。">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>取り込みモーダル。上部の切替で「置き換え」か「末尾に追加」を選び、クリップボード・画像・テキストから取り込めます。</figcaption>
@@ -125,11 +125,11 @@
       </section>
 
       <section class="doc-section" id="image-import">
-        <h2>盤面画像を確認・調整して取り込む</h2>
+        <h2><a href="#image-import"><span aria-hidden="true">02</span>盤面画像を確認・調整して取り込む</a></h2>
         <p>スクリーンショットに余白やUIが写り込んでいる場合でも、<strong>画像取り込みの確認</strong>モーダルで盤面の位置と認識結果をリアルタイムに見ながら取り込めます。</p>
           <figure class="shot">
     <div class="shot-frame">
-      <img src="./images/image-import.png" alt="画像取り込みの確認モーダル。自動検出（5行）の10列グリッド枠付きの盤面画像、右側に認識プレビュー、下部に行数と自動検出・正方形・ファイル選択、折りたたみの微調整、置き換え・末尾に追加ボタンが並んでいます。" loading="lazy">
+      <img src="./images/image-import.png" width="929" height="991" alt="画像取り込みの確認モーダル。自動検出（5行）の10列グリッド枠付きの盤面画像、右側に認識プレビュー、下部に行数と自動検出・正方形・ファイル選択、折りたたみの微調整、置き換え・末尾に追加ボタンが並んでいます。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · 画像取り込みの確認モーダル。自動検出（5行）の10列グリッド枠付きの盤面画像、右側に認識プレビュー、下部に行数と自動検出・正方形・ファイル選択、折りたたみの微調整、置き換え・末尾に追加ボタンが並んでいます。">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>画像取り込みの確認モーダル。10列のグリッド枠と認識プレビューを見比べながら微調整できます。</figcaption>
@@ -148,10 +148,10 @@
       </section>
 
       <section class="doc-section" id="export">
-        <h2>書き出し・共有・他サイト連携</h2>
+        <h2><a href="#export"><span aria-hidden="true">03</span>書き出し・共有・他サイト連携</a></h2>
   <figure class="shot">
     <div class="shot-frame">
-      <img src="./images/import-export.png" alt="書き出しモーダル。題名の右にすべて・選択までの範囲切替があり、共有（URLをコピー・テト譜をコピー）、画像（PNG・GIFとオプション）、他のサイトで開く（共有URL・連続テト譜エディタ・Fumen for mobile・Hard Drop・tetgram・rawをコピー・TinyURLで短縮する）が並んでいます。" loading="lazy">
+      <img src="./images/import-export.png" width="412" height="860" alt="4ページの書き出し画面。URLとテト譜のコピー、PNG、GIF、オプション、他のサイトで開く項目。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · 4ページの書き出し画面。URLとテト譜のコピー、PNG、GIF、オプション、他のサイトで開く項目。">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>書き出しモーダル。Editの操作レール、List・Treeの下部バー、メニューから開けます。</figcaption>
@@ -166,10 +166,10 @@
       </section>
 
       <section class="doc-section" id="image-preview">
-        <h2>画像プレビュー（PNG / GIF）</h2>
+        <h2><a href="#image-preview"><span aria-hidden="true">04</span>画像プレビュー（PNG / GIF）</a></h2>
   <figure class="shot">
     <div class="shot-frame">
-      <img src="./images/image-preview.png" alt="画像プレビューモーダル。上部に等倍表示ボタンとプレビュー画像、折りたたみのオプション（PNG・GIF、Tree・List、すべて・選択まで・現在のページ、ページ番号を表示・コメントを表示）、コピーとダウンロードボタン、下部に書き出しに戻る・閉じるがあります。" loading="lazy">
+      <img src="./images/image-preview.png" width="1280" height="768" alt="画像プレビューモーダル。上部に等倍表示ボタンとプレビュー画像、折りたたみのオプション（PNG・GIF、Tree・List、すべて・選択まで・現在のページ、ページ番号を表示・コメントを表示）、コピーとダウンロードボタン、下部に書き出しに戻る・閉じるがあります。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · 画像プレビューモーダル。上部に等倍表示ボタンとプレビュー画像、折りたたみのオプション（PNG・GIF、Tree・List、すべて・選択まで・現在のページ、ページ番号を表示・コメントを表示）、コピーとダウンロードボタン、下部に書き出しに戻る・閉じるがあります。">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>画像プレビュー。書き出しのPNG・GIF、または各画面のメニューにあるImageから開けます。</figcaption>
@@ -182,7 +182,7 @@
       </section>
 
       <section class="doc-section" id="supported-formats">
-        <h2>読み込める主な形式</h2>
+        <h2><a href="#supported-formats"><span aria-hidden="true">05</span>読み込める主な形式</a></h2>
         <ul>
           <li>Fumen Mobile Fork、fumen-for-mobile、連続テト譜エディタ、Hard DropのURL</li>
           <li>fumen v115・v110の文字列</li>
@@ -192,14 +192,14 @@
         </ul>
       </section>
       <nav class="pager" aria-label="前後のページ">
-        <a class="pager-link prev" href="./ai.html"><span class="pager-dir">← 前のページ</span><span class="pager-title">AI分析 &amp; AIガイド</span></a>
+        <a class="pager-link prev" href="./ai.html"><span class="pager-dir">← 前のページ</span><span class="pager-title">SOLVE — AI・PC Finder・Cover</span></a>
         <a class="pager-link next" href="./replay.html"><span class="pager-dir">次のページ →</span><span class="pager-title">TETR.IO リプレイ解析</span></a>
       </nav>
       <footer class="doc-footer">
         <div class="doc-footer-links">
           <a href="../index.html">アプリへ戻る</a>
           <a href="../help.html">Help・ライセンス</a>
-          <a href="./en/io.html">English manual</a>
+          <a data-language href="./en/io.html">English manual</a>
           <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
         </div>
         <p>このマニュアルは、実装と実画面を基に生成AIを利用して作成・メンテナンスしています。</p>
@@ -222,13 +222,13 @@
 <div id="search-overlay" class="modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="マニュアルを検索">
   <div class="search-dialog">
     <div class="search-input-row">
-      <span aria-hidden="true">⌕</span>
-      <input id="search-input" type="search" autocomplete="off" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
+      <span aria-hidden="true" class="magnifier"></span>
+      <input id="search-input" type="search" autocomplete="off" aria-label="マニュアルを検索" placeholder="機能・用語・困ったことを検索（例: スクショ, 7bag, 分岐, ガベージ）">
       <button type="button" id="search-close" class="icon-btn" aria-label="閉じる">✕</button>
     </div>
     <div id="search-results" class="search-results" data-empty="一致する項目が見つかりませんでした。別のキーワードをお試しください。" data-prompt="キーワードを入力すると全ページから検索します。"></div>
     <div class="search-tips">
-      <span>ショートカット: Ctrl+K または /</span>
+      <span>↑↓ 選択　Enter 移動</span>
       <span><kbd>Esc</kbd> 閉じる</span>
     </div>
   </div>

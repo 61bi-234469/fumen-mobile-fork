@@ -57,7 +57,11 @@ describe('normalizePcFinderOptions', () => {
         expect(normalizePcFinderOptions({
             lines: 0, useHold: 'yes' as any, dropMode: 'fast' as any, solutionLimit: 50, timeLimitSec: 61,
         })).toEqual({ ...defaultPcFinderOptions, lines: 1 });
-        expect(normalizePcFinderOptions({ lines: 7.9 }).lines).toBe(6);
+        expect(normalizePcFinderOptions({ lines: 7.9 }).lines).toBe(7);
+        expect(normalizePcFinderOptions({ lines: 9.9 }).lines).toBe(9);
+        expect(normalizePcFinderOptions({ lines: 10 }).lines).toBe(10);
+        expect(normalizePcFinderOptions({ lines: 10.9 }).lines).toBe(10);
+        expect(normalizePcFinderOptions({ lines: 11 }).lines).toBe(10);
         expect(normalizePcFinderOptions({ lines: 2.5 }).lines).toBe(2);
         expect(normalizePcFinderOptions({ lines: NaN }).lines).toBe(4);
         expect(normalizePcFinderOptions({})).toEqual(defaultPcFinderOptions);

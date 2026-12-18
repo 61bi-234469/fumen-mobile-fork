@@ -176,6 +176,7 @@ export const resources = {
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
             Solve: 'SOLVE',
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
+            Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },
         Settings: '設定', More: 'その他', Add: '追加', Insert: '挿入', Copy: 'コピー', Cut: '切り取り',
         Utilities: 'Utilities', Flags: 'Flags', Close: '閉じる', ContextTools: '操作ツール',
@@ -957,11 +958,11 @@ export const resources = {
             Preparing: '組める割り方を調べています…',
             ShowExample: '例を見る',
             NoExample: '成功したミノ順が無いため例はありません。',
+            NoneForQueues: '指定したミノ順で組める割り方はありません。',
             Example: '例',
             Label: '#{{number}}',
         },
         Filter: {
-            HideZero: '0% を隠す（{{count}} 件）',
             Minimal: 'Minimal ({{count}})',
             Optimal: '(最適)',
             Approximate: '(近似)',
@@ -972,8 +973,6 @@ export const resources = {
         Mirror: {
             Label: 'Mirror',
             Off: 'Off',
-            Include: 'Include',
-            Only: 'Only',
         },
         Condition: {
             NoteTSpin: 'セットアップ自身の設置に T-Spin 消去が含まれる場合だけ、組めたと数えます。',

@@ -5,6 +5,8 @@ import { operations } from '../support/operations';
 // QUIZ_FUMEN carries the queue `#Q=[](O)O` in its comment, PLAIN_FUMEN has no comment.
 const QUIZ_FUMEN = 'v115@/gH8BeH8BeH8BeH8JeAgWVAFLDmClcJSAVDEHBEooRBPoAVBvAAAA';
 const PLAIN_FUMEN = 'v115@/gH8BeH8BeH8BeH8JeAgH';
+// Ten rows filled except for the two rightmost columns: five O pieces clear them.
+const TEN_ROWS_FUMEN = 'v115@BgH8BeH8BeH8BeH8BeH8BeH8BeH8BeH8BeH8BeH8Le?AgH';
 // Three rows with a T-spin double slot under an overhang at column 1 and four cells for an I above it.
 // The comment carries the queue `#Q=[](T)I`.
 const TSD_FUMEN = 'v115@HhB8DeE8CeH8AeG8JeAgWVAFLDmClcJSAVDEHBEooRBUoAVBpAAAA';
@@ -71,6 +73,29 @@ describe('PC finder', () => {
         expectPages('1 / 1');
         operations.mode.tools.redo();
         expectPages('2 / 2');
+    });
+
+    it('searches ten lines, imports the solution and undoes the import', () => {
+        visit({ mode: 'edit', fumen: TEN_ROWS_FUMEN });
+        expectPages('1 / 1');
+
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setLines(10);
+        operations.pcFinder.setQueue('OOOOO');
+        cy.get(datatest('pc-finder-hint')).should('contain.text', 'Pieces needed: 5');
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('have.attr', 'data-rate', 'possible');
+        cy.get(datatest('pc-finder-progress')).should('contain.text', 'Success 1');
+        cy.get(datatest('pc-finder-list-status')).should('have.attr', 'data-list', 'complete');
+
+        operations.pcFinder.selectSolution(0);
+        operations.pcFinder.importSelected();
+        cy.get('.toast').should('contain.text', 'Imported 1 solution(s).');
+        expectPages('2 / 2');
+
+        operations.mode.tools.undo();
+        expectPages('1 / 1');
     });
 
     it('removes a floating PIECE mino on import, and one undo brings it back', () => {

@@ -1,7 +1,7 @@
 import { Field } from '../../fumen/field';
 import {
-    applyCoverResponse, cancelCoverRun, COVER_RESULT_UI, coverListOf, CoverRunOrigin, coverFinderRuntime,
-    coverPlainBuildFails, defaultCoverUiState,
+    applyCoverResponse, cancelCoverRun, congruentDisplayNumbers, COVER_RESULT_UI, coverListOf, CoverRunOrigin,
+    coverFinderRuntime, coverPlainBuildFails, defaultCoverUiState,
     defaultCoverFinderOptions,
     initialCoverFinderState, normalizeCoverFinderOptions, resetCoverFinderStateForNewDocument, sortCoverSetups,
     startCoverRun,
@@ -48,11 +48,13 @@ const delta = (overrides: Partial<CoverDelta>): CoverDelta => ({
 describe('normalizeCoverFinderOptions', () => {
     test('keeps known values and replaces the rest with defaults', () => {
         expect(normalizeCoverFinderOptions({
-            useHold: false, use180: false, dropMode: 'hard', mirror: 'only', timeLimitSec: 30,
+            useHold: false, use180: false, dropMode: 'hard', mirror: 'include', timeLimitSec: 30,
         })).toEqual({
-            useHold: false, use180: false, dropMode: 'hard', mirror: 'only', timeLimitSec: 30,
+            useHold: false, use180: false, dropMode: 'hard', mirror: 'include', timeLimitSec: 30,
             condition: 'none', tspinLines: 0, tspinMini: true,
         });
+        // Only was dropped; the option itself is no longer a choice
+        expect(normalizeCoverFinderOptions({ mirror: 'only' as any }).mirror).toBe('off');
         expect(normalizeCoverFinderOptions({ mirror: 'both' as any, timeLimitSec: 7, useHold: 'x' as any }))
             .toEqual(defaultCoverFinderOptions);
     });
@@ -221,22 +223,29 @@ describe('the list of a congruent run', () => {
     const order = (length: number) => Array.from({ length }, (_, index) => length - 1 - index);
 
     test('the UI of a new run starts from these values', () => {
-        expect(COVER_RESULT_UI).toEqual({ listLimit: 50, hideZero: false, minimalOnly: false, previewExample: false });
+        expect(COVER_RESULT_UI).toEqual({ listLimit: 50, minimalOnly: false, previewExample: false });
         expect(defaultCoverUiState).toMatchObject(COVER_RESULT_UI);
     });
 
-    test('shows 0% by default, keeps the order and cuts at the limit', () => {
+    test('never lists 0%, keeps the order and cuts at the limit', () => {
         const ui = { ...defaultCoverUiState, listLimit: 2 };
-        expect(coverListOf(run([0, 3, 1, 2]), ui, order(4))).toEqual({ matching: [3, 2, 1, 0], shown: [3, 2] });
-        expect(coverListOf(run([0, 3, 1, 2]), { ...ui, hideZero: true, listLimit: 50 }, order(4)))
+        expect(coverListOf(run([0, 3, 1, 2]), ui, order(4))).toEqual({ matching: [3, 2, 1], shown: [3, 2] });
+        expect(coverListOf(run([0, 3, 1, 2]), { ...ui, listLimit: 50 }, order(4)))
             .toEqual({ matching: [3, 2, 1], shown: [3, 2, 1] });
+        expect(coverListOf(run([0, 0]), defaultCoverUiState, order(2))).toEqual({ matching: [], shown: [] });
     });
 
-    test('Minimal shows its setups, whatever hides 0%', () => {
-        const ui = { ...defaultCoverUiState, hideZero: true, minimalOnly: true };
+    test('Minimal shows its setups', () => {
+        const ui = { ...defaultCoverUiState, minimalOnly: true };
         expect(coverListOf(run([0, 3, 1, 2], [1, 3]), ui, order(4)).matching).toEqual([3, 1]);
         // Without a Minimal set the chip has nothing to show: the list stays as it was
         expect(coverListOf(run([0, 3, 1, 2]), ui, order(4)).matching).toEqual([3, 2, 1]);
+    });
+
+    test('numbers the listed setups in the order they were found, whatever the list order', () => {
+        expect(congruentDisplayNumbers(run([0, 3, 0, 1, 2]))).toEqual([null, 1, null, 2, 3]);
+        expect(congruentDisplayNumbers(run([0, 0]))).toEqual([null, null]);
+        expect(congruentDisplayNumbers(run([]))).toEqual([]);
     });
 
     test('other sources list every setup', () => {

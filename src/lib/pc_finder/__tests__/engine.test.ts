@@ -6,7 +6,8 @@ import {
 } from '../engine';
 import { expandPcFinderPattern, parsePcFinderPattern } from '../pattern';
 import { runPcFinderSearch } from '../search';
-import { PcFinderRequest, PcFinderResponse, PcFinderSolution } from '../types';
+import { PcFinderRequest, PcFinderResponse, PcFinderSolution, PcFinderStep } from '../types';
+import { toField } from './fixtures/spin_reference';
 
 const LIMITS = { memoLimit: 8000000, suffixLimit: PC_FINDER_SUFFIX_LIMIT, seenLimit: PC_FINDER_SEEN_LIMIT };
 const SRS: PcFinderRules = { rotationSystem: 'srs', use180: false, softdrop: true, hold: true };
@@ -317,5 +318,133 @@ describe('pc finder engine: limits', () => {
             expect(resumed).toBe(new PcFinderEngine(rules, LIMITS).canClear(INPUT_A, 4, 0, draws));
         }
         expect(interrupted).toBeGreaterThan(0);
+    });
+});
+
+// Plays steps on Field as the import would; true when every step rests on the board and the board ends empty
+const replaysToEmpty = (rows: number[], steps: PcFinderStep[]): boolean => {
+    const field = toField(rows);
+    for (const step of steps) {
+        if (!field.canPut(step.piece, step.rotation, step.x, step.y)
+            || !field.isOnGround(step.piece, step.rotation, step.x, step.y)) {
+            return false;
+        }
+        field.put({ type: step.piece, rotation: step.rotation, coordinate: { x: step.x, y: step.y } });
+        field.clearLine();
+    }
+    for (let y = 0; y < rows.length; y += 1) {
+        for (let x = 0; x < 10; x += 1) {
+            if (field.get(x, y) !== Piece.Empty) {
+                return false;
+            }
+        }
+    }
+    return true;
+};
+
+describe('pc finder engine: seven to ten rows', () => {
+    // Pieces in the order of the enum letters: I=1 L=2 O=3 Z=4 T=5 J=6 S=7
+    const queue = (text: string): Piece[] => text.split('').map(letter => 'ILOZTJS'.indexOf(letter) + 1 as Piece);
+
+    test('solution ids up to six rows keep their 6-bit packing', () => {
+        // Recorded with the engine of 0eb0ebe, before ten rows were allowed
+        const engine = new PcFinderEngine(SRS, LIMITS);
+        const draws = queue('TILJSZO');
+        expect(engine.canClear(INPUT_A, 4, 0, draws)).toBe(true);
+        expect(engine.witness(INPUT_A, 4, 0, draws).id).toBe('cj0cz.l4xel.v8ko7.1ekw3z.1q6dnn.21vyg5');
+        const ids: string[] = [];
+        engine.enumerate(INPUT_A, 4, 0, draws, (id) => {
+            if (ids.indexOf(id) === -1) {
+                ids.push(id);
+            }
+        });
+        expect(ids.length).toBe(15);
+        expect(ids.slice(0, 4)).toEqual([
+            'cj0cz.l4xel.v8ko7.1ekw3z.1q6dnn.21vyg5', 'cj0cz.lgcrr.v2uos.1ekw3z.1q6dnn.21vyg5',
+            'fp607.mob8d.1585i4.1eqllc.1om6xv.205656', 'c7le9.n0jhj.ulqqr.188l5x.1f20k2.1oxf16',
+        ]);
+        const six = [15, 15, 15, 15, 15, 15];
+        expect(engine.witness(six, 6, 0, queue('IOTLJSZIOT')).id)
+            .toBe('amikn.dthkm.mp44d.v8jo3.11kuyj.1g5yxl.1l9c1l.1tsuen.222d65');
+        expect(engine.witness(six, 6, 0, queue('LJIOTSZIOT')).id)
+            .toBe('bfvc7.gytv3.km3yo.w6sk9.zcypj.1a060r.1juut6.1p1me4.20mztw');
+    });
+
+    test('a 26-piece queue clears ten empty rows, and its steps replay with 7-bit ids', () => {
+        const rows = Array.from({ length: 10 }, () => 0);
+        const draws = queue('IOTLJSZTLIOJZSITOLJSZIOTLJ');
+        const engine = new PcFinderEngine(SRS, LIMITS);
+        expect(engine.canClear(rows, 10, 0, draws)).toBe(true);
+        const found = engine.witness(rows, 10, 0, draws);
+        const steps = found.steps();
+        expect(steps.length).toBe(25);
+        expect(replaysToEmpty(rows, steps)).toBe(true);
+        // Every id is the piece and its four tracked cells, 7 bits each
+        const expected = steps.map(step => (
+            (step.piece * 268435456 + ((step.cells[0] * 128 + step.cells[1]) * 128 + step.cells[2]) * 128
+                + step.cells[3]).toString(36)
+        ));
+        expect(found.id.split('.').sort()).toEqual(expected.sort());
+        expect(steps.some(step => step.cells.some(cell => cell >= 64))).toBe(true);
+    });
+
+    test('boards that differ in one of rows 6 to 9 share no memo or candidate entry', () => {
+        // Column 9 empty in every row but row k, which has three empty cells from column b: with I, I and L (or
+        // J) only b = 7 next to the right wall can clear
+        const boards: number[][] = [];
+        for (let k = 6; k < 10; k += 1) {
+            for (let b = 0; b <= 7; b += 1) {
+                boards.push(Array.from({ length: 10 }, (_, r) => (r === k ? 1023 & ~(7 << b) : 511)));
+            }
+        }
+        for (const draws of [queue('IIL'), queue('IIJ'), queue('LII')]) {
+            const expected = boards.map(rows => new PcFinderEngine(SRS, LIMITS).canClear(rows, 10, 0, draws));
+            expect(expected.some(v => v)).toBe(true);
+            expect(expected.some(v => !v)).toBe(true);
+            for (const order of [boards, boards.slice().reverse()]) {
+                const shared = new PcFinderEngine(SRS, LIMITS);
+                const verdicts = order.map(rows => shared.canClear(rows, 10, 0, draws));
+                expect(order === boards ? verdicts : verdicts.reverse()).toEqual(expected);
+            }
+        }
+    });
+
+    test('seven to nine rows are told apart from ten rows whose row 9 holds the same number', () => {
+        for (const h of [7, 8, 9]) {
+            // Column 0 empty in four rows, then columns 0-3 empty: I pieces clear it
+            const rows = Array.from({ length: h }, (_, r) => (r < 4 ? 1022 : 1008));
+            const draws = Array.from({ length: h }, () => Piece.I);
+            // The same rows padded with empty rows up to row 8, and row 9 holding the height as cells
+            const padded = Array.from({ length: 10 }, (_, r) => (r < h ? rows[r] : r < 9 ? 0 : h));
+            const engine = new PcFinderEngine(SRS, LIMITS);
+            expect(engine.canClear(rows, h, 0, draws)).toBe(true);
+            expect(engine.canClear(padded, 10, 0, draws)).toBe(false);
+            expect(engine.canClear(rows, h, 0, draws)).toBe(true);
+        }
+    });
+
+    test('the memo limit counts the states of both memo layers together', () => {
+        // Eight rows that pass through six rows and fewer after the first clears
+        const rows = Array.from({ length: 8 }, (_, r) => (r < 4 ? 255 : 127));
+        const draws = expand('*p7', 7);
+        const fill = (limit: number): number => {
+            const engine = new PcFinderEngine(SRS, { ...LIMITS, memoLimit: limit });
+            for (const queueDraws of draws.slice(0, 200)) {
+                engine.canClear(rows, 8, 0, queueDraws);
+            }
+            return engine.memoSize;
+        };
+        const size = fill(LIMITS.memoLimit);
+        expect(size).toBeGreaterThan(100);
+        expect(fill(size)).toBe(size);
+        expect(() => fill(size - 1)).toThrow(PC_FINDER_MEMORY);
+    });
+
+    test('ten rows can be searched', () => {
+        const rows = Array.from({ length: 10 }, () => 255);
+        const outcome = run({ rows, queues: { kind: 'fixed', draws: queue('IIIIO') } });
+        expect(outcome.last).toMatchObject({ type: 'done', enumeration: 'complete', success: 1 });
+        expect(outcome.solutions.length).toBeGreaterThan(0);
+        expect(outcome.solutions.every(solution => replaysToEmpty(rows, solution.steps))).toBe(true);
     });
 });

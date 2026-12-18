@@ -13,12 +13,13 @@ import { executePieceShortcut } from '../../lib/piece_shortcut';
 import { i18n } from '../../locales/keys';
 import { EditorLayout } from './editor';
 import {
-    fitsRailPairedLabels, getRailLabelFontSize, getResponsiveRailCellHeight, PIECE_RAIL_GROUP_GAP_DUAL,
+    fitsRailPairedLabels, getRailLabelFontSize, getResponsiveRailCellHeight, PALETTE_HEADING_HEIGHT,
+    PIECE_RAIL_GROUP_GAP_DUAL,
     RAIL_LABEL_GAP, RAIL_LABEL_ICON_MAX_SIZE, shouldUseCompactEditorRail,
 } from './responsive_layout';
 import {
     EDITOR_ACTIVE_TEXT_COLOR, EDITOR_RAIL_DIVIDER_COLOR, EDITOR_RAIL_FRAME_COLOR, EDITOR_RAIL_FRAME_RADIUS,
-    editorControlStateStyle, EditorControlState, SOLVER_ICON,
+    EDITOR_ACTIVE_BACKGROUND, editorControlStateStyle, EditorControlState, fadeEditorTools, SOLVER_ICON,
 } from './editor_control_style';
 import { measureTextWidth } from '../../lib/text_measure';
 
@@ -72,6 +73,7 @@ interface CellOptions {
     label: string;
     height: number;
     selected?: boolean;
+    modeSwitch?: boolean;
     selectionKind?: 'active' | 'palette';
     status?: boolean;
     disabled?: boolean;
@@ -91,6 +93,7 @@ const toolCell = ({
     label,
     height,
     selected = false,
+    modeSwitch = false,
     selectionKind = 'active',
     status = false,
     disabled = false,
@@ -189,12 +192,12 @@ const toolCell = ({
         'aria-busy': status ? 'true' : 'false',
         style: style({
             alignItems: 'center',
-            background: stateStyle.background,
+            background: modeSwitch ? selected ? EDITOR_ACTIVE_TEXT_COLOR : '#f2f4f7' : stateStyle.background,
             border: '0',
             borderRadius: '0',
-            boxShadow: stateStyle.boxShadow,
+            boxShadow: modeSwitch ? 'none' : stateStyle.boxShadow,
             boxSizing: 'border-box',
-            color: disabled ? '#9e9e9e' : stateStyle.color,
+            color: disabled ? '#9e9e9e' : modeSwitch && selected ? '#fff' : stateStyle.color,
             cursor: disabled ? 'default' : 'pointer',
             display: 'flex',
             fontFamily: 'inherit',
@@ -429,7 +432,10 @@ const paletteContent = (
         return div({
             'aria-hidden': 'true',
             'data-empty-part-slot': String(selection),
-            style: style({ height: '100%', width: '100%' }),
+            style: style({
+                border: '1px dashed #9aabbc', borderRadius: '3px', boxSizing: 'border-box',
+                height: px(Math.min(20, height - 6)), width: px(Math.min(28, width - 10)),
+            }),
         });
     }
     if (state.editorUi.primaryTool === 'piece' && selection === Piece.Empty) {
@@ -704,6 +710,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     // PIECEはSELECT/PAINTと同じ全幅セルなので、compact判定も同じ基準にする。
     const pieceModeCell = toolCell({
         key: 'btn-piece-mode', datatest: 'btn-piece-mode', label: railLabels.Piece(), height: cellHeight,
+        modeSwitch: !playLayout,
         selected: state.editorUi.primaryTool === 'piece' && state.editorUi.pieceLayout === 'select',
         onpress: () => actions.selectPieceLayout({ layout: 'select' }),
         onlongpress: () => executePieceShortcut('Reset', actions),
@@ -774,12 +781,14 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     const modeCells = [
         toolCell({
             key: 'btn-select-mode', datatest: 'btn-select-mode', label: railLabels.Select(), height: cellHeight,
+            modeSwitch: !playLayout,
             selected: state.editorUi.primaryTool === 'select',
             onpress: () => actions.changePrimaryTool({ tool: 'select' }),
             children: modeCellChildren('select', 'select_all', railLabels.Select()),
         }),
         toolCell({
             key: 'btn-paint-mode', datatest: 'btn-paint-mode', label: railLabels.Paint(), height: cellHeight,
+            modeSwitch: !playLayout,
             selected: state.editorUi.primaryTool === 'paint',
             onpress: () => actions.changePrimaryTool({ tool: 'paint' }),
             children: modeCellChildren('paint', 'brush', railLabels.Paint()),
@@ -787,9 +796,9 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     ];
     // PIECE/SELECT/PAINTは排他的な編集モード3種なので、PIECEを先頭にした縦並びでまとめる。
     // Playだけは縦幅をNEXTへ回すため、下2つを [PAINT|SELECT] の1行へ畳む。
-    const modeGroup = toolGroup('rail-modes', playLayout
+    const modeRows = playLayout
         ? [pieceModeCell, row('rail-modes-row-play', [modeCells[1], modeCells[0]])]
-        : [pieceModeCell, ...modeCells], playLayout);
+        : [pieceModeCell, ...modeCells];
 
     const selections: PaletteSelection[] = [
         Piece.I, Piece.L, Piece.O, Piece.Z, Piece.T, Piece.J, Piece.S, Piece.Empty, Piece.Gray, 'comp',
@@ -902,17 +911,34 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
             gridTemplateColumns: `${px(savePinWidth)} minmax(0, 1fr)`,
         }),
     }, paletteCells);
-    const paletteGroup = toolGroup('rail-palette', playLayout
-        ? [playResetRow]
-        : twoColumns
-            ? Array.from({ length: paletteRowCount }).map((_, index) => row(`rail-palette-row-${index + 1}`,
-                paletteCells.slice(index * 2, index * 2 + 2)))
-            : paletteCells, playLayout);
+    const paletteRows = twoColumns
+        ? Array.from({ length: paletteRowCount }).map((_, index) => row(`rail-palette-row-${index + 1}`,
+            paletteCells.slice(index * 2, index * 2 + 2)))
+        : paletteCells;
+    const paletteLabel = pieceModeVisible ? railLabels.Minos()
+        : state.editorUi.primaryTool === 'select' ? railLabels.Parts() : railLabels.Colors();
+    const palette = div({
+        key: `rail-palette-${state.editorUi.primaryTool}`,
+        role: 'group',
+        'aria-label': paletteLabel,
+        oncreate: fadeEditorTools,
+        style: style({ display: 'grid', gap: '1px' }),
+    }, [
+        div({
+            role: 'heading', 'aria-level': '3',
+            style: style({
+                background: EDITOR_ACTIVE_BACKGROUND, color: EDITOR_ACTIVE_TEXT_COLOR,
+                fontSize: '9px', fontWeight: '700', letterSpacing: '.5px',
+                lineHeight: px(PALETTE_HEADING_HEIGHT), textAlign: 'center',
+            }),
+        }, paletteLabel),
+        ...paletteRows,
+    ]);
 
     // Playレイアウトではキューと操作セルを広げるため、共有・設定・ページ・インスペクタ操作を描画しない
     const railGroups = playLayout
-        ? [playAndAiGroup, modeGroup, paletteGroup]
-        : [systemGroup, pageGroup, auxiliaryAndAiGroup, modeGroup, paletteGroup];
+        ? [playAndAiGroup, toolGroup('rail-modes', modeRows, true), toolGroup('rail-reset', [playResetRow], true)]
+        : [systemGroup, pageGroup, auxiliaryAndAiGroup, toolGroup('rail-modes', [...modeRows, palette])];
     const railBottomPadding = Math.max(0, layout.field.size.height
         - (layout.comment.topLeft.y - layout.field.topLeft.y));
 

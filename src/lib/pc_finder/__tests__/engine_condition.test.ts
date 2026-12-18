@@ -172,13 +172,16 @@ const refSolve = (rules: PcFinderRules, target: Case): Map<string, RefOutcome> =
     return outcomes;
 };
 
-const decodeId = (id: string): string => (
+// Cell ids take 6 bits each up to six rows (as before ten rows were allowed) and 7 bits on seven to ten
+const decodeId = (id: string, h: number): string => (
     id.split('.').map((text) => {
         const value = parseInt(text, 36);
+        const base = h <= 6 ? 64 : 128;
         const cells = [
-            Math.floor(value / 262144) % 64, Math.floor(value / 4096) % 64, Math.floor(value / 64) % 64, value % 64,
+            Math.floor(value / (base * base * base)) % base, Math.floor(value / (base * base)) % base,
+            Math.floor(value / base) % base, value % base,
         ];
-        return `${Math.floor(value / 16777216)}:${cells.join(',')}`;
+        return `${Math.floor(value / (base * base * base * base))}:${cells.join(',')}`;
     }).sort().join(';')
 );
 
@@ -244,7 +247,7 @@ describe('pc finder conditions against the memo-free reference', () => {
                     }
                     const actual = new Set<string>();
                     engine.enumerate(rows, h, hold, draws, (id, _, steps) => {
-                        actual.add(decodeId(id));
+                        actual.add(decodeId(id, h));
                         const replayed = replaySteps(rules, rows, steps());
                         if (typeof replayed === 'string' || !meets(condition, replayed, rules)) {
                             mismatches.push(`enumerated ${name} ${where} ${replayed}`);
@@ -257,7 +260,7 @@ describe('pc finder conditions against the memo-free reference', () => {
                         successes.set(name, (successes.get(name) || 0) + 1);
                         const found = engine.witness(rows, h, hold, draws);
                         const replayed = replaySteps(rules, rows, found.steps());
-                        if (!want.solutions.has(decodeId(found.id)) || typeof replayed === 'string'
+                        if (!want.solutions.has(decodeId(found.id, h)) || typeof replayed === 'string'
                             || !meets(condition, replayed, rules)) {
                             mismatches.push(`witness ${name} ${where} ${replayed}`);
                         }
@@ -386,7 +389,7 @@ describe('pc finder condition pruning at its boundaries', () => {
                         const verdict = engine.canClear(rows, h, hold, draws);
                         const actual = new Set<string>();
                         engine.enumerate(rows, h, hold, draws, (id) => {
-                            actual.add(decodeId(id));
+                            actual.add(decodeId(id, h));
                         });
                         if (verdict !== want.verdict || actual.size !== want.solutions.size
                             || Array.from(want.solutions).some(id => !actual.has(id))) {
@@ -428,6 +431,198 @@ describe('pc finder condition pruning at its boundaries', () => {
             const engine = new PcFinderEngine({ ...rules, condition: { kind: 'b2b' } }, LIMITS);
             expect(engine.canClear(rows, h, hold, draws, true)).toBe(true);
             expect(engine.canClear(rows, h, hold, draws)).toBe(false);
+        }
+    });
+});
+
+// The two five-row boards of the boundary tests, kept by a quad and a T-spin under SRS B2B
+const b2bFiveRowsOf = (index: number): number[] => (
+    index === 0 ? [991, 783, 799, 831, 831] : [1007, 911, 911, 911, 927]
+);
+
+describe('pc finder SRS B2B on seven to ten rows', () => {
+    // Column 0 empty in four rows below a five-row board of the boundary tests above: the top part keeps B2B
+    // with a quad and a T-spin single (or two T-spins), and its clears open the well for one more quad
+    const W4 = [1022, 1022, 1022, 1022];
+    const positives: Case[] = [
+        { rows: [...W4, ...b2bFiveRowsOf(0)], h: 9, hold: 0, draws: [Piece.I, Piece.T, Piece.I, Piece.I] },
+        { rows: [...W4, ...b2bFiveRowsOf(1)], h: 9, hold: 0, draws: [Piece.T, Piece.T, Piece.I, Piece.I] },
+        // Found by search: eight rows cleared by two quads, with no T and with a T placed without a clear
+        { rows: [983, 791, 631, 823, 991, 991, 991, 991], h: 8, hold: 0, draws: [Piece.L, Piece.I, Piece.Z, Piece.I] },
+        {
+            rows: [895, 895, 879, 839, 1019, 1019, 995, 995], h: 8, hold: 0,
+            draws: [Piece.O, Piece.T, Piece.I, Piece.I],
+        },
+        // Column 9 empty in all eight rows and a T placed upside down on top
+        { rows: [511, 511, 511, 511, 511, 511, 509, 504], h: 8, hold: 0, draws: [Piece.T, Piece.I, Piece.I] },
+        { rows: [511, 511, 511, 511, 511, 511, 509, 504], h: 8, hold: Piece.I, draws: [Piece.I, Piece.T] },
+    ];
+    // Found by search: a plain perfect clear exists, but B2B cannot be kept with these T and I pieces
+    const negatives: Case[] = [
+        {
+            rows: [767, 639, 103, 15, 511, 505, 1017], h: 7, hold: 0,
+            draws: [Piece.I, Piece.O, Piece.I, Piece.L, Piece.S],
+        },
+        { rows: [767, 575, 511, 511, 511, 383, 519, 991], h: 8, hold: 0, draws: [Piece.T, Piece.L, Piece.J, Piece.I] },
+        {
+            rows: [895, 893, 893, 888, 1022, 1022, 1018, 1009], h: 8, hold: 0,
+            draws: [Piece.T, Piece.J, Piece.I, Piece.I],
+        },
+        {
+            rows: [959, 927, 799, 983, 983, 997, 1009, 1009, 1021], h: 9, hold: 0,
+            draws: [Piece.O, Piece.I, Piece.J, Piece.I, Piece.J],
+        },
+        {
+            rows: [895, 895, 799, 991, 991, 799, 319, 511, 463, 463], h: 10, hold: 0,
+            draws: [Piece.I, Piece.O, Piece.O, Piece.I, Piece.L],
+        },
+        {
+            rows: [895, 575, 511, 511, 511, 511, 1022, 1022, 1022, 1022], h: 10, hold: 0,
+            draws: [Piece.I, Piece.T, Piece.I],
+        },
+        {
+            rows: [1019, 1019, 1019, 1019, 831, 639, 1007, 967, 767, 575], h: 10, hold: 0,
+            draws: [Piece.T, Piece.J, Piece.S, Piece.I],
+        },
+        // The two five-row boards stacked: each part keeps B2B alone, but not in this order
+        {
+            rows: [...b2bFiveRowsOf(1), ...b2bFiveRowsOf(0)], h: 10, hold: 0,
+            draws: [Piece.T, Piece.T, Piece.I, Piece.I, Piece.T, Piece.I],
+        },
+    ];
+
+    for (const rules of RULE_SETS.slice(0, 2)) {
+        const name = `${rules.rotationSystem} 180=${rules.use180}`;
+        test(`pruned and unpruned verdicts and solutions match the reference (${name})`, () => {
+            const mismatches: string[] = [];
+            const verdicts: boolean[] = [];
+            for (const target of [...positives, ...negatives]) {
+                const { rows, h, hold, draws } = target;
+                const where = `rows=${rows} hold=${hold} draws=${draws}`;
+                const expected = refSolve(rules, target);
+                if (rules.rotationSystem === 'srs') {
+                    verdicts.push(expected.get(label({ kind: 'b2b' }))!.verdict);
+                    if (!expected.get(label({ kind: 'none' }))!.verdict) {
+                        mismatches.push(`no plain perfect clear ${where}`);
+                    }
+                }
+                for (const condition of [{ kind: 'b2b' }, { kind: 'quad' }] as PcFinderCondition[]) {
+                    const name = label(condition);
+                    const want = expected.get(name)!;
+                    for (const pruning of [true, false]) {
+                        const engine = new PcFinderEngine({ ...rules, condition }, LIMITS);
+                        engine.pruning = pruning;
+                        const verdict = engine.canClear(rows, h, hold, draws);
+                        const actual = new Set<string>();
+                        engine.enumerate(rows, h, hold, draws, (id) => {
+                            actual.add(decodeId(id, h));
+                        });
+                        if (verdict !== want.verdict || actual.size !== want.solutions.size
+                            || Array.from(want.solutions).some(id => !actual.has(id))) {
+                            mismatches.push(`${name} pruning=${pruning} ${where} ref=${want.verdict}/${want.solutions.size}`
+                                + ` got=${verdict}/${actual.size}`);
+                        }
+                        if (verdict) {
+                            const replayed = replaySteps(rules, rows, engine.witness(rows, h, hold, draws).steps());
+                            if (typeof replayed === 'string' || !meets(condition, replayed, rules)) {
+                                mismatches.push(`witness ${name} pruning=${pruning} ${where} ${replayed}`);
+                            }
+                        }
+                    }
+                }
+            }
+            expect(mismatches.slice(0, 10)).toEqual([]);
+            if (rules.rotationSystem === 'srs') {
+                expect(verdicts).toEqual([...positives.map(() => true), ...negatives.map(() => false)]);
+            }
+        });
+    }
+});
+
+describe('pc finder with one piece left and checks that hold only without T-spin doubles', () => {
+    // One piece carved out of full rows: often under an overhang, so soft drop and spins decide
+    const lastPieceCase = (): Case | null => {
+        const h = 1 + Math.floor(random() * 4);
+        const rows: number[] = Array.from({ length: h }, () => 1023);
+        const piece = pick([Piece.T, Piece.T, Piece.T, Piece.I, Piece.I, Piece.L, Piece.J, Piece.S, Piece.Z, Piece.O]);
+        const rotation = Math.floor(random() * 4) as Rotation;
+        const x = Math.floor(random() * 10);
+        const y = Math.floor(random() * h);
+        const cells = getBlocks(piece, rotation).map(([dx, dy]) => [x + dx, y + dy]);
+        if (!cells.every(([cx, cy]) => cx >= 0 && cx < 10 && cy >= 0 && cy < h)) {
+            return null;
+        }
+        cells.forEach(([cx, cy]) => { rows[cy] &= ~(1 << cx); });
+        if (rows.some(row => row === 1023)) {
+            return null;
+        }
+        const other = pick([Piece.T, Piece.I, Piece.O, piece]);
+        const shape = Math.floor(random() * 4);
+        const draws = shape === 0 ? [piece] : shape === 1 ? [other, piece] : shape === 2 ? [piece, other] : [other];
+        const hold: Piece | 0 = shape === 3 ? piece : 0;
+        return { rows, h, hold, draws };
+    };
+
+    // The spin reference walks soft-drop moves only; hard drop is compared without a condition elsewhere
+    const rules: PcFinderRules[] = [
+        ...RULE_SETS, { rotationSystem: 'srsPlus', use180: false, softdrop: true, hold: true },
+    ];
+    for (const rule of rules) {
+        const name = `${rule.rotationSystem} 180=${rule.use180} softdrop=${rule.softdrop} hold=${rule.hold}`;
+        test(`the last piece agrees with the reference under every condition (${name})`, () => {
+            const mismatches: string[] = [];
+            const successes = new Map<string, number>();
+            for (let made = 0; made < 60;) {
+                const target = lastPieceCase();
+                if (target === null) {
+                    continue;
+                }
+                made += 1;
+                const { rows, h, hold, draws } = target;
+                const where = `rows=${rows} hold=${hold} draws=${draws}`;
+                const expected = refSolve(rule, target);
+                for (const condition of CONDITIONS) {
+                    const want = expected.get(label(condition))!;
+                    for (const pruning of [true, false]) {
+                        const engine = new PcFinderEngine({ ...rule, condition }, LIMITS);
+                        engine.pruning = pruning;
+                        const verdict = engine.canClear(rows, h, hold, draws);
+                        const actual = new Set<string>();
+                        engine.enumerate(rows, h, hold, draws, (id) => {
+                            actual.add(decodeId(id, h));
+                        });
+                        if (verdict !== want.verdict || actual.size !== want.solutions.size) {
+                            mismatches.push(`${label(condition)} pruning=${pruning} ${where} ref=${want.verdict}`);
+                        }
+                    }
+                    if (want.verdict) {
+                        successes.set(label(condition), (successes.get(label(condition)) || 0) + 1);
+                    }
+                }
+            }
+            expect(mismatches.slice(0, 10)).toEqual([]);
+            // Guards against a vacuous run. A T-spin needs an overhang, and with one piece left nothing is
+            // open under one, so the conditions succeed by quads and (SRS+ B2B) perfect clears only
+            expect(successes.get(label({ kind: 'none' })) || 0).toBeGreaterThan(10);
+            expect(successes.get(label({ kind: 'quad' })) || 0).toBeGreaterThan(0);
+            expect(successes.get(label({ kind: 'b2b' })) || 0).toBeGreaterThan(0);
+        });
+    }
+
+    test('a T-spin double that clears two rows apart is not pruned by the checkerboard', () => {
+        // Found by review: SRS B2B on six rows. A T-spin double into column 6 clears rows 1 and 3 and lowers row 2
+        // by one, so its cells change colour; O, J and J follow and an upright I in column 7 makes the quad
+        const target: Case = {
+            rows: [895, 959, 799, 959, 11, 104], h: 6, hold: 0, draws: [Piece.T, Piece.O, Piece.J, Piece.J, Piece.I],
+        };
+        const rules: PcFinderRules = {
+            rotationSystem: 'srs', use180: false, softdrop: true, hold: true, condition: { kind: 'b2b' },
+        };
+        expect(refSolve(rules, target).get(label({ kind: 'b2b' }))!.verdict).toBe(true);
+        for (const pruning of [true, false]) {
+            const engine = new PcFinderEngine(rules, LIMITS);
+            engine.pruning = pruning;
+            expect(engine.canClear(target.rows, 6, 0, target.draws)).toBe(true);
         }
     });
 });

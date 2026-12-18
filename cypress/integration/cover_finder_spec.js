@@ -145,10 +145,10 @@ describe('Cover finder', () => {
         cy.get(datatest('cover-finder-result-condition')).should('not.exist');
     });
 
-    it('rates the setups as given and their mirrors apart when Mirror is included', () => {
+    it('rates the setups as given and their mirrors apart when Mirror is on', () => {
         visit({ mode: 'edit', fumen: MIRROR_FUMEN });
         operations.mode.utils.openCoverFinder();
-        cy.get(datatest('select-cover-finder-mirror')).select('include');
+        operations.coverFinder.setMirror(true);
         cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '2');
         operations.coverFinder.setQueue('*p7');
         operations.coverFinder.run();
@@ -162,7 +162,7 @@ describe('Cover finder', () => {
         visit({ mode: 'edit', fumen: COLORED_FUMEN });
         operations.mode.utils.openCoverFinder();
         // The gray cells sit on one side, so Mirror cannot be chosen
-        cy.get(datatest('select-cover-finder-mirror')).find('option[value="include"]').should('be.disabled');
+        cy.get(datatest('switch-cover-finder-mirror')).should('be.disabled').and('not.be.checked');
         cy.get(datatest('cover-finder-mirror-note')).should('contain.text', 'symmetric');
         operations.coverFinder.close();
 
@@ -192,15 +192,20 @@ describe('Cover finder', () => {
             .and('contain.text', 'Congruent').and('contain.text', '(56 / 840)');
         cy.get(datatest('cover-finder-congruent-outcome')).should('have.attr', 'data-outcome', 'ok')
             .and('have.attr', 'data-count', 'exact')
-            .and('have.attr', 'data-setups', '117');
+            .and('have.attr', 'data-setups', '24').and('contain.text', '24');
 
-        // Every setup is listed, 0% too, 50 at a time until asked for more; the chip hides 0%
+        // Only the 24 setups some queue builds are listed (none at 0%), numbered #1 to #24 in the order found
         const cards = 'a[datatest^="cover-finder-setup-"]';
-        cy.get(cards).should('have.length', 50);
-        operations.coverFinder.showMore();
-        cy.get(cards).should('have.length', 100);
-        operations.coverFinder.toggleHideZero();
         cy.get(cards).should('have.length', 24);
+        cy.get(datatest('btn-cover-finder-show-more')).should('not.exist');
+        cy.get(cards).each(($card) => {
+            expect(Number($card.attr('data-success'))).to.be.greaterThan(0);
+        });
+        operations.coverFinder.setSort('input');
+        cy.get(cards).should(($cards) => {
+            const labels = $cards.toArray().map(card => card.getAttribute('aria-label'));
+            expect(labels).to.deep.equal(Array.from({ length: 24 }, (_, index) => `Preview setup ${index + 1}`));
+        });
 
         cy.get(datatest('btn-cover-finder-enable-tree')).click();
         cy.get(datatest('cover-finder-origin-mismatch')).should('not.exist');

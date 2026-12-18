@@ -2,7 +2,7 @@
 // (Field.canPut and the kick test functions) and with a memo-free solver and enumerator.
 import { Piece, Rotation } from '../../enums';
 import { Field } from '../../fumen/field';
-import { createSpawnMove, getBlockPositions } from '../../piece';
+import { createSpawnMove, getBlockPositions, getBlocks } from '../../piece';
 import { testLeftRotation, testRightRotation } from '../../srs';
 import { test180Rotation, testLeftRotationSrsPlus, testRightRotationSrsPlus } from '../../srs_plus';
 import {
@@ -129,8 +129,8 @@ describe('pc finder engine against the reference', () => {
             let compared = 0;
             let found = 0;
             for (let n = 0; n < 120; n += 1) {
-                // Cycle the height so every value from 1 to 6 is covered
-                const h = 1 + (n % 6);
+                // Cycle the height so every value from 1 to 10 is covered
+                const h = 1 + (n % 10);
                 const rows = randomRows(h, 0.35 + random() * 0.45);
                 const field = toField(rows);
                 const engine = new PcFinderEngine(rules, LIMITS);
@@ -235,14 +235,17 @@ const refEnumerate = (rules: PcFinderRules, target: Case): Set<string> => {
     return out;
 };
 
-// The engine's id is the sorted placement ids in base 36; turn it into the reference's notation
-const decodeId = (id: string): string => (
+// The engine's id is the sorted placement ids in base 36; turn it into the reference's notation.
+// Cell ids take 6 bits each up to six rows (as before ten rows were allowed) and 7 bits on seven to ten
+const decodeId = (id: string, h: number): string => (
     id.split('.').map((text) => {
         const value = parseInt(text, 36);
+        const base = h <= 6 ? 64 : 128;
         const cells = [
-            Math.floor(value / 262144) % 64, Math.floor(value / 4096) % 64, Math.floor(value / 64) % 64, value % 64,
+            Math.floor(value / (base * base * base)) % base, Math.floor(value / (base * base)) % base,
+            Math.floor(value / base) % base, value % base,
         ];
-        return `${Math.floor(value / 16777216)}:${cells.join(',')}`;
+        return `${Math.floor(value / (base * base * base * base))}:${cells.join(',')}`;
     }).sort().join(';')
 );
 
@@ -289,13 +292,15 @@ describe('pc finder solver against the memo-free reference', () => {
                 const expected = refEnumerate(rules, target);
                 const engine = new PcFinderEngine(rules, LIMITS);
                 const verdict = engine.canClear(rows, h, hold, draws);
-                if (verdict !== (expected.size > 0)) {
+                const unpruned = new PcFinderEngine(rules, LIMITS);
+                unpruned.pruning = false;
+                if (verdict !== (expected.size > 0) || unpruned.canClear(rows, h, hold, draws) !== verdict) {
                     mismatches.push(`verdict ${label} ref=${expected.size} got=${verdict}`);
                     continue;
                 }
                 const actual = new Set<string>();
                 engine.enumerate(rows, h, hold, draws, (id) => {
-                    actual.add(decodeId(id));
+                    actual.add(decodeId(id, h));
                 });
                 if (actual.size !== expected.size || Array.from(expected).some(id => !actual.has(id))) {
                     mismatches.push(`solutions ${label} ref=${expected.size} got=${actual.size}`);
@@ -304,7 +309,7 @@ describe('pc finder solver against the memo-free reference', () => {
                     successes += 1;
                     solutions += expected.size;
                     const found = engine.witness(rows, h, hold, draws);
-                    if (!expected.has(decodeId(found.id))) {
+                    if (!expected.has(decodeId(found.id, h))) {
                         mismatches.push(`witness ${label} id=${found.id}`);
                     }
                 }
@@ -315,4 +320,164 @@ describe('pc finder solver against the memo-free reference', () => {
             expect(solutions).toBeGreaterThan(successes);
         });
     }
+});
+
+// Seven to ten rows with three to five pieces carved out of full rows (mostly vertical I pieces, so that every
+// row has an empty cell). Solutions there use the 7-bit ids and the deep memo
+const deepCase = (): Case | null => {
+    const h = 7 + Math.floor(random() * 4);
+    const rows: number[] = Array.from({ length: h }, () => 1023);
+    const pieces: Piece[] = [];
+    const count = 3 + Math.floor(random() * 3);
+    const pool = [Piece.I, Piece.I, Piece.I, Piece.O, Piece.L, Piece.J, Piece.T, Piece.S, Piece.Z];
+    for (let tries = 0; tries < 300 && pieces.length < count; tries += 1) {
+        const piece = pool[Math.floor(random() * pool.length)];
+        const rotation = (piece === Piece.I && random() < 0.8 ? 1 : Math.floor(random() * 4)) as Rotation;
+        const x = Math.floor(random() * 10);
+        const y = Math.floor(random() * h);
+        const cells = getBlocks(piece, rotation).map(([dx, dy]) => [x + dx, y + dy]);
+        if (cells.every(([cx, cy]) => cx >= 0 && cx < 10 && cy >= 0 && cy < h && ((rows[cy] >> cx) & 1) === 1)) {
+            cells.forEach(([cx, cy]) => { rows[cy] &= ~(1 << cx); });
+            pieces.push(piece);
+        }
+    }
+    if (rows.some(row => row === 1023)) {
+        return null;
+    }
+    const draws = pieces.slice().sort(() => random() - 0.5);
+    const hold: Piece | 0 = random() < 0.3 ? draws.shift()! : 0;
+    return { rows, h, hold, draws };
+};
+
+describe('pc finder solver on seven to ten rows against the memo-free reference', () => {
+    const deepRules: PcFinderRules[] = [
+        { rotationSystem: 'srs', use180: false, softdrop: true, hold: true },
+        { rotationSystem: 'srsPlus', use180: true, softdrop: true, hold: true },
+    ];
+    for (const rules of deepRules) {
+        test(`verdicts, solution sets and witnesses match (${describeRules(rules)} hold=${rules.hold})`, () => {
+            const mismatches: string[] = [];
+            const heights = new Set<number>();
+            let successes = 0;
+            let failures = 0;
+            // Carved boards often need an order the queue does not give; keep up to 12 of each outcome
+            for (let tries = 0; tries < 1000 && (successes < 12 || failures < 6); tries += 1) {
+                const target = deepCase();
+                if (target === null) {
+                    continue;
+                }
+                const { rows, h, hold, draws } = target;
+                const label = `rows=${rows} hold=${hold} draws=${draws}`;
+                const expected = refEnumerate(rules, target);
+                if (expected.size > 0 ? successes >= 12 : failures >= 6) {
+                    continue;
+                }
+                for (const pruning of [true, false]) {
+                    const engine = new PcFinderEngine(rules, LIMITS);
+                    engine.pruning = pruning;
+                    const verdict = engine.canClear(rows, h, hold, draws);
+                    if (verdict !== (expected.size > 0)) {
+                        mismatches.push(`verdict pruning=${pruning} ${label} ref=${expected.size} got=${verdict}`);
+                        continue;
+                    }
+                    const actual = new Set<string>();
+                    engine.enumerate(rows, h, hold, draws, (id) => {
+                        actual.add(decodeId(id, h));
+                    });
+                    if (actual.size !== expected.size || Array.from(expected).some(id => !actual.has(id))) {
+                        mismatches.push(
+                            `solutions pruning=${pruning} ${label} ref=${expected.size} got=${actual.size}`,
+                        );
+                    }
+                    if (verdict) {
+                        const found = engine.witness(rows, h, hold, draws);
+                        if (!expected.has(decodeId(found.id, h))) {
+                            mismatches.push(`witness pruning=${pruning} ${label} id=${found.id}`);
+                        }
+                    }
+                }
+                if (expected.size > 0) {
+                    successes += 1;
+                    heights.add(h);
+                } else {
+                    failures += 1;
+                }
+            }
+            expect(mismatches.slice(0, 10)).toEqual([]);
+            expect(successes).toBeGreaterThanOrEqual(8);
+            expect(heights.size).toBeGreaterThan(2);
+        });
+    }
+});
+
+describe('pc finder pruning without a condition against the memo-free reference', () => {
+    // Pieces in the order of the enum letters: I=1 L=2 O=3 Z=4 T=5 J=6 S=7
+    const queue = (text: string): Piece[] => text.split('').map(letter => 'ILOZTJS'.indexOf(letter) + 1 as Piece);
+    const boards: { rows: number[]; queues: string[] }[] = [
+        // Column 0 with no empty neighbour takes upright I pieces only
+        { rows: [1022, 1022, 1022, 1022], queues: ['I', 'O', 'OI', 'J'] },
+        { rows: [1022, 1022, 1022, 1022, 1022, 1022, 1022, 1022], queues: ['II', 'IO', 'OII'] },
+        // A lone column beside a wider well: the I goes to column 9, the rest fill the left side
+        { rows: [1022 & ~512, 1022 & ~512, 1022 & ~512, 1022 & ~512], queues: ['II', 'IO', 'OI', 'IIO'] },
+        { rows: [510, 510, 510, 510, 1022, 1022, 1022, 1022], queues: ['III', 'IIO', 'IOI', 'OII'] },
+        // One row: flat I pieces only
+        { rows: [1008], queues: ['I', 'O', 'T'] },
+        { rows: [768], queues: ['II', 'IO', 'OI'] },
+        // Even columns minus odd columns: 2 for an L or J, 4 for an upright I, 0 for O, S and Z
+        { rows: [1016, 1022], queues: ['J', 'L', 'O', 'I', 'T'] },
+        { rows: [1016, 1016], queues: ['LJ', 'JL', 'OS', 'TT', 'OO'] },
+        { rows: [1020, 1020, 1023 & ~5, 1023 & ~5], queues: ['OI', 'II', 'ZS', 'LJ', 'TT'] },
+    ];
+    const rules: PcFinderRules[] = [
+        { rotationSystem: 'srs', use180: false, softdrop: true, hold: true },
+        { rotationSystem: 'srsPlus', use180: true, softdrop: false, hold: false },
+    ];
+    for (const rule of rules) {
+        test(`verdicts and solution sets with pruning on and off (${describeRules(rule)} hold=${rule.hold})`, () => {
+            const mismatches: string[] = [];
+            const verdicts: boolean[] = [];
+            for (const board of boards) {
+                for (const text of board.queues) {
+                    const target: Case = { rows: board.rows, h: board.rows.length, hold: 0, draws: queue(text) };
+                    const { rows, h, draws } = target;
+                    const expected = refEnumerate(rule, target);
+                    verdicts.push(expected.size > 0);
+                    for (const pruning of [true, false]) {
+                        const engine = new PcFinderEngine(rule, LIMITS);
+                        engine.pruning = pruning;
+                        const verdict = engine.canClear(rows, h, 0, draws);
+                        const actual = new Set<string>();
+                        engine.enumerate(rows, h, 0, draws, (id) => {
+                            actual.add(decodeId(id, h));
+                        });
+                        if (verdict !== (expected.size > 0) || actual.size !== expected.size
+                            || Array.from(expected).some(id => !actual.has(id))) {
+                            mismatches.push(`pruning=${pruning} rows=${rows} ${text} ref=${expected.size}`
+                                + ` got=${verdict}/${actual.size}`);
+                        }
+                    }
+                }
+            }
+            expect(mismatches.slice(0, 10)).toEqual([]);
+            // Guards against a vacuous run: both outcomes occur
+            expect(verdicts.filter(v => v).length).toBeGreaterThan(4);
+            expect(verdicts.filter(v => !v).length).toBeGreaterThan(4);
+        });
+    }
+
+    test('every pose of a piece tips even minus odd columns by the amount the pruning allows', () => {
+        const allowed: { [piece: number]: number[] } = {
+            [Piece.I]: [0, 4], [Piece.L]: [0, 2], [Piece.J]: [0, 2], [Piece.T]: [0, 2],
+            [Piece.O]: [0], [Piece.S]: [0], [Piece.Z]: [0],
+        };
+        for (const piece of PC_FINDER_PIECES) {
+            for (const rotation of [Rotation.Spawn, Rotation.Right, Rotation.Reverse, Rotation.Left]) {
+                for (const x of [4, 5]) {
+                    const diff = getBlocks(piece, rotation)
+                        .reduce((sum, [dx]) => sum + ((x + dx) % 2 === 0 ? 1 : -1), 0);
+                    expect(allowed[piece]).toContain(Math.abs(diff));
+                }
+            }
+        }
+    });
 });

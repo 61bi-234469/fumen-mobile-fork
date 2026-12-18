@@ -21,7 +21,8 @@ import { composeSelectionField } from '../../lib/rect_selection';
 import { SelectionOverlay } from '../../components/selection_overlay';
 import {
     getEditorBottomMetrics, getEditorRailConfig, getPlayfieldCeilingOffset, getPlayPieceQueueWidth,
-    getPlayPieceRailMetrics, getPlayPieceUnitBound, getResponsiveRailCellHeight, getInputStatsPanelTier,
+    getPlayPieceRailMetrics, getPlayPieceUnitBound, getPlayRailTargetHeight, getResponsiveRailCellHeight,
+    getInputStatsPanelTier,
     INPUT_STATS_GAP, PIECE_RIGHT_COLUMN_GAP,
 } from './responsive_layout';
 import { pieceQueueOverlays } from './piece_queue_overlay';
@@ -186,7 +187,7 @@ export const getLayout = (
     };
 
     const pieceQueueCeilingOffset = pieceQueueVisible ? getPlayfieldCeilingOffset(blockSize) : 0;
-    const targetPieceRailCellHeight = getResponsiveRailCellHeight(fieldSize.height, 1);
+    const targetPieceRailCellHeight = getPlayRailTargetHeight(fieldSize.height);
     const fieldBottomGap = Math.max(0, (canvasSize.height - fieldSize.height) / 2);
     const maxPieceRailExtension = Math.max(0, reservedCommentHeight + fieldBottomGap - 1);
     const pieceRailMetrics = pieceQueueVisible

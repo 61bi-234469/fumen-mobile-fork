@@ -662,8 +662,9 @@ export const localStorageWrapper = {
             coverFinderUse180: safer.boolean(obj.coverFinderUse180),
             coverFinderDropMode: obj.coverFinderDropMode === 'soft' || obj.coverFinderDropMode === 'hard'
                 ? obj.coverFinderDropMode : undefined,
-            coverFinderMirror: ['off', 'include', 'only'].indexOf(obj.coverFinderMirror) !== -1
-                ? obj.coverFinderMirror : undefined,
+            // 旧 Only は廃止したので On（include）として読む
+            coverFinderMirror: obj.coverFinderMirror === 'only' ? 'include'
+                : ['off', 'include'].indexOf(obj.coverFinderMirror) !== -1 ? obj.coverFinderMirror : undefined,
             coverFinderTimeLimitSec: safer.number(obj.coverFinderTimeLimitSec),
             coverFinderCondition: ['none', 'tspin', 'quad', 'b2b'].indexOf(obj.coverFinderCondition) !== -1
                 ? obj.coverFinderCondition : undefined,

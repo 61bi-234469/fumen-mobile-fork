@@ -9,11 +9,11 @@ import {
 } from '../../lib/pc_finder/types';
 import { CoverOriginStatus, CoverPlan, CoverPlanError } from '../../lib/cover_finder/plan';
 import {
-    COVER_FAIL_PREVIEW, COVER_LIST_STEP, COVER_MIRRORS, COVER_SOURCES, CoverFinderInput, CoverFinderOptions,
+    congruentDisplayNumbers, COVER_FAIL_PREVIEW, COVER_LIST_STEP, COVER_SOURCES, CoverFinderInput, CoverFinderOptions,
     CoverFinderState, coverListOf, coverPlainBuildFails, CoverRun, CoverRunOrigin, CoverSort, CoverUiState,
     defaultCoverUiState, sortCoverSetups,
 } from '../../lib/cover_finder/state';
-import { CoverMirror, CoverSource, CoverTargetLabel } from '../../lib/cover_finder/targets';
+import { CoverSource, CoverTargetLabel } from '../../lib/cover_finder/targets';
 import { coverRunGeneration, getCoverFieldPages, getCoverStepPages } from '../../lib/cover_finder/thumbnails';
 import { COVER_MAX_PIECES, COVER_MAX_SETUPS, CoverRepresentative } from '../../lib/cover_finder/types';
 import { generateThumbnail } from '../../lib/thumbnail';
@@ -102,17 +102,12 @@ export const coverSourceName = (source: CoverSource): string => {
     }
 };
 
-const mirrorName = (mirror: CoverMirror): string => {
-    switch (mirror) {
-    case 'include': return i18n.CoverFinder.Mirror.Include();
-    case 'only': return i18n.CoverFinder.Mirror.Only();
-    default: return i18n.CoverFinder.Mirror.Off();
-    }
-};
-
-export const coverLabelText = (label: CoverTargetLabel): string => {
+// A Congruent setup is named by its number among the setups listed, given by the caller
+export const coverLabelText = (label: CoverTargetLabel, displayNumber?: number | null): string => {
     if (label.kind === 'congruent') {
-        const number = i18n.CoverFinder.Congruent.Label(label.index + 1);
+        const number = i18n.CoverFinder.Congruent.Label(
+            displayNumber !== undefined && displayNumber !== null ? displayNumber : label.index + 1,
+        );
         return label.mirror ? `${number} · ${i18n.CoverFinder.Label.Mirror()}` : number;
     }
     const base = label.kind === 'page' || label.from === label.to
@@ -166,12 +161,15 @@ const congruentOutcomeText = (run: CoverRun): string => {
     switch (run.congruent.outcome) {
     case 'untileable': return C.Untileable();
     case 'unbuildable': return C.Unbuildable();
+    case 'conditionUnreachable': return C.ConditionUnreachable();
     default: break;
     }
-    const counted = run.congruent.count;
-    const countText = counted.kind === 'exact' ? C.Count(count(counted.count)) : C.Partial(count(counted.found));
-    // The setups still count without the condition: say how many there are
-    return run.congruent.outcome === 'conditionUnreachable' ? `${countText} · ${C.ConditionUnreachable()}` : countText;
+    // Only the setups some queue builds are counted, as only they are listed
+    const shown = run.setups.filter(setup => setup.success > 0).length;
+    if (run.status === 'done' && shown === 0 && 0 < run.setups.length) {
+        return C.NoneForQueues();
+    }
+    return run.congruent.count.kind === 'exact' ? C.Count(count(shown)) : C.Partial(count(shown));
 };
 
 // Errors about the typed queue are shown under the input; every other one concerns the setups
@@ -320,13 +318,16 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         </label>
     );
 
-    const toggle = (config: { key: string; label: string; checked: boolean; onChange: (checked: boolean) => void }) => (
+    const toggle = (config: {
+        key: string; label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void;
+    }) => (
         // Materialize draws the lever only for a label inside .switch
         <div key={config.key} className="switch">
             <label key="row" style={style({ alignItems: 'center', display: 'flex', gap: px(6) })}>
                 <span key="label" style={style({ color: '#333', fontSize: px(13) })}>{config.label}</span>
                 <span key="control" style={style({ whiteSpace: 'nowrap' })}>
-                    <input type="checkbox" datatest={config.key} checked={config.checked} disabled={running}
+                    <input type="checkbox" datatest={config.key} checked={config.checked}
+                           disabled={running || config.disabled === true}
                            onupdate={(element: HTMLInputElement) => {
                                if (element.checked !== config.checked) {
                                    element.checked = config.checked;
@@ -392,7 +393,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         coverSourceName(source),
         plan.queueLabel !== '' ? plan.queueLabel : (queueText.trim() !== '' ? queueText.trim() : '—'),
         options.dropMode === 'hard' ? i18n.PcFinder.HardDropOnly() : '',
-        options.mirror !== 'off' ? `Mirror ${mirrorName(options.mirror)}` : '',
+        options.mirror !== 'off' ? i18n.CoverFinder.Mirror.Label() : '',
         conditional ? conditionName(options.condition) : '',
     ].filter(part => part !== '').join(' · ');
 
@@ -623,18 +624,14 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     const optionsSection = () => (
         <div key="options" style={sectionStyle}>
             {conditionSection()}
-            <div key="selects" style={rowStyle}>
-                {select({
-                    key: 'select-cover-finder-mirror',
+            <div key="mirror" style={rowStyle}>
+                {toggle({
+                    key: 'switch-cover-finder-mirror',
                     label: i18n.CoverFinder.Mirror.Label(),
-                    value: options.mirror,
-                    choices: COVER_MIRRORS.map(mirror => ({
-                        value: mirror,
-                        label: mirrorName(mirror),
-                        // The choice is kept when it is already set, so the reason shows next to it
-                        disabled: mirror !== 'off' && !targets.symmetricBase && options.mirror !== mirror,
-                    })),
-                    onChange: value => actions.setCoverFinderOptions({ mirror: value as CoverMirror }),
+                    checked: options.mirror !== 'off',
+                    // Kept usable while on, so it can be turned off next to the reason it cannot run
+                    disabled: !targets.symmetricBase && options.mirror === 'off',
+                    onChange: checked => actions.setCoverFinderOptions({ mirror: checked ? 'include' : 'off' }),
                 })}
             </div>
             <details key="advanced">
@@ -731,8 +728,12 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     const order = hasRun ? sortCoverSetups(run, ui.sort) : [];
     const list = coverListOf(run, ui, order);
     const congruentRun = origin !== undefined && origin.selection.source === 'congruent';
-    // A Congruent run lists every setup it found; without a list there is nothing to import
-    const listed = !congruentRun || (run.congruent !== undefined && 0 < run.setups.length);
+    // A Congruent run that listed no setups (cut short) offers an example sequence instead
+    const congruentListing = run.congruent !== undefined && 0 < run.setups.length;
+    const displayNumbers = congruentRun ? congruentDisplayNumbers(run) : [];
+    const shownCount = congruentRun ? displayNumbers.filter(number => number !== null).length : run.setups.length;
+    // Without a setup on show there is nothing to import
+    const listed = !congruentRun || (congruentListing && 0 < shownCount);
     const exampleOpen = congruentRun && ui.previewExample === true && run.unionRepresentative !== undefined;
 
     const resultSection = () => {
@@ -755,7 +756,6 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             ? { normal: percent(run.groupSuccess[0], run.total), mirror: percent(run.groupSuccess[1], run.total) }
             : null;
         const selectable = run.setups.filter(setup => setup.representative !== undefined).length;
-        const hideZeroOn = ui.hideZero === true && ui.minimalOnly !== true;
         const minimalTooMany = run.minimal !== undefined && props.treeEnabled
             && PC_FINDER_IMPORT_LIMIT < run.minimal.setups.length;
         const allSelected = selectable > 0 && run.selected.length >= Math.min(selectable, PC_FINDER_IMPORT_LIMIT);
@@ -963,13 +963,13 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     <div key="congruent-outcome" datatest="cover-finder-congruent-outcome"
                          data-outcome={run.congruent !== undefined ? run.congruent.outcome : ''}
                          data-count={run.congruent !== undefined ? run.congruent.count.kind : ''}
-                         data-setups={run.congruent !== undefined ? `${run.setups.length}` : ''}
+                         data-setups={run.congruent !== undefined ? `${shownCount}` : ''}
                          style={style({
                              alignItems: 'baseline', color: '#333', display: 'flex', flexWrap: 'wrap', fontSize: px(12),
                              gap: px(8), marginTop: px(6),
                          })}>
                         <span key="text">{congruentOutcomeText(run)}</span>
-                        {!listed && run.unionRepresentative !== undefined ? (
+                        {!congruentListing && run.unionRepresentative !== undefined ? (
                             <a href="#" key="example" datatest="btn-cover-finder-show-example"
                                aria-pressed={exampleOpen ? 'true' : 'false'}
                                style={style({ color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap' })}
@@ -979,7 +979,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                 {i18n.CoverFinder.Congruent.ShowExample()}
                             </a>
                         ) : undefined as any}
-                        {!listed && run.unionRepresentative === undefined && run.status === 'done'
+                        {!congruentListing && run.unionRepresentative === undefined && run.status === 'done'
                             && run.congruent !== undefined ? (
                             <span key="no-example" style={labelStyle}>{i18n.CoverFinder.Congruent.NoExample()}</span>
                         ) : undefined as any}
@@ -998,7 +998,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                             rotation,
                             origin.options.useHold ? i18n.PcFinder.Result.On() : i18n.PcFinder.Result.Off(),
                             drop,
-                            mirrorName(origin.options.mirror),
+                            origin.options.mirror !== 'off' ? i18n.PcFinder.Result.On() : i18n.PcFinder.Result.Off(),
                         )}
                     </div>
                 </details>
@@ -1052,36 +1052,21 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </div>
                 ) : undefined as any}
 
-                {congruentRun && listed && 0 < run.setups.length ? (
+                {congruentRun && listed && run.minimal !== undefined ? (
                     <div key="filter-bar" style={style({
                         alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(4), marginTop: px(8),
                     })}>
-                        <a href="#" key="hide-zero" datatest="btn-cover-finder-filter-hide-zero"
-                           aria-pressed={hideZeroOn ? 'true' : 'false'}
-                           style={chipStyle(hideZeroOn)}
+                        <a href="#" key="minimal" datatest="btn-cover-finder-filter-minimal"
+                           aria-pressed={ui.minimalOnly === true ? 'true' : 'false'}
+                           title={i18n.CoverFinder.Filter.MinimalHint()}
+                           style={chipStyle(ui.minimalOnly === true)}
                            onclick={prevent(() => actions.setCoverFinderUi({
-                               // Leaving Minimal turns hiding on, as the chip then shows it
-                               hideZero: ui.minimalOnly === true ? true : !hideZeroOn,
-                               minimalOnly: false,
-                               listLimit: COVER_LIST_STEP,
+                               minimalOnly: ui.minimalOnly !== true, listLimit: COVER_LIST_STEP,
                            }))}>
-                            {i18n.CoverFinder.Filter.HideZero(count(
-                                run.setups.filter(setup => setup.success === 0).length,
-                            ))}
+                            {`${i18n.CoverFinder.Filter.Minimal(run.minimal.setups.length)} ${run.minimal.optimal
+                                ? i18n.CoverFinder.Filter.Optimal() : i18n.CoverFinder.Filter.Approximate()}`}
                         </a>
-                        {run.minimal !== undefined ? (
-                            <a href="#" key="minimal" datatest="btn-cover-finder-filter-minimal"
-                               aria-pressed={ui.minimalOnly === true ? 'true' : 'false'}
-                               title={i18n.CoverFinder.Filter.MinimalHint()}
-                               style={chipStyle(ui.minimalOnly === true)}
-                               onclick={prevent(() => actions.setCoverFinderUi({
-                                   minimalOnly: ui.minimalOnly !== true, listLimit: COVER_LIST_STEP,
-                               }))}>
-                                {`${i18n.CoverFinder.Filter.Minimal(run.minimal.setups.length)} ${run.minimal.optimal
-                                    ? i18n.CoverFinder.Filter.Optimal() : i18n.CoverFinder.Filter.Approximate()}`}
-                            </a>
-                        ) : undefined as any}
-                        {run.minimal !== undefined && !running ? (
+                        {!running ? (
                             <a href="#" key="select-minimal" datatest="btn-cover-finder-select-minimal"
                                aria-disabled={minimalTooMany ? 'true' : 'false'}
                                title={minimalTooMany ? i18n.CoverFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT) : ''}
@@ -1097,7 +1082,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </div>
                 ) : undefined as any}
 
-                {!congruentRun || 0 < run.setups.length ? <div key="list-bar" style={style({
+                {!congruentRun || 0 < shownCount ? <div key="list-bar" style={style({
                     alignItems: 'flex-end', display: 'flex', flexWrap: 'wrap', gap: px(8), marginTop: px(8),
                 })}>
                     {select({
@@ -1136,6 +1121,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         // Built, but no order of it meets the condition (e.g. it clears no lines for a T-Spin)
                         const unreachable = !unbuildable && resultConditional && setup.conditionReachable === false;
                         const judged = run.processed;
+                        const number = congruentRun ? displayNumbers[index] ?? index + 1 : index + 1;
                         return (
                             <a href="#" key={`setup-${index}`} datatest={`cover-finder-setup-${index}`}
                                data-selected={isSelected ? 'true' : 'false'}
@@ -1144,7 +1130,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                data-buildable={unbuildable ? 'false' : 'true'}
                                data-plain-success={`${setup.plainSuccess}`}
                                data-condition-reachable={unreachable ? 'false' : 'true'}
-                               aria-label={i18n.CoverFinder.Setup.Preview(index + 1)}
+                               aria-label={i18n.CoverFinder.Setup.Preview(number)}
                                aria-current={isPreviewed ? 'true' : 'false'}
                                style={style({
                                    background: isSelected ? '#e3f2fd' : '#fff',
@@ -1165,7 +1151,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                     <CardSelectBox
                                         datatest={`checkbox-cover-finder-setup-${index}`}
                                         checked={isSelected}
-                                        label={i18n.CoverFinder.Setup.ToggleSelect(index + 1)}
+                                        label={i18n.CoverFinder.Setup.ToggleSelect(number)}
                                         mark={isSelected ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
                                         onToggle={() => actions.toggleCoverFinderSetup({ index })}
                                     />
@@ -1177,7 +1163,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                      ))}/>
                                 <div key="label" style={style({
                                     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                                })}>{coverLabelText(target.label)}</div>
+                                })}>{coverLabelText(target.label, displayNumbers[index])}</div>
                                 <div key="pieces" style={style({ fontFamily: 'monospace' })}>
                                     {`${target.pieces} · ${i18n.CoverFinder.Setup.Pieces(target.pieceCount)}`}
                                 </div>
@@ -1288,8 +1274,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             : generateThumbnail(
                 getCoverFieldPages(runGeneration, previewKey, previewField), 0, props.guideLineColor, true,
             );
-        // Moving between setups follows the list as filtered, or the whole order for a setup it hides
-        const navOrder = previewIndex !== null && list.matching.indexOf(previewIndex) !== -1 ? list.matching : order;
+        // Moving between setups follows the list as filtered, or every listed setup for one the filter hides
+        const listedOrder = congruentRun ? order.filter(index => displayNumbers[index] !== null) : order;
+        const navOrder = previewIndex !== null && list.matching.indexOf(previewIndex) !== -1
+            ? list.matching : listedOrder;
         const position = previewIndex !== null ? navOrder.indexOf(previewIndex) : -1;
         const canPrev = position > 0;
         const canNext = position >= 0 && position < navOrder.length - 1;
@@ -1383,7 +1371,9 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         } : undefined}
                     />
                     {target !== null ? (
-                        <div key="label" style={style({ fontWeight: '500' })}>{coverLabelText(target.label)}</div>
+                        <div key="label" style={style({ fontWeight: '500' })}>
+                            {coverLabelText(target.label, previewIndex !== null ? displayNumbers[previewIndex] : null)}
+                        </div>
                     ) : undefined as any}
                     {representative !== undefined ? (
                         <div key="sequence">

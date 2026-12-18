@@ -138,6 +138,11 @@ describe('view settings tree operation scope migration', () => {
         expect(loaded.coverFinderTspinMini).toBeUndefined();
     });
 
+    test('reads the dropped Mirror Only as Mirror On', () => {
+        localStorage.setItem('view-settings@1', JSON.stringify({ coverFinderMirror: 'only' }));
+        expect(localStorageWrapper.loadViewSettings().coverFinderMirror).toBe('include');
+    });
+
     test('drops PC finder options of the wrong type so the defaults stay in effect', () => {
         localStorage.setItem('view-settings@1', JSON.stringify({
             pcFinderLines: '4', pcFinderUseHold: 1, pcFinderUse180: 'yes', pcFinderDropMode: 'fast',

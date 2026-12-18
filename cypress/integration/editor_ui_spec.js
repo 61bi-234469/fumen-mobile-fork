@@ -554,16 +554,25 @@ describe('Editor UI final concept', () => {
         cy.get(datatest('btn-piece-empty')).click().should('have.attr', 'data-active', 'false');
     });
 
-    it('distinguishes paint swatches from piece images and keeps select unchanged', () => {
+    it('links the active mode to its palette and marks empty part slots', () => {
         visit({ mode: 'edit' });
 
         const paletteFrames = `${datatest('editor-rail')} [datatest^="btn-piece-"]`
             + `:not(${datatest('btn-piece-mode')}):not(${datatest('btn-piece-layout')})`;
         cy.get(paletteFrames).should('have.length', 10);
 
+        const assertPalette = (mode, heading) => {
+            cy.get(datatest(`btn-${mode}-mode`)).should('have.attr', 'aria-pressed', 'true');
+            cy.get(datatest(`btn-${mode}-mode`)).parent().within(() => {
+                cy.get('[datatest$="-mode"][aria-pressed="true"]').should('have.length', 1);
+                cy.get('[role="heading"]').should('be.visible').and('have.text', heading);
+                cy.get(datatest('btn-piece-i')).should('be.visible');
+            });
+        };
+        assertPalette('paint', 'COLORS');
         cy.get(datatest('btn-paint-mode'))
-            .should('have.css', 'background-color', 'rgb(232, 241, 251)')
-            .and('have.css', 'color', 'rgb(21, 101, 192)');
+            .should('have.css', 'background-color', 'rgb(21, 101, 192)')
+            .and('have.css', 'color', 'rgb(255, 255, 255)');
         cy.get(datatest('btn-piece-i'))
             .find('[data-palette-swatch="mino"]')
             .should('have.text', 'I');
@@ -583,6 +592,7 @@ describe('Editor UI final concept', () => {
             .and('include', 'rgb(25, 118, 210)');
 
         cy.get(datatest('btn-piece-mode')).click();
+        assertPalette('piece', 'MINOS');
         // PIECE通常は9機能セル＋空きセルの10個
         cy.get(paletteFrames).should('have.length', 10);
         cy.get(datatest('btn-piece-inference')).should('not.exist');
@@ -595,6 +605,8 @@ describe('Editor UI final concept', () => {
         cy.get(datatest('btn-piece-i')).find('img').should('exist');
 
         cy.get(datatest('btn-select-mode')).click();
+        assertPalette('select', 'PARTS');
+        cy.get('[data-empty-part-slot]').should('have.length', 9).first().should('have.css', 'border-style', 'dashed');
         cy.get(datatest('btn-piece-i')).find('img').should('not.exist');
         cy.get(datatest('btn-piece-i'))
             .find('[data-palette-swatch]')

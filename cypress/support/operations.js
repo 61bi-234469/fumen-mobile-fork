@@ -1293,10 +1293,22 @@ export const operations = {
             }
             cy.get(datatest('switch-cover-finder-hold')).should(enabled ? 'be.checked' : 'not.be.checked');
         },
-        // Congruent の一覧: 0% を隠すチップ・Minimal のチップ・Minimal を選択・さらに表示
-        toggleHideZero: () => {
-            cy.get(datatest('btn-cover-finder-filter-hide-zero')).scrollIntoView().click();
+        // Mirror は Off / On のスイッチ（起点盤面が左右非対称なら OFF のまま無効）
+        setMirror: (enabled) => {
+            const target = cy.get(datatest('switch-cover-finder-mirror'));
+            if (enabled) {
+                target.check({ force: true });
+            } else {
+                target.uncheck({ force: true });
+            }
+            cy.get(datatest('switch-cover-finder-mirror')).should(enabled ? 'be.checked' : 'not.be.checked');
         },
+        // 結果の並び順（rate / input）
+        setSort: (sort) => {
+            cy.get(datatest('select-cover-finder-sort')).select(sort);
+            cy.get(datatest('select-cover-finder-sort')).should('have.value', sort);
+        },
+        // Congruent の一覧: Minimal のチップ・Minimal を選択・さらに表示
         toggleMinimal: () => {
             cy.get(datatest('btn-cover-finder-filter-minimal')).scrollIntoView().click();
         },

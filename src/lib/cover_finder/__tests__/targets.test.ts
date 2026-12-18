@@ -289,12 +289,6 @@ describe('mirror', () => {
         expect(targets.targets[1].preview.get(7, 1)).toBe(Piece.J);
     });
 
-    test('only replaces each setup', () => {
-        const targets = resolve(lPage(), { mirror: 'only' });
-        expect(targets.targets.length).toBe(1);
-        expect(cellsOf(targets)).toEqual([`${Piece.J}:7.8.9.17`]);
-    });
-
     test('a symmetric setup is merged with its mirror', () => {
         const pages = buildPages([{ lock: false, field: fieldOf('____OO____', '____OO____') }]);
         const targets = resolve(pages, { mirror: 'include' });

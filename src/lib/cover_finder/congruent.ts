@@ -19,8 +19,6 @@ export interface CongruentSetup extends CongruentPreparedSetup {
 // The shapes to build a graph for, each with the groups it stands for
 export const congruentGroupShapes = (shape: CoverShapeRequest): { cells: number[]; groups: number }[] => {
     switch (shape.mirror) {
-    case 'only':
-        return [{ cells: shape.mirrorCells, groups: COVER_GROUP_NORMAL }];
     case 'include':
         return shape.symmetric
             ? [{ cells: shape.cells, groups: COVER_GROUP_NORMAL | COVER_GROUP_MIRROR }]
@@ -123,7 +121,7 @@ export const enumerateCongruentSetups = (
             setups.push({
                 placements: list, groups: bits, mirrorOf: null,
                 source: { graph: graphIndex, placements: chosen.slice() },
-                mirror: mirror === 'only' || (mirror === 'include' && bits === COVER_GROUP_MIRROR),
+                mirror: mirror === 'include' && bits === COVER_GROUP_MIRROR,
             });
         };
 

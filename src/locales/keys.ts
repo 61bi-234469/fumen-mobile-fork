@@ -183,6 +183,8 @@ export const i18n = {
             Solve: () => t('EditorUi.RailLabel.Solve'),
             Piece: () => t('EditorUi.RailLabel.Piece'), Select: () => t('EditorUi.RailLabel.Select'),
             Paint: () => t('EditorUi.RailLabel.Paint'),
+            Colors: () => t('EditorUi.RailLabel.Colors'), Parts: () => t('EditorUi.RailLabel.Parts'),
+            Minos: () => t('EditorUi.RailLabel.Minos'),
         },
         Settings: () => t('EditorUi.Settings'), More: () => t('EditorUi.More'),
         Add: () => t('EditorUi.Add'), Insert: () => t('EditorUi.Insert'),
@@ -1002,11 +1004,11 @@ export const i18n = {
             Preparing: () => t('CoverFinder.Congruent.Preparing'),
             ShowExample: () => t('CoverFinder.Congruent.ShowExample'),
             NoExample: () => t('CoverFinder.Congruent.NoExample'),
+            NoneForQueues: () => t('CoverFinder.Congruent.NoneForQueues'),
             Example: () => t('CoverFinder.Congruent.Example'),
             Label: (number: number) => t('CoverFinder.Congruent.Label', { number }),
         },
         Filter: {
-            HideZero: (count: string) => t('CoverFinder.Filter.HideZero', { count }),
             Minimal: (count: number) => t('CoverFinder.Filter.Minimal', { count }),
             Optimal: () => t('CoverFinder.Filter.Optimal'),
             Approximate: () => t('CoverFinder.Filter.Approximate'),
@@ -1017,8 +1019,6 @@ export const i18n = {
         Mirror: {
             Label: () => t('CoverFinder.Mirror.Label'),
             Off: () => t('CoverFinder.Mirror.Off'),
-            Include: () => t('CoverFinder.Mirror.Include'),
-            Only: () => t('CoverFinder.Mirror.Only'),
         },
         Condition: {
             NoteTSpin: () => t('CoverFinder.Condition.NoteTSpin'),

@@ -340,10 +340,11 @@ describe('pc finder search', () => {
     });
 
     test('a queue cut short before its conditional verdict is not counted among the failures', () => {
-        // The plain verdict of TIL is reached, then the memo limit stops its Quad verdict
+        // The plain verdict of TIL is reached, then the memo limit stops its Quad verdict (states with one piece
+        // left take no memo entry, so three entries are enough)
         const responses = collect({
             rows: [1019, 1009, 963], queues: { kind: 'pattern', pattern: 'TI,[IL]', length: 3 },
-            condition: { kind: 'quad' }, memoLimit: 5,
+            condition: { kind: 'quad' }, memoLimit: 3,
         });
         const last = responses[responses.length - 1];
         expect(last).toMatchObject({ type: 'stopped', reason: 'memory' });

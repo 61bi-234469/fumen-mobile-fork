@@ -219,7 +219,7 @@ describe('static SEO resources', () => {
             }
         }
 
-        expect(jaImages.size).toBe(17);
+        expect(jaImages.size).toBe(18);
         expect(Array.from(enImages).sort()).toEqual(Array.from(jaImages).sort());
     });
 

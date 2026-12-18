@@ -545,10 +545,10 @@ const pages = [
       {
         id: 'cover',
         title: 'Compare setups with Cover',
-        keywords: 'coverage build probability Mirror Condition Colored',
+        keywords: 'coverage build probability Mirror Condition Current page Multi-page Congruent split Minimal',
         html: `        <ol class="steps">
           <li><a href="../../index.html#/edit?d=${samples.cover}" target="_blank" rel="noopener">Open two O pieces side by side ↗</a>. Select <strong>SOLVE → Cover</strong>.</li>
-          <li>Check that Source detects <strong>Colored</strong>. Gray cells are the starting terrain. The colored cells are the pieces to place.</li>
+          <li>Check that Source is <strong>Current page</strong>. Gray cells are the starting terrain. The colored cells are the pieces to place.</li>
           <li>Enter <code>OO</code> as the pattern and press <strong>Search</strong>. Tap the successful setup to inspect its two moves.</li>
         </ol>
         ${shot({
@@ -557,8 +557,21 @@ const pages = [
           caption: 'One success in one order. Edit the conditions to try another pattern.',
         })}
         <h3>Compare alternatives</h3>
-        <p>Use <strong>Pages</strong> for completed diagrams with identical gray terrain, <strong>Multi-page</strong> for successive placements, or <strong>Tree</strong> for branches below a node. If colored cells cannot be split into pieces unambiguously, try recording the placements as steps.</p>
-        <p>On symmetric terrain, set <strong>Mirror</strong> to Include to test mirrored builds too, or Only to test just the reflections. A T-Spin or Quad <strong>Condition</strong> requires that clear during the build itself.</p>
+        <p>To compare completed diagrams drawn in color on identical gray terrain across pages, set Source to <strong>Multi-page</strong>. Turn off <strong>All pages</strong> to limit the range with <strong>From</strong> and <strong>To</strong>.</p>
+        <p>On symmetric terrain, turn on <strong>Mirror</strong> to test the mirrored builds too and show separate <strong>Normal</strong> and <strong>Mirror</strong> rates. A T-Spin or Quad <strong>Condition</strong> requires that clear during the build itself.</p>
+        <h3>Search by shape alone (Congruent)</h3>
+        <p>If the colored cells cannot be split into pieces, or can be split in more than one way, set Source to <strong>Congruent</strong>. It looks only at the shape of the colored cells and tries every way to split it into pieces.</p>
+        <ol class="steps">
+          <li><a href="../../index.html#/edit?d=${samples.congruent}" target="_blank" rel="noopener">Open a 4×4 shape ↗</a>. In <strong>SOLVE → Cover</strong>, set Source to <strong>Congruent</strong>.</li>
+          <li>Enter <code>*p4</code> as the pattern and press <strong>Search</strong>.</li>
+          <li>The results list only the splits your queues can build, numbered from <strong>#1</strong>. Tap a card to inspect how it is built.</li>
+        </ol>
+        ${shot({
+          file: 'cover-congruent.png',
+          alt: 'Congruent searching a 4×4 shape with *p4, listing the 24 buildable splits from #1.',
+          caption: 'The queues can build 24 splits. Minimal narrows them to the fewest that cover every successful order.',
+        })}
+        <p>Press <strong>Minimal</strong> to show only the smallest set of splits that covers every successful order. <strong>Select Minimal</strong> marks that set for import.</p>
         <p>Overall coverage counts each order once if any setup works, even when several succeed. Copy the orders no setup builds to investigate other options.</p>
         <div class="callout info"><strong>Import from PC Finder and Cover</strong><br>With Tree off, import one result after the starting page. <a href="./tree.html#tree-view">Enable Tree</a> first to keep multiple branches. If the starting point changes, return to that page or run the search again.</div>`,
       },

@@ -144,19 +144,34 @@
         <h2><a href="#cover"><span aria-hidden="true">03</span>Compare setups with Cover</a></h2>
         <ol class="steps">
           <li><a href="../../index.html#/edit?d=v115@RhTpF8TpF8JeAg0VAFLDmClcJSAVDEHBEooRBPoAVB?vAAAA" target="_blank" rel="noopener">Open two O pieces side by side ↗</a>. Select <strong>SOLVE → Cover</strong>.</li>
-          <li>Check that Source detects <strong>Colored</strong>. Gray cells are the starting terrain. The colored cells are the pieces to place.</li>
+          <li>Check that Source is <strong>Current page</strong>. Gray cells are the starting terrain. The colored cells are the pieces to place.</li>
           <li>Enter <code>OO</code> as the pattern and press <strong>Search</strong>. Tap the successful setup to inspect its two moves.</li>
         </ol>
           <figure class="shot">
     <div class="shot-frame">
-      <img src="../images/en/cover-finder.png" width="412" height="860" alt="Cover shows a successful two-move build of the setup on page one with OO." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · Cover shows a successful two-move build of the setup on page one with OO.">
+      <img src="../images/en/cover-finder.png" width="412" height="720" alt="Cover shows a successful two-move build of the setup on page one with OO." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · Cover shows a successful two-move build of the setup on page one with OO.">
       <span class="shot-zoom-hint">Click to zoom</span>
     </div>
     <figcaption>One success in one order. Edit the conditions to try another pattern.</figcaption>
   </figure>
         <h3>Compare alternatives</h3>
-        <p>Use <strong>Pages</strong> for completed diagrams with identical gray terrain, <strong>Multi-page</strong> for successive placements, or <strong>Tree</strong> for branches below a node. If colored cells cannot be split into pieces unambiguously, try recording the placements as steps.</p>
-        <p>On symmetric terrain, set <strong>Mirror</strong> to Include to test mirrored builds too, or Only to test just the reflections. A T-Spin or Quad <strong>Condition</strong> requires that clear during the build itself.</p>
+        <p>To compare completed diagrams drawn in color on identical gray terrain across pages, set Source to <strong>Multi-page</strong>. Turn off <strong>All pages</strong> to limit the range with <strong>From</strong> and <strong>To</strong>.</p>
+        <p>On symmetric terrain, turn on <strong>Mirror</strong> to test the mirrored builds too and show separate <strong>Normal</strong> and <strong>Mirror</strong> rates. A T-Spin or Quad <strong>Condition</strong> requires that clear during the build itself.</p>
+        <h3>Search by shape alone (Congruent)</h3>
+        <p>If the colored cells cannot be split into pieces, or can be split in more than one way, set Source to <strong>Congruent</strong>. It looks only at the shape of the colored cells and tries every way to split it into pieces.</p>
+        <ol class="steps">
+          <li><a href="../../index.html#/edit?d=v115@9gzhFezhFezhFezhPeAgl" target="_blank" rel="noopener">Open a 4×4 shape ↗</a>. In <strong>SOLVE → Cover</strong>, set Source to <strong>Congruent</strong>.</li>
+          <li>Enter <code>*p4</code> as the pattern and press <strong>Search</strong>.</li>
+          <li>The results list only the splits your queues can build, numbered from <strong>#1</strong>. Tap a card to inspect how it is built.</li>
+        </ol>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/cover-congruent.png" width="412" height="720" alt="Congruent searching a 4×4 shape with *p4, listing the 24 buildable splits from #1." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · Congruent searching a 4×4 shape with *p4, listing the 24 buildable splits from #1.">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>The queues can build 24 splits. Minimal narrows them to the fewest that cover every successful order.</figcaption>
+  </figure>
+        <p>Press <strong>Minimal</strong> to show only the smallest set of splits that covers every successful order. <strong>Select Minimal</strong> marks that set for import.</p>
         <p>Overall coverage counts each order once if any setup works, even when several succeed. Copy the orders no setup builds to investigate other options.</p>
         <div class="callout info"><strong>Import from PC Finder and Cover</strong><br>With Tree off, import one result after the starting page. <a href="./tree.html#tree-view">Enable Tree</a> first to keep multiple branches. If the starting point changes, return to that page or run the search again.</div>
       </section>

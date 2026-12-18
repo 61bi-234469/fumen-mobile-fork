@@ -545,10 +545,10 @@ const pages = [
       {
         id: 'cover',
         title: 'Coverでセットアップの成功率を比べる',
-        keywords: 'カバー率 地形 テンプレ 組めない Mirror Condition Colored',
+        keywords: 'カバー率 地形 テンプレ 組めない Mirror Condition 現在のページ Multi-page Congruent 割り方 Minimal',
         html: `        <ol class="steps">
           <li><a href="../index.html#/edit?d=${samples.cover}" target="_blank" rel="noopener">Oを横に2個並べた完成図を開く ↗</a>。<strong>SOLVE → Cover</strong>を選びます。</li>
-          <li>Sourceが<strong>自動（Colored）</strong>であることを確認します。グレーが土台、色付きのマスがこれから置くミノです。</li>
+          <li>Sourceが<strong>現在のページ</strong>であることを確認します。グレーが土台、色付きのマスがこれから置くミノです。</li>
           <li>パターン欄に <code>OO</code> を入力し、<strong>探索する</strong>を押します。「組める」と出たら、候補を押して2手を確認します。</li>
         </ol>
         ${shot({
@@ -557,8 +557,21 @@ const pages = [
           caption: 'この例は1通り中1通り成功。ほかのミノ順も試すには「条件を編集」でパターンを変えます。',
         })}
         <h3>複数の候補を比べる</h3>
-        <p>同じグレーの土台に描いた複数の完成図は<strong>Pages</strong>、ミノを順に設置した手順は<strong>Multi-page</strong>、選択ノードからの分岐は<strong>Tree</strong>を使います。色のマスがミノの形に分かれない場合や、分け方が複数ある場合は、設置手順で指定してみてください。</p>
-        <p>左右対称の土台では<strong>Mirror</strong>のIncludeで反転形も含め、Onlyで反転形だけを調べられます。<strong>Condition</strong>でT-SpinやQuadを選ぶと、形を組む途中でその消去をした場合だけ成功になります。</p>
+        <p>同じグレーの土台に色で描いた完成図を複数ページで比べるときは、Sourceを<strong>Multi-page</strong>にします。<strong>全ページ</strong>をオフにすると、<strong>開始</strong>と<strong>終了</strong>のページで範囲を絞れます。</p>
+        <p>左右対称の土台では<strong>Mirror</strong>をオンにすると、反転した形も一緒に調べ、<strong>Normal</strong>と<strong>Mirror</strong>の成功率も分けて表示します。<strong>Condition</strong>でT-SpinやQuadを選ぶと、形を組む途中でその消去をした場合だけ成功になります。</p>
+        <h3>形だけで組み方を探す（Congruent）</h3>
+        <p>色のマスがミノの形に分かれない場合や、分け方が複数ある場合は、Sourceを<strong>Congruent</strong>にします。色のマスの形だけを見て、その形をミノで割る組み方をすべて調べます。</p>
+        <ol class="steps">
+          <li><a href="../index.html#/edit?d=${samples.congruent}" target="_blank" rel="noopener">4×4の形を開く ↗</a>。<strong>SOLVE → Cover</strong>でSourceを<strong>Congruent</strong>にします。</li>
+          <li>パターン欄に <code>*p4</code> を入力し、<strong>探索する</strong>を押します。</li>
+          <li>結果には、指定したミノ順で組める割り方だけが<strong>#1</strong>から番号順に並びます。カードを押すと組む手順を確認できます。</li>
+        </ol>
+        ${shot({
+          file: 'cover-congruent.png',
+          alt: 'Congruentで4×4の形を*p4で探索し、組める割り方24件が#1から並んだ結果。',
+          caption: '組める割り方は24件。Minimalで、成功するミノ順をすべてカバーする最も少ない組み合わせに絞れます。',
+        })}
+        <p><strong>Minimal</strong>を押すと、成功するミノ順をすべてカバーできる最も少ない割り方の組み合わせだけを表示します。<strong>Minimal を選択</strong>でその割り方をまとめて取り込み対象にできます。</p>
         <p>全体の成功率はどれか1つでも組めたミノ順の割合です。同じミノ順で複数の候補が組めても1回と数えます。どの候補でも組めないミノ順をコピーして、別の形を探してみましょう。</p>
         <div class="callout info"><strong>PC Finder・Coverの取り込み</strong><br>Treeがオフのときは起点の直後に1件だけ取り込めます。複数を分岐として残したいときは、先に<a href="./tree.html#tree-view">Treeを有効にします</a>。起点が変わったら元のページに戻るか、もう一度探索します。</div>`,
       },

@@ -5,7 +5,10 @@ import { Field } from '../fumen/field';
 import { initialSolverQueueInput, SolverQueueInput, SolverQueueSlot } from '../solver_queue';
 import { PcFinderMinimal } from './minimal';
 import { PcFinderOriginKind } from './start';
-import { PC_FINDER_MAX_LINES, PcFinderResponse, PcFinderRotationSystem, PcFinderSolution } from './types';
+import {
+    PC_FINDER_IMPORT_LIMIT, PC_FINDER_MAX_LINES, pcFinderPieceLetter, PcFinderResponse, PcFinderRotationSystem,
+    PcFinderSolution,
+} from './types';
 
 export type PcFinderDropMode = 'soft' | 'hard';
 export type PcFinderInputKind = 'page' | 'fixed' | 'pattern';
@@ -97,6 +100,9 @@ export interface PcFinderRunOrigin {
 }
 
 export type PcFinderRunStatus = 'idle' | 'running' | 'done' | 'stopped' | 'failed';
+// 'all': every listed result is imported (up to the import limit); 'individual': only the ones ticked
+export type FinderSelectMode = 'all' | 'individual';
+
 export type PcFinderListStatus = 'pending' | 'running' | 'complete' | 'limit' | 'time' | 'memory' | 'stopped';
 
 export interface PcFinderRun {
@@ -121,6 +127,8 @@ export interface PcFinderRun {
     queueCounts?: { [solutionId: string]: number };
     // The fewest solutions that clear every successful queue; only after a complete enumeration
     minimal?: PcFinderMinimal;
+    selectMode: FinderSelectMode;
+    // Picked in the individual mode, in the order they were picked
     selectedIds: string[];
     shownCount: number;
     errorMessage?: string;
@@ -140,7 +148,8 @@ export interface PcFinderUiState {
     minimalOnly: boolean;
     openTreeAfterImport: boolean;
     importIncludeSteps: boolean;
-    importLinearLane: boolean;
+    // Off: the results follow each other on one lane; on: each branches from the origin
+    importAsBranches: boolean;
     // Whether the import options are unfolded under the result
     importOptionsOpen?: boolean;
     // Page index where the manual pattern / hold was last edited; null when following the current page
@@ -163,7 +172,7 @@ export const defaultPcFinderUiState: PcFinderUiState = {
     minimalOnly: false,
     openTreeAfterImport: false,
     importIncludeSteps: false,
-    importLinearLane: false,
+    importAsBranches: false,
     importOptionsOpen: false,
     inputOriginPageIndex: null,
     quizInputOriginPageIndex: null,
@@ -193,6 +202,7 @@ export const idlePcFinderRun = (runId: number): PcFinderRun => ({
     failQueues: [],
     solutions: [],
     enumeration: 'pending',
+    selectMode: 'all',
     selectedIds: [],
     shownCount: PC_FINDER_PAGE_SIZE,
 });
@@ -268,6 +278,35 @@ export const applyPcFinderResponse = (run: PcFinderRun, response: PcFinderRespon
         };
     }
     }
+};
+
+// The minimal set the list can be cut down to: only for a pattern search that found more than one solution
+export const pcFinderMinimalOf = (run: PcFinderRun): PcFinderMinimal | undefined => (
+    run.origin !== undefined && run.origin.inputKind === 'pattern' && run.minimal !== undefined
+    && run.minimal.ids.length > 0 && run.solutions.length > 1 ? run.minimal : undefined
+);
+
+// The solutions the list shows under the filters (the minimal set, or early PC and the pieces used)
+export const filterPcFinderSolutions = (run: PcFinderRun, ui: PcFinderUiState): PcFinderSolution[] => {
+    const minimal = pcFinderMinimalOf(run);
+    if (minimal !== undefined && ui.minimalOnly) {
+        const ids = new Set(minimal.ids);
+        return run.solutions.filter(solution => ids.has(solution.id));
+    }
+    const letters = ui.pieceFilter.map(pcFinderPieceLetter);
+    return run.solutions.filter(solution => (
+        !(ui.hideEarlyPc && solution.hasEarlyPc) && letters.every(letter => solution.pieces.indexOf(letter) !== -1)
+    ));
+};
+
+// The solutions an import takes, in import order: every listed one up to the limit, or the ones picked
+export const pcFinderImportTargets = (run: PcFinderRun, ui: PcFinderUiState): PcFinderSolution[] => {
+    if (run.selectMode === 'all') {
+        return filterPcFinderSolutions(run, ui).slice(0, PC_FINDER_IMPORT_LIMIT);
+    }
+    return run.selectedIds
+        .map(id => run.solutions.find(solution => solution.id === id))
+        .filter((solution): solution is PcFinderSolution => solution !== undefined);
 };
 
 // Listed failures that clear without the condition. A queue that does not clear at all fails the condition in

@@ -56,8 +56,14 @@ describe('PC finder', () => {
         cy.get(datatest('mdl-pc-finder')).find('details').should('not.have.attr', 'open');
         cy.get(datatest('pc-finder-list-status')).should('have.attr', 'data-list', 'complete');
 
-        // Clicking the card previews without selecting; checkbox selects for import without changing preview
+        // Every result is imported by default, without a checkbox on the cards; picking them one by one
+        // starts from none, and clicking a card only previews it
         operations.pcFinder.previewSolution(0);
+        cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'true');
+        cy.get(datatest('btn-pc-finder-select-mode-all')).should('have.attr', 'aria-pressed', 'true');
+        cy.get(datatest('checkbox-pc-finder-solution-0')).should('not.exist');
+        cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'false');
+        operations.pcFinder.selectIndividually();
         cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'false');
         cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'true');
         operations.pcFinder.selectSolution(0);
@@ -133,7 +139,7 @@ describe('PC finder', () => {
         });
     });
 
-    it('imports two solutions as two branches under the origin in Tree mode', () => {
+    it('imports every solution by default in Tree mode', () => {
         const before = {};
         const after = {};
 
@@ -146,8 +152,6 @@ describe('PC finder', () => {
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
         cy.get(datatest('pc-finder-list-status')).should('contain.text', 'all 2');
-        // Select all selects both solutions in one click without changing the viewer
-        operations.pcFinder.selectAll();
         cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-selected', 'true');
         cy.get(datatest('pc-finder-solution-1')).should('have.attr', 'data-selected', 'true');
         cy.get(datatest('btn-pc-finder-import')).should('contain.text', 'Import (2)');
@@ -177,11 +181,14 @@ describe('PC finder', () => {
         operations.pcFinder.enableMinimal();
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
-        cy.get(datatest('btn-pc-finder-filter-minimal')).click();
+        // A search for the minimal set opens on it
+        cy.get(datatest('btn-pc-finder-filter-minimal')).should('have.attr', 'aria-pressed', 'true');
         cy.get(datatest('pc-finder-minimal-note')).should('have.attr', 'data-optimal', 'true');
+        cy.get(datatest('btn-pc-finder-filter-minimal')).click();
+        cy.get(datatest('pc-finder-minimal-note')).should('not.exist');
     });
 
-    it('imports result-only solutions to the right on the same lane in Tree mode when chosen', () => {
+    it('imports result-only solutions to the right on the same lane in Tree mode unless branches are chosen', () => {
         visit({ mode: 'edit', fumen: PLAIN_FUMEN });
         enableTreeMode();
 
@@ -191,10 +198,10 @@ describe('PC finder', () => {
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
 
-        // Linear-lane option is available only for result-only imports and hides when steps are included
+        // The branches option is available only for result-only imports and hides when steps are included
         cy.get(datatest('btn-pc-finder-filter-minimal')).should('not.exist');
         operations.pcFinder.openImportOptions();
-        cy.get(datatest('checkbox-pc-finder-linear-lane')).should('exist').and('not.be.checked');
+        cy.get(datatest('checkbox-pc-finder-as-branches')).should('exist').and('not.be.checked');
         // Verify custom checkbox label does not pick up Materialize's 35px pseudo-checkbox padding
         cy.get(datatest('checkbox-pc-finder-include-steps'))
             .closest('label')
@@ -202,12 +209,10 @@ describe('PC finder', () => {
             .last()
             .should('have.css', 'padding-left', '0px');
         operations.pcFinder.setIncludeSteps(true);
-        cy.get(datatest('checkbox-pc-finder-linear-lane')).should('not.exist');
+        cy.get(datatest('checkbox-pc-finder-as-branches')).should('not.exist');
         operations.pcFinder.setIncludeSteps(false);
-        operations.pcFinder.setLinearLane(true);
-        cy.get(datatest('checkbox-pc-finder-linear-lane')).should('be.checked');
+        cy.get(datatest('checkbox-pc-finder-as-branches')).should('not.be.checked');
 
-        operations.pcFinder.selectAll();
         operations.pcFinder.importSelected();
         expectPages('2 / 3');
         // Result-only page carries concise PC % comment from pattern search
@@ -410,6 +415,13 @@ describe('PC finder', () => {
         // Setup collapses automatically when running, and step preview walks through placements
         // without changing viewer height
         cy.get(datatest('btn-pc-finder-toggle-setup')).should('be.visible');
+        operations.pcFinder.selectIndividually();
+        // The clear link keeps its place while nothing is picked, so the first pick does not move the switch
+        cy.get(datatest('btn-pc-finder-clear-selection')).should('have.css', 'visibility', 'hidden');
+        const switchTop = {};
+        cy.get(datatest('btn-pc-finder-select-mode-individual')).then(($el) => {
+            switchTop.before = Math.round($el[0].getBoundingClientRect().top);
+        });
         operations.pcFinder.previewSolution(0);
         const heights = {};
         cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
@@ -432,11 +444,20 @@ describe('PC finder', () => {
         cy.get(datatest('pc-finder-solution-detail')).then(($el) => {
             expect(Math.round($el[0].getBoundingClientRect().height)).to.eq(heights.overview);
         });
+        cy.get(datatest('btn-pc-finder-clear-selection')).should('have.css', 'visibility', 'visible');
+        cy.get(datatest('btn-pc-finder-select-mode-individual')).then(($el) => {
+            expect(Math.round($el[0].getBoundingClientRect().top)).to.eq(switchTop.before);
+        });
         cy.get(datatest('btn-pc-finder-clear-selection')).click();
         cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'true');
         // Clearing selection keeps the viewer open
         cy.get(datatest('pc-finder-solution-detail')).should('be.visible');
         cy.get(datatest('btn-pc-finder-close-preview')).click();
+        cy.get(datatest('pc-finder-solution-detail')).should('not.exist');
+        // Tapping the previewed solution again closes the detail too
+        operations.pcFinder.previewSolution(0);
+        cy.get(datatest('pc-finder-solution-0')).click();
+        cy.get(datatest('pc-finder-solution-0')).should('have.attr', 'data-previewed', 'false');
         cy.get(datatest('pc-finder-solution-detail')).should('not.exist');
 
         // Import 1 solution (result-only default), then reopen on page 2: origin mismatch returns to page 1
@@ -462,7 +483,6 @@ describe('PC finder', () => {
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
         cy.get(datatest('btn-pc-finder-enable-tree')).click();
-        operations.pcFinder.selectAll();
         operations.pcFinder.setIncludeSteps(true);
         cy.get(datatest('btn-pc-finder-import')).should('contain.text', 'Import (2)');
         operations.pcFinder.importSelected();
@@ -480,6 +500,7 @@ describe('PC finder', () => {
         operations.pcFinder.waitDone();
 
         // Preview solution 0; record viewer box and navigation button positions
+        operations.pcFinder.selectIndividually();
         operations.pcFinder.previewSolution(0);
         const box = {};
         cy.get(datatest('pc-finder-solution-detail')).then(($el) => {

@@ -855,8 +855,13 @@
             MinimalNotProven: 'The search ran out of time before proving this is the smallest set, so a smaller one may exist.',
             UsesPiece: 'Includes',
             SelectAll: 'Select all ({{count}})',
-            SelectAllLimit: 'Select all (max {{limit}})',
             ClearSelection: 'Clear ({{count}})',
+        },
+        Select: {
+            Label: 'Results to import',
+            All: 'All ({{count}})',
+            AllLimit: 'All (first {{limit}})',
+            Individual: 'Pick',
         },
         Fails: {
             Title: 'Failing queues: {{count}}',
@@ -895,7 +900,7 @@
             CopyShareLink: 'Copy share link',
             Options: 'Import options',
             IncludeSteps: 'Include intermediate steps',
-            LinearLane: 'Line up on same lane',
+            AsBranches: 'Import as branches',
             Running: 'Stop the search before importing.',
             Ai: 'Cannot import while the AI is running.',
             OriginChanged: 'Return to the origin page or search again to import.',

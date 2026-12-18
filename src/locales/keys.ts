@@ -891,8 +891,13 @@ export const i18n = {
             MinimalNotProven: () => t('PcFinder.Filter.MinimalNotProven'),
             UsesPiece: () => t('PcFinder.Filter.UsesPiece'),
             SelectAll: (count: number) => t('PcFinder.Filter.SelectAll', { count }),
-            SelectAllLimit: (limit: number) => t('PcFinder.Filter.SelectAllLimit', { limit }),
             ClearSelection: (count: number) => t('PcFinder.Filter.ClearSelection', { count }),
+        },
+        Select: {
+            Label: () => t('PcFinder.Select.Label'),
+            All: (count: number) => t('PcFinder.Select.All', { count }),
+            AllLimit: (limit: number) => t('PcFinder.Select.AllLimit', { limit }),
+            Individual: () => t('PcFinder.Select.Individual'),
         },
         Fails: {
             Title: (count: string) => t('PcFinder.Fails.Title', { count }),
@@ -932,7 +937,7 @@ export const i18n = {
             CopyShareLink: () => t('PcFinder.Import.CopyShareLink'),
             Options: () => t('PcFinder.Import.Options'),
             IncludeSteps: () => t('PcFinder.Import.IncludeSteps'),
-            LinearLane: () => t('PcFinder.Import.LinearLane'),
+            AsBranches: () => t('PcFinder.Import.AsBranches'),
             Running: () => t('PcFinder.Import.Running'),
             Ai: () => t('PcFinder.Import.Ai'),
             OriginChanged: () => t('PcFinder.Import.OriginChanged'),

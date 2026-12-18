@@ -848,8 +848,13 @@ export const resources = {
             MinimalNotProven: '時間内に最小であることを確認できなかったため、より少ない組み合わせがある可能性があります。',
             UsesPiece: '含むミノ',
             SelectAll: '全件選択 ({{count}})',
-            SelectAllLimit: '全件選択 (最大 {{limit}})',
             ClearSelection: '選択解除 ({{count}})',
+        },
+        Select: {
+            Label: '取り込む結果',
+            All: '全件 ({{count}})',
+            AllLimit: '全件 (先頭 {{limit}})',
+            Individual: '個別選択',
         },
         Fails: {
             Title: '失敗ミノ順: {{count}} 本',
@@ -888,7 +893,7 @@ export const resources = {
             CopyShareLink: '共有リンクをコピー',
             Options: '取り込みオプション',
             IncludeSteps: '途中経過も含める',
-            LinearLane: '同じレーンに右へ並べる',
+            AsBranches: '分岐として取り込む',
             Running: '取り込む前に探索を中止してください。',
             Ai: 'AI の実行中は取り込めません。',
             OriginChanged: '起点ページに戻るか、もう一度探索してから取り込んでください。',

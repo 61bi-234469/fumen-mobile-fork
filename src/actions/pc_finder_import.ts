@@ -7,12 +7,15 @@ import { showToast } from '../lib/toast';
 import { buildSolutionPages, buildSolutionResultPage } from '../lib/pc_finder/solution_pages';
 import { buildPcFinderSignature, resolvePcFinderStart } from '../lib/pc_finder/start';
 import { resolvePcFinderNodeId, resolvePcFinderOriginStatus } from '../lib/pc_finder/plan';
-import { PcFinderRunOrigin } from '../lib/pc_finder/state';
+import {
+    defaultPcFinderUiState, PcFinderRun, PcFinderRunOrigin, pcFinderImportTargets,
+} from '../lib/pc_finder/state';
 import { PcFinderSolution } from '../lib/pc_finder/types';
 import { HistoryTreeState } from '../history_task';
 import {
-    applyFinderImport, buildFinderImport, FinderImportCandidate, FinderImportFailure, finderImportFail,
-    FinderImportResult, FinderShareMode, finderTreeStateOf, runFinderImport, runFinderShare,
+    applyFinderImport, buildFinderImport, buildFinderShare, FinderImportCandidate, FinderImportFailure,
+    finderConditionTag, finderImportFail, FinderImportResult, finderSharePage, FinderShareMode, finderTreeStateOf,
+    runFinderImport, runFinderShare,
 } from './finder_import';
 
 export interface PcFinderImportActions {
@@ -60,54 +63,92 @@ const resultCommentOf = (
     return `PC ${percent}%`;
 };
 
-// Builds the document as it would be after the import, without touching the given pages.
-// Every existing page keeps the board and the comment it showed before.
-export const buildPcFinderImport = (input: PcFinderImportInput): PcFinderImportResult => {
-    const { pages, origin, solutions } = input;
-    const originIndex = input.currentIndex;
-    if (solutions.length === 0 || pages[originIndex] === undefined) {
-        return finderImportFail('invalid');
+// The first page of a shared result: the rate of a pattern search once it is final
+export const pcFinderSummaryComment = (run: PcFinderRun, origin: PcFinderRunOrigin): string => {
+    const label = `PC${finderConditionTag(origin.options)}`;
+    if (origin.inputKind !== 'pattern' || !run.rateFinal || run.total <= 0) {
+        return label;
     }
+    return `${label} ${(run.success / run.total * 100).toFixed(2)}%`;
+};
 
-    // The search result is only valid for the origin it was computed from
-    const start = resolvePcFinderStart(pages, originIndex, origin.options.lines);
+type PcFinderStartOf = ReturnType<typeof resolvePcFinderStart>;
+
+// The search's starting point as the document has it now; null when the result no longer belongs to it
+const resolveMatchingStart = (input: PcFinderImportInput): PcFinderStartOf | null => {
+    const { pages, origin } = input;
+    const start = resolvePcFinderStart(pages, input.currentIndex, origin.options.lines);
     const signature = buildPcFinderSignature(start, {
-        nodeId: resolvePcFinderNodeId(input.tree, originIndex),
+        nodeId: resolvePcFinderNodeId(input.tree, input.currentIndex),
         rotationSystem: input.rotationSystem,
         includePageQueue: origin.includesPageQueue,
     });
-    if (signature !== origin.signature) {
+    return signature === origin.signature ? start : null;
+};
+
+const buildChainsOf = (
+    input: PcFinderImportInput, start: PcFinderStartOf, solutions: PcFinderSolution[],
+): Page[][] | null => {
+    const colorize = input.pages[0].flags.colorize;
+    const chains: Page[][] = [];
+    for (const solution of solutions) {
+        const chain = input.includeSteps === true
+            ? buildSolutionPages(start.field, solution, colorize)
+            : buildSolutionResultPage(
+                start.field,
+                solution,
+                colorize,
+                resultCommentOf(input.origin, solution, input.queueCounts, input.totalQueues),
+            );
+        if (chain === null || chain.length === 0) {
+            return null;
+        }
+        chains.push(chain);
+    }
+    return chains;
+};
+
+// Builds the document as it would be after the import, without touching the given pages.
+// Every existing page keeps the board and the comment it showed before.
+export const buildPcFinderImport = (input: PcFinderImportInput): PcFinderImportResult => {
+    const { pages, solutions } = input;
+    if (solutions.length === 0 || pages[input.currentIndex] === undefined) {
+        return finderImportFail('invalid');
+    }
+    // The search result is only valid for the origin it was computed from
+    const start = resolveMatchingStart(input);
+    if (start === null) {
         return finderImportFail('changed');
     }
-
-    const colorize = pages[0].flags.colorize;
     const includeSteps = input.includeSteps === true;
     return buildFinderImport({
         pages,
-        currentIndex: originIndex,
+        currentIndex: input.currentIndex,
         tree: input.tree,
         rotationSystem: input.rotationSystem,
         pageRotationLimit: input.pageRotationLimit,
         removesOriginPiece: start.removesOriginPiece,
         linearLane: !includeSteps && input.treeLayout === 'linear',
-        buildChains: () => {
-            const chains: Page[][] = [];
-            for (const solution of input.tree.enabled ? solutions : solutions.slice(0, 1)) {
-                const chain = includeSteps
-                    ? buildSolutionPages(start.field, solution, colorize)
-                    : buildSolutionResultPage(
-                        start.field,
-                        solution,
-                        colorize,
-                        resultCommentOf(origin, solution, input.queueCounts, input.totalQueues),
-                    );
-                if (chain === null || chain.length === 0) {
-                    return null;
-                }
-                chains.push(chain);
-            }
-            return chains;
-        },
+        buildChains: () => buildChainsOf(input, start, input.tree.enabled ? solutions : solutions.slice(0, 1)),
+    });
+};
+
+// A new document of the board the search started from, with the summary as its comment, and the solutions
+export const buildPcFinderShare = (input: PcFinderImportInput & { summary: string }): PcFinderImportResult => {
+    const { pages, solutions } = input;
+    if (solutions.length === 0 || pages[input.currentIndex] === undefined) {
+        return finderImportFail('invalid');
+    }
+    const start = resolveMatchingStart(input);
+    if (start === null) {
+        return finderImportFail('changed');
+    }
+    return buildFinderShare({
+        basePage: finderSharePage(start.field, pages[0].flags.colorize, input.summary),
+        chains: buildChainsOf(input, start, solutions),
+        treeEnabled: input.tree.enabled,
+        linearLane: input.includeSteps !== true && input.treeLayout === 'linear',
+        rotationSystem: input.rotationSystem,
     });
 };
 
@@ -121,6 +162,10 @@ const failureMessage = (reason: PcFinderImportFailure): string => {
     default: return i18n.PcFinder.Toast.ImportFailed();
     }
 };
+
+const selectedSolutionsOf = (state: Readonly<State>): PcFinderSolution[] => (
+    pcFinderImportTargets(state.pcFinder.run, state.pcFinder.ui ?? defaultPcFinderUiState)
+);
 
 // Why the import cannot start now; null when it can
 export const pcFinderImportBlock = (
@@ -144,40 +189,37 @@ export const pcFinderImportBlock = (
     ).kind !== 'match') {
         return 'originChanged';
     }
-    return run.origin === undefined || run.selectedIds.length === 0 ? 'noSelection' : null;
+    return run.origin === undefined || selectedSolutionsOf(state).length === 0 ? 'noSelection' : null;
 };
 
-const selectedSolutionsOf = (state: Readonly<State>): PcFinderSolution[] => {
-    const run = state.pcFinder.run;
-    return run.selectedIds
-        .map(id => run.solutions.find(solution => solution.id === id))
-        .filter((solution): solution is PcFinderSolution => solution !== undefined);
-};
-
-// The document after importing the selected solutions; null, with a toast, when it cannot be built
-const buildCurrentPcFinderImport = (state: State): PcFinderImportCandidate | null => {
+// The document after importing the selected solutions, or the shared one; null, with a toast, when it cannot
+// be built
+const buildCurrentPcFinderResult = (state: State, share: boolean): PcFinderImportCandidate | null => {
     const run = state.pcFinder.run;
     const origin = run.origin;
     if (origin === undefined) {
         return null;
     }
-    const solutions = selectedSolutionsOf(state);
+    const ui = state.pcFinder.ui ?? defaultPcFinderUiState;
+    const input: PcFinderImportInput = {
+        origin,
+        solutions: selectedSolutionsOf(state),
+        pages: state.fumen.pages,
+        currentIndex: state.fumen.currentIndex,
+        tree: finderTreeStateOf(state),
+        rotationSystem: state.mode.rotationSystem,
+        pageRotationLimit: state.mode.pageRotationLimit,
+        includeSteps: ui.importIncludeSteps,
+        treeLayout: ui.importAsBranches ? 'branch' : 'linear',
+        queueCounts: run.queueCounts,
+        totalQueues: run.total,
+    };
 
     let result: PcFinderImportResult;
     try {
-        result = buildPcFinderImport({
-            origin,
-            solutions,
-            pages: state.fumen.pages,
-            currentIndex: state.fumen.currentIndex,
-            tree: finderTreeStateOf(state),
-            rotationSystem: state.mode.rotationSystem,
-            pageRotationLimit: state.mode.pageRotationLimit,
-            includeSteps: Boolean(state.pcFinder.ui?.importIncludeSteps),
-            treeLayout: state.pcFinder.ui?.importLinearLane ? 'linear' : 'branch',
-            queueCounts: run.queueCounts,
-            totalQueues: run.total,
-        });
+        result = share
+            ? buildPcFinderShare({ ...input, summary: pcFinderSummaryComment(run, origin) })
+            : buildPcFinderImport(input);
     } catch (error) {
         console.error(error);
         result = finderImportFail('invalid');
@@ -190,7 +232,7 @@ const buildCurrentPcFinderImport = (state: State): PcFinderImportCandidate | nul
 };
 
 const importInto = (state: State): NextState => {
-    const candidate = buildCurrentPcFinderImport(state);
+    const candidate = buildCurrentPcFinderResult(state, false);
     if (candidate === null) {
         return undefined;
     }
@@ -198,7 +240,7 @@ const importInto = (state: State): NextState => {
         imported: selectedSolutionsOf(state).length,
         toast: imported => i18n.PcFinder.Toast.Imported(imported),
         closeModal: modal => ({ ...modal, pcFinder: false }),
-        openTreeAfterImport: Boolean(state.pcFinder.ui?.openTreeAfterImport),
+        openTreeAfterImport: (state.pcFinder.ui ?? defaultPcFinderUiState).openTreeAfterImport,
     });
 };
 
@@ -225,6 +267,6 @@ export const pcFinderImportActions: Readonly<PcFinderImportActions> = {
             }
             return undefined;
         }
-        return runFinderShare(state, mode, buildCurrentPcFinderImport);
+        return runFinderShare(state, mode, settled => buildCurrentPcFinderResult(settled, true));
     },
 };

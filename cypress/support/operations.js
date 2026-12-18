@@ -1212,9 +1212,10 @@ export const operations = {
                 target.uncheck();
             }
         },
-        setLinearLane: (enabled) => {
+        // 結果だけの取り込みで、同じレーンに並べる（既定）か起点からの分岐にするか
+        setAsBranches: (enabled) => {
             openImportOptions('btn-pc-finder-toggle-import-options');
-            const target = cy.get(datatest('checkbox-pc-finder-linear-lane'));
+            const target = cy.get(datatest('checkbox-pc-finder-as-branches'));
             if (enabled) {
                 target.check();
             } else {
@@ -1246,12 +1247,21 @@ export const operations = {
             cy.get(datatest(`pc-finder-solution-${index}`)).should('have.attr', 'data-previewed', 'true');
             cy.get(datatest('pc-finder-solution-detail')).should('be.visible');
         },
+        // 取り込み対象: 既定は全件。個別選択にすると各カードに四角が出る（選択は空から）
+        selectIndividually: () => {
+            cy.get(datatest('btn-pc-finder-select-mode-individual')).then(($button) => {
+                if ($button.attr('aria-pressed') !== 'true') cy.wrap($button).scrollIntoView().click();
+            });
+            cy.get(datatest('btn-pc-finder-select-mode-individual')).should('have.attr', 'aria-pressed', 'true');
+        },
+        selectAllMode: () => {
+            cy.get(datatest('btn-pc-finder-select-mode-all')).scrollIntoView().click();
+            cy.get(datatest('btn-pc-finder-select-mode-all')).should('have.attr', 'aria-pressed', 'true');
+        },
         selectSolution: (index) => {
+            operations.pcFinder.selectIndividually();
             cy.get(datatest(`checkbox-pc-finder-solution-${index}`)).scrollIntoView().click();
             cy.get(datatest(`pc-finder-solution-${index}`)).should('have.attr', 'data-selected', 'true');
-        },
-        selectAll: () => {
-            cy.get(datatest('btn-pc-finder-select-all')).click();
         },
         importSelected: () => {
             cy.get(datatest('btn-pc-finder-import')).should('have.attr', 'aria-disabled', 'false').click();
@@ -1343,7 +1353,15 @@ export const operations = {
             cy.get(datatest(`cover-finder-setup-${index}`)).should('have.attr', 'data-previewed', 'true');
             cy.get(datatest('cover-finder-setup-detail')).should('be.visible');
         },
+        // 取り込み対象: 既定は全件。個別選択にすると各カードに四角が出る（選択は空から）
+        selectIndividually: () => {
+            cy.get(datatest('btn-cover-finder-select-mode-individual')).then(($button) => {
+                if ($button.attr('aria-pressed') !== 'true') cy.wrap($button).scrollIntoView().click();
+            });
+            cy.get(datatest('btn-cover-finder-select-mode-individual')).should('have.attr', 'aria-pressed', 'true');
+        },
         selectSetup: (index) => {
+            operations.coverFinder.selectIndividually();
             cy.get(datatest(`checkbox-cover-finder-setup-${index}`)).scrollIntoView().click();
             cy.get(datatest(`cover-finder-setup-${index}`)).should('have.attr', 'data-selected', 'true');
         },

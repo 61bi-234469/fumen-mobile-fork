@@ -6,8 +6,10 @@ import { createSpawnMove, getBlockPositions, getBlocks } from '../../piece';
 import { testLeftRotation, testRightRotation } from '../../srs';
 import { test180Rotation, testLeftRotationSrsPlus, testRightRotationSrsPlus } from '../../srs_plus';
 import {
-    PC_FINDER_PIECES, PC_FINDER_SEEN_LIMIT, PC_FINDER_SUFFIX_LIMIT, PcFinderEngine, PcFinderRules, pcFinderCellsOf,
+    PC_FINDER_PIECES, PC_FINDER_SEEN_LIMIT, PC_FINDER_SUFFIX_LIMIT, PcFinderEngine, PcFinderPlacement, PcFinderRules,
+    pcFinderCellsOf,
 } from '../engine';
+import { PcFinderCondition } from '../types';
 
 let seed = 20261215;
 const random = (): number => {
@@ -480,4 +482,87 @@ describe('pc finder pruning without a condition against the memo-free reference'
             }
         }
     });
+});
+
+describe('pc finder search candidates decided by the piece shapes alone', () => {
+    // The search's own candidate lists, which the public placements() does not show
+    interface Internals {
+        shapeFirst: boolean;
+        spinNeeded: boolean[];
+        candidates(rows: number[], h: number, piece: Piece): PcFinderPlacement[];
+        byShape(rows: number[], h: number, piece: Piece, needSpin: boolean): PcFinderPlacement[] | undefined;
+    }
+    const internals = (engine: PcFinderEngine): Internals => engine as unknown as Internals;
+
+    // Denser at the bottom than at the top, so open boards, overhangs and roofs all come up
+    const layeredRows = (h: number): number[] => {
+        const density = 0.25 + random() * 0.6;
+        const rows: number[] = [];
+        for (let r = 0; r < h; r += 1) {
+            const d = density * (1 - (r / (h + 1)) * random());
+            let row = 0;
+            for (let x = 0; x < 10; x += 1) {
+                if (random() < d) {
+                    row |= 1 << x;
+                }
+            }
+            rows.push(row === 1023 ? 1022 : row);
+        }
+        return rows;
+    };
+
+    // Boards made to sit on the edges of the shortcut: a T-spin double slot under an overhang (reached by a kick
+    // only, beside poses that drop straight in), a T that drops straight in with three corners filled (wall
+    // included), I, S and Z whose two rotations cover the same cells, and boards where nothing rests inside
+    const crafted: number[][] = [
+        [1023 & ~(1 << 4), 1023 & ~(7 << 3), 1023 & ~(15 << 4)],
+        [1023 & ~(1 << 1), 1023 & ~(3 << 1), 1023 & ~(31 << 1)],
+        [1023 & ~1, 1023 & ~3, 1023 & ~(31 << 1)],
+        [0, 0, 0, 0],
+        [15, 15, 15, 15],
+        [1023 & ~(3 << 4), 1023 & ~(3 << 5)],
+        [1022, 1022, 1022, 1022],
+        [1022],
+    ];
+
+    const CONDITIONS: PcFinderCondition[] = [
+        { kind: 'none' }, { kind: 'tspin', lines: 0, mini: true }, { kind: 'b2b' },
+    ];
+
+    for (const rules of RULE_SETS) {
+        test(`the lists equal those of the flood (${describeRules(rules)})`, () => {
+            const mismatches: string[] = [];
+            let decided = 0;
+            let deferred = 0;
+            for (const condition of CONDITIONS) {
+                const on = new PcFinderEngine({ ...rules, condition }, LIMITS);
+                const off = new PcFinderEngine({ ...rules, condition }, LIMITS);
+                internals(off).shapeFirst = false;
+                const boards = [...crafted];
+                for (let n = 0; n < 150; n += 1) {
+                    boards.push(layeredRows(1 + (n % 10)));
+                }
+                for (const rows of boards) {
+                    const h = rows.length;
+                    for (const piece of PC_FINDER_PIECES) {
+                        const quick = internals(on).byShape(rows, h, piece, internals(on).spinNeeded[piece]);
+                        if (quick === undefined) {
+                            deferred += 1;
+                        } else if (quick.length > 0) {
+                            decided += 1;
+                        }
+                        const actual = JSON.stringify(internals(on).candidates(rows, h, piece));
+                        const expected = JSON.stringify(internals(off).candidates(rows, h, piece));
+                        if (actual !== expected) {
+                            mismatches.push(`${JSON.stringify(condition)} rows=${rows} piece=${piece}`);
+                        }
+                    }
+                }
+            }
+            expect(mismatches.slice(0, 10)).toEqual([]);
+            // Guards against a vacuous run: both ways of building the list occur
+            expect(decided).toBeGreaterThan(20);
+            expect(deferred).toBeGreaterThan(20);
+        });
+    }
 });

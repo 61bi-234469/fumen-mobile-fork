@@ -4,7 +4,9 @@ import { Piece, Rotation } from '../../enums';
 import { Field } from '../../fumen/field';
 import { advanceStats, evaluatePlacement, InputStats, PlacementResult } from '../../input_stats';
 import { getBlocks } from '../../piece';
-import { PC_FINDER_SEEN_LIMIT, PC_FINDER_SUFFIX_LIMIT, PcFinderEngine, PcFinderRules } from '../engine';
+import {
+    PC_FINDER_SEEN_LIMIT, PC_FINDER_SUFFIX_LIMIT, PC_FINDER_TIMEOUT, PcFinderEngine, PcFinderRules,
+} from '../engine';
 import { PcFinderCondition, PcFinderStep } from '../types';
 import { presetOf, refSpinPlacements, toField } from './fixtures/spin_reference';
 
@@ -624,5 +626,110 @@ describe('pc finder with one piece left and checks that hold only without T-spin
             engine.pruning = pruning;
             expect(engine.canClear(target.rows, 6, 0, target.draws)).toBe(true);
         }
+    });
+});
+
+describe('pc finder tiling of four rows that only a last upright I may clear', () => {
+    // Found by search: the open column, checkerboard and region checks pass and a plain perfect clear exists,
+    // but the pieces cannot tile the empty cells with an upright I among them
+    const untileable: Case[] = [
+        { rows: [638, 574, 758, 582], h: 4, hold: 0, draws: [Piece.L, Piece.L, Piece.I, Piece.O] },
+        { rows: [1007, 1004, 992, 1001], h: 4, hold: 0, draws: [Piece.S, Piece.I, Piece.I, Piece.O] },
+        { rows: [895, 867, 867, 871], h: 4, hold: 0, draws: [Piece.S, Piece.I, Piece.J, Piece.I] },
+        { rows: [1022, 974, 910, 966], h: 4, hold: 0, draws: [Piece.I, Piece.T, Piece.O, Piece.T] },
+    ];
+    // Column 9 empty in all four rows and columns 7-8 in the top two: an O and an upright I. Which pieces the
+    // queue can still supply: with hold, two placements take two of the next three pieces (the held one first)
+    const WELL = [511, 511, 127, 127];
+    const supply: Case[] = [
+        { rows: WELL, h: 4, hold: 0, draws: [Piece.O, Piece.I] },
+        { rows: WELL, h: 4, hold: 0, draws: [Piece.Z, Piece.O, Piece.I] },
+        { rows: WELL, h: 4, hold: 0, draws: [Piece.Z, Piece.S, Piece.O, Piece.I] },
+        { rows: WELL, h: 4, hold: Piece.I, draws: [Piece.O] },
+        { rows: WELL, h: 4, hold: Piece.Z, draws: [Piece.O, Piece.I] },
+        { rows: WELL, h: 4, hold: Piece.Z, draws: [Piece.S, Piece.O, Piece.I] },
+    ];
+    const rulesOf = (hold: boolean): PcFinderRules => ({ hold, rotationSystem: 'srs', use180: false, softdrop: true });
+
+    for (const hold of [true, false]) {
+        test(`pruned and unpruned verdicts and solutions match the reference (srs hold=${hold})`, () => {
+            const rules = rulesOf(hold);
+            const mismatches: string[] = [];
+            const verdicts: boolean[] = [];
+            for (const target of [...untileable, ...supply]) {
+                const { rows, h, draws } = target;
+                const start = hold ? target.hold : 0;
+                const where = `rows=${rows} hold=${start} draws=${draws}`;
+                const expected = refSolve(rules, { ...target, hold: start });
+                for (const condition of [{ kind: 'quad' }, { kind: 'b2b' }] as PcFinderCondition[]) {
+                    const want = expected.get(label(condition))!;
+                    verdicts.push(want.verdict);
+                    for (const pruning of [true, false]) {
+                        const engine = new PcFinderEngine({ ...rules, condition }, LIMITS);
+                        engine.pruning = pruning;
+                        const verdict = engine.canClear(rows, h, start, draws);
+                        const actual = new Set<string>();
+                        engine.enumerate(rows, h, start, draws, (id) => {
+                            actual.add(decodeId(id, h));
+                        });
+                        if (verdict !== want.verdict || actual.size !== want.solutions.size
+                            || Array.from(want.solutions).some(id => !actual.has(id))) {
+                            mismatches.push(`${label(condition)} pruning=${pruning} ${where}`
+                                + ` ref=${want.verdict}/${want.solutions.size} got=${verdict}/${actual.size}`);
+                        }
+                    }
+                }
+            }
+            expect(mismatches.slice(0, 10)).toEqual([]);
+            // Guards against a vacuous run: both outcomes occur
+            expect(verdicts.filter(v => v).length).toBeGreaterThan(2);
+            expect(verdicts.filter(v => !v).length).toBeGreaterThan(2);
+        });
+    }
+
+    test('the boards found by search are what they were found as', () => {
+        for (const target of untileable) {
+            const expected = refSolve(rulesOf(true), target);
+            expect(expected.get(label({ kind: 'none' }))!.verdict).toBe(true);
+            expect(expected.get(label({ kind: 'quad' }))!.verdict).toBe(false);
+        }
+    });
+
+    // The tiling check itself, with its cache and its clock
+    interface Internals {
+        tileNodes: number;
+        tilable(rows: number[], hold: number, draws: Piece[], i: number, need: number): boolean;
+    }
+    const internals = (engine: PcFinderEngine): Internals => engine as unknown as Internals;
+    const quadEngine = (): PcFinderEngine => (
+        new PcFinderEngine({ ...rulesOf(true), condition: { kind: 'quad' } }, LIMITS)
+    );
+
+    test('the same board with other pieces gets its own answer', () => {
+        const engine = internals(quadEngine());
+        for (let pass = 0; pass < 2; pass += 1) {
+            expect(engine.tilable(WELL, 0, [Piece.O, Piece.I], 0, 2)).toBe(true);
+            expect(engine.tilable(WELL, 0, [Piece.S, Piece.I], 0, 2)).toBe(false);
+            expect(engine.tilable(WELL, 0, [Piece.Z, Piece.S, Piece.O, Piece.I], 0, 2)).toBe(false);
+            expect(engine.tilable(WELL, 0, [Piece.Z, Piece.S, Piece.O, Piece.I], 1, 2)).toBe(true);
+        }
+    });
+
+    test('a tiling cut short by the time limit is not kept', () => {
+        const engine = quadEngine();
+        const empty = [0, 0, 0, 0];
+        // The pieces of the B input: any ten of them tile the empty four rows
+        const draws = [
+            Piece.I, Piece.L, Piece.O, Piece.Z, Piece.T, Piece.J, Piece.S, Piece.I, Piece.O, Piece.T, Piece.L,
+        ];
+        engine.now = () => 1;
+        engine.deadline = 0;
+        // The next node checks the clock
+        internals(engine).tileNodes = 4095;
+        expect(() => internals(engine).tilable(empty, 0, draws, 0, 10)).toThrow(PC_FINDER_TIMEOUT);
+        engine.deadline = Infinity;
+        const fresh = internals(quadEngine()).tilable(empty, 0, draws, 0, 10);
+        expect(fresh).toBe(true);
+        expect(internals(engine).tilable(empty, 0, draws, 0, 10)).toBe(fresh);
     });
 });

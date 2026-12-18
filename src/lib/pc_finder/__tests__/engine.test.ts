@@ -151,12 +151,13 @@ describe('pc finder engine: rules', () => {
         expect(engine.witness(rows, 4, 0, draws).steps().length).toBe(2);
     });
 
-    test('a short queue fails a condition without spending another memo entry on plain search', () => {
+    test('a short queue fails a condition without spending a memo entry', () => {
         const engine = new PcFinderEngine({
             ...SRS, condition: { kind: 'quad' },
         }, { ...LIMITS, memoLimit: 1 });
         expect(engine.canClear(INPUT_A, 4, 0, [Piece.I])).toBe(false);
-        expect(engine.memoSize).toBe(1);
+        // The checks rule the state out, and a conditional search does not store what they rule out
+        expect(engine.memoSize).toBe(0);
     });
 
     test('six rows can be searched', () => {

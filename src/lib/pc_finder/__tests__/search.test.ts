@@ -340,19 +340,19 @@ describe('pc finder search', () => {
     });
 
     test('a queue cut short before its conditional verdict is not counted among the failures', () => {
-        // The plain verdict of TIL is reached, then the memo limit stops its Quad verdict (states with one piece
-        // left take no memo entry, so three entries are enough)
+        // The plain verdict of the second queue is reached, then the memo limit stops its Quad verdict (states the
+        // Quad checks rule out take no memo entry, so the first queue's verdict fits in the same limit)
         const responses = collect({
-            rows: [1019, 1009, 963], queues: { kind: 'pattern', pattern: 'TI,[IL]', length: 3 },
-            condition: { kind: 'quad' }, memoLimit: 3,
+            queues: { kind: 'pattern', pattern: 'IJL,[TO]', length: 4 },
+            condition: { kind: 'quad' }, memoLimit: 12,
         });
         const last = responses[responses.length - 1];
         expect(last).toMatchObject({ type: 'stopped', reason: 'memory' });
         if (last.type !== 'stopped') {
             return;
         }
-        expect(failsOf(responses)).toEqual(['TII']);
-        // The modal's breakdown counts TII only: TIL is waiting for its Quad verdict
+        expect(failsOf(responses)).toEqual(['IJLT']);
+        // The modal's breakdown counts IJLT only: IJLO is waiting for its Quad verdict
         expect(pcFinderPlainClearFails(last)).toBe(1);
         expect(last.pcSuccess - last.success).toBe(2);
     });

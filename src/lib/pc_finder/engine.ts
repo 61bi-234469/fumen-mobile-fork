@@ -509,7 +509,7 @@ export class PcFinderEngine {
     now: () => number = Date.now;
     // The exact dead-end checks of a condition; tests turn them off to show they change no verdict
     pruning = true;
-    // The search's candidates skip the reachability flood where the shapes alone decide them (see shapeFirst());
+    // The search's candidates skip the reachability flood where the shapes alone decide them (see byShape());
     // tests turn it off to compare the lists
     shapeFirst = true;
 

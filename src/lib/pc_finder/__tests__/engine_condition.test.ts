@@ -698,6 +698,8 @@ describe('pc finder tiling of four rows that only a last upright I may clear', (
     // The tiling check itself, with its cache and its clock
     interface Internals {
         tileNodes: number;
+        tileKeys?: Uint32Array;
+        tileValues?: Uint8Array;
         tilable(rows: number[], hold: number, draws: Piece[], i: number, need: number): boolean;
     }
     const internals = (engine: PcFinderEngine): Internals => engine as unknown as Internals;
@@ -712,6 +714,42 @@ describe('pc finder tiling of four rows that only a last upright I may clear', (
             expect(engine.tilable(WELL, 0, [Piece.S, Piece.I], 0, 2)).toBe(false);
             expect(engine.tilable(WELL, 0, [Piece.Z, Piece.S, Piece.O, Piece.I], 0, 2)).toBe(false);
             expect(engine.tilable(WELL, 0, [Piece.Z, Piece.S, Piece.O, Piece.I], 1, 2)).toBe(true);
+        }
+    });
+
+    test('a cached answer is not taken for a key one bit away', () => {
+        // Pairs of tilings one bit apart in each part of the key, with opposite answers: a cell of row 0 and of
+        // row 3, an O (piece counts kept with row 3) and the I count (kept on its own)
+        type Call = [number[], Piece[], number];
+        // Columns 7-9 empty: three upright I pieces fill them
+        const OPEN3 = [127, 127, 127, 127];
+        const pairs: [Call, Call][] = [
+            [[WELL, [Piece.O, Piece.I], 2], [[510, 511, 127, 127], [Piece.O, Piece.I], 2]],
+            [[WELL, [Piece.O, Piece.I], 2], [[511, 511, 127, 126], [Piece.O, Piece.I], 2]],
+            [[WELL, [Piece.S, Piece.I], 2], [WELL, [Piece.S, Piece.I, Piece.O], 2]],
+            [[OPEN3, [Piece.I, Piece.O], 2], [OPEN3, [Piece.I, Piece.I, Piece.I, Piece.O], 3]],
+        ];
+        const slotOf = (engine: Internals): number => engine.tileValues!.findIndex(v => v !== 0);
+        for (const [[rowsA, drawsA, needA], [rowsB, drawsB, needB]] of pairs) {
+            const first = internals(quadEngine());
+            const answerA = first.tilable(rowsA, 0, drawsA, 0, needA);
+            const slotA = slotOf(first);
+            const second = internals(quadEngine());
+            const answerB = second.tilable(rowsB, 0, drawsB, 0, needB);
+            const slotB = slotOf(second);
+            expect(answerA).not.toBe(answerB);
+            let differing = 0;
+            for (let w = 0; w < 3; w += 1) {
+                let x = first.tileKeys![slotA * 3 + w] ^ second.tileKeys![slotB * 3 + w];
+                for (; x !== 0; x &= x - 1) differing += 1;
+            }
+            expect(differing).toBe(1);
+            // Moves the first key and its answer into the slot of the second, as a collision would leave them
+            const engine = internals(quadEngine());
+            expect(engine.tilable(rowsB, 0, drawsB, 0, needB)).toBe(answerB);
+            for (let w = 0; w < 3; w += 1) engine.tileKeys![slotB * 3 + w] = first.tileKeys![slotA * 3 + w];
+            engine.tileValues![slotB] = first.tileValues![slotA];
+            expect(engine.tilable(rowsB, 0, drawsB, 0, needB)).toBe(answerB);
         }
     });
 

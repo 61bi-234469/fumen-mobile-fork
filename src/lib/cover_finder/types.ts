@@ -16,7 +16,7 @@ export interface CoverShapeRequest {
     cells: number[];
     mirrorCells: number[];
     symmetric: boolean;
-    mirror: 'off' | 'include' | 'only';
+    mirror: 'off' | 'include';
 }
 
 export type CongruentCount =
@@ -29,7 +29,7 @@ export type CongruentOutcome = 'ok' | 'untileable' | 'unbuildable' | 'conditionU
 
 export interface CongruentPreparedSetup {
     placements: CoverPlacement[];
-    // Bit 0 the shape (its mirror for Only), bit 1 the mirrored shape (Include)
+    // Bit 0 the shape, bit 1 the mirrored shape (Include)
     groups: number;
     // The earlier setup this one mirrors (Include)
     mirrorOf: number | null;

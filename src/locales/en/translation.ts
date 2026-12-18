@@ -957,19 +957,19 @@
         },
         Congruent: {
             Rate: 'Congruent',
-            Count: 'Buildable setups of this shape: {{count}}',
-            Partial: 'Buildable setups of this shape: {{count}} (the search limit was reached, so only those found so far are listed)',
+            Count: 'Setups of this shape the queues can build: {{count}}',
+            Partial: 'Setups of this shape the queues can build: {{count}} (the search limit was reached, so only those found so far are listed)',
             Untileable: 'This shape cannot be split into tetrominoes.',
             Unbuildable: 'No setup of this shape can be built (overlaps or unreachable placements).',
             ConditionUnreachable: 'No setup of this shape can meet the condition.',
             Preparing: 'Looking for the setups of this shape…',
             ShowExample: 'Show an example',
             NoExample: 'No queue succeeded, so there is no example.',
+            NoneForQueues: 'No setup of this shape can be built with these queues.',
             Example: 'Example',
             Label: '#{{number}}',
         },
         Filter: {
-            HideZero: 'Hide 0% ({{count}})',
             Minimal: 'Minimal ({{count}})',
             Optimal: '(optimal)',
             Approximate: '(approximate)',
@@ -980,8 +980,6 @@
         Mirror: {
             Label: 'Mirror',
             Off: 'Off',
-            Include: 'Include',
-            Only: 'Only',
         },
         Condition: {
             NoteTSpin: 'A queue counts only when the setup\'s own placements include the T-Spin clear.',

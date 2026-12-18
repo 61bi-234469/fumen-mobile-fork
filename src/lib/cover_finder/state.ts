@@ -24,7 +24,7 @@ export interface CoverFinderOptions {
     tspinMini: boolean;
 }
 
-export const COVER_MIRRORS: CoverMirror[] = ['off', 'include', 'only'];
+export const COVER_MIRRORS: CoverMirror[] = ['off', 'include'];
 // The sources the modal offers: the current page, a range of pages, and the shape of the current page
 export const COVER_SOURCES: CoverSource[] = ['colored', 'multiPage', 'congruent'];
 export const COVER_FAIL_PREVIEW = 200;
@@ -177,10 +177,8 @@ export interface CoverUiState {
     quizInputOriginPageIndex?: number | null;
     // Slot the piece buttons fill in the Slots notation; 'next' when unset
     queueSlotFocus?: SolverQueueSlot;
-    // Congruent results: setups drawn in the list, setups without success hidden, only the Minimal set,
-    // the example sequence open in the detail
+    // Congruent results: setups drawn in the list, only the Minimal set, the example sequence open in the detail
     listLimit?: number;
-    hideZero?: boolean;
     minimalOnly?: boolean;
     previewExample?: boolean;
 }
@@ -188,9 +186,8 @@ export interface CoverUiState {
 export const COVER_LIST_STEP = 50;
 
 // The parts of the UI state a new run starts from again
-export const COVER_RESULT_UI: Pick<CoverUiState, 'listLimit' | 'hideZero' | 'minimalOnly' | 'previewExample'> = {
+export const COVER_RESULT_UI: Pick<CoverUiState, 'listLimit' | 'minimalOnly' | 'previewExample'> = {
     listLimit: COVER_LIST_STEP,
-    hideZero: false,
     minimalOnly: false,
     previewExample: false,
 };
@@ -372,13 +369,26 @@ export const coverListOf = (
     if (!congruent) {
         return { shown: order, matching: order };
     }
+    // A setup no queue builds only confuses, so a Congruent run never lists it
     const minimal = ui.minimalOnly === true && run.minimal !== undefined ? run.minimal.setups : null;
-    const hideZero = ui.hideZero === true && minimal === null;
     const matching = order.filter(index => (
-        minimal !== null ? minimal.indexOf(index) !== -1 : !hideZero || run.setups[index].success > 0
+        minimal !== null ? minimal.indexOf(index) !== -1 : run.setups[index].success > 0
     ));
     const limit = ui.listLimit !== undefined ? ui.listLimit : COVER_LIST_STEP;
     return { matching, shown: matching.slice(0, limit) };
+};
+
+// The numbers a Congruent run shows: the listed setups counted in the order they were found, null for the
+// setups it hides. Computed on each draw, so a setup that succeeds later moves the numbers after it
+export const congruentDisplayNumbers = (run: CoverRun): (number | null)[] => {
+    let listed = 0;
+    return run.setups.map((setup) => {
+        if (setup.success <= 0) {
+            return null;
+        }
+        listed += 1;
+        return listed;
+    });
 };
 
 // The side effects of a run (the worker and the clock) live in the action module; it registers how to

@@ -15,7 +15,7 @@ import {
 } from './types';
 
 export type CoverSource = 'colored' | 'pages' | 'multiPage' | 'tree' | 'congruent';
-export type CoverMirror = 'off' | 'include' | 'only';
+export type CoverMirror = 'off' | 'include';
 
 // Page numbers are page indices (0-based); the modal shows them 1-based
 export type CoverTargetError =
@@ -642,10 +642,6 @@ export const resolveCoverTargets = (input: CoverTargetInput): CoverTargets => {
             preview: mirrorField(item.built.preview),
             canDrawDiagram: item.built.canDrawDiagram,
         });
-        if (input.mirror === 'only') {
-            expanded.push({ built: mirrored(), label: { ...item.label, mirror: true }, mirrorOf: null });
-            return;
-        }
         expanded.push({ built: item.built, label: item.label, mirrorOf: null });
         if (input.mirror === 'include') {
             expanded.push({ built: mirrored(), label: { ...item.label, mirror: true }, mirrorOf: expanded.length - 1 });

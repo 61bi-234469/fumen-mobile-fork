@@ -1,5 +1,11 @@
 import { CSSProperties } from 'typestyle/lib/types';
 
+export const fadeEditorTools = (element: HTMLElement) => {
+    if (element.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        element.animate([{ opacity: .65 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+    }
+};
+
 export const EDITOR_ACTIVE_COLOR = '#1976d2';
 export const EDITOR_ACTIVE_TEXT_COLOR = '#1565c0';
 export const EDITOR_ACTIVE_BACKGROUND = '#e8f1fb';

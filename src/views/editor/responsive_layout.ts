@@ -2,7 +2,7 @@ export const EDITOR_COMPACT_HEIGHT = 520;
 export const EDITOR_TWO_COLUMN_RAIL_HEIGHT = 420;
 const MIN_RAIL_CELL_HEIGHT = 18;
 const MAX_RAIL_CELL_HEIGHT = 32;
-const RAIL_GROUP_GAPS_HEIGHT = 16;
+export const PALETTE_HEADING_HEIGHT = 16;
 
 export const PIECE_RIGHT_COLUMN_GAP = 10;
 export const MIN_PIECE_RAIL_CELL_HEIGHT = 22;
@@ -157,7 +157,13 @@ export const fitsRailPairedLabels = (innerWidth: number, labels: string[], measu
 
 export const getResponsiveRailCellHeight = (fieldHeight: number, columns: 1 | 2): number => {
     const railRows = columns === 2 ? RAIL_ROWS_DUAL : RAIL_ROWS_SINGLE;
-    const chromeHeight = columns === 2 ? 17 : 24;
+    // 5 frames, a divider per row after the first in each frame, and the palette heading.
+    const chromeHeight = railRows + 5 + PALETTE_HEADING_HEIGHT + 1;
+    const gaps = 4 + 3 * 2; // UTILS to INPUT, then three spaces between groups
     return Math.min(MAX_RAIL_CELL_HEIGHT, Math.max(MIN_RAIL_CELL_HEIGHT,
-        Math.floor((fieldHeight - chromeHeight - RAIL_GROUP_GAPS_HEIGHT) / railRows)));
+        Math.floor((fieldHeight - chromeHeight - gaps) / railRows)));
 };
+
+// INPUT keeps its original target size independently of the palette heading.
+export const getPlayRailTargetHeight = (fieldHeight: number) => Math.min(MAX_RAIL_CELL_HEIGHT,
+    Math.max(MIN_RAIL_CELL_HEIGHT, Math.floor((fieldHeight - 40) / RAIL_ROWS_SINGLE)));

@@ -176,6 +176,7 @@ export const resources = {
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
             Solve: 'SOLVE',
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
+            Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },
         Settings: '設定', More: 'その他', Add: '追加', Insert: '挿入', Copy: 'コピー', Cut: '切り取り',
         Utilities: 'Utilities', Flags: 'Flags', Close: '閉じる', ContextTools: '操作ツール',

@@ -174,6 +174,7 @@
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
             Solve: 'SOLVE',
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
+            Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },
         Settings: 'Settings', More: 'More', Add: 'Add', Insert: 'Insert', Copy: 'Copy', Cut: 'Cut',
         Utilities: 'Utilities', Flags: 'Flags', Close: 'Close', ContextTools: 'Context tools',

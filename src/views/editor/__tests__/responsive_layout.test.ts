@@ -56,15 +56,15 @@ describe('editor responsive layout', () => {
     test('keeps usable rail cell heights for representative field sizes', () => {
         expect(getResponsiveRailCellHeight(676, 1)).toBe(31);
         expect(getResponsiveRailCellHeight(456, 1)).toBe(20);
-        expect(getResponsiveRailCellHeight(282, 2)).toBe(19);
+        expect(getResponsiveRailCellHeight(282, 2)).toBe(18);
     });
 
     test('uses the same rail cell height for PAINT/SELECT and PIECE normal layouts', () => {
         // PIECE通常は10セル（9機能＋空き）へ揃え、PAINT/SELECTと同じ20/13行を使う
         expect(getResponsiveRailCellHeight(672.78, 1)).toBe(31);
-        expect(getResponsiveRailCellHeight(569.97, 1)).toBe(26);
+        expect(getResponsiveRailCellHeight(569.97, 1)).toBe(25);
         expect(getResponsiveRailCellHeight(473.0, 1)).toBe(21);
-        expect(getResponsiveRailCellHeight(311.47, 2)).toBe(21);
+        expect(getResponsiveRailCellHeight(311.47, 2)).toBe(20);
     });
 
     test('matches the field drawing formula for the 20-row ceiling', () => {

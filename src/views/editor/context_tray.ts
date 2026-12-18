@@ -20,6 +20,7 @@ import {
 import { displayShortcut } from '../../lib/shortcuts';
 import { spawnMinoToggleDirection } from '../../lib/editor_interaction';
 import { measureTextWidth } from '../../lib/text_measure';
+import { fadeEditorTools } from './editor_control_style';
 import {
     decideTrayLabels, TRAY_BUTTON_BORDER_WIDTH, TRAY_BUTTON_PADDING_X, TRAY_ICON_GAP, TRAY_ICON_SIZE,
     TRAY_LABEL_FONT_SIZE, TRAY_LABEL_FONT_WEIGHT,
@@ -620,7 +621,8 @@ export const contextTray = (
         }
     }
     return div({
-        key: 'tray-context',
+        key: `tray-context-${state.editorUi.primaryTool}`,
+        oncreate: fadeEditorTools,
         datatest: 'tray-context',
         className: `editor-context-tray${trayHeight < 24 ? ' editor-context-tray--compact' : ''}`,
         role: 'toolbar',

@@ -183,6 +183,8 @@ export const i18n = {
             Solve: () => t('EditorUi.RailLabel.Solve'),
             Piece: () => t('EditorUi.RailLabel.Piece'), Select: () => t('EditorUi.RailLabel.Select'),
             Paint: () => t('EditorUi.RailLabel.Paint'),
+            Colors: () => t('EditorUi.RailLabel.Colors'), Parts: () => t('EditorUi.RailLabel.Parts'),
+            Minos: () => t('EditorUi.RailLabel.Minos'),
         },
         Settings: () => t('EditorUi.Settings'), More: () => t('EditorUi.More'),
         Add: () => t('EditorUi.Add'), Insert: () => t('EditorUi.Insert'),

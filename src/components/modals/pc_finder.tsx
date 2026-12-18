@@ -11,8 +11,9 @@ import {
 } from '../../lib/pc_finder/solution_pages';
 import { PcFinderOriginKind } from '../../lib/pc_finder/start';
 import {
-    defaultPcFinderUiState, PC_FINDER_CONDITIONS, PC_FINDER_SOLUTION_LIMITS, PC_FINDER_TIME_LIMITS,
-    PcFinderConditionKind, PcFinderOptions, pcFinderPlainClearFails, PcFinderRun, PcFinderRunOrigin, PcFinderState,
+    defaultPcFinderUiState, filterPcFinderSolutions, FinderSelectMode, PC_FINDER_CONDITIONS,
+    PC_FINDER_SOLUTION_LIMITS, PC_FINDER_TIME_LIMITS, PcFinderConditionKind, pcFinderImportTargets,
+    pcFinderMinimalOf, PcFinderOptions, pcFinderPlainClearFails, PcFinderRun, PcFinderRunOrigin, PcFinderState,
     pcFinderTimeLimitSec, PcFinderUiState,
 } from '../../lib/pc_finder/state';
 import {
@@ -31,8 +32,8 @@ import {
 } from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import {
-    FinderShareLinks, selectStyle, SolverContent, SolverFooter, SolverModal, solverOptionSummary,
-    WIDE_LAYOUT_MIN_WIDTH,
+    FinderSelectModeSwitch, FinderShareLinks, selectStyle, SolverContent, SolverFooter, SolverModal,
+    solverOptionSummary, WIDE_LAYOUT_MIN_WIDTH,
 } from './solver_tabs';
 
 interface PcFinderModalProps {
@@ -66,7 +67,7 @@ interface PcFinderModalProps {
         cancelPcFinderWarning: () => void;
         stopPcFinderSearch: () => void;
         togglePcFinderSolution: (data: { id: string }) => void;
-        selectAllPcFinderSolutions: (data: { ids: string[] }) => void;
+        setPcFinderSelectMode: (data: { mode: FinderSelectMode }) => void;
         clearPcFinderSelection: () => void;
         previewPcFinderSolution: (data: { id: string | null }) => void;
         showMorePcFinderSolutions: () => void;
@@ -754,26 +755,14 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
     );
 
     // Filter solutions (minimal set, or early PC + piece subset) shared between the list and viewer
-    const filterLetters = ui.pieceFilter.map(pcFinderPieceLetter);
-    const minimal = hasRun && origin !== undefined && origin.inputKind === 'pattern' && run.minimal !== undefined
-        && run.minimal.ids.length > 0 && run.solutions.length > 1 ? run.minimal : undefined;
+    const minimal = hasRun ? pcFinderMinimalOf(run) : undefined;
     const minimalOnly = minimal !== undefined && ui.minimalOnly;
-    const minimalIds = new Set(minimalOnly && minimal !== undefined ? minimal.ids : []);
-    const filtered = hasRun ? run.solutions.filter((solution) => {
-        if (minimalOnly) {
-            return minimalIds.has(solution.id);
-        }
-        if (ui.hideEarlyPc && solution.hasEarlyPc) {
-            return false;
-        }
-        for (const letter of filterLetters) {
-            if (solution.pieces.indexOf(letter) === -1) {
-                return false;
-            }
-        }
-        return true;
-    }) : [];
-    const isFiltered = minimalOnly || ui.hideEarlyPc || filterLetters.length > 0;
+    const filtered = hasRun ? filterPcFinderSolutions(run, ui) : [];
+    const isFiltered = minimalOnly || ui.hideEarlyPc || ui.pieceFilter.length > 0;
+    const pickMode = run.selectMode === 'individual';
+    // The solutions the import takes; in the whole mode every listed one is marked, but only faintly
+    const importTargets = hasRun ? pcFinderImportTargets(run, ui) : [];
+    const importTargetIds = new Set(importTargets.map(solution => solution.id));
     const previewed = hasRun && ui.previewId !== null
         ? run.solutions.find(solution => solution.id === ui.previewId)
         : undefined;
@@ -797,9 +786,6 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         const distinctPieceSets = new Set(run.solutions.map(solution => solution.pieces));
         const showPieceFilter = distinctPieceSets.size > 1;
         const shown = filtered.slice(0, run.shownCount);
-        const selectableIds = filtered.slice(0, PC_FINDER_IMPORT_LIMIT).map(solution => solution.id);
-        const allSelectableSelected = selectableIds.length > 0
-            && selectableIds.every(id => run.selectedIds.indexOf(id) !== -1);
 
         const togglePieceFilter = (piece: Piece) => {
             const exists = ui.pieceFilter.indexOf(piece) !== -1;
@@ -869,6 +855,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     : null;
         const showEnableTree = !props.treeEnabled && !running && run.solutions.length > 1
             && props.originStatus.kind === 'match';
+        const showImportOptions = !running && props.originStatus.kind === 'match';
         const importOptionsOpen = ui.importOptionsOpen === true;
         const importOptions = [
             {
@@ -879,11 +866,11 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                 onChange: (checked: boolean) => actions.setPcFinderUi({ importIncludeSteps: checked }),
             },
             ...(props.treeEnabled && !ui.importIncludeSteps ? [{
-                key: 'linear-lane',
-                datatest: 'checkbox-pc-finder-linear-lane',
-                label: i18n.PcFinder.Import.LinearLane(),
-                checked: ui.importLinearLane,
-                onChange: (checked: boolean) => actions.setPcFinderUi({ importLinearLane: checked }),
+                key: 'as-branches',
+                datatest: 'checkbox-pc-finder-as-branches',
+                label: i18n.PcFinder.Import.AsBranches(),
+                checked: ui.importAsBranches,
+                onChange: (checked: boolean) => actions.setPcFinderUi({ importAsBranches: checked }),
             }] : []),
             ...(props.treeEnabled && props.isEditorScreen ? [{
                 key: 'open-tree-after',
@@ -1023,55 +1010,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     )})` : ''}
                 </div>
 
-                {0 < run.solutions.length && (importHint !== null || showEnableTree) ? (
-                    <div key="import-hint" style={style({
-                        alignItems: 'center', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap',
-                        fontSize: px(12), gap: px(8), marginTop: px(6),
-                    })}>
-                        {importHint !== null ? <span key="text">{importHint}</span> : undefined as any}
-                        {showEnableTree ? (
-                            <a href="#" key="enable-tree" datatest="btn-pc-finder-enable-tree"
-                               style={style({
-                                   color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap',
-                               })}
-                               onclick={prevent(actions.enableTreeForPcFinder)}>
-                                {i18n.PcFinder.Import.EnableTree()}
-                            </a>
-                        ) : undefined as any}
-                    </div>
-                ) : undefined as any}
-
-                {0 < run.solutions.length && !running && props.originStatus.kind === 'match' ? (
-                    <div key="import-options" style={style({ marginTop: px(6) })}>
-                        <a href="#" key="toggle" datatest="btn-pc-finder-toggle-import-options"
-                           aria-expanded={importOptionsOpen ? 'true' : 'false'}
-                           style={style({ color: '#333', fontSize: px(12), fontWeight: '500' })}
-                           onclick={prevent(() => actions.setPcFinderUi({ importOptionsOpen: !importOptionsOpen }))}>
-                            {importOptionsOpen ? '▾ ' : '▸ '}
-                            {i18n.PcFinder.Import.Options()}
-                            {!importOptionsOpen && 0 < checkedImportOptions.length ? (
-                                <span key="summary" style={style({ color: MUTED_COLOR, fontWeight: 'normal' })}>
-                                    {` (${checkedImportOptions.map(option => option.label).join(' · ')})`}
-                                </span>
-                            ) : undefined as any}
-                        </a>
-                        {importOptionsOpen ? (
-                            <div key="body" style={style({
-                                alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6), marginTop: px(6),
-                            })}>
-                                {importOptions.map(importCheckbox)}
-                            </div>
-                        ) : undefined as any}
-                        <FinderShareLinks openDatatest="btn-pc-finder-open-new-tab"
-                                          copyDatatest="btn-pc-finder-copy-share-link"
-                                          enabled={props.importBlock === null || props.importBlock === 'ai'}
-                                          onShare={mode => actions.sharePcFinderSolutions({ mode })}/>
-                    </div>
-                ) : undefined as any}
-
-                {0 < run.solutions.length
-                    && (minimal !== undefined || hasAnyEarlyPc || showPieceFilter || props.treeEnabled
-                        || run.selectedIds.length > 0) ? (
+                {0 < run.solutions.length ? (
                     <div key="filter-bar" style={style({
                         alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(4), marginTop: px(8),
                     })}>
@@ -1113,44 +1052,15 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                 </a>
                             );
                         }) : undefined as any}
-                        {(props.treeEnabled && 0 < filtered.length) || run.selectedIds.length > 0 ? (
-                            <span key="selection-actions" style={style({
-                                alignItems: 'center', display: 'inline-flex', gap: px(8), marginLeft: 'auto',
-                            })}>
-                                {props.treeEnabled && 0 < filtered.length ? (
-                                    <a href="#" key="select-all" datatest="btn-pc-finder-select-all"
-                                       aria-disabled={allSelectableSelected ? 'true' : 'false'}
-                                       style={style({
-                                           color: allSelectableSelected ? '#999' : EDITOR_ACTIVE_COLOR,
-                                           cursor: allSelectableSelected ? 'default' : 'pointer',
-                                           fontSize: px(11),
-                                           fontWeight: '500',
-                                           whiteSpace: 'nowrap',
-                                       })}
-                                       onclick={prevent(() => {
-                                           if (!allSelectableSelected) {
-                                               actions.selectAllPcFinderSolutions({
-                                                   ids: filtered.map(solution => solution.id),
-                                               });
-                                           }
-                                       })}>
-                                        {filtered.length > PC_FINDER_IMPORT_LIMIT
-                                            ? i18n.PcFinder.Filter.SelectAllLimit(PC_FINDER_IMPORT_LIMIT)
-                                            : i18n.PcFinder.Filter.SelectAll(filtered.length)}
-                                    </a>
-                                ) : undefined as any}
-                                {run.selectedIds.length > 0 ? (
-                                    <a href="#" key="clear-sel" datatest="btn-pc-finder-clear-selection"
-                                       style={style({
-                                           color: EDITOR_ACTIVE_COLOR, fontSize: px(11), fontWeight: '500',
-                                           whiteSpace: 'nowrap',
-                                       })}
-                                       onclick={prevent(actions.clearPcFinderSelection)}>
-                                        {i18n.PcFinder.Filter.ClearSelection(run.selectedIds.length)}
-                                    </a>
-                                ) : undefined as any}
-                            </span>
-                        ) : undefined as any}
+                        <FinderSelectModeSwitch
+                            datatestPrefix="pc-finder"
+                            mode={run.selectMode}
+                            allCount={Math.min(filtered.length, PC_FINDER_IMPORT_LIMIT)}
+                            allLimited={filtered.length > PC_FINDER_IMPORT_LIMIT}
+                            picked={run.selectedIds.length}
+                            onMode={mode => actions.setPcFinderSelectMode({ mode })}
+                            onClear={actions.clearPcFinderSelection}
+                        />
                     </div>
                 ) : undefined as any}
 
@@ -1175,7 +1085,8 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     })}>
                         {shown.map((solution, index) => {
                             const selectOrder = run.selectedIds.indexOf(solution.id);
-                            const isSelected = selectOrder !== -1;
+                            const isSelected = importTargetIds.has(solution.id);
+                            const isPicked = pickMode && isSelected;
                             const isPreviewed = previewed !== undefined && previewed.id === solution.id;
                             const share = run.queueCounts !== undefined && origin.inputKind === 'pattern'
                                 ? percent(run.queueCounts[solution.id] || 0, run.total) : undefined;
@@ -1186,9 +1097,9 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                    aria-label={i18n.PcFinder.Solution.Preview(index + 1)}
                                    aria-current={isPreviewed ? 'true' : 'false'}
                                    style={style({
-                                       background: isSelected ? '#e3f2fd' : '#fff',
+                                       background: isPicked ? '#e3f2fd' : isSelected ? '#f7fbff' : '#fff',
                                        border: `solid 2px ${isPreviewed ? EDITOR_ACTIVE_COLOR
-                                           : isSelected ? '#90caf9' : '#e0e0e0'}`,
+                                           : isPicked ? '#90caf9' : isSelected ? '#d6e8f8' : '#e0e0e0'}`,
                                        borderRadius: px(4),
                                        boxShadow: isPreviewed ? '0 0 0 1px rgba(25, 118, 210, 0.35)' : 'none',
                                        color: '#333',
@@ -1200,14 +1111,18 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                        textAlign: 'center',
                                        width: px(72),
                                    })}
-                                   onclick={prevent(() => actions.previewPcFinderSolution({ id: solution.id }))}>
-                                    <CardSelectBox
-                                        datatest={`checkbox-pc-finder-solution-${index}`}
-                                        checked={isSelected}
-                                        label={i18n.PcFinder.Solution.ToggleSelect(index + 1)}
-                                        mark={isSelected ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
-                                        onToggle={() => actions.togglePcFinderSolution({ id: solution.id })}
-                                    />
+                                   onclick={prevent(() => actions.previewPcFinderSolution({
+                                       id: isPreviewed ? null : solution.id,
+                                   }))}>
+                                    {pickMode ? (
+                                        <CardSelectBox
+                                            datatest={`checkbox-pc-finder-solution-${index}`}
+                                            checked={isPicked}
+                                            label={i18n.PcFinder.Solution.ToggleSelect(index + 1)}
+                                            mark={isPicked ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
+                                            onToggle={() => actions.togglePcFinderSolution({ id: solution.id })}
+                                        />
+                                    ) : undefined as any}
                                     <img key="thumbnail" alt="" style={style({ display: 'block', width: '100%' })}
                                          {...lazyThumbnail(() => generateThumbnail(
                                              getPcFinderThumbnailPages(origin.field, solution), 0,
@@ -1234,6 +1149,61 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                        onclick={prevent(actions.showMorePcFinderSolutions)}>
                         {i18n.PcFinder.Solution.ShowMore(count(filtered.length - run.shownCount))}
                     </a>
+                ) : undefined as any}
+
+                {0 < run.solutions.length && (importHint !== null || showEnableTree || showImportOptions) ? (
+                    <div key="import-group" datatest="pc-finder-import-group" style={style({
+                        borderTop: 'solid 1px #eee', marginTop: px(10), paddingTop: px(2),
+                    })}>
+                        {(importHint !== null || showEnableTree) ? (
+                            <div key="import-hint" style={style({
+                                alignItems: 'center', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap',
+                                fontSize: px(12), gap: px(8), marginTop: px(6),
+                            })}>
+                                {importHint !== null ? <span key="text">{importHint}</span> : undefined as any}
+                                {showEnableTree ? (
+                                    <a href="#" key="enable-tree" datatest="btn-pc-finder-enable-tree"
+                                       style={style({
+                                           color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap',
+                                       })}
+                                       onclick={prevent(actions.enableTreeForPcFinder)}>
+                                        {i18n.PcFinder.Import.EnableTree()}
+                                    </a>
+                                ) : undefined as any}
+                            </div>
+                        ) : undefined as any}
+
+                        {showImportOptions ? (
+                            <div key="import-options" style={style({ marginTop: px(6) })}>
+                                <a href="#" key="toggle" datatest="btn-pc-finder-toggle-import-options"
+                                   aria-expanded={importOptionsOpen ? 'true' : 'false'}
+                                   style={style({ color: '#333', fontSize: px(12), fontWeight: '500' })}
+                                   onclick={prevent(() => actions.setPcFinderUi({
+                                       importOptionsOpen: !importOptionsOpen,
+                                   }))}>
+                                    {importOptionsOpen ? '▾ ' : '▸ '}
+                                    {i18n.PcFinder.Import.Options()}
+                                    {!importOptionsOpen && 0 < checkedImportOptions.length ? (
+                                        <span key="summary" style={style({ color: MUTED_COLOR, fontWeight: 'normal' })}>
+                                            {` (${checkedImportOptions.map(option => option.label).join(' · ')})`}
+                                        </span>
+                                    ) : undefined as any}
+                                </a>
+                                {importOptionsOpen ? (
+                                    <div key="body" style={style({
+                                        alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6),
+                                        marginTop: px(6),
+                                    })}>
+                                        {importOptions.map(importCheckbox)}
+                                    </div>
+                                ) : undefined as any}
+                                <FinderShareLinks openDatatest="btn-pc-finder-open-new-tab"
+                                                  copyDatatest="btn-pc-finder-copy-share-link"
+                                                  enabled={props.importBlock === null || props.importBlock === 'ai'}
+                                                  onShare={mode => actions.sharePcFinderSolutions({ mode })}/>
+                            </div>
+                        ) : undefined as any}
+                    </div>
                 ) : undefined as any}
 
                 {0 < run.failQueues.length ? (
@@ -1377,11 +1347,11 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                 onPress: () => actions.setPcFinderUi({ stepIndex: activeStep === -1 ? 0 : -1 }),
                             },
                         } : undefined}
-                        select={{
+                        select={pickMode ? {
                             datatest: 'btn-pc-finder-detail-select',
                             selected: isPreviewSelected,
                             onToggle: () => actions.togglePcFinderSolution({ id: previewed.id }),
-                        }}
+                        } : undefined}
                     />
                     <div key="queue" title={queueLine} style={style({
                         height: px(18), lineHeight: px(18), overflow: 'hidden', textOverflow: 'ellipsis',
@@ -1412,8 +1382,6 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         );
     };
 
-    const prioritizeImport = hasRun && !running && run.solutions.length > 0 && props.originStatus.kind === 'match';
-
     return (
         <SolverModal active="pc" aiRunning={props.aiRunning} onClose={close}>
                 <SolverContent active="pc" onSelect={switchSolver}
@@ -1428,6 +1396,8 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                         flex: '1 1 auto',
                         minHeight: '0',
                         overflowY: 'auto',
+                        // Room for the scrollbar is kept, so a list growing past the height does not rewrap it
+                        scrollbarGutter: 'stable',
                         padding: '10px 16px',
                     })}>
                         {wide ? (
@@ -1435,6 +1405,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                 borderRight: 'solid 1px #e0e0e0',
                                 flex: '0 0 330px',
                                 overflowY: 'auto',
+                                scrollbarGutter: 'stable',
                                 padding: '10px 14px',
                             })}>
                                 {setupSection()}
@@ -1452,6 +1423,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                     flex: '1 1 auto',
                                     minHeight: '0',
                                     overflowY: 'auto',
+                                    scrollbarGutter: 'stable',
                                     padding: '10px 16px',
                                 })}>
                                     {resultSection()}
@@ -1498,20 +1470,16 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     <div key="footer-actions" style={style({ alignItems: 'center', display: 'flex', gap: px(6) })}>
                         {hasRun && !running ? (
                             <a href="#" key="btn-import" datatest="btn-pc-finder-import"
-                               className={prioritizeImport && canImport
-                                   ? 'waves-effect waves-light btn'
-                                   : `waves-effect waves-teal btn-flat${canImport ? '' : ' disabled'}`}
+                               className={`waves-effect waves-teal btn-flat${canImport ? '' : ' disabled'}`}
                                aria-disabled={canImport ? 'false' : 'true'}
-                               style={style({
-                                   margin: '0',
-                                   padding: prioritizeImport && canImport ? '0 12px' : '0 8px',
-                               })}
+                               style={style({ margin: '0', padding: '0 8px' })}
                                onclick={prevent(() => {
                                    if (canImport) {
                                        actions.importPcFinderSolutions();
                                    }
                                })}>
-                                {i18n.PcFinder.Import.Button(run.selectedIds.length)}
+                                {i18n.PcFinder.Import.Button(props.treeEnabled ? importTargets.length
+                                    : Math.min(importTargets.length, 1))}
                             </a>
                         ) : undefined as any}
                         {running ? (
@@ -1523,11 +1491,9 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             </a>
                         ) : (
                             <a href="#" key="btn-run" datatest="btn-pc-finder-run"
-                               className={prioritizeImport
-                                   ? `waves-effect waves-teal btn-flat${canRun ? '' : ' disabled'}`
-                                   : `waves-effect waves-light btn${canRun ? '' : ' disabled'}`}
+                               className={`waves-effect waves-light btn${canRun ? '' : ' disabled'}`}
                                aria-disabled={canRun ? 'false' : 'true'}
-                               style={style({ margin: '0', padding: prioritizeImport ? '0 10px' : '0 14px' })}
+                               style={style({ margin: '0', padding: '0 14px' })}
                                onclick={prevent(() => {
                                    if (canRun) {
                                        actions.startPcFinderSearch();

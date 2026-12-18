@@ -15,6 +15,7 @@ import {
     applyCoverResponse, cancelCoverRun, COVER_RESULT_UI, CoverFinderInput, CoverFinderOptions, coverFinderRuntime,
     CoverFinderState, CoverUiState, defaultCoverUiState, normalizeCoverFinderOptions, startCoverRun,
 } from '../lib/cover_finder/state';
+import { FinderSelectMode } from '../lib/pc_finder/state';
 import { clearCoverCongruentCache } from '../lib/cover_finder/targets';
 import { clearCoverThumbnailPages } from '../lib/cover_finder/thumbnails';
 import { CoverResponse } from '../lib/cover_finder/types';
@@ -41,7 +42,9 @@ export interface CoverFinderActions {
     onCoverFinderMessage: (data: { response: CoverResponse }) => action;
     tickCoverFinderClock: () => action;
     toggleCoverFinderSetup: (data: { index: number }) => action;
-    selectAllCoverFinderSetups: () => action;
+    // Both modes start with nothing picked
+    setCoverFinderSelectMode: (data: { mode: FinderSelectMode }) => action;
+    clearCoverFinderSelection: () => action;
     selectCoverMinimal: () => action;
     previewCoverFinderSetup: (data: { index: number | null }) => action;
     copyCoverFinderFailQueues: () => action;
@@ -336,19 +339,21 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         } else {
             selected = run.selected.concat([index]);
         }
-        return withCover(state, { run: { ...run, selected } });
+        return withCover(state, { run: { ...run, selected, selectMode: 'individual' } });
     },
-    selectAllCoverFinderSetups: () => (state): NextState => {
+    setCoverFinderSelectMode: ({ mode }) => (state): NextState => {
         const run = state.coverFinder.run;
-        if (!state.tree.enabled) {
+        if (run.selectMode === mode) {
             return undefined;
         }
-        const selectable = run.setups
-            .map((setup, index) => (setup.representative !== undefined ? index : -1))
-            .filter(index => index >= 0);
-        const all = selectable.length > 0 && selectable.every(index => run.selected.indexOf(index) !== -1);
-        const selected = all ? [] : selectable.slice(0, PC_FINDER_IMPORT_LIMIT);
-        return withCover(state, { run: { ...run, selected } });
+        return withCover(state, { run: { ...run, selected: [], selectMode: mode } });
+    },
+    clearCoverFinderSelection: () => (state): NextState => {
+        const run = state.coverFinder.run;
+        if (run.selected.length === 0) {
+            return undefined;
+        }
+        return withCover(state, { run: { ...run, selected: [] } });
     },
     // The Minimal set of a Congruent run as the import selection; the import limit still applies
     selectCoverMinimal: () => (state): NextState => {
@@ -363,13 +368,13 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
             return undefined;
         }
         if (!state.tree.enabled) {
-            return withCover(state, { run: { ...run, selected: selectable.slice(0, 1) } });
+            return withCover(state, { run: { ...run, selected: selectable.slice(0, 1), selectMode: 'individual' } });
         }
         if (selectable.length > PC_FINDER_IMPORT_LIMIT) {
             showToast(i18n.CoverFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT));
             return undefined;
         }
-        return withCover(state, { run: { ...run, selected: selectable } });
+        return withCover(state, { run: { ...run, selected: selectable, selectMode: 'individual' } });
     },
     previewCoverFinderSetup: ({ index }) => (state): NextState => {
         if (index !== null && state.coverFinder.run.setups[index] === undefined) {

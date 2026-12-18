@@ -1,6 +1,7 @@
 import { h } from 'hyperapp';
 import { Component, px, style } from '../../lib/types';
 import { i18n } from '../../locales/keys';
+import { FinderSelectMode } from '../../lib/pc_finder/state';
 import { SolverTool } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 
@@ -226,5 +227,76 @@ export const FinderShareLinks: Component<FinderShareLinksProps> = (
             {link('open', 'open_in_new', i18n.PcFinder.Import.OpenInNewTab())}
             {link('copy', 'link', i18n.PcFinder.Import.CopyShareLink())}
         </div>
+    );
+};
+
+interface FinderSelectModeSwitchProps {
+    // 'pc-finder' or 'cover-finder'
+    datatestPrefix: string;
+    mode: FinderSelectMode;
+    // How many results the whole mode takes, and whether the import limit cut it
+    allCount: number;
+    allLimited: boolean;
+    picked: number;
+    onMode: (mode: FinderSelectMode) => void;
+    onClear: () => void;
+}
+
+// Whether the import takes every listed result or only the ones ticked on their cards
+export const FinderSelectModeSwitch: Component<FinderSelectModeSwitchProps> = (
+    { datatestPrefix, mode, allCount, allLimited, picked, onMode, onClear },
+) => {
+    const segment = (value: FinderSelectMode, label: string) => {
+        const active = mode === value;
+        return (
+            <a href="#" key={value} datatest={`btn-${datatestPrefix}-select-mode-${value}`}
+               aria-pressed={active ? 'true' : 'false'}
+               style={style({
+                   background: active ? '#e3f2fd' : 'transparent',
+                   color: active ? '#0d47a1' : '#546e7a',
+                   fontSize: px(11),
+                   fontWeight: active ? '600' : '500',
+                   lineHeight: px(20),
+                   padding: '0 8px',
+                   whiteSpace: 'nowrap',
+               })}
+               onclick={(event: Event) => {
+                   event.preventDefault();
+                   onMode(value);
+               }}>
+                {label}
+            </a>
+        );
+    };
+    return (
+        <span key="select-mode" style={style({
+            alignItems: 'center', display: 'inline-flex', gap: px(8), marginLeft: 'auto',
+        })}>
+            {/* Kept in place while nothing is picked, so the first pick does not rewrap the bar */}
+            {mode === 'individual' ? (
+                <a href="#" key="clear-sel" datatest={`btn-${datatestPrefix}-clear-selection`}
+                   aria-hidden={0 < picked ? 'false' : 'true'}
+                   tabindex={0 < picked ? undefined : '-1'}
+                   style={style({
+                       color: EDITOR_ACTIVE_COLOR, fontSize: px(11), fontWeight: '500', whiteSpace: 'nowrap',
+                       visibility: 0 < picked ? 'visible' : 'hidden',
+                   })}
+                   onclick={(event: Event) => {
+                       event.preventDefault();
+                       if (0 < picked) {
+                           onClear();
+                       }
+                   }}>
+                    {i18n.PcFinder.Filter.ClearSelection(picked)}
+                </a>
+            ) : undefined as any}
+            <span key="segments" role="group" aria-label={i18n.PcFinder.Select.Label()} style={style({
+                border: 'solid 1px #cfd8dc', borderRadius: px(4), display: 'inline-flex', overflow: 'hidden',
+            })}>
+                {segment('all', allLimited
+                    ? i18n.PcFinder.Select.AllLimit(allCount) : i18n.PcFinder.Select.All(allCount))}
+                {segment('individual', i18n.PcFinder.Select.Individual())}
+            </span>
+        </span>
     );
 };

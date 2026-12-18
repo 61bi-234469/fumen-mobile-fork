@@ -75,7 +75,9 @@ jest.mock('../../lib/clipboard_copy', () => ({ copyTextToClipboard: (text: strin
 (global as any).__registeredWith = [];
 
 // tslint:disable-next-line:no-var-requires
-const { buildPcFinderImport, pcFinderImportActions, pcFinderImportBlock } = require('../pc_finder_import');
+const {
+    buildPcFinderImport, buildPcFinderShare, pcFinderImportActions, pcFinderImportBlock,
+} = require('../pc_finder_import');
 // tslint:disable-next-line:no-var-requires
 const { mementoActions, toPagesForStorage } = require('../memento');
 
@@ -547,6 +549,7 @@ describe('importPcFinderSolutions', () => {
                 success: 1,
                 rateFinal: true,
                 enumeration: 'complete',
+                selectMode: 'individual',
                 selectedIds: solutions.slice(0, selected).map(solution => solution.id),
             },
         };
@@ -850,7 +853,7 @@ describe('importPcFinderSolutions', () => {
     const flush = () => new Promise(resolve => setTimeout(resolve, 0));
     const pagesOfUrl = (url: string) => decode(decodeURIComponent(url.split('#?d=')[1]));
 
-    test('shares the document as the import would leave it, also while an AI is running', async () => {
+    test('shares the starting board and the selected solutions, also while an AI is running', async () => {
         const pages = [keyPage(0, 'a')];
         const state = { ...createState(pages, 'OO'), coldClear: { isRunning: true } };
         const tab = { location: { href: '' }, close: jest.fn() };
@@ -862,7 +865,10 @@ describe('importPcFinderSolutions', () => {
             pcFinderImportActions.sharePcFinderSolutions({ mode: 'copy' })(state);
             await flush();
             const opened = await pagesOfUrl(tab.location.href);
-            expect(opened.length).toBeGreaterThan(1);
+            // The board the search started from with the rate, then the selected solution's steps
+            const run = state.pcFinder.run;
+            expect(opened).toHaveLength(1 + run.solutions[0].steps.length);
+            expect(opened[0].comment.text).toBe(run.origin.inputKind === 'pattern' ? 'PC 100.00%' : 'PC');
             expect(await pagesOfUrl(mockCopyText.mock.calls[0][0])).toHaveLength(opened.length);
             expect((global as any).__tasks).toHaveLength(0);
             expect(state.fumen.pages).toHaveLength(1);
@@ -1002,6 +1008,7 @@ describe('buildPcFinderImport result-only default (includeSteps omitted / false)
                     success: 1,
                     rateFinal: true,
                     enumeration: 'complete',
+                    selectMode: 'individual',
                     selectedIds: [solutions[0].id],
                 },
             },
@@ -1103,6 +1110,48 @@ describe('buildPcFinderImport result-only default (includeSteps omitted / false)
         expect(layout.maxLane).toBe(1);
     });
 
+    test('a share holds only the board the search started from and the solutions', () => {
+        const pages = [keyPage(0, 'start'), refPage(1, 0, { piece: lockedL })];
+        const first = solve(pages, 0, 'OO');
+        const second = solve(pages, 0, 'II');
+        const input = {
+            pages,
+            tree: NO_TREE,
+            origin: first.origin,
+            solutions: [first.solutions[0], second.solutions[0]],
+            currentIndex: 0,
+            rotationSystem: 'srs',
+            pageRotationLimit: 0,
+            includeSteps: false,
+            treeLayout: 'linear',
+            summary: 'PC 50.00%',
+        };
+
+        // Without the tree the results follow the first page one after another
+        const flat = buildPcFinderShare(input);
+        expect(flat.ok).toBe(true);
+        expect(flat.candidate.tree.enabled).toBe(false);
+        expect(flat.candidate.pages).toHaveLength(3);
+        const [base] = flat.candidate.pages;
+        expect(base.comment.text).toBe('PC 50.00%');
+        expect(base.piece).toBeUndefined();
+        expect(base.field.obj.equals(board())).toBe(true);
+        expect(flat.candidate.pages.some((page: Page) => page.comment.text === 'start')).toBe(false);
+
+        // With the tree they line up under it, or branch from it
+        const tree = { enabled: true, nodes: [], rootId: null, activeNodeId: null };
+        const treeOrigin = solve(pages, 0, 'OO', tree).origin;
+        const laneOf = (treeLayout: string) => {
+            const result = buildPcFinderShare({ ...input, tree, treeLayout, origin: treeOrigin });
+            expect(result.ok).toBe(true);
+            expect(result.candidate.pages).toHaveLength(3);
+            const nodes = result.candidate.tree.nodes;
+            return nodes.find((node: any) => node.pageIndex === 0).childrenIds.length;
+        };
+        expect(laneOf('linear')).toBe(1);
+        expect(laneOf('branch')).toBe(2);
+    });
+
     test('treeLayout linear is ignored when includeSteps is true', () => {
         const pages = [keyPage(0, 'start')];
         const tree = { ...chainTree(1, true), activeNodeId: 'n0' };
@@ -1135,7 +1184,7 @@ describe('buildPcFinderImport result-only default (includeSteps omitted / false)
         const state: any = {
             pcFinder: {
                 ...initialPcFinderState,
-                ui: { ...initialPcFinderState.ui, importIncludeSteps: false, importLinearLane: true },
+                ui: { ...initialPcFinderState.ui, importIncludeSteps: false, importAsBranches: false },
                 run: {
                     ...idlePcFinderRun(1),
                     solutions,
@@ -1145,6 +1194,7 @@ describe('buildPcFinderImport result-only default (includeSteps omitted / false)
                     success: 1,
                     rateFinal: true,
                     enumeration: 'complete',
+                    selectMode: 'individual',
                     selectedIds: solutions.map(s => s.id),
                 },
             },
@@ -1272,6 +1322,7 @@ describe('buildPcFinderImport result-only default (includeSteps omitted / false)
                     fail: 2,
                     rateFinal: true,
                     enumeration: 'complete',
+                    selectMode: 'individual',
                     selectedIds: solutions.map(s => s.id),
                 },
             },

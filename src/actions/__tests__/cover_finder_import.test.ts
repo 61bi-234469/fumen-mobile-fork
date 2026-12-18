@@ -67,7 +67,7 @@ jest.mock('../../lib/clipboard_copy', () => ({ copyTextToClipboard: (text: strin
 
 // tslint:disable-next-line:no-var-requires
 const {
-    buildCoverFinderImport, coverFinderImportActions, coverImportBlock, coverResultComment,
+    buildCoverFinderImport, coverFinderImportActions, coverImportBlock, coverResultComment, coverSummaryComment,
 } = require('../cover_finder_import');
 // tslint:disable-next-line:no-var-requires
 const { mementoActions } = require('../memento');
@@ -294,6 +294,7 @@ describe('a congruent run', () => {
             setups: Array.from({ length: 101 }, () => run.setups[index]),
             origin: { ...run.origin!, targets: Array.from({ length: 101 }, () => run.origin!.targets[index]) },
             selected: Array.from({ length: 101 }, (_, i) => i),
+            selectMode: 'individual' as const,
         };
         expect(importOf(many, pages, many.selected)).toEqual({ ok: false, reason: 'invalid' });
         const state = {
@@ -305,7 +306,10 @@ describe('a congruent run', () => {
             mode: { rotationSystem: 'srs' },
         } as any;
         expect(coverImportBlock(state)).toBe('tooMany');
-        const unlistedState = { ...state, coverFinder: { ...state.coverFinder, run: { ...unlisted, selected: [0] } } };
+        const unlistedState = {
+            ...state,
+            coverFinder: { ...state.coverFinder, run: { ...unlisted, selected: [0], selectMode: 'individual' } },
+        };
         expect(coverImportBlock(unlistedState)).toBe('noSelection');
     });
 });
@@ -323,8 +327,10 @@ describe('coverImportBlock', () => {
     test('needs a selection, the same origin and no running search', () => {
         const pages = [twoOPage()];
         const run = solve(pages, 0, 'OO');
-        expect(coverImportBlock(stateOf(run, pages))).toBe('noSelection');
-        const selected = { ...run, selected: [0] };
+        // A run imports every listed setup until the individual mode is chosen, which starts with none
+        expect(coverImportBlock(stateOf(run, pages))).toBeNull();
+        expect(coverImportBlock(stateOf({ ...run, selectMode: 'individual' }, pages))).toBe('noSelection');
+        const selected: CoverRun = { ...run, selected: [0], selectMode: 'individual' };
         expect(coverImportBlock(stateOf(selected, pages))).toBeNull();
         expect(coverImportBlock(stateOf({ ...selected, status: 'running' }, pages))).toBe('running');
         const edited = [editedPage()];
@@ -337,7 +343,7 @@ describe('importCoverFinderSetups', () => {
     const createState = (run: CoverRun, pages: Page[], ui = {}): any => ({
         coverFinder: {
             ...initialCoverFinderState,
-            run: { ...run, selected: [0] },
+            run: { ...run, selected: [0], selectMode: 'individual' },
             ui: { ...initialCoverFinderState.ui, ...ui },
         },
         fumen: { pages, currentIndex: 0, maxPage: pages.length, guideLineColor: true },
@@ -390,12 +396,15 @@ describe('importCoverFinderSetups', () => {
         expect((global as any).__tasks).toHaveLength(0);
         // The steps still import: every page shows the board as it is then
         expect(coverImportBlock(createState(tall, pages, { importIncludeSteps: true }))).toBeNull();
+        // The whole mode leaves those setups out of a diagram import, so nothing is left here
+        const whole = { ...state, coverFinder: { ...state.coverFinder, run: { ...tall, selectMode: 'all' } } };
+        expect(coverImportBlock(whole)).toBe('noSelection');
     });
 
     const flush = () => new Promise(resolve => setTimeout(resolve, 0));
     const pagesOfUrl = (url: string) => decode(decodeURIComponent(url.split('#?d=')[1]));
 
-    test('opens the document as the import would leave it in a new tab, and leaves this one as it is', async () => {
+    test('opens the starting board and the selected setup in a new tab, and leaves this one as it is', async () => {
         const pages = [twoOPage()];
         const state = createState(solve(pages, 0, 'OO'), pages, { importIncludeSteps: true });
         const tab = { location: { href: '' }, close: jest.fn() };
@@ -407,7 +416,10 @@ describe('importCoverFinderSetups', () => {
             expect(result === undefined || result.fumen === undefined).toBe(true);
             await flush();
             expect(tab.location.href).toContain('#?d=v115%40');
-            expect(await pagesOfUrl(tab.location.href)).toHaveLength(3);
+            const opened = await pagesOfUrl(tab.location.href);
+            expect(opened).toHaveLength(3);
+            expect(opened[0].comment.text).toBe(coverSummaryComment(state.coverFinder.run));
+            expect(opened[0].comment.text).toMatch(/^Cover/);
             expect((global as any).__tasks).toHaveLength(0);
             expect(state.fumen.pages).toHaveLength(1);
         } finally {

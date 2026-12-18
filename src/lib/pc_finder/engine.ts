@@ -131,6 +131,28 @@ for (const piece of PC_FINDER_PIECES) {
     }
 }
 
+// The distinct shapes of each piece for tiling (see tilable()): flat (dx, dy) pairs measured from the cell that comes
+// first column by column, bottom up, so that cell is the first one in the shape and dx >= 0. `upright` marks the
+// vertical I
+const TILE_SHAPES: { cells: number[]; upright: boolean }[][] = [];
+for (const piece of PC_FINDER_PIECES) {
+    TILE_SHAPES[piece] = [];
+    const seen: string[] = [];
+    for (const shape of SHAPES[piece]) {
+        const pairs: number[][] = [];
+        for (let k = 0; k < 8; k += 2) pairs.push([shape[k], shape[k + 1]]);
+        pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        const cells: number[] = [];
+        for (const [x, y] of pairs) cells.push(x - pairs[0][0], y - pairs[0][1]);
+        const key = cells.join(',');
+        if (seen.indexOf(key) !== -1) continue;
+        seen.push(key);
+        TILE_SHAPES[piece].push({ cells, upright: piece === Piece.I && cells[2] === 0 && cells[6] === 0 });
+    }
+}
+// Direct-mapped cache of tiling verdicts: 2^16 boards and piece counts per engine (about 0.8 MB)
+const TILE_CACHE_BITS = 16;
+
 export interface PcFinderPlacement {
     piece: Piece;
     // One pose that produces these cells (the first one found); enough to rebuild the page
@@ -458,6 +480,18 @@ export class PcFinderEngine {
     private readonly evidence4 = new Int32Array(4 * MAX_ROWS);
     // Source poses whose kicks are already applied: a kick's landing depends on `free` only
     private readonly scanned = new Int32Array(4 * MAX_ROWS);
+    // Scratch of the shape-first pass of the search's candidates: per row, the cells of every row above it; one
+    // board after a placement; and the poses that pass the shape checks (rotation, x, y, cells)
+    private readonly above = new Int32Array(MAX_H);
+    private readonly scratchRows: number[] = Array.from({ length: MAX_H }, () => 0);
+    private readonly shapePoses = new Int32Array(4 * 4 * 16 * MAX_ROWS);
+    // State of tilable(): the board being tiled, the pieces left per kind, and (made on first use) its cache:
+    // three key words per slot, and 0 for an empty slot, 1 for no tiling, 2 for one
+    private readonly tileGrid = new Int32Array(4);
+    private readonly tileLeft = new Int32Array(8);
+    private tileKeys: Uint32Array | undefined;
+    private tileValues: Uint8Array | undefined;
+    private tileNodes = 0;
     private readonly maxDy: number[][] = [];
     private readonly condition: PcFinderCondition;
     private readonly srsPlus: boolean;
@@ -475,6 +509,9 @@ export class PcFinderEngine {
     now: () => number = Date.now;
     // The exact dead-end checks of a condition; tests turn them off to show they change no verdict
     pruning = true;
+    // The search's candidates skip the reachability flood where the shapes alone decide them (see byShape());
+    // tests turn it off to compare the lists
+    shapeFirst = true;
 
     constructor(readonly rules: PcFinderRules, private readonly limits: PcFinderLimits) {
         this.kicks = buildPcFinderKicks(rules.rotationSystem, rules.use180);
@@ -528,9 +565,127 @@ export class PcFinderEngine {
         if (entry && entry.lo === lo && entry.hi === hi && entry.mid === mid && entry.tag === tag) {
             return entry.candidates;
         }
-        const candidates = this.generate(rows, h, piece, this.spinNeeded[piece], true);
+        const quick = this.shapeFirst ? this.byShape(rows, h, piece, this.spinNeeded[piece]) : undefined;
+        const candidates = quick !== undefined ? quick : this.generate(rows, h, piece, this.spinNeeded[piece], true);
         this.candidateCache[slot] = { lo, hi, mid, tag, candidates };
         return candidates;
+    }
+
+    // The search's candidates without the reachability flood, when the shapes alone decide them: undefined when they
+    // do not. A pose that rests inside the bottom h rows and passes the wall parity is a candidate if some move
+    // reaches it. With no board cell above any of its cells, a straight drop does, from the open air where every
+    // pose is reached; and a spin needs a T with three corners filled (a piece that can still move up is no
+    // All-Mini). So with no candidate pose at all, or with every one of them dropped straight in and no T of
+    // three corners where spins count, the list is known: the same poses, found in the order generate() finds
+    // them, with no spin.
+    private byShape(rows: number[], h: number, piece: Piece, needSpin: boolean): PcFinderPlacement[] | undefined {
+        const H = h + 5;
+        const free = this.free;
+        const above = this.above;
+        const after = this.scratchRows;
+        const poses = this.shapePoses;
+        const shapes = SHAPES[piece];
+        const rotations = this.rotations[piece];
+        const sharesCells = this.sharesCells[piece];
+        above[h - 1] = 0;
+        for (let r = h - 2; r >= 0; r -= 1) above[r] = above[r + 1] | rows[r + 1];
+        let count = 0;
+        for (let rot = 0; rot < rotations; rot += 1) {
+            const shape = shapes[rot];
+            const masks = ROW_MASKS[piece][rot];
+            // Highest row index whose pose stays inside the bottom h rows (y + maxDy < h)
+            const highest = h + 1 - this.maxDy[piece][rot];
+            for (let yi = 0; yi <= highest; yi += 1) {
+                let mask = 0x3FFF;
+                for (let k = 0; k < 8; k += 2) {
+                    const cy = yi - 2 + shape[k + 1];
+                    mask &= (cy < 0 ? 0 : (~rows[cy]) & FULL) << (2 - shape[k]);
+                }
+                free[rot * H + yi] = mask & 0x3FFF;
+            }
+            for (let yi = highest; yi >= 0; yi -= 1) {
+                const i = rot * H + yi;
+                let rest = free[i] & ~(yi > 0 ? free[i - 1] : 0);
+                const y = yi - 2;
+                while (rest !== 0) {
+                    const bit = rest & -rest;
+                    rest ^= bit;
+                    const x = 29 - Math.clz32(bit);
+                    const cellsKey = cellsKeyOf(shape, x, y);
+                    if (sharesCells && rot >= 2) {
+                        let known = false;
+                        for (let n = 0; n < count; n += 1) {
+                            if (poses[n * 4 + 3] === cellsKey) { known = true; break; }
+                        }
+                        // The pose found first stands for these cells; it was checked already
+                        if (known) continue;
+                    }
+                    let length = 0;
+                    let dropped = true;
+                    for (let r = 0; r < h; r += 1) {
+                        let row = rows[r];
+                        const dy = r - y;
+                        if (dy >= -2 && dy <= 2) {
+                            const mask = masks[dy + 2];
+                            const cells = x >= 2 ? mask << (x - 2) : mask >> (2 - x);
+                            if ((cells & above[r]) !== 0) dropped = false;
+                            row |= cells;
+                        }
+                        if (row !== FULL) { after[length] = row; length += 1; }
+                    }
+                    if (!wallParityOk(after, length)) continue;
+                    if (!dropped) return undefined;
+                    if (needSpin && piece === Piece.T) {
+                        const corners = (this.filled(rows, h, x - 1, y - 1) ? 1 : 0)
+                            + (this.filled(rows, h, x + 1, y - 1) ? 1 : 0)
+                            + (this.filled(rows, h, x - 1, y + 1) ? 1 : 0)
+                            + (this.filled(rows, h, x + 1, y + 1) ? 1 : 0);
+                        if (corners >= 3) return undefined;
+                    }
+                    poses[count * 4] = rot;
+                    poses[count * 4 + 1] = x;
+                    poses[count * 4 + 2] = y;
+                    poses[count * 4 + 3] = cellsKey;
+                    count += 1;
+                }
+            }
+        }
+        const result: PcFinderPlacement[] = [];
+        for (let n = 0; n < count; n += 1) {
+            const rot = poses[n * 4];
+            const x = poses[n * 4 + 1];
+            const y = poses[n * 4 + 2];
+            const masks = ROW_MASKS[piece][rot];
+            const rowsAfter: number[] = [];
+            let empty = true;
+            for (let r = 0; r < h; r += 1) {
+                let row = rows[r];
+                const dy = r - y;
+                if (dy >= -2 && dy <= 2) {
+                    const mask = masks[dy + 2];
+                    row |= x >= 2 ? mask << (x - 2) : mask >> (2 - x);
+                }
+                if (row !== FULL) { rowsAfter.push(row); if (row !== 0) empty = false; }
+            }
+            const cleared = h - rowsAfter.length;
+            const cellsKey = poses[n * 4 + 3];
+            // The fields in generate()'s order, so both lists share one object shape
+            result.push({
+                piece,
+                x,
+                y,
+                cellsKey,
+                rowsAfter,
+                cleared,
+                empty,
+                spin: 0,
+                rotation: rot as Rotation,
+                viable: true,
+                order: 4 * y + ROW_SUMS[piece][rot] - cleared * 16,
+            });
+        }
+        result.sort((p, q) => p.order - q.order || p.cellsKey - q.cellsKey);
+        return result;
     }
 
     // Reachability is flooded one board row at a time: bit (x + 2) of a row mask is the pose at column x
@@ -1019,7 +1174,6 @@ export class PcFinderEngine {
         }
 
         const available = draws.length - i + (hold !== 0 ? 1 : 0);
-        let result = false;
         let hopeless = available < need;
         let restrict = 0;
         if (!hopeless && this.pruning) {
@@ -1028,13 +1182,17 @@ export class PcFinderEngine {
             const remJLT = this.remJLTs[i] + (hold === Piece.T || hold === Piece.J || hold === Piece.L ? 1 : 0);
             hopeless = this.boardHopeless(rows, h, remI, remJLT, need);
             if (!hopeless && mode !== MODE_PLAIN) {
-                // A condition can only hold where a perfect clear exists at all; every check is exact
+                // Every check is exact. Asking first whether the same state clears without the condition is exact
+                // too, but its states fill most of the memo of a conditional search for little gain
                 hopeless = this.cannotMeetCondition(rows, h, remT, remI, mode)
-                    || this.quadOnlyHopeless(rows, h, remT, mode, available === need)
-                    || !this.solve(rows, h, hold, draws, suffixIds, i, MODE_PLAIN, need);
+                    || this.quadOnlyHopeless(rows, h, remT, mode, hold, draws, i, need);
                 if (!hopeless) restrict = this.restrictions(h, remT, remI, mode);
             }
         }
+        // A conditional search stops on the memo, not the clock, and the states its checks rule out would fill most
+        // of it: checking them again costs little. A plain search stops on the clock, so it keeps them
+        if (hopeless && mode !== MODE_PLAIN) return false;
+        let result = false;
         if (!hopeless) {
             // The choices of pcFinderTransitions, in its order, without building them
             const length = draws.length;
@@ -1088,12 +1246,90 @@ export class PcFinderEngine {
     // SRS B2B on four or eight rows with at most one T (a T-spin would leave a number of rows no quad divides).
     // Not six or ten rows: their T-spin double can clear two rows that are not adjacent, which moves the row
     // between them by one and swaps the colours of its cells
-    private quadOnlyHopeless(rows: number[], h: number, remT: number, mode: number, allUsed: boolean): boolean {
+    private quadOnlyHopeless(
+        rows: number[], h: number, remT: number, mode: number, hold: number, draws: Piece[], i: number, need: number,
+    ): boolean {
         const noPartial = mode === MODE_UNMET && this.condition.kind === 'quad' && h === 4;
         const quadsOnly = noPartial || (mode === MODE_B2B && !this.srsPlus && (h === 4 || h === 8) && remT <= 1);
         if (!quadsOnly) return false;
-        if (!checkerboardOk(rows, h, remT, allUsed)) return true;
-        return h === 4 && !regionsOk(rows);
+        const available = draws.length - i + (hold !== 0 ? 1 : 0);
+        if (!checkerboardOk(rows, h, remT, available === need)) return true;
+        return h === 4 && (!regionsOk(rows) || !this.tilable(rows, hold, draws, i, need));
+    }
+
+    // Four rows that no clear may touch before the last piece, an upright I: no piece moves once placed, so the
+    // pieces must tile the empty cells exactly, the upright I among them. Only which pieces the queue can still
+    // supply matters, not their order or how they get there. With hold, `need` placements take `need` of the next
+    // `need + 1` pieces (the held one first); without, exactly the next `need`. False when no such tiling exists
+    private tilable(rows: number[], hold: number, draws: Piece[], i: number, need: number): boolean {
+        const left = this.tileLeft;
+        left.fill(0);
+        const supply = this.rules.hold ? need + 1 : need;
+        let supplied = 0;
+        if (hold !== 0) { left[hold] += 1; supplied += 1; }
+        for (let k = i; k < draws.length && supplied < supply; k += 1) { left[draws[k]] += 1; supplied += 1; }
+        if (supplied < need || left[Piece.I] === 0) return false;
+        // Each count is at most 11 (ten pieces fill four rows), so four bits each
+        let counts = 0;
+        for (let piece = 1; piece <= 7; piece += 1) counts = counts * 16 + left[piece];
+        const a = rows[0] | (rows[1] << 10) | (rows[2] << 20);
+        const b = (rows[3] | ((counts & 0x3FFFFF) << 10)) >>> 0;
+        const c = counts >>> 22;
+        if (this.tileKeys === undefined || this.tileValues === undefined) {
+            this.tileKeys = new Uint32Array(3 << TILE_CACHE_BITS);
+            this.tileValues = new Uint8Array(1 << TILE_CACHE_BITS);
+        }
+        let hash = a ^ Math.imul(b, 0x85EBCA6B) ^ Math.imul(c, 0xC2B2AE35);
+        hash = Math.imul(hash ^ (hash >>> 15), 0x27D4EB2F);
+        const slot = (hash ^ (hash >>> 13)) >>> (32 - TILE_CACHE_BITS);
+        const keys = this.tileKeys;
+        const values = this.tileValues;
+        if (values[slot] !== 0 && keys[slot * 3] === a && keys[slot * 3 + 1] === b && keys[slot * 3 + 2] === c) {
+            return values[slot] === 2;
+        }
+        const grid = this.tileGrid;
+        for (let r = 0; r < 4; r += 1) grid[r] = rows[r];
+        // A time-out leaves the slot as it was
+        const result = this.tile(false);
+        keys[slot * 3] = a;
+        keys[slot * 3 + 1] = b;
+        keys[slot * 3 + 2] = c;
+        values[slot] = result ? 2 : 1;
+        return result;
+    }
+
+    // Fills the first empty cell, column by column and bottom up, with every shape of every piece left that fits
+    private tile(upright: boolean): boolean {
+        this.tileNodes += 1;
+        if ((this.tileNodes & 4095) === 0 && this.now() > this.deadline) throw PC_FINDER_TIMEOUT;
+        const grid = this.tileGrid;
+        const left = this.tileLeft;
+        const open = ~(grid[0] & grid[1] & grid[2] & grid[3]) & FULL;
+        if (open === 0) return upright;
+        if (!upright && left[Piece.I] === 0) return false;
+        const x = 31 - Math.clz32(open & -open);
+        let y = 0;
+        while (((grid[y] >> x) & 1) !== 0) y += 1;
+        for (const piece of PC_FINDER_PIECES) {
+            if (left[piece] === 0) continue;
+            for (const shape of TILE_SHAPES[piece]) {
+                const cells = shape.cells;
+                let fits = true;
+                for (let k = 0; k < 8; k += 2) {
+                    const cx = x + cells[k];
+                    const cy = y + cells[k + 1];
+                    if (cx > 9 || cy < 0 || cy > 3 || ((grid[cy] >> cx) & 1) !== 0) { fits = false; break; }
+                }
+                if (!fits) continue;
+                for (let k = 0; k < 8; k += 2) grid[y + cells[k + 1]] |= 1 << (x + cells[k]);
+                left[piece] -= 1;
+                const found = this.tile(upright || shape.upright);
+                left[piece] += 1;
+                for (let k = 0; k < 8; k += 2) grid[y + cells[k + 1]] &= ~(1 << (x + cells[k]));
+                if (found) return true;
+            }
+        }
+        return false;
     }
 
     // Placements that cannot lead to the condition in this state (RESTRICT_* bits); each is exact

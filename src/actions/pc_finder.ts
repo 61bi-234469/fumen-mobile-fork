@@ -12,7 +12,8 @@ import {
 import { buildPcFinderSignature, resolvePcFinderStart } from '../lib/pc_finder/start';
 import { clearPcFinderThumbnailPages } from '../lib/pc_finder/solution_pages';
 import {
-    applyPcFinderResponse, cancelPcFinderRun, defaultPcFinderUiState, normalizePcFinderOptions, PC_FINDER_PAGE_SIZE,
+    applyPcFinderResponse, cancelPcFinderRun, defaultPcFinderUiState, FinderSelectMode, normalizePcFinderOptions,
+    PC_FINDER_PAGE_SIZE,
     PcFinderOptions, pcFinderRuntime, PcFinderState, PcFinderUiState, startPcFinderRun,
 } from '../lib/pc_finder/state';
 import {
@@ -41,7 +42,8 @@ export interface PcFinderActions {
     onPcFinderMessage: (data: { response: PcFinderResponse }) => action;
     tickPcFinderClock: () => action;
     togglePcFinderSolution: (data: { id: string }) => action;
-    selectAllPcFinderSolutions: (data: { ids: string[] }) => action;
+    // Both modes start with nothing picked
+    setPcFinderSelectMode: (data: { mode: FinderSelectMode }) => action;
     clearPcFinderSelection: () => action;
     previewPcFinderSolution: (data: { id: string | null }) => action;
     showMorePcFinderSolutions: () => action;
@@ -236,7 +238,8 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             stepIndex: -1,
             hideEarlyPc: false,
             pieceFilter: [],
-            minimalOnly: false,
+            // A search for the minimal set opens on it once the set is known
+            minimalOnly: request.findMinimal === true,
         };
         const startError = getWorker().start(request, response => main.onPcFinderMessage({ response }));
         if (startError !== null) {
@@ -302,37 +305,15 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             selectedIds = run.selectedIds.concat([id]);
         }
         return withPcFinder(state, {
-            run: { ...run, selectedIds },
+            run: { ...run, selectedIds, selectMode: 'individual' },
         });
     },
-    selectAllPcFinderSolutions: ({ ids }) => (state): NextState => {
-        if (!state.tree.enabled) {
-            return undefined;
-        }
+    setPcFinderSelectMode: ({ mode }) => (state): NextState => {
         const run = state.pcFinder.run;
-        const validSet = new Set(run.solutions.map(solution => solution.id));
-        const seen = new Set<string>();
-        const validIds: string[] = [];
-        for (const id of ids) {
-            if (validSet.has(id) && !seen.has(id)) {
-                seen.add(id);
-                validIds.push(id);
-            }
-        }
-        if (validIds.length === 0) {
+        if (run.selectMode === mode) {
             return undefined;
         }
-        const capped = validIds.length > PC_FINDER_IMPORT_LIMIT;
-        const selectedIds = capped ? validIds.slice(0, PC_FINDER_IMPORT_LIMIT) : validIds;
-        if (capped) {
-            showToast(i18n.PcFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT));
-        }
-        const unchanged = selectedIds.length === run.selectedIds.length
-            && selectedIds.every((id, index) => run.selectedIds[index] === id);
-        if (unchanged) {
-            return undefined;
-        }
-        return withPcFinder(state, { run: { ...run, selectedIds } });
+        return withPcFinder(state, { run: { ...run, selectedIds: [], selectMode: mode } });
     },
     clearPcFinderSelection: () => (state): NextState => {
         const run = state.pcFinder.run;

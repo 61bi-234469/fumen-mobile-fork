@@ -8,12 +8,15 @@ import { buildSolutionPages, buildSolutionResultPage } from '../lib/pc_finder/so
 import { PcFinderTreeRef } from '../lib/pc_finder/plan';
 import { PC_FINDER_IMPORT_LIMIT } from '../lib/pc_finder/types';
 import { buildCoverSignature, CoverPlan, resolveCoverOriginStatus, resolveCoverPlan } from '../lib/cover_finder/plan';
-import { CoverRun, CoverRunOrigin, CoverUiState, defaultCoverUiState } from '../lib/cover_finder/state';
+import {
+    CoverRun, coverImportTargets, CoverRunOrigin, CoverUiState, defaultCoverUiState,
+} from '../lib/cover_finder/state';
 import { coverSolutionOf } from '../lib/cover_finder/thumbnails';
 import { HistoryTreeState } from '../history_task';
 import {
-    applyFinderImport, buildFinderImport, FinderImportCandidate, FinderImportFailure, finderImportFail,
-    FinderImportResult, FinderShareMode, finderTreeStateOf, runFinderImport, runFinderShare,
+    applyFinderImport, buildFinderImport, buildFinderShare, FinderImportCandidate, FinderImportFailure,
+    finderConditionTag, finderImportFail, FinderImportResult, finderSharePage, FinderShareMode, finderTreeStateOf,
+    runFinderImport, runFinderShare,
 } from './finder_import';
 
 export interface CoverFinderImportActions {
@@ -36,16 +39,6 @@ export interface CoverFinderImportInput {
     linearLane: boolean;
 }
 
-// The condition as the comment names it; document text, so the same in every language
-const coverConditionTag = (options: CoverRunOrigin['options']): string => {
-    switch (options.condition) {
-    case 'tspin': return ['T-Spin', 'TSS', 'TSD', 'TST'][options.tspinLines];
-    case 'quad': return 'Quad';
-    case 'b2b': return 'B2B';
-    default: return '';
-    }
-};
-
 // The rate a completed pattern search found for this setup, with the condition it met; nothing for a cut-short
 // run or a fixed queue
 export const coverResultComment = (run: CoverRun, index: number): string => {
@@ -54,8 +47,19 @@ export const coverResultComment = (run: CoverRun, index: number): string => {
         || setup === undefined || run.total <= 0) {
         return '';
     }
-    const tag = coverConditionTag(run.origin.options);
-    return `Cover${tag !== '' ? ` (${tag})` : ''} ${(setup.success / run.total * 100).toFixed(2)}%`;
+    return `Cover${finderConditionTag(run.origin.options)} ${(setup.success / run.total * 100).toFixed(2)}%`;
+};
+
+// The first page of a shared result: the rate of every setup together, once a pattern search is done
+export const coverSummaryComment = (run: CoverRun): string => {
+    if (run.origin === undefined) {
+        return 'Cover';
+    }
+    const label = `Cover${finderConditionTag(run.origin.options)}`;
+    if (run.status !== 'done' || run.origin.inputKind !== 'pattern' || run.total <= 0) {
+        return label;
+    }
+    return `${label} ${(run.unionSuccess / run.total * 100).toFixed(2)}%`;
 };
 
 // The plan of the document as it is now, with the choices the result was computed from
@@ -104,22 +108,62 @@ const selectionValid = (run: CoverRun, selected: number[]): boolean => run.origi
         && run.origin!.targets[index] !== undefined
     ));
 
-// Builds the document as it would be after the import, without touching the given pages
-export const buildCoverFinderImport = (input: CoverFinderImportInput): FinderImportResult => {
+type CoverChecked = { ok: true; plan: CoverPlan } | { ok: false; result: FinderImportResult };
+
+// The plan of the origin when the selection can be imported into the document as it is now
+const checkCoverInput = (input: CoverFinderImportInput): CoverChecked => {
     const { run, selected } = input;
     const origin = run.origin;
     if (origin === undefined || selected.length === 0 || selected.length > PC_FINDER_IMPORT_LIMIT
         || !selectionValid(run, selected) || input.pages[input.currentIndex] === undefined) {
-        return finderImportFail('invalid');
+        return { ok: false, result: finderImportFail('invalid') };
     }
     // The result is only valid for the origin it was computed from; the board and setups come from the
     // document as it is now, which the signature shows to be the same
     const plan = replanAtOrigin(input, origin);
     if (plan === null) {
-        return finderImportFail('changed');
+        return { ok: false, result: finderImportFail('changed') };
     }
+    return { plan, ok: true };
+};
+
+const buildCoverChains = (input: CoverFinderImportInput, plan: CoverPlan, selected: number[]): Page[][] | null => {
+    const { run } = input;
+    const origin = run.origin!;
     const baseField = plan.targets.baseField;
     const colorize = input.pages[0].flags.colorize;
+    const chains: Page[][] = [];
+    for (const index of selected) {
+        const setup = run.setups[index];
+        // The origin's own targets: a Congruent plan lists none, and for the other sources the
+        // signature shows the plan's targets to be the same setups
+        const target = origin.targets[index];
+        if (setup === undefined || setup.representative === undefined || target === undefined) {
+            return null;
+        }
+        // Rows filled in after a clear have no place on the origin board
+        if (!input.includeSteps && !target.canDrawDiagram) {
+            return null;
+        }
+        const solution = coverSolutionOf(setup.representative, target.pieces);
+        const chain = input.includeSteps
+            ? buildSolutionPages(baseField, solution, colorize)
+            : buildSolutionResultPage(baseField, solution, colorize, coverResultComment(run, index));
+        if (chain === null || chain.length === 0) {
+            return null;
+        }
+        chains.push(chain);
+    }
+    return chains;
+};
+
+// Builds the document as it would be after the import, without touching the given pages
+export const buildCoverFinderImport = (input: CoverFinderImportInput): FinderImportResult => {
+    const checked = checkCoverInput(input);
+    if (!checked.ok) {
+        return checked.result;
+    }
+    const plan = checked.plan;
     return buildFinderImport({
         pages: input.pages,
         currentIndex: input.currentIndex,
@@ -129,31 +173,27 @@ export const buildCoverFinderImport = (input: CoverFinderImportInput): FinderImp
         // Every source keeps the origin page as it is: the imported pages carry their own boards
         removesOriginPiece: false,
         linearLane: !input.includeSteps && input.linearLane,
-        buildChains: () => {
-            const chains: Page[][] = [];
-            for (const index of input.tree.enabled ? selected : selected.slice(0, 1)) {
-                const setup = run.setups[index];
-                // The origin's own targets: a Congruent plan lists none, and for the other sources the
-                // signature shows the plan's targets to be the same setups
-                const target = origin.targets[index];
-                if (setup === undefined || setup.representative === undefined || target === undefined) {
-                    return null;
-                }
-                // Rows filled in after a clear have no place on the origin board
-                if (!input.includeSteps && !target.canDrawDiagram) {
-                    return null;
-                }
-                const solution = coverSolutionOf(setup.representative, target.pieces);
-                const chain = input.includeSteps
-                    ? buildSolutionPages(baseField, solution, colorize)
-                    : buildSolutionResultPage(baseField, solution, colorize, coverResultComment(run, index));
-                if (chain === null || chain.length === 0) {
-                    return null;
-                }
-                chains.push(chain);
-            }
-            return chains;
-        },
+        buildChains: () => buildCoverChains(
+            input, plan, input.tree.enabled ? input.selected : input.selected.slice(0, 1),
+        ),
+    });
+};
+
+// A new document of the board the setups are built on, with the summary as its comment, and the setups
+export const buildCoverFinderShare = (input: CoverFinderImportInput): FinderImportResult => {
+    const checked = checkCoverInput(input);
+    if (!checked.ok) {
+        return checked.result;
+    }
+    const plan = checked.plan;
+    return buildFinderShare({
+        basePage: finderSharePage(
+            plan.targets.baseField, input.pages[0].flags.colorize, coverSummaryComment(input.run),
+        ),
+        chains: buildCoverChains(input, plan, input.selected),
+        treeEnabled: input.tree.enabled,
+        linearLane: !input.includeSteps && input.linearLane,
+        rotationSystem: input.rotationSystem,
     });
 };
 
@@ -180,10 +220,12 @@ export const coverImportBlock = (state: Readonly<State>, originMatches?: boolean
     if (state.coldClear.isRunning || state.replay.analysis.status === 'running') {
         return 'ai';
     }
-    if (run.origin === undefined || run.selected.length === 0 || !selectionValid(run, run.selected)) {
+    const ui: CoverUiState = state.coverFinder.ui ?? defaultCoverUiState;
+    const selected = coverImportTargets(run, ui);
+    if (run.origin === undefined || selected.length === 0 || !selectionValid(run, selected)) {
         return 'noSelection';
     }
-    if (run.selected.length > PC_FINDER_IMPORT_LIMIT) {
+    if (selected.length > PC_FINDER_IMPORT_LIMIT) {
         return 'tooMany';
     }
     const matches = originMatches !== undefined ? originMatches : resolveCoverOriginStatus(
@@ -198,31 +240,32 @@ export const coverImportBlock = (state: Readonly<State>, originMatches?: boolean
     if (!matches) {
         return 'originChanged';
     }
-    const ui: CoverUiState = state.coverFinder.ui ?? defaultCoverUiState;
     const origin = run.origin;
-    if (!ui.importIncludeSteps && run.selected.some(index => !origin.targets[index].canDrawDiagram)) {
+    if (!ui.importIncludeSteps && selected.some(index => !origin.targets[index].canDrawDiagram)) {
         return 'diagram';
     }
     return null;
 };
 
-// The document after importing the selected setups; null, with a toast, when it cannot be built
-const buildCurrentCoverFinderImport = (state: State): FinderImportCandidate | null => {
+// The document after importing the selected setups, or the shared one; null, with a toast, when it cannot
+// be built
+const buildCurrentCoverFinderResult = (state: State, share: boolean): FinderImportCandidate | null => {
     const run = state.coverFinder.run;
     const ui = state.coverFinder.ui ?? defaultCoverUiState;
+    const input: CoverFinderImportInput = {
+        run,
+        selected: coverImportTargets(run, ui),
+        pages: state.fumen.pages,
+        currentIndex: state.fumen.currentIndex,
+        tree: finderTreeStateOf(state),
+        rotationSystem: state.mode.rotationSystem,
+        pageRotationLimit: state.mode.pageRotationLimit,
+        includeSteps: ui.importIncludeSteps,
+        linearLane: !ui.importAsBranches,
+    };
     let result: FinderImportResult;
     try {
-        result = buildCoverFinderImport({
-            run,
-            selected: run.selected,
-            pages: state.fumen.pages,
-            currentIndex: state.fumen.currentIndex,
-            tree: finderTreeStateOf(state),
-            rotationSystem: state.mode.rotationSystem,
-            pageRotationLimit: state.mode.pageRotationLimit,
-            includeSteps: ui.importIncludeSteps,
-            linearLane: ui.importLinearLane,
-        });
+        result = share ? buildCoverFinderShare(input) : buildCoverFinderImport(input);
     } catch (error) {
         console.error(error);
         result = finderImportFail('invalid');
@@ -235,13 +278,13 @@ const buildCurrentCoverFinderImport = (state: State): FinderImportCandidate | nu
 };
 
 const importInto = (state: State): NextState => {
-    const candidate = buildCurrentCoverFinderImport(state);
+    const candidate = buildCurrentCoverFinderResult(state, false);
     if (candidate === null) {
         return undefined;
     }
     const ui = state.coverFinder.ui ?? defaultCoverUiState;
     return applyFinderImport(state, candidate, {
-        imported: state.coverFinder.run.selected.length,
+        imported: coverImportTargets(state.coverFinder.run, ui).length,
         toast: imported => i18n.CoverFinder.Toast.Imported(imported),
         closeModal: modal => ({ ...modal, coverFinder: false }),
         openTreeAfterImport: ui.openTreeAfterImport,
@@ -274,6 +317,6 @@ export const coverFinderImportActions: Readonly<CoverFinderImportActions> = {
             toastBlock(block);
             return undefined;
         }
-        return runFinderShare(state, mode, buildCurrentCoverFinderImport);
+        return runFinderShare(state, mode, settled => buildCurrentCoverFinderResult(settled, true));
     },
 };

@@ -3,10 +3,10 @@
 import { Piece } from '../enums';
 import { Field } from '../fumen/field';
 import {
-    PC_FINDER_CONDITIONS, PC_FINDER_TIME_LIMITS, PcFinderConditionKind, PcFinderDropMode, PcFinderInputKind,
-    PcFinderTspinLines,
+    FinderSelectMode, PC_FINDER_CONDITIONS, PC_FINDER_TIME_LIMITS, PcFinderConditionKind, PcFinderDropMode,
+    PcFinderInputKind, PcFinderTspinLines,
 } from '../pc_finder/state';
-import { pcFinderPieceLetter, PcFinderRotationSystem } from '../pc_finder/types';
+import { PC_FINDER_IMPORT_LIMIT, pcFinderPieceLetter, PcFinderRotationSystem } from '../pc_finder/types';
 import { SOLVER_DEFAULT_PATTERN, SolverQueueInput, SolverQueueSlot } from '../solver_queue';
 import { CoverMirror, CoverSource, CoverTargetLabel } from './targets';
 import { CongruentCount, CongruentOutcome, CoverMinimal, CoverRepresentative, CoverResponse } from './types';
@@ -146,7 +146,8 @@ export interface CoverRun {
     groupSuccess: number[];
     setups: CoverRunSetup[];
     failQueues: string[];
-    // Setup indices to import, in the order they were picked
+    selectMode: FinderSelectMode;
+    // Setup indices picked in the individual mode, in the order they were picked
     selected: number[];
     errorMessage?: string;
     // A Congruent run once the worker has prepared it; the setups and the origin's targets come with it
@@ -168,7 +169,8 @@ export interface CoverUiState {
     sort: CoverSort;
     openTreeAfterImport: boolean;
     importIncludeSteps: boolean;
-    importLinearLane: boolean;
+    // Off: the results follow each other on one lane; on: each branches from the origin
+    importAsBranches: boolean;
     // Whether the import options are unfolded under the result
     importOptionsOpen?: boolean;
     // Page the manual pattern / hold was typed on; it is kept when moving to another page
@@ -200,8 +202,8 @@ export const defaultCoverUiState: CoverUiState = {
     stepIndex: -1,
     sort: 'rate',
     openTreeAfterImport: false,
-    importIncludeSteps: true,
-    importLinearLane: false,
+    importIncludeSteps: false,
+    importAsBranches: false,
     importOptionsOpen: false,
     inputOriginPageIndex: null,
     quizInputOriginPageIndex: null,
@@ -230,6 +232,7 @@ export const idleCoverRun = (runId: number): CoverRun => ({
     groupSuccess: [],
     setups: [],
     failQueues: [],
+    selectMode: 'all',
     selected: [],
 });
 
@@ -377,6 +380,22 @@ export const coverListOf = (
     const limit = ui.listLimit !== undefined ? ui.listLimit : COVER_LIST_STEP;
     return { matching, shown: matching.slice(0, limit) };
 };
+
+// Every listed setup with a sequence, in list order. Without the steps, the setups whose diagram cannot be
+// drawn are left out
+export const coverListedTargets = (run: CoverRun, ui: CoverUiState): number[] => {
+    const origin = run.origin;
+    return coverListOf(run, ui, sortCoverSetups(run, ui.sort)).matching.filter(index => (
+        run.setups[index].representative !== undefined
+        && (ui.importIncludeSteps || origin === undefined || origin.targets[index] === undefined
+            || origin.targets[index].canDrawDiagram)
+    ));
+};
+
+// The setups an import takes, in import order: every listed one up to the limit, or the ones picked
+export const coverImportTargets = (run: CoverRun, ui: CoverUiState): number[] => (
+    run.selectMode === 'individual' ? run.selected : coverListedTargets(run, ui).slice(0, PC_FINDER_IMPORT_LIMIT)
+);
 
 // The numbers a Congruent run shows: the listed setups counted in the order they were found, null for the
 // setups it hides. Computed on each draw, so a setup that succeeds later moves the numbers after it

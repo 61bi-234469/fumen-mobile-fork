@@ -54,6 +54,65 @@ export interface FinderImportInput {
 
 export const finderImportFail = (reason: FinderImportFailure): FinderImportResult => ({ reason, ok: false });
 
+// The condition as a result comment names it, e.g. ' (TSD)'; document text, so the same in every language
+export const finderConditionTag = (options: { condition: string; tspinLines: number }): string => {
+    switch (options.condition) {
+    case 'tspin': return ` (${['T-Spin', 'TSS', 'TSD', 'TST'][options.tspinLines]})`;
+    case 'quad': return ' (Quad)';
+    case 'b2b': return ' (B2B)';
+    default: return '';
+    }
+};
+
+// The first page of a shared result: the board the search started from, with a short result comment
+export const finderSharePage = (field: Field, colorize: boolean, comment: string): Page => ({
+    index: 0,
+    field: { obj: field.copy() },
+    comment: { text: comment },
+    flags: { colorize, lock: true, mirror: false, rise: false, quiz: Quiz.isQuizComment(comment) },
+});
+
+export interface FinderShareInput {
+    basePage: Page;
+    // The pages of each result, in import order
+    chains: Page[][] | null;
+    // With the tree the results hang under the first page as an import would place them; without it they
+    // follow it one after another
+    treeEnabled: boolean;
+    linearLane: boolean;
+    rotationSystem: RotationSystem;
+}
+
+// A new document holding only the first page and the results, for a new tab or a share URL
+export const buildFinderShare = (input: FinderShareInput): FinderImportResult => {
+    const chains = input.chains;
+    if (chains === null || chains.length === 0 || chains.some(chain => chain.length === 0)) {
+        return finderImportFail('invalid');
+    }
+    const basePage = { ...input.basePage, index: 0 };
+    if (!input.treeEnabled) {
+        const pages = [basePage].concat(...chains).map((page, index) => ({ ...page, index }));
+        return {
+            ok: true,
+            candidate: {
+                pages,
+                currentIndex: 0,
+                tree: { enabled: false, nodes: [], rootId: null, activeNodeId: null },
+            },
+        };
+    }
+    return buildFinderImport({
+        pages: [basePage],
+        currentIndex: 0,
+        tree: { enabled: true, nodes: [], rootId: null, activeNodeId: null },
+        rotationSystem: input.rotationSystem,
+        pageRotationLimit: 0,
+        buildChains: () => chains,
+        linearLane: input.linearLane,
+        removesOriginPiece: false,
+    });
+};
+
 const serialize = (tree: Pick<HistoryTreeState, 'nodes' | 'rootId'>): SerializedTree => ({
     nodes: tree.nodes, rootId: tree.rootId, version: 1,
 });

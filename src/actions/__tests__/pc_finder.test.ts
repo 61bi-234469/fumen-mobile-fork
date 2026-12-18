@@ -6,7 +6,8 @@ import { solverInputOriginOf } from '../../lib/solver_queue';
 import { Field } from '../../lib/fumen/field';
 import { Page } from '../../lib/fumen/types';
 import {
-    defaultPcFinderOptions, initialPcFinderState, PC_FINDER_PAGE_SIZE, PcFinderState, resetPcFinderForNewDocument,
+    defaultPcFinderOptions, initialPcFinderState, PC_FINDER_PAGE_SIZE, pcFinderImportTargets, PcFinderState,
+    resetPcFinderForNewDocument,
 } from '../../lib/pc_finder/state';
 import { PC_FINDER_IMPORT_LIMIT, PcFinderResponse, PcFinderSolution } from '../../lib/pc_finder/types';
 
@@ -144,6 +145,19 @@ describe('pc finder actions', () => {
         });
         expect(state.pcFinder.run).toMatchObject({ status: 'running', runId: 1, total: 1, phase: 'rate' });
         expect(state.pcFinder.run.origin).toMatchObject({ pageIndex: 0, kind: 'none', inputKind: 'fixed' });
+    });
+
+    test('opens a search for the minimal set on the minimal filter', () => {
+        const base = dispatch(createState(), 'setPcFinderQueueFormat', { format: 'pattern' });
+        const pattern = dispatch(base, 'setPcFinderQueueText', { text: '*p2' });
+        expect(dispatch(pattern, 'startPcFinderSearch').pcFinder.ui.minimalOnly).toBe(false);
+
+        const minimal = { ...pattern, pcFinder: {
+            ...pattern.pcFinder, options: { ...pattern.pcFinder.options, findMinimal: true },
+        } };
+        const started = dispatch(minimal, 'startPcFinderSearch');
+        expect(mockWorker.start.mock.calls[1][0]).toMatchObject({ findMinimal: true });
+        expect(started.pcFinder.ui.minimalOnly).toBe(true);
     });
 
     test('only changes its own part of the state, so other workers keep running', () => {
@@ -500,31 +514,40 @@ describe('pc finder actions', () => {
         expect(state.pcFinder.ui.previewId).toBe('b');
     });
 
-    test('selects all filtered solutions in Tree mode up to the import limit without changing preview', () => {
+    test('a run imports every listed solution up to the limit until the individual mode is chosen', () => {
         const solutions = Array.from({ length: PC_FINDER_IMPORT_LIMIT + 3 }, (_, index) => solution(`s${index}`));
         let state = dispatch(createState(), 'startPcFinderSearch');
         state = message(state, delta({
             type: 'done', enumeration: 'complete', success: 1, newSolutions: solutions, queueCounts: {},
         }));
         state = dispatch(state, 'previewPcFinderSolution', { id: 's2' });
+        expect(state.pcFinder.run.selectMode).toBe('all');
+        expect(pcFinderImportTargets(state.pcFinder.run, state.pcFinder.ui).map(item => item.id))
+            .toEqual(state.pcFinder.run.solutions.slice(0, PC_FINDER_IMPORT_LIMIT).map((item: any) => item.id));
+        expect(pcFinderActions.setPcFinderSelectMode({ mode: 'all' })(state)).toBeUndefined();
 
-        // Tree OFF: selectAll is a no-op
-        expect(pcFinderActions.selectAllPcFinderSolutions({ ids: ['s0', 's1'] })(state)).toBeUndefined();
+        // The individual mode starts with nothing picked and keeps the preview
+        state = dispatch(state, 'setPcFinderSelectMode', { mode: 'individual' });
+        expect(state.pcFinder.run.selectMode).toBe('individual');
+        expect(pcFinderImportTargets(state.pcFinder.run, state.pcFinder.ui)).toEqual([]);
+        expect(state.pcFinder.ui.previewId).toBe('s2');
 
-        // Tree ON: selects all given IDs when within the limit
         state = { ...state, tree: { ...state.tree, enabled: true } };
-        state = dispatch(state, 'selectAllPcFinderSolutions', { ids: ['s0', 's1', 's1', 'unknown'] });
-        expect(state.pcFinder.run.selectedIds).toEqual(['s0', 's1']);
-        expect(state.pcFinder.ui.previewId).toBe('s2');
-        expect(mockShowToast).not.toHaveBeenCalled();
+        state = dispatch(state, 'togglePcFinderSolution', { id: 's5' });
+        state = dispatch(state, 'togglePcFinderSolution', { id: 's1' });
+        expect(pcFinderImportTargets(state.pcFinder.run, state.pcFinder.ui).map(item => item.id)).toEqual(['s5', 's1']);
 
-        // When more than the limit are passed, selects the first PC_FINDER_IMPORT_LIMIT and notifies
-        state = dispatch(state, 'selectAllPcFinderSolutions', { ids: solutions.map(item => item.id) });
-        expect(state.pcFinder.run.selectedIds).toEqual(
-            solutions.slice(0, PC_FINDER_IMPORT_LIMIT).map(item => item.id),
-        );
-        expect(state.pcFinder.ui.previewId).toBe('s2');
-        expect(mockShowToast).toHaveBeenCalledTimes(1);
+        // Back to the whole list: the picks are dropped
+        state = dispatch(state, 'setPcFinderSelectMode', { mode: 'all' });
+        expect(state.pcFinder.run.selectedIds).toEqual([]);
+        expect(pcFinderImportTargets(state.pcFinder.run, state.pcFinder.ui)).toHaveLength(PC_FINDER_IMPORT_LIMIT);
+
+        // The filters the list shows apply to the whole mode
+        const filtered = {
+            ...state, pcFinder: { ...state.pcFinder, ui: { ...state.pcFinder.ui, pieceFilter: [Piece.T] } },
+        };
+        expect(pcFinderImportTargets(filtered.pcFinder.run, filtered.pcFinder.ui)).toEqual([]);
+        expect(mockShowToast).not.toHaveBeenCalled();
     });
 
     test('returns to the origin page and enables Tree mode while keeping origin valid', () => {

@@ -56,13 +56,18 @@ describe('Cover finder', () => {
         cy.get(datatest('cover-finder-detail-queue')).should('contain.text', 'OO');
         cy.get(datatest('btn-cover-finder-step-next')).click();
         cy.get(datatest('btn-cover-finder-step-overview')).should('contain.text', '1 / 2');
+        // Tapping the previewed setup again closes the detail
+        cy.get(datatest('cover-finder-setup-0')).click();
+        cy.get(datatest('cover-finder-setup-0')).should('have.attr', 'data-previewed', 'false');
+        cy.get(datatest('cover-finder-setup-detail')).should('not.exist');
 
         operations.coverFinder.selectSetup(0);
-        // The folded options name the ones that are on
-        cy.get(datatest('btn-cover-finder-toggle-import-options')).should('have.attr', 'aria-expanded', 'false')
-            .and('contain.text', 'Include intermediate steps');
+        // The import options sit under the list and start with the steps left out
+        cy.get(datatest('cover-finder-import-group')).find(datatest('btn-cover-finder-toggle-import-options'))
+            .should('have.attr', 'aria-expanded', 'false').and('not.contain.text', 'Include intermediate steps');
         operations.coverFinder.openImportOptions();
-        cy.get(datatest('checkbox-cover-finder-include-steps')).should('be.checked');
+        cy.get(datatest('checkbox-cover-finder-include-steps')).should('not.be.checked');
+        operations.coverFinder.setIncludeSteps(true);
         operations.coverFinder.importSelected();
         cy.get('.toast').should('contain.text', 'Imported 1 setup(s).');
         expectPages('2 / 3');
@@ -267,7 +272,7 @@ describe('Cover finder', () => {
         cy.get(datatest('cover-finder-status')).should('have.attr', 'data-status', 'done');
     });
 
-    it('shares the import in a new tab or as a link, and imports several setups as Tree branches', () => {
+    it('shares the setups in a new tab or as a link, and imports every setup into the Tree', () => {
         const before = {};
         const after = {};
         const tab = { location: { href: '' }, close: () => undefined };
@@ -285,11 +290,13 @@ describe('Cover finder', () => {
         operations.coverFinder.run();
         operations.coverFinder.waitDone();
         operations.coverFinder.setIncludeSteps(false);
-        cy.get(datatest('btn-cover-finder-select-all')).click();
+        // Every setup is imported by default
+        cy.get(datatest('btn-cover-finder-select-mode-all')).should('have.attr', 'aria-pressed', 'true')
+            .and('contain.text', 'All (2)');
         cy.get(datatest('cover-finder-setup-0')).should('have.attr', 'data-selected', 'true');
         cy.get(datatest('cover-finder-setup-1')).should('have.attr', 'data-selected', 'true');
 
-        // The tab opens during the click and is sent to the share URL of the imported document
+        // The tab opens during the click and is sent to the share URL of the starting board and the setups
         operations.coverFinder.openInNewTab();
         cy.get('@open').should('have.been.calledOnceWith', '', '_blank');
         cy.wrap(tab).its('location.href').should('match', /#\?d=v115%40/);

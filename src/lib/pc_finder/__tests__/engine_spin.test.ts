@@ -67,7 +67,7 @@ describe('pc finder spins against evaluatePlacement', () => {
             const preset = presetOf(rules);
             const boards: number[][] = slotBoards();
             for (let n = 0; n < 150; n += 1) {
-                boards.push(randomRows(1 + (n % 6), 0.45 + random() * 0.4));
+                boards.push(randomRows(1 + (n % 10), 0.45 + random() * 0.4));
             }
             for (const rows of boards) {
                 const h = rows.length;
@@ -190,5 +190,5 @@ describe('pc finder spins against evaluatePlacement', () => {
 
 function cellsKeyOf(cells: number[]): number {
     const sorted = cells.slice().sort((a, b) => a - b);
-    return ((sorted[0] * 64 + sorted[1]) * 64 + sorted[2]) * 64 + sorted[3];
+    return (((((sorted[0] << 7) | sorted[1]) << 7) | sorted[2]) << 7) | sorted[3];
 }

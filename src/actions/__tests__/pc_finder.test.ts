@@ -338,16 +338,16 @@ describe('pc finder actions', () => {
 
     test('rounds options into their ranges and saves them', () => {
         const state = dispatch(createState(), 'setPcFinderOptions', {
-            lines: 9, solutionLimit: 123, timeLimitSec: 300, dropMode: 'hard', useHold: false,
+            lines: 11, solutionLimit: 123, timeLimitSec: 300, dropMode: 'hard', useHold: false,
         });
 
         expect(state.pcFinder.options).toEqual({
             ...defaultPcFinderOptions,
-            lines: 6, useHold: false, use180: true, dropMode: 'hard', solutionLimit: 500, timeLimitSec: 300,
+            lines: 10, useHold: false, use180: true, dropMode: 'hard', solutionLimit: 500, timeLimitSec: 300,
         });
         expect(mockSaveViewSettings).toHaveBeenCalledTimes(1);
         expect(mockSaveViewSettings.mock.calls[0][0]).toMatchObject({
-            pcFinderLines: 6, pcFinderUseHold: false, pcFinderUse180: true, pcFinderDropMode: 'hard',
+            pcFinderLines: 10, pcFinderUseHold: false, pcFinderUse180: true, pcFinderDropMode: 'hard',
             pcFinderSolutionLimit: 500, pcFinderTimeLimitSec: 300,
         });
 

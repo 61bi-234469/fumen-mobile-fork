@@ -42,9 +42,16 @@ export const PC_FINDER_MEMORY = new Error('pc finder: memory limit');
 export const PC_FINDER_PIECES: Piece[] = [Piece.I, Piece.L, Piece.O, Piece.Z, Piece.T, Piece.J, Piece.S];
 const FULL = 1023;
 const WIDTH = 10;
-const MAX_H = 6;
-const CANDIDATE_CACHE_BITS = 11;  // At most 2048 board/piece pairs per engine
+const MAX_H = 10;
+// At most 8192 board/piece pairs per engine: against 2048, about 3 MB more heap on four open rows and up to a fifth
+// less time where queues revisit boards (measured against 2048 and 16384)
+const CANDIDATE_CACHE_BITS = 13;
 const MAX_ROWS = MAX_H + 5;
+// From this height, with at least this many pieces still to place after the next one, the search tries the
+// placements that leave no hole first. Measured on seven to ten rows: long queues on open boards succeed far
+// sooner, while fewer pieces gain nothing from it
+const DEEP_ORDER_HEIGHT = 7;
+const DEEP_ORDER_NEED = 10;
 
 const SHAPES: number[][][] = [];
 for (const piece of PC_FINDER_PIECES) {
@@ -107,13 +114,30 @@ export const buildPcFinderKicks = (system: PcFinderRotationSystem, use180: boole
 const POPCOUNT = new Uint8Array(1024);
 for (let i = 1; i < 1024; i += 1) POPCOUNT[i] = POPCOUNT[i >> 1] + (i & 1);
 
+// Per row mask: cells in even columns minus cells in odd columns
+const COLUMN_DIFF = new Int8Array(1024);
+for (let i = 0; i < 1024; i += 1) COLUMN_DIFF[i] = POPCOUNT[i & 0x155] - POPCOUNT[i & 0x2AA];
+
+// The piece whose pose covers exactly these cells, as a 4x4 mask shifted to its lowest row and column
+// (bit 4 * dy + dx), or 0
+const SHAPE_PIECE = new Uint8Array(65536);
+for (const piece of PC_FINDER_PIECES) {
+    for (const shape of SHAPES[piece]) {
+        const minX = Math.min(shape[0], shape[2], shape[4], shape[6]);
+        const minY = Math.min(shape[1], shape[3], shape[5], shape[7]);
+        let mask = 0;
+        for (let k = 0; k < 8; k += 2) mask |= 1 << (4 * (shape[k + 1] - minY) + shape[k] - minX);
+        SHAPE_PIECE[mask] = piece;
+    }
+}
+
 export interface PcFinderPlacement {
     piece: Piece;
     // One pose that produces these cells (the first one found); enough to rebuild the page
     rotation: Rotation;
     x: number;
     y: number;
-    // Four cell ids (row * 10 + column, current coordinates) sorted and packed 6 bits each
+    // Four cell ids (row * 10 + column, current coordinates) sorted and packed 7 bits each
     cellsKey: number;
     rowsAfter: number[];
     cleared: number;
@@ -130,7 +154,7 @@ export interface PcFinderPlacement {
 
 export const pcFinderCellsOf = (p: PcFinderPlacement): number[] => {
     const key = p.cellsKey;
-    return [Math.floor(key / 262144), Math.floor(key / 4096) % 64, Math.floor(key / 64) % 64, key % 64];
+    return [(key >>> 21) & 127, (key >>> 14) & 127, (key >>> 7) & 127, key & 127];
 };
 
 const wallParityOk = (rows: number[], h: number): boolean => {
@@ -168,6 +192,70 @@ const quadColumnOpen = (rows: number[]): boolean => {
     let cells = 0;
     for (let r = 0; r < 4; r += 1) cells += POPCOUNT[~rows[r] & left];
     return cells % 4 === 0;
+};
+
+// Colour balance of the empty cells on a checkerboard, for states whose clears can only be quads (each leaves the
+// rows above four lower, so a cell keeps its colour). Every piece but T covers two cells of each colour and a T
+// covers three of one, so each part between column walls needs a T per two cells of imbalance; with every piece
+// used, the Ts must also add up to the whole imbalance. False when that is impossible
+const checkerboardOk = (rows: number[], h: number, remT: number, allUsed: boolean): boolean => {
+    let shared = 0;
+    for (let r = 0; r < h; r += 1) {
+        const empty = ~rows[r] & FULL;
+        shared |= empty & (empty >> 1);
+    }
+    let total = 0;
+    let sum = 0;
+    let from = 0;
+    // A wall after column c where bit c of `shared` is clear; the last part ends at the right edge
+    let walls = (~shared & 0x1FF) | 0x200;
+    while (walls !== 0) {
+        const bit = walls & -walls;
+        walls ^= bit;
+        const part = ((bit << 1) - 1) & ~((1 << from) - 1);
+        from = 31 - Math.clz32(bit) + 1;
+        let diff = 0;
+        for (let r = 0; r < h; r += 1) {
+            const empty = ~rows[r] & part;
+            diff += (r & 1) === 0 ? COLUMN_DIFF[empty] : -COLUMN_DIFF[empty];
+        }
+        total += diff;
+        sum += diff < 0 ? -diff : diff;
+    }
+    if (sum > 2 * remT) return false;
+    // Each T adds one or takes one from (white - black) / 2
+    return !allUsed || (((total / 2) - remT) & 1) === 0;
+};
+
+// Four rows that no clear may touch before the last piece: every piece lies inside one 4-connected region of
+// empty cells, so each region holds a multiple of four cells
+const regionsOk = (rows: number[]): boolean => {
+    const empty = [~rows[0] & FULL, ~rows[1] & FULL, ~rows[2] & FULL, ~rows[3] & FULL];
+    for (let r = 0; r < 4; r += 1) {
+        while (empty[r] !== 0) {
+            const region = [0, 0, 0, 0];
+            region[r] = empty[r] & -empty[r];
+            let changed = true;
+            while (changed) {
+                changed = false;
+                for (let y = 0; y < 4; y += 1) {
+                    let m = region[y];
+                    m |= (m << 1) | (m >> 1);
+                    if (y > 0) m |= region[y - 1];
+                    if (y < 3) m |= region[y + 1];
+                    m &= empty[y];
+                    if (m !== region[y]) { region[y] = m; changed = true; }
+                }
+            }
+            let cells = 0;
+            for (let y = 0; y < 4; y += 1) {
+                cells += POPCOUNT[region[y]];
+                empty[y] &= ~region[y];
+            }
+            if ((cells & 3) !== 0) return false;
+        }
+    }
+    return true;
 };
 
 // Placements a condition rules out in some states (see `restrictions`)
@@ -230,6 +318,67 @@ class MemoMap {
     }
 }
 
+// The same map with a fourth key word, for the states of seven to ten rows. `a` below 2^30, `b` to `d` below 2^32
+class MemoMap4 {
+    private keys: Uint32Array;
+    private mask: number;
+    private limit: number;
+    size = 0;
+
+    constructor(bits: number = 12) {
+        this.keys = new Uint32Array(4 << bits);
+        this.mask = (1 << bits) - 1;
+        this.limit = Math.floor((1 << bits) * 0.65);
+    }
+
+    private slot(a: number, b: number, c: number, d: number): number {
+        let hash = a ^ Math.imul(b, 0x85EBCA6B) ^ Math.imul(c, 0xC2B2AE35) ^ Math.imul(d, 0x165667B1);
+        hash = Math.imul(hash ^ (hash >>> 15), 0x27D4EB2F);
+        hash ^= hash >>> 13;
+        const keys = this.keys;
+        let index = hash & this.mask;
+        for (;;) {
+            const at = index * 4;
+            const first = keys[at];
+            if (first === 0 || ((first & 0x3FFFFFFF) === a && keys[at + 1] === b && keys[at + 2] === c
+                && keys[at + 3] === d)) {
+                return index;
+            }
+            index = (index + 1) & this.mask;
+        }
+    }
+
+    get(a: number, b: number, c: number, d: number): number {
+        return this.keys[this.slot(a, b, c, d) * 4] >>> 30;
+    }
+
+    set(a: number, b: number, c: number, d: number, value: number): void {
+        if (this.size + 1 > this.limit) this.grow();
+        const at = this.slot(a, b, c, d) * 4;
+        if (this.keys[at] === 0) {
+            this.size += 1;
+            this.keys[at + 1] = b;
+            this.keys[at + 2] = c;
+            this.keys[at + 3] = d;
+        }
+        this.keys[at] = (a | (value << 30)) >>> 0;
+    }
+
+    private grow(): void {
+        const keys = this.keys;
+        const length = (this.mask + 1) * 2;
+        this.keys = new Uint32Array(length * 4);
+        this.mask = length - 1;
+        this.limit = Math.floor(length * 0.65);
+        this.size = 0;
+        for (let at = 0; at < keys.length; at += 4) {
+            if (keys[at] !== 0) {
+                this.set(keys[at] & 0x3FFFFFFF, keys[at + 1], keys[at + 2], keys[at + 3], keys[at] >>> 30);
+            }
+        }
+    }
+}
+
 export interface PcFinderFound {
     // Sorted placement ids in tracked coordinates
     id: string;
@@ -259,7 +408,7 @@ const compareRank = (a: number[], b: number[]): number => {
     return 0;
 };
 
-// Four cell ids (row * 10 + column) of a pose, sorted and packed 6 bits each
+// Four cell ids (row * 10 + column) of a pose, sorted and packed 7 bits each (ids up to 99 on ten rows)
 const cellsKeyOf = (shape: number[], x: number, y: number): number => {
     let c0 = (y + shape[1]) * WIDTH + x + shape[0];
     let c1 = (y + shape[3]) * WIDTH + x + shape[2];
@@ -271,7 +420,14 @@ const cellsKeyOf = (shape: number[], x: number, y: number): number => {
     if (c0 > c2) { t = c0; c0 = c2; c2 = t; }
     if (c1 > c3) { t = c1; c1 = c3; c3 = t; }
     if (c1 > c2) { t = c1; c1 = c2; c2 = t; }
-    return ((c0 * 64 + c1) * 64 + c2) * 64 + c3;
+    return (((((c0 << 7) | c1) << 7) | c2) << 7) | c3;
+};
+
+// Pieces the empty cells of the bottom h rows take (not a whole number when no perfect clear fits)
+const needOf = (rows: number[], h: number): number => {
+    let filled = 0;
+    for (let r = 0; r < h; r += 1) filled += POPCOUNT[rows[r]];
+    return (h * WIDTH - filled) / 4;
 };
 
 const solutionId = (placed: number[]): string => (
@@ -280,11 +436,16 @@ const solutionId = (placed: number[]): string => (
 
 export class PcFinderEngine {
     private readonly kicks: PcFinderKick[][][];
-    private readonly memo = new MemoMap();
+    // States of up to six rows, and (made on first use) those of seven to ten rows
+    private readonly memo6 = new MemoMap();
+    private memo10: MemoMap4 | undefined;
+    // Bits per cell id in the solution ids of the running walk: 6 up to six rows keeps the ids (and the order
+    // of tied solutions, which sorts them as strings) as they were before ten rows; 7 above
+    private idBits = 6;
     // Different queue suffixes revisit the same board. Keep a bounded, direct-mapped cache of the
     // internal candidate lists only. Public placements may ask for different spin and parity handling.
     private readonly candidateCache: ({
-        lo: number; hi: number; tag: number; candidates: PcFinderPlacement[];
+        lo: number; hi: number; mid: number; tag: number; candidates: PcFinderPlacement[];
     } | undefined)[] = Array.from({ length: 1 << CANDIDATE_CACHE_BITS }, () => undefined);
     // Queue suffixes as a trie read from the last piece: node n's child for piece p is suffixNext[n * 8 + p].
     // Node 0 is the empty suffix, and a node's index is the suffix id
@@ -340,7 +501,7 @@ export class PcFinderEngine {
     }
 
     get memoSize(): number {
-        return this.memo.size;
+        return this.memo6.size + (this.memo10 !== undefined ? this.memo10.size : 0);
     }
 
     // Every resting placement of `piece` that lies inside the bottom `h` rows
@@ -350,20 +511,25 @@ export class PcFinderEngine {
 
     // The placements the search tries: viable ones only, with spins only where the condition counts them
     private candidates(rows: number[], h: number, piece: Piece): PcFinderPlacement[] {
-        // Three 10-bit rows per word. Check the entire key on a hit, including empty top rows.
+        // Three 10-bit rows per word, and row 9 beside the height and piece. Check the entire key on a hit,
+        // including empty top rows.
         let lo = 0;
         let hi = 0;
-        for (let r = 0; r < h; r += 1) {
+        let mid = 0;
+        for (let r = 0; r < h && r < 9; r += 1) {
             if (r < 3) lo = (lo << 10) | rows[r];
-            else hi = (hi << 10) | rows[r];
+            else if (r < 6) hi = (hi << 10) | rows[r];
+            else mid = (mid << 10) | rows[r];
         }
-        const tag = h * 8 + piece;
-        const hash = lo ^ Math.imul(hi, 0x85EBCA6B) ^ Math.imul(tag, 0xC2B2AE35);
+        const tag = (((h > 9 ? rows[9] : 0) << 7) | (h * 8 + piece)) >>> 0;
+        const hash = lo ^ Math.imul(hi, 0x85EBCA6B) ^ Math.imul(tag, 0xC2B2AE35) ^ Math.imul(mid, 0x165667B1);
         const slot = Math.imul(hash ^ (hash >>> 16), 0x27D4EB2F) >>> (32 - CANDIDATE_CACHE_BITS);
         const entry = this.candidateCache[slot];
-        if (entry && entry.lo === lo && entry.hi === hi && entry.tag === tag) return entry.candidates;
+        if (entry && entry.lo === lo && entry.hi === hi && entry.mid === mid && entry.tag === tag) {
+            return entry.candidates;
+        }
         const candidates = this.generate(rows, h, piece, this.spinNeeded[piece], true);
-        this.candidateCache[slot] = { lo, hi, tag, candidates };
+        this.candidateCache[slot] = { lo, hi, mid, tag, candidates };
         return candidates;
     }
 
@@ -691,18 +857,127 @@ export class PcFinderEngine {
         return ids;
     }
 
+    // Counts of T, I and J/L/T among draws[k..] for the queue being searched (see prepareQueue)
+    private remTs = new Uint32Array(32);
+    private remIs = new Uint32Array(32);
+    private remJLTs = new Uint32Array(32);
+
+    private prepareQueue(draws: Piece[]): number[] {
+        const length = draws.length + 1;
+        if (this.remTs.length < length) {
+            this.remTs = new Uint32Array(length * 2);
+            this.remIs = new Uint32Array(length * 2);
+            this.remJLTs = new Uint32Array(length * 2);
+        }
+        const remTs = this.remTs;
+        const remIs = this.remIs;
+        const remJLTs = this.remJLTs;
+        remTs[draws.length] = 0;
+        remIs[draws.length] = 0;
+        remJLTs[draws.length] = 0;
+        for (let k = draws.length - 1; k >= 0; k -= 1) {
+            const piece = draws[k];
+            remTs[k] = remTs[k + 1] + (piece === Piece.T ? 1 : 0);
+            remIs[k] = remIs[k + 1] + (piece === Piece.I ? 1 : 0);
+            remJLTs[k] = remJLTs[k + 1] + (piece === Piece.T || piece === Piece.J || piece === Piece.L ? 1 : 0);
+        }
+        return this.internSuffixes(draws);
+    }
+
+    // Exact dead ends of any mode, from the board and the pieces left (the held one included)
+    private boardHopeless(rows: number[], h: number, remI: number, remJLT: number, need: number): boolean {
+        // One row: only a flat I fits
+        if (h === 1) return remI < need;
+        // Bit x of `shared` is set when some row is empty in both column x and column x + 1
+        let shared = 0;
+        let columns = 0;
+        for (let r = 0; r < h; r += 1) {
+            const empty = ~rows[r] & FULL;
+            shared |= empty & (empty >> 1);
+            columns += COLUMN_DIFF[empty];
+        }
+        // Rows keep their cells' columns through clears. O, S, Z and flat pieces cover as many even columns as odd
+        // ones, J, L and T can tip that by two, and only an upright I by four
+        if (columns < 0) columns = -columns;
+        if (columns > 4 * remI + 2 * remJLT || (remJLT === 0 && (columns & 3) !== 0)) return true;
+        // A column with no row empty next to it on either side takes upright I pieces only: any other piece puts
+        // two cells side by side in one row, and those cells are empty in that row from the start
+        const lone = ~(shared | (shared << 1)) & FULL;
+        if (lone === 0 || remI >= need) return false;
+        let cells = 0;
+        for (let r = 0; r < h; r += 1) cells += POPCOUNT[~rows[r] & lone];
+        return cells > 4 * remI;
+    }
+
+    // need === 1: the four empty cells are exactly the cells of the last piece. Gives what the general search
+    // would, without its memo entry
+    private solveLast(rows: number[], h: number, hold: number, draws: Piece[], i: number, mode: number): boolean {
+        if (h > 4) return false;
+        let minX = WIDTH;
+        let maxX = -1;
+        let minY = -1;
+        let maxY = -1;
+        for (let r = 0; r < h; r += 1) {
+            const empty = ~rows[r] & FULL;
+            if (empty === 0) continue;
+            if (minY < 0) minY = r;
+            maxY = r;
+            const low = 31 - Math.clz32(empty & -empty);
+            const high = 31 - Math.clz32(empty);
+            if (low < minX) minX = low;
+            if (high > maxX) maxX = high;
+        }
+        if (minY < 0 || maxX - minX >= 4 || maxY - minY >= 4) return false;
+        let mask = 0;
+        for (let r = minY; r <= maxY; r += 1) mask |= ((~rows[r] & FULL) >> minX) << (4 * (r - minY));
+        const piece = SHAPE_PIECE[mask];
+        if (piece === 0) return false;
+        // The same choices as pcFinderTransitions
+        const length = draws.length;
+        let playable = i < length && draws[i] === piece;
+        if (!playable && this.rules.hold) {
+            playable = hold !== 0 ? hold === piece : i + 1 < length && draws[i + 1] === piece;
+        }
+        if (!playable) return false;
+        const condition = this.condition;
+        if (mode === MODE_UNMET) {
+            // Four rows with one empty cell each: an upright I drops straight in and clears them all
+            if (condition.kind === 'quad') return h === 4 && piece === Piece.I;
+            if (piece !== Piece.T || !this.rules.softdrop) return false;
+            if (condition.kind === 'tspin' && condition.lines !== 0 && h !== condition.lines) return false;
+        } else if (mode === MODE_B2B && !this.srsPlus && h !== 4) {
+            // Fewer than four rows under SRS: only a T-spin keeps B2B
+            if (piece !== Piece.T || !this.rules.softdrop) return false;
+        }
+        // Nothing above the empty cells: the piece drops straight into them
+        let covered = 0;
+        let open = true;
+        for (let r = h - 1; r >= 0; r -= 1) {
+            if ((~rows[r] & covered & FULL) !== 0) { open = false; break; }
+            covered |= rows[r];
+        }
+        // Without a spin to check, a clear of four rows (B2B) or a perfect clear (SRS+ B2B) is accepted
+        if (open && (mode === MODE_PLAIN || (mode === MODE_B2B && (h === 4 || this.srsPlus)))) return true;
+        for (const p of this.candidates(rows, h, piece)) {
+            if (p.rowsAfter.length === 0) return this.accepts(p, mode) && this.nextMode(p, mode) !== MODE_UNMET;
+        }
+        return false;
+    }
+
     // Whether the remaining draws (from index i) can clear the bottom h rows while meeting what `mode`
-    // still asks for
+    // still asks for. `need` is the number of pieces the empty cells take
     private solve(
         rows: number[], h: number, hold: number, draws: Piece[], suffixIds: number[], i: number, mode: number,
+        need: number,
     ): boolean {
         if (h === 0) return mode !== MODE_UNMET;
         this.solveCalls += 1;
         if ((this.solveCalls & 2047) === 0 && this.now() > this.deadline) throw PC_FINDER_TIMEOUT;
+        if (need === 1) return this.solveLast(rows, h, hold, draws, i, mode);
         let lo = 0;
         for (let r = Math.min(h, 3) - 1; r >= 0; r -= 1) lo = lo * 1024 + rows[r];
         let hi = 0;
-        for (let r = h - 1; r >= 3; r -= 1) hi = hi * 1024 + rows[r];
+        for (let r = Math.min(h, 6) - 1; r >= 3; r -= 1) hi = hi * 1024 + rows[r];
         // With hold, an empty hold before [A, ...rest] plays exactly like A held before rest
         let keyI = i;
         let keyHold = hold;
@@ -719,40 +994,71 @@ export class PcFinderEngine {
             swapped = keyHold < current ? current : keyHold;
             keyHold = keyHold < current ? keyHold : current;
         }
-        // Rows 0-2 (30 bits); rows 3-5 (30 bits) and the mode (2); 17 bits of suffix id, 3 of hold, 3 of height
-        // and 3 of the swapped piece
+        // Rows 0-2 (30 bits); rows 3-5 (30 bits) and the mode (2); up to six rows, 17 bits of suffix id, 3 of
+        // hold, 3 of height and 3 of the swapped piece
         const keyB = (hi + mode * 1073741824) >>> 0;
-        const keyC = ((keySuffix * 8 + keyHold) * 8 + h) * 8 + swapped;
-        const cached = this.memo.get(lo, keyB, keyC);
-        if (cached !== 0) return cached === 2;
+        let keyC = 0;
+        let keyD = 0;
+        let deep: MemoMap4 | undefined;
+        if (h <= 6) {
+            keyC = ((keySuffix * 8 + keyHold) * 8 + h) * 8 + swapped;
+            const cached = this.memo6.get(lo, keyB, keyC);
+            if (cached !== 0) return cached === 2;
+        } else {
+            // Seven to ten rows: rows 6-8 (30 bits) and `top`, which is row 9 on ten rows and the height below
+            // (bit 8 of keyD tells them apart), then 3 bits of hold, 3 of the swapped piece and 17 of suffix id
+            let mid = 0;
+            for (let r = Math.min(h, 9) - 1; r >= 6; r -= 1) mid = mid * 1024 + rows[r];
+            const top = h === 10 ? rows[9] : h;
+            keyC = (mid + (top & 3) * 1073741824) >>> 0;
+            keyD = ((top >>> 2) | (h === 10 ? 256 : 0) | (keyHold << 9) | (swapped << 12) | (keySuffix << 15)) >>> 0;
+            if (this.memo10 === undefined) this.memo10 = new MemoMap4();
+            deep = this.memo10;
+            const cached = deep.get(lo, keyB, keyC, keyD);
+            if (cached !== 0) return cached === 2;
+        }
 
-        let filledCells = 0;
-        for (let r = 0; r < h; r += 1) filledCells += POPCOUNT[rows[r]];
-        const need = (h * WIDTH - filledCells) / 4;
         const available = draws.length - i + (hold !== 0 ? 1 : 0);
         let result = false;
         let hopeless = available < need;
         let restrict = 0;
-        if (!hopeless && mode !== MODE_PLAIN && this.pruning) {
-            let remT = hold === Piece.T ? 1 : 0;
-            let remI = hold === Piece.I ? 1 : 0;
-            for (let k = i; k < draws.length; k += 1) {
-                if (draws[k] === Piece.T) remT += 1;
-                else if (draws[k] === Piece.I) remI += 1;
+        if (!hopeless && this.pruning) {
+            const remT = this.remTs[i] + (hold === Piece.T ? 1 : 0);
+            const remI = this.remIs[i] + (hold === Piece.I ? 1 : 0);
+            const remJLT = this.remJLTs[i] + (hold === Piece.T || hold === Piece.J || hold === Piece.L ? 1 : 0);
+            hopeless = this.boardHopeless(rows, h, remI, remJLT, need);
+            if (!hopeless && mode !== MODE_PLAIN) {
+                // A condition can only hold where a perfect clear exists at all; every check is exact
+                hopeless = this.cannotMeetCondition(rows, h, remT, remI, mode)
+                    || this.quadOnlyHopeless(rows, h, remT, mode, available === need)
+                    || !this.solve(rows, h, hold, draws, suffixIds, i, MODE_PLAIN, need);
+                if (!hopeless) restrict = this.restrictions(h, remT, remI, mode);
             }
-            // A condition can only hold where a perfect clear exists at all; both checks are exact
-            hopeless = this.cannotMeetCondition(rows, h, remT, remI, mode)
-                || !this.solve(rows, h, hold, draws, suffixIds, i, MODE_PLAIN);
-            if (!hopeless) restrict = this.restrictions(h, remT, remI, mode);
         }
         if (!hopeless) {
-            for (const transition of this.transitions(hold, draws, i)) {
-                if (this.tryPiece(rows, h, transition, draws, suffixIds, mode, restrict)) { result = true; break; }
+            // The choices of pcFinderTransitions, in its order, without building them
+            const length = draws.length;
+            const next = need - 1;
+            if (i < length) {
+                result = this.tryPiece(rows, h, draws[i], hold, i + 1, draws, suffixIds, mode, restrict, next);
+            }
+            if (!result && this.rules.hold) {
+                if (hold !== 0) {
+                    if (i >= length) {
+                        result = this.tryPiece(rows, h, hold, 0, i, draws, suffixIds, mode, restrict, next);
+                    } else if (hold !== draws[i]) {
+                        result = this.tryPiece(rows, h, hold, draws[i], i + 1, draws, suffixIds, mode, restrict, next);
+                    }
+                } else if (i + 1 < length && draws[i] !== draws[i + 1]) {
+                    const stocked = draws[i + 1];
+                    result = this.tryPiece(rows, h, stocked, draws[i], i + 2, draws, suffixIds, mode, restrict, next);
+                }
             }
         }
         // Only finished states are stored, so an interrupted search never records a wrong answer
-        if (this.memo.size >= this.limits.memoLimit) throw PC_FINDER_MEMORY;
-        this.memo.set(lo, keyB, keyC, result ? 2 : 1);
+        if (this.memoSize >= this.limits.memoLimit) throw PC_FINDER_MEMORY;
+        if (deep === undefined) this.memo6.set(lo, keyB, keyC, result ? 2 : 1);
+        else deep.set(lo, keyB, keyC, keyD, result ? 2 : 1);
         return result;
     }
 
@@ -762,9 +1068,9 @@ export class PcFinderEngine {
         const condition = this.condition;
         if (mode === MODE_B2B) {
             if (this.srsPlus) return false;
-            // SRS: every clear is a T-spin (one T, three rows at most) or a quad (one I, four rows), and six rows
-            // leave room for one quad at most
-            if (3 * remT < h && !(h >= 4 && remI >= 1 && 3 * remT >= h - 4)) return true;
+            // SRS: every clear is a T-spin (one T, three rows at most) or a quad (one I, four rows)
+            const maxQuads = Math.min(remI, h >> 2);
+            if (3 * remT < h - 4 * maxQuads) return true;
             // Four rows and at most one T: a single quad is the only way, as for the quad condition
             return h === 4 && remT <= 1 && !quadColumnOpen(rows);
         }
@@ -778,6 +1084,18 @@ export class PcFinderEngine {
         }
     }
 
+    // States whose clears can only be quads: the quad condition on four rows (no clear may come before it), and
+    // SRS B2B on four or eight rows with at most one T (a T-spin would leave a number of rows no quad divides).
+    // Not six or ten rows: their T-spin double can clear two rows that are not adjacent, which moves the row
+    // between them by one and swaps the colours of its cells
+    private quadOnlyHopeless(rows: number[], h: number, remT: number, mode: number, allUsed: boolean): boolean {
+        const noPartial = mode === MODE_UNMET && this.condition.kind === 'quad' && h === 4;
+        const quadsOnly = noPartial || (mode === MODE_B2B && !this.srsPlus && (h === 4 || h === 8) && remT <= 1);
+        if (!quadsOnly) return false;
+        if (!checkerboardOk(rows, h, remT, allUsed)) return true;
+        return h === 4 && !regionsOk(rows);
+    }
+
     // Placements that cannot lead to the condition in this state (RESTRICT_* bits); each is exact
     private restrictions(h: number, remT: number, remI: number, mode: number): number {
         const quadOnly = mode === MODE_B2B
@@ -789,9 +1107,17 @@ export class PcFinderEngine {
             if (h === 4) restrict |= RESTRICT_PARTIAL_CLEAR | RESTRICT_OPEN_COLUMN;
             return restrict;
         }
-        if (mode === MODE_B2B && !this.srsPlus && h > 4 && 3 * remT < h) {
-            // T-spins alone cannot cover these rows, and a quad still leaves at least one row.
-            return (remI === 1 ? RESTRICT_LAST_I : 0) | (remT === 1 ? RESTRICT_T_CLEAR : 0);
+        if (mode === MODE_B2B && !this.srsPlus && h > 4) {
+            // Eight rows and at most one T: a T-spin would leave five to seven rows and no T, so two quads are
+            // the only way. Exact without this too; it saves trying every T-spin
+            if (h === 8 && remT <= 1) return RESTRICT_PARTIAL_CLEAR | (remI === 2 ? RESTRICT_LAST_I : 0);
+            // The fewest quads the T-spins leave to do, and the fewest T-spins the quads leave: when exactly that
+            // many I (or T) pieces remain, every one of them must clear that way
+            const maxQuads = Math.min(remI, h >> 2);
+            const minQuads = Math.ceil(Math.max(0, h - 3 * remT) / 4);
+            const minT = Math.ceil(Math.max(0, h - 4 * maxQuads) / 3);
+            return (minQuads > 0 && remI === minQuads ? RESTRICT_LAST_I : 0)
+                | (minT > 0 && remT === minT ? RESTRICT_T_CLEAR : 0);
         }
         return mode === MODE_UNMET && this.condition.kind === 'tspin' && remT === 1 ? RESTRICT_LAST_T : 0;
     }
@@ -824,10 +1150,29 @@ export class PcFinderEngine {
     }
 
     private tryPiece(
-        rows: number[], h: number, transition: PcFinderTransition, draws: Piece[], suffixIds: number[], mode: number,
-        restrict: number,
+        rows: number[], h: number, piece: Piece, nextHold: number, nextI: number, draws: Piece[], suffixIds: number[],
+        mode: number, restrict: number, need: number,
     ): boolean {
-        for (const p of this.candidates(rows, h, transition.piece)) {
+        const list = this.candidates(rows, h, piece);
+        // `need` is what is left after this placement. The order changes which state is searched first, never a
+        // verdict; the walks of witness() and enumerate() keep the candidate order
+        const reorder = h >= DEEP_ORDER_HEIGHT && need >= DEEP_ORDER_NEED;
+        for (let pass = reorder ? 0 : 1; pass < 2; pass += 1) {
+            const clean = pass === 0;
+            if (this.tryList(list, rows, h, nextHold, nextI, draws, suffixIds, mode, restrict, need, reorder, clean)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // One pass of tryPiece: with `reorder`, only the placements that leave no hole (first) or the others
+    private tryList(
+        list: PcFinderPlacement[], rows: number[], h: number, nextHold: number, nextI: number, draws: Piece[],
+        suffixIds: number[], mode: number, restrict: number, need: number, reorder: boolean, clean: boolean,
+    ): boolean {
+        for (const p of list) {
+            if (reorder && clean !== this.leavesNoHole(p, rows)) continue;
             if (!this.accepts(p, mode)) continue;
             const next = this.nextMode(p, mode);
             if (next === MODE_UNMET && this.pruning) {
@@ -836,11 +1181,22 @@ export class PcFinderEngine {
                 if (h - p.cleared < minimum) continue;
             }
             if (restrict !== 0 && this.restricted(p, next, restrict)) continue;
-            if (this.solve(p.rowsAfter, h - p.cleared, transition.nextHold, draws, suffixIds, transition.nextI, next)) {
-                return true;
-            }
+            if (this.solve(p.rowsAfter, h - p.cleared, nextHold, draws, suffixIds, nextI, next, need)) return true;
         }
         return false;
+    }
+
+    // Whether every cell of the placement rests on a filled cell, the floor or another of its cells
+    private leavesNoHole(p: PcFinderPlacement, rows: number[]): boolean {
+        const key = p.cellsKey;
+        const cells = [(key >>> 21) & 127, (key >>> 14) & 127, (key >>> 7) & 127, key & 127];
+        for (const cell of cells) {
+            const below = cell - WIDTH;
+            if (below < 0) continue;
+            if (((rows[Math.floor(below / WIDTH)] >> (below % WIDTH)) & 1) === 1) continue;
+            if (cells.indexOf(below) === -1) return false;
+        }
+        return true;
     }
 
     private restricted(p: PcFinderPlacement, next: number, restrict: number): boolean {
@@ -862,8 +1218,9 @@ export class PcFinderEngine {
     // Whether this queue can clear the bottom h rows, meeting the condition unless `plain` is set.
     // Throws PC_FINDER_TIMEOUT / PC_FINDER_MEMORY when cut short
     canClear(rows: number[], h: number, hold: number, draws: Piece[], plain: boolean = false): boolean {
+        const suffixIds = this.prepareQueue(draws);
         return this.solve(
-            rows, h, this.startHold(hold), draws, this.internSuffixes(draws), 0, plain ? MODE_PLAIN : this.startMode,
+            rows, h, this.startHold(hold), draws, suffixIds, 0, plain ? MODE_PLAIN : this.startMode, needOf(rows, h),
         );
     }
 
@@ -883,7 +1240,9 @@ export class PcFinderEngine {
     // One sequence for a queue that canClear accepted: at every state the first transition, and the first
     // placement in it, whose continuation succeeds. Walks real states, so hold use stays in the steps.
     witness(rows: number[], h: number, hold: number, draws: Piece[]): PcFinderFound {
-        const suffixIds = this.internSuffixes(draws);
+        const suffixIds = this.prepareQueue(draws);
+        let need = needOf(rows, h);
+        this.idBits = h <= 6 ? 6 : 7;
         let curRows = rows.slice(0, h);
         let curH = h;
         let curHold = this.startHold(hold);
@@ -903,7 +1262,9 @@ export class PcFinderEngine {
                     if (!this.accepts(p, mode)) continue;
                     const nextH = curH - p.cleared;
                     const next = this.nextMode(p, mode);
-                    if (this.solve(p.rowsAfter, nextH, transition.nextHold, draws, suffixIds, transition.nextI, next)) {
+                    if (this.solve(
+                        p.rowsAfter, nextH, transition.nextHold, draws, suffixIds, transition.nextI, next, need - 1,
+                    )) {
                         taken = { p, transition, next };
                         break;
                     }
@@ -922,6 +1283,7 @@ export class PcFinderEngine {
             curHold = transition.nextHold;
             i = transition.nextI;
             mode = taken.next;
+            need -= 1;
         }
         let steps: PcFinderStep[] | undefined;
         return {
@@ -942,7 +1304,12 @@ export class PcFinderEngine {
         const cells = pcFinderCellsOf(p);
         const tracked = cells.map(cell => map[Math.floor(cell / WIDTH)] * WIDTH + cell % WIDTH).sort((a, b) => a - b);
         let id = p.piece;
-        for (const cell of tracked) id = id * 64 + cell;
+        if (this.idBits === 6) {
+            for (const cell of tracked) id = id * 64 + cell;
+        } else {
+            // 3 + 28 bits: below 2^31, so the id stays a positive integer
+            id = (p.piece << 28) | (((((tracked[0] << 7) | tracked[1]) << 7) | tracked[2]) << 7) | tracked[3];
+        }
         let nextMap = map;
         if (p.cleared > 0) {
             const placedRows = rows.slice(0, h);
@@ -960,7 +1327,8 @@ export class PcFinderEngine {
         rows: number[], h: number, hold: number, draws: Piece[],
         onSolution: (id: string, earlyPc: boolean, steps: () => PcFinderStep[]) => boolean | void,
     ): boolean {
-        const suffixIds = this.internSuffixes(draws);
+        const suffixIds = this.prepareQueue(draws);
+        this.idBits = h <= 6 ? 6 : 7;
         const seen = new Set<string>();
         const rowMap: number[] = [];
         for (let r = 0; r < h; r += 1) rowMap.push(r);
@@ -979,6 +1347,7 @@ export class PcFinderEngine {
         });
         const visit = (
             curRows: number[], curH: number, curHold: number, i: number, map: number[], earlyPc: boolean, mode: number,
+            need: number,
         ): void => {
             if (stopped) return;
             counter += 1;
@@ -995,7 +1364,7 @@ export class PcFinderEngine {
             // seen belongs to one queue. After k placements with hold enabled, the first k+1
             // available pieces minus the placed pieces determine the one left over (held or
             // current); the rest of the queue is fixed. Without hold, k alone fixes the suffix.
-            // Each sorted placement id fits in 27 bits, so two code units encode it exactly.
+            // Each sorted placement id fits in 31 bits, so two code units encode it exactly.
             let stateKey = String.fromCharCode(mode * 2 + (earlyPc ? 1 : 0));
             for (const id of placed) stateKey += String.fromCharCode(id >>> 16, id & 0xFFFF);
             if (seen.has(stateKey)) return;
@@ -1008,7 +1377,7 @@ export class PcFinderEngine {
                     const nextH = curH - p.cleared;
                     const next = this.nextMode(p, mode);
                     const { nextHold, nextI } = transition;
-                    if (!this.solve(p.rowsAfter, nextH, nextHold, draws, suffixIds, nextI, next)) {
+                    if (!this.solve(p.rowsAfter, nextH, nextHold, draws, suffixIds, nextI, next, need - 1)) {
                         continue;
                     }
                     const tracked = this.track(p, curRows, curH, map);
@@ -1026,14 +1395,14 @@ export class PcFinderEngine {
                     });
                     visit(
                         p.rowsAfter, nextH, transition.nextHold, transition.nextI, tracked.nextMap,
-                        earlyPc || (p.empty && nextH > 0), next,
+                        earlyPc || (p.empty && nextH > 0), next, need - 1,
                     );
                     placed.splice(at, 1);
                     path.pop();
                 }
             }
         };
-        visit(rows.slice(0, h), h, this.startHold(hold), 0, rowMap, false, this.startMode);
+        visit(rows.slice(0, h), h, this.startHold(hold), 0, rowMap, false, this.startMode, needOf(rows, h));
         return !stopped;
     }
 }

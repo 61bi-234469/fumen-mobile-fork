@@ -5,7 +5,7 @@ import { Field } from '../fumen/field';
 import { initialSolverQueueInput, SolverQueueInput, SolverQueueSlot } from '../solver_queue';
 import { PcFinderMinimal } from './minimal';
 import { PcFinderOriginKind } from './start';
-import { PcFinderResponse, PcFinderRotationSystem, PcFinderSolution } from './types';
+import { PC_FINDER_MAX_LINES, PcFinderResponse, PcFinderRotationSystem, PcFinderSolution } from './types';
 
 export type PcFinderDropMode = 'soft' | 'hard';
 export type PcFinderInputKind = 'page' | 'fixed' | 'pattern';
@@ -54,7 +54,7 @@ const nearest = (value: number, choices: number[], fallback: number): number => 
 export const normalizePcFinderOptions = (options: Partial<PcFinderOptions>): PcFinderOptions => {
     const base = defaultPcFinderOptions;
     const lines = typeof options.lines === 'number' && Number.isFinite(options.lines)
-        ? Math.min(6, Math.max(1, Math.floor(options.lines))) : base.lines;
+        ? Math.min(PC_FINDER_MAX_LINES, Math.max(1, Math.floor(options.lines))) : base.lines;
     return {
         lines,
         useHold: typeof options.useHold === 'boolean' ? options.useHold : base.useHold,

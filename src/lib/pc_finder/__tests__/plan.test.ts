@@ -314,9 +314,9 @@ describe('resolvePcFinderNodeId', () => {
 });
 
 describe('findValidPcFinderLines', () => {
-    test('lists every line height within 1..6 whose empty cells are a multiple of 4 and cover all blocks', () => {
-        // Two rows with 12 filled cells (4x2 empty): valid for 2 (8 empty), 4 (28 empty), 6 (48 empty)
-        expect(findValidPcFinderLines([page('')], 0)).toEqual([2, 4, 6]);
+    test('lists every line height within 1..10 whose empty cells are a multiple of 4 and cover all blocks', () => {
+        // Two rows with 12 filled cells (4x2 empty): valid for 2 (8 empty), 4 (28 empty), ... 10 (88 empty)
+        expect(findValidPcFinderLines([page('')], 0)).toEqual([2, 4, 6, 8, 10]);
         expect(findValidPcFinderLines([page('', { flags: { ...FLAGS, rise: true } })], 0)).toEqual([]);
     });
 });

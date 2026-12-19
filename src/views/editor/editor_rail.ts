@@ -14,7 +14,7 @@ import { i18n } from '../../locales/keys';
 import { EditorLayout } from './editor';
 import {
     fitsRailPairedLabels, getRailLabelFontSize, getResponsiveRailCellHeight, PALETTE_HEADING_HEIGHT,
-    PIECE_RAIL_GROUP_GAP_DUAL,
+    PIECE_RAIL_GROUP_GAP_DUAL, PLAY_RAIL_BACK_GAP, PLAY_RAIL_GROUP_GAP,
     RAIL_LABEL_GAP, RAIL_LABEL_ICON_MAX_SIZE, shouldUseCompactEditorRail,
 } from './responsive_layout';
 import {
@@ -606,8 +606,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
             railLabels.Add(), railLabels.Insert(), railLabels.Copy(), railLabels.Cut(),
         ]),
         ...(state.mode.flagsHidden && !playLayout ? [railLabels.Utils()] : []),
-        railLabels.Piece(),
-        ...(playLayout ? [] : [railLabels.Select(), railLabels.Paint()]),
+        ...(playLayout ? [railLabels.Solve()] : [railLabels.Piece(), railLabels.Select(), railLabels.Paint()]),
     ];
     const labeledIconSize = Math.min(iconSize, RAIL_LABEL_ICON_MAX_SIZE);
     // ラベルを出さない（compact）か、9pxでも入らないときは undefined
@@ -730,15 +729,16 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
 
     const finderRunning = state.pcFinder.run.status === 'running' || state.coverFinder.run.status === 'running';
     const solverRunning = state.coldClear.isRunning || finderRunning;
+    const solverIcon = solverRunning ? 'hourglass_top' : SOLVER_ICON;
     const coldClearCell = toolCell({
         key: 'btn-cold-clear', datatest: 'btn-cold-clear', label: i18n.Solver.OpenLabel(),
         height: cellHeight, status: solverRunning,
         onpress: () => actions.openSolverModal(),
         children: [
-            ...(compactPairedCell
-                ? [icon(solverRunning ? 'hourglass_top' : SOLVER_ICON, iconSize)]
-                : [stackedCellContent('ai-stack',
-                    solverRunning ? 'hourglass_top' : SOLVER_ICON, railLabels.Solve(), cellHeight)]),
+            // INPUTではAIが1行を占めるので、全幅セルと同じくアイコンの右に名前を出す
+            ...(playLayout ? labeledCellContent('ai-label', solverIcon, railLabels.Solve())
+                : compactPairedCell ? [icon(solverIcon, iconSize)]
+                    : [stackedCellContent('ai-stack', solverIcon, railLabels.Solve(), cellHeight)]),
             ...(state.coldClear.progress ? [span({
                 key: 'progress-badge',
                 style: style({
@@ -760,7 +760,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     // PLAYは別画面への行先、AIは探索の呼び出し。編集モード群とは別種なので1行に併置する。
     const playAndAiGroup = toolGroup('rail-play-ai', [
         row('rail-play-ai-row', [playLayoutCell, coldClearCell]),
-    ], playLayout);
+    ]);
     const auxiliaryAndAiGroup = div({
         key: 'rail-auxiliary-ai',
         style: style({
@@ -798,9 +798,11 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     // 狭いレールでは1行に入らないので、アイコンの右で2行に折り返す。
     const backToEditWraps = measureTextWidth(backToEditLabel, getToolCellFontSize(cellHeight), 400)
         > backToEditLabelWidth;
+    // 盤面を操作するセルと見分けられるよう、編集モード切替と同じ未選択の地色にする
     const backToEditCell = toolCell({
         key: 'btn-back-to-edit', datatest: 'btn-back-to-edit', label: i18n.EditorUi.BackToEdit(),
         height: cellHeight,
+        modeSwitch: true,
         onpress: () => actions.returnFromInputLayout(),
         children: [span({
             key: 'back-to-edit-wrap',
@@ -952,12 +954,16 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         ...paletteRows,
     ]);
 
-    // Playレイアウトではキューと操作セルを広げるため、共有・設定・ページ・インスペクタ操作を描画しない
+    // Playレイアウトではキューと操作セルを広げるため、共有・設定・ページ・インスペクタ操作を描画しない。
+    // INPUTにいることは画面自体が示すのでINPUTセルは置かず、AI・盤面の状態操作・画面移動の順に役割で分ける。
     const railGroups = playLayout
         ? [
-            playAndAiGroup,
+            toolGroup('rail-ai', [coldClearCell], true),
             toolGroup('rail-reset', [playResetRow], true),
-            toolGroup('rail-back', [backToEditCell], true),
+            div({
+                key: 'rail-back',
+                style: style({ flexShrink: 0, marginTop: px(PLAY_RAIL_BACK_GAP - PLAY_RAIL_GROUP_GAP) }),
+            }, [toolGroup('rail-back-group', [backToEditCell], true)]),
         ]
         : [systemGroup, pageGroup, auxiliaryAndAiGroup, toolGroup('rail-modes', [...modeRows, palette])];
     const railBottomPadding = Math.max(0, layout.field.size.height
@@ -970,7 +976,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         display: 'flex',
         flex: '1 1 auto',
         flexDirection: 'column',
-        gap: px(twoColumns ? PIECE_RAIL_GROUP_GAP_DUAL : 6),
+        gap: px(twoColumns ? PIECE_RAIL_GROUP_GAP_DUAL : PLAY_RAIL_GROUP_GAP),
         justifyContent: 'flex-end',
         minHeight: '0',
         overflow: 'hidden',

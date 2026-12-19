@@ -140,7 +140,7 @@ describe('PIECE queues', () => {
         cy.get(datatest('btn-piece-layout')).click();
 
         cy.get(datatest('btn-piece-mode')).should('not.exist');
-        cy.get(datatest('btn-piece-layout')).should('have.attr', 'aria-pressed', 'true');
+        cy.get(datatest('btn-piece-layout')).should('not.exist');
         cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'play');
         cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'T');
         cy.get(datatest('tray-piece-harddrop')).should('be.visible');

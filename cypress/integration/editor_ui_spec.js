@@ -216,34 +216,33 @@ const assertPieceNormalModeRows = () => {
 };
 
 const assertPlayRailArrangement = () => {
-    const selectors = ['editor-rail', 'btn-cold-clear', 'btn-piece-layout',
+    const selectors = ['editor-rail', 'btn-cold-clear',
         'btn-piece-save-state', 'btn-piece-reset', 'btn-back-to-edit'];
-    // INPUTではPIECE/PAINT/SELECTを並べず、EDITへ戻るボタン1つにまとめる
-    ['btn-piece-mode', 'btn-paint-mode', 'btn-select-mode'].forEach((selector) => {
+    // INPUTではPIECE/PAINT/SELECTを並べず、EDITへ戻るボタン1つにまとめる。
+    // INPUTにいることは画面が示すので、INPUTセルも置かない
+    ['btn-piece-mode', 'btn-paint-mode', 'btn-select-mode', 'btn-piece-layout'].forEach((selector) => {
         cy.get(datatest(selector)).should('not.exist');
     });
     cy.get(selectors.map(datatest).join(',')).then(elements => {
         const rect = selector => elements.filter(datatest(selector))[0].getBoundingClientRect();
         const rail = rect('editor-rail');
         const ai = rect('btn-cold-clear');
-        const play = rect('btn-piece-layout');
         const save = rect('btn-piece-save-state');
         const reset = rect('btn-piece-reset');
         const back = rect('btn-back-to-edit');
-        // [PLAY|AI] が最上段
-        expect(play.top).to.be.closeTo(ai.top, 1);
-        expect(play.left).to.be.lessThan(ai.left);
-        expect(play.left).to.be.closeTo(rail.left, 1);
+        // AIが最上段で1行を占める
+        expect(ai.left).to.be.closeTo(rail.left, 1);
         expect(ai.right).to.be.closeTo(rail.right, 1);
         // 控えめなピン保存ボタンとRESETを横並びにする
-        expect(save.top).to.be.greaterThan(play.top);
+        expect(save.top).to.be.greaterThan(ai.bottom);
         expect(save.top).to.be.closeTo(reset.top, 1);
         expect(save.left).to.be.closeTo(rail.left, 1);
         expect(save.left).to.be.lessThan(reset.left);
         expect(save.width).to.be.lessThan(reset.width);
         expect(reset.right).to.be.closeTo(rail.right, 1);
-        // 最下段はRESETの下に全幅のEDITへ戻るボタン
+        // 最下段はRESETの下に全幅のEDITへ戻るボタン。画面移動なので盤面操作より広く離す
         expect(back.top).to.be.greaterThan(reset.bottom);
+        expect(back.top - reset.bottom).to.be.greaterThan(save.top - ai.bottom + 4);
         expect(back.left).to.be.closeTo(rail.left, 1);
         expect(back.right).to.be.closeTo(rail.right, 1);
         expect(back.bottom).to.be.at.most(rail.bottom + 1);
@@ -258,21 +257,23 @@ const assertPlayRailArrangement = () => {
         expect(content.bottom).to.be.at.most(button.bottom + 0.5);
         expect(cell.querySelector('.material-icons').textContent).to.equal('edit');
     });
-    // Playの2分割セルは、ラベルが収まる幅のときだけアイコンの下に文字を出す
-    [
-        ['btn-piece-layout', 'INPUT'],
-        ['btn-cold-clear', 'SOLVE'],
-    ].forEach(([selector, label]) => {
-        cy.get(datatest(selector)).then(([cell]) => {
-            const button = cell.getBoundingClientRect();
-            const content = cell.firstElementChild.getBoundingClientRect();
-            expect(content.width).to.be.at.most(button.width);
-            expect(content.height).to.be.at.most(button.height);
-            if (button.width - 4 >= 32) {
-                expect(cell.textContent).to.contain(label);
-            } else {
-                expect(cell.textContent).to.not.contain(label);
-            }
+    // AIは全幅セルなので、名前が収まるときはアイコンの右に出す。はみ出さない
+    cy.get(datatest('btn-cold-clear')).then(([cell]) => {
+        const button = cell.getBoundingClientRect();
+        [...cell.children].forEach((child) => {
+            const content = child.getBoundingClientRect();
+            expect(content.left).to.be.at.least(button.left - 0.5);
+            expect(content.right).to.be.at.most(button.right + 0.5);
+        });
+        if (cell.querySelector('[data-rail-label]') !== null) {
+            expect(cell.textContent).to.contain('SOLVE');
+        }
+    });
+    // EDITへ戻るは盤面を操作するセルと地色を変えて、画面移動だと見分けられるようにする
+    cy.get(datatest('btn-piece-reset')).then(([reset]) => {
+        cy.get(datatest('btn-back-to-edit')).should(([back]) => {
+            expect(getComputedStyle(back).backgroundColor)
+                .to.not.equal(getComputedStyle(reset).backgroundColor);
         });
     });
 };

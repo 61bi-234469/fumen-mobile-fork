@@ -22,6 +22,9 @@ yarn cy-run --spec "cypress/integration/a_spec.js,cypress/integration/b_spec.js"
 
 - The block above is bash. In Windows PowerShell 5.1 follow `AGENTS.local.md` (if present):
   use `yarn.cmd`, and start the server with `Start-Process` or a separate terminal instead of `&`.
+- For repeated local rebuilds, `SKIP_TYPE_CHECK=true SOLD_SLEAR_ENABLED=true yarn webpack-prod`
+  emits the same files in less than half the time (the CI e2e shards build this way). It no longer
+  stops on type errors, so run `yarn typecheck` before delivery.
 - CI runs `yarn check-build-performance` right after `yarn webpack-prod` in every e2e shard, so a
   precache-budget overrun shows up as a failed e2e job before any spec runs. Run it locally
   after the build when a change adds assets or grows a bundle.

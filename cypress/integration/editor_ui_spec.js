@@ -1203,12 +1203,9 @@ describe('Editor UI final concept', () => {
             cy.get(datatest(origin)).click();
             cy.get(datatest('btn-piece-layout')).click();
             cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'play');
-            // INPUT中だけ下部バーをEditの赤からdeep-purpleへ切り替える
-            cy.get(datatest('tools')).should('have.css', 'background-color', 'rgb(103, 58, 183)');
             cy.get(datatest('btn-back-to-edit')).should('have.attr', 'aria-label', 'Back to Edit').click();
             cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', pieceLayout);
             cy.get(datatest(origin)).should('have.attr', 'aria-pressed', 'true');
-            cy.get(datatest('tools')).should('have.css', 'background-color', 'rgb(244, 67, 54)');
         });
     });
 

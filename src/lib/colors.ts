@@ -48,13 +48,6 @@ export const Palette = (screen: Screens): ColorPalette => {
     };
 };
 
-// INPUT中の下部バー。Editの赤から切り替わったことが一目で分かる色にする
-export const INPUT_PALETTE: Readonly<ColorPalette> = {
-    baseClass: 'deep-purple',
-    baseCode: '#673ab7',
-    darkCode: '#512da8',
-};
-
 export function decidePieceColor(
     piece: Block['piece'], highlight: HighlightType | undefined, isGuideLine: boolean,
 ) {

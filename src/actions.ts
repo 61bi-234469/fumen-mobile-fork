@@ -36,6 +36,7 @@ import { getURLQuery, Query } from './params';
 import { localStorageWrapper } from './memento';
 import { TreeViewMode } from './lib/fumen/tree_types';
 import { initShortcutHandlers } from './actions/shortcuts';
+import { initCompCommitOnOutsidePress } from './lib/comp_commit_guard';
 import { normalizeGifFrameDelayMs } from './lib/gif_export';
 import { editorInteractionActions, EditorInteractionActions } from './actions/editor_interaction';
 import { rectSelectActions, RectSelectActions } from './actions/rect_select';
@@ -145,6 +146,10 @@ initShortcutHandlers(
     () => main,
 );
 registerPieceDragGuard(() => currentState.events.drawing);
+initCompCommitOnOutsidePress(
+    () => currentState,
+    () => main.fixInferencePiece(),
+);
 initReplayFileDrop(
     () => currentState,
     () => main,

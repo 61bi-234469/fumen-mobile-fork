@@ -7,6 +7,7 @@ import { coverFinderActions } from './cover_finder';
 import { persistViewSettings } from './view_settings';
 import { revokeImagePreviewResources } from '../lib/image_preview_resources';
 import { revokeImageImportResources } from '../lib/image_import_resources';
+import { hasPendingComp } from '../lib/comp_commit_guard';
 
 export interface ModalActions {
     openMenuModal: () => action;
@@ -40,7 +41,7 @@ const setModal = (name: ModalName, open: boolean) =>
 // A COMP set that already forms a mino is drawn as one, but it lives in events.inferences
 // until the next tap commits it. The solvers read the page, so commit it before opening them.
 const commitPendingComp = (state: State): NextState => (
-    (state.events?.inferences?.length ?? 0) >= 4 ? actions.fixInferencePiece()(state) : undefined
+    hasPendingComp(state) ? actions.fixInferencePiece()(state) : undefined
 );
 
 const openSolverTool = (data: { tool?: SolverTool }) => (state: State): NextState => {

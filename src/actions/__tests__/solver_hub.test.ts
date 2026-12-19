@@ -14,6 +14,7 @@ import { initialCoverFinderState } from '../../lib/cover_finder/state';
 import type { State } from '../../states';
 import { persistViewSettings } from '../view_settings';
 import { actions } from '../../actions';
+import { Screens } from '../../lib/enums';
 
 const makeState = (overrides: {
     solverTool?: 'ai' | 'pc' | 'cover';
@@ -127,6 +128,7 @@ describe('solver hub modalActions', () => {
         try {
             const state = {
                 ...makeState({ solverTool: 'pc' }),
+                mode: { screen: Screens.Editor },
                 events: { inferences: [0, 1, 2, 3] },
                 fumen: {},
             } as unknown as State;
@@ -139,6 +141,7 @@ describe('solver hub modalActions', () => {
             fixInferencePiece.mockClear();
             modalActions.openSolverModal()({
                 ...makeState({ solverTool: 'pc' }),
+                mode: { screen: Screens.Editor },
                 events: { inferences: [0, 1, 2] },
             } as unknown as State);
             expect(fixInferencePiece).not.toHaveBeenCalled();

@@ -195,6 +195,21 @@ describe('clipboard insert shortcut', () => {
         expect(toggleSpawnMinoAndBlocks).toHaveBeenCalledTimes(1);
     });
 
+    test('edit shortcuts commit a pending COMP mino before they act', () => {
+        const calls: string[] = [];
+        (actions as any).fixInferencePiece = jest.fn(() => calls.push('commit'));
+        nextPage.mockImplementation(() => calls.push('nextPage'));
+        (state as any).events = { inferences: [0, 1, 10, 11] };
+
+        dispatchPageShortcut('Digit2');
+        expect(calls).toEqual(['commit', 'nextPage']);
+
+        calls.length = 0;
+        (state as any).events = { inferences: [0, 1, 10] };
+        dispatchPageShortcut('Digit2');
+        expect(calls).toEqual(['nextPage']);
+    });
+
     test('KeyB does nothing outside the editor screen', () => {
         state.mode.screen = Screens.ListView;
 

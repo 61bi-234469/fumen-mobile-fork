@@ -43,8 +43,9 @@ yarn cy-run --spec "cypress/integration/a_spec.js,cypress/integration/b_spec.js"
   "local Cypress cannot run" without date, permission level, and error type — and
   re-verify any such note by actually running once before citing it.
 - Failure screenshots: `cypress/screenshots/<spec>/`.
-- `open_spec.js` and the three `history_*_spec.js` files are the heaviest specs (~1.5-2 min each;
-  see `cypress/spec-timings.json`); full suite ~15 min. The history specs share `play()` from
+- `editor_ui_spec.js`, `put_piece_spec.js`, `piece_queue_spec.js` and the three
+  `history_*_spec.js` files are the heaviest specs (~1.2-1.5 min each; see
+  `cypress/spec-timings.json`); full suite ~20 min in one process. The history specs share `play()` from
   `cypress/support/history_play.js`, so a change there hits all three.
 - Adding or removing a spec: add its measured seconds to `cypress/spec-timings.json` and a row to
   `cypress/SPEC_MAP.md` in the same change. `src/__tests__/spec_timings_contract.test.ts` fails

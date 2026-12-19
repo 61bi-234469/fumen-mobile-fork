@@ -851,8 +851,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
 
         const importHint = props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
             : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
-                : props.importBlock !== 'originChanged' && !props.treeEnabled ? i18n.PcFinder.Import.SingleOnly()
-                    : null;
+                : null;
         const showEnableTree = !props.treeEnabled && !running && run.solutions.length > 1
             && props.originStatus.kind === 'match';
         const showImportOptions = !running && props.originStatus.kind === 'match';
@@ -1151,25 +1150,15 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     </a>
                 ) : undefined as any}
 
-                {0 < run.solutions.length && (importHint !== null || showEnableTree || showImportOptions) ? (
+                {0 < run.solutions.length && (importHint !== null || showImportOptions) ? (
                     <div key="import-group" datatest="pc-finder-import-group" style={style({
                         borderTop: 'solid 1px #eee', marginTop: px(10), paddingTop: px(2),
                     })}>
-                        {(importHint !== null || showEnableTree) ? (
+                        {importHint !== null ? (
                             <div key="import-hint" style={style({
-                                alignItems: 'center', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap',
-                                fontSize: px(12), gap: px(8), marginTop: px(6),
+                                color: MUTED_COLOR, fontSize: px(12), marginTop: px(6),
                             })}>
-                                {importHint !== null ? <span key="text">{importHint}</span> : undefined as any}
-                                {showEnableTree ? (
-                                    <a href="#" key="enable-tree" datatest="btn-pc-finder-enable-tree"
-                                       style={style({
-                                           color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap',
-                                       })}
-                                       onclick={prevent(actions.enableTreeForPcFinder)}>
-                                        {i18n.PcFinder.Import.EnableTree()}
-                                    </a>
-                                ) : undefined as any}
+                                {importHint}
                             </div>
                         ) : undefined as any}
 
@@ -1190,11 +1179,30 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                     ) : undefined as any}
                                 </a>
                                 {importOptionsOpen ? (
-                                    <div key="body" style={style({
-                                        alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6),
-                                        marginTop: px(6),
-                                    })}>
-                                        {importOptions.map(importCheckbox)}
+                                    <div key="body" style={style({ marginTop: px(6) })}>
+                                        {!props.treeEnabled ? (
+                                            <div key="single-only" datatest="pc-finder-single-only" style={style({
+                                                alignItems: 'baseline', color: MUTED_COLOR, display: 'flex',
+                                                flexWrap: 'wrap', fontSize: px(12), gap: px(8), marginBottom: px(6),
+                                            })}>
+                                                <span key="text">{i18n.PcFinder.Import.SingleOnly()}</span>
+                                                {showEnableTree ? (
+                                                    <a href="#" key="enable-tree" datatest="btn-pc-finder-enable-tree"
+                                                       style={style({
+                                                           color: EDITOR_ACTIVE_COLOR, fontWeight: '500',
+                                                           whiteSpace: 'nowrap',
+                                                       })}
+                                                       onclick={prevent(actions.enableTreeForPcFinder)}>
+                                                        {i18n.PcFinder.Import.EnableTree()}
+                                                    </a>
+                                                ) : undefined as any}
+                                            </div>
+                                        ) : undefined as any}
+                                        <div key="checkboxes" style={style({
+                                            alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6),
+                                        })}>
+                                            {importOptions.map(importCheckbox)}
+                                        </div>
                                     </div>
                                 ) : undefined as any}
                                 <FinderShareLinks openDatatest="btn-pc-finder-open-new-tab"

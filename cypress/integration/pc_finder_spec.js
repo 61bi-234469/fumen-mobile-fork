@@ -487,7 +487,7 @@ describe('PC finder', () => {
         operations.pcFinder.setQueue('LJ');
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
-        cy.get(datatest('btn-pc-finder-enable-tree')).click();
+        operations.pcFinder.enableTree();
         operations.pcFinder.setIncludeSteps(true);
         cy.get(datatest('btn-pc-finder-import')).should('contain.text', 'Import (2)');
         operations.pcFinder.importSelected();

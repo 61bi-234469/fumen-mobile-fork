@@ -826,9 +826,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             : props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
             : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
                 : props.importBlock === 'diagram' ? i18n.CoverFinder.Import.DiagramUnavailable()
-                    : props.importBlock !== 'originChanged' && !props.treeEnabled
-                        ? i18n.CoverFinder.Import.SingleOnly()
-                        : null;
+                    : null;
         const showEnableTree = !props.treeEnabled && !running && selectable > 1 && props.originStatus.kind === 'match';
         const showImportOptions = !running && props.originStatus.kind === 'match' && selectable > 0;
         const importOptionsOpen = ui.importOptionsOpen === true;
@@ -1170,25 +1168,15 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </div>
                 ) : undefined as any}
 
-                {importHint !== null || showEnableTree || showImportOptions ? (
+                {importHint !== null || showImportOptions ? (
                     <div key="import-group" datatest="cover-finder-import-group" style={style({
                         borderTop: 'solid 1px #eee', marginTop: px(10), paddingTop: px(2),
                     })}>
-                        {importHint !== null || showEnableTree ? (
+                        {importHint !== null ? (
                             <div key="import-hint" style={style({
-                                alignItems: 'baseline', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap',
-                                fontSize: px(12), gap: px(8), marginTop: px(6),
+                                color: MUTED_COLOR, fontSize: px(12), marginTop: px(6),
                             })}>
-                                {importHint !== null ? <span key="text">{importHint}</span> : undefined as any}
-                                {showEnableTree ? (
-                                    <a href="#" key="enable-tree" datatest="btn-cover-finder-enable-tree"
-                                       style={style({
-                                           color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap',
-                                       })}
-                                       onclick={prevent(actions.enableTreeForCoverFinder)}>
-                                        {i18n.PcFinder.Import.EnableTree()}
-                                    </a>
-                                ) : undefined as any}
+                                {importHint}
                             </div>
                         ) : undefined as any}
 
@@ -1209,11 +1197,30 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                     ) : undefined as any}
                                 </a>
                                 {importOptionsOpen ? (
-                                    <div key="body" style={style({
-                                        alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6),
-                                        marginTop: px(6),
-                                    })}>
-                                        {importOptions.map(importCheckbox)}
+                                    <div key="body" style={style({ marginTop: px(6) })}>
+                                        {!props.treeEnabled ? (
+                                            <div key="single-only" datatest="cover-finder-single-only" style={style({
+                                                alignItems: 'baseline', color: MUTED_COLOR, display: 'flex',
+                                                flexWrap: 'wrap', fontSize: px(12), gap: px(8), marginBottom: px(6),
+                                            })}>
+                                                <span key="text">{i18n.CoverFinder.Import.SingleOnly()}</span>
+                                                {showEnableTree ? (
+                                                    <a href="#" key="enable-tree" datatest="btn-cover-finder-enable-tree"
+                                                       style={style({
+                                                           color: EDITOR_ACTIVE_COLOR, fontWeight: '500',
+                                                           whiteSpace: 'nowrap',
+                                                       })}
+                                                       onclick={prevent(actions.enableTreeForCoverFinder)}>
+                                                        {i18n.PcFinder.Import.EnableTree()}
+                                                    </a>
+                                                ) : undefined as any}
+                                            </div>
+                                        ) : undefined as any}
+                                        <div key="checkboxes" style={style({
+                                            alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6),
+                                        })}>
+                                            {importOptions.map(importCheckbox)}
+                                        </div>
                                     </div>
                                 ) : undefined as any}
                                 <FinderShareLinks openDatatest="btn-cover-finder-open-new-tab"

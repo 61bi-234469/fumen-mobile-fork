@@ -38,8 +38,10 @@ describe('Cover finder', () => {
         cy.get(datatest('select-cover-finder-time-limit')).should('not.be.visible');
         cy.get(datatest('btn-cover-finder-advanced-toggle')).click();
         cy.get(datatest('select-cover-finder-time-limit')).scrollIntoView().should('be.visible');
-        // The input starts as *p7; an empty input uses the page queue
-        operations.coverFinder.setQueue('');
+        // The comment queue is loaded into the slots on opening
+        cy.get(datatest('select-cover-finder-queue-format')).should('have.value', 'slots');
+        cy.get(datatest('input-cover-finder-queue-current')).should('have.value', 'O');
+        cy.get(datatest('input-cover-finder-queue-next')).should('have.value', 'O');
         // The source starts at the current page; Multi-page and Congruent are the other choices
         cy.get(datatest('select-cover-finder-source')).should('have.value', 'colored')
             .find('option:selected').should('contain.text', 'Current page');

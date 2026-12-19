@@ -598,6 +598,8 @@ export interface State {
         queuePreview: { pageIndex: number; text: string; historyKey?: string; seeded?: boolean } | null;
         // Notation of the AI tab's queue editor; Slots when unset
         queueFormat?: SolverQueueFormat;
+        // Page the Pattern notation was picked on; opening the AI tab there keeps it over the comment queue
+        patternPageIndex?: number | null;
         // Pattern the AI tab draws a queue from; *p7 when unset
         patternText?: string;
         inputGuide: {

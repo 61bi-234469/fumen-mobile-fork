@@ -21,8 +21,9 @@ import { clearCoverThumbnailPages } from '../lib/cover_finder/thumbnails';
 import { CoverResponse } from '../lib/cover_finder/types';
 import type { CoverFinderWorkerWrapper } from '../lib/cover_finder/CoverFinderWorkerWrapper';
 import {
-    initialSolverQueueInput, isFixedQueueFormat, queueFormatOf, withSolverInputOrigin,
+    initialSolverQueueInput, isFixedQueueFormat, queueFormatOf, withCommentQueueOnOpen, withSolverInputOrigin,
 } from '../lib/solver_queue';
+import { resolvePcFinderOriginKind } from '../lib/pc_finder/start';
 import { persistViewSettings } from './view_settings';
 
 export interface CoverFinderActions {
@@ -125,15 +126,23 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         if (state.editorUi !== undefined && state.editorUi.solverTool !== 'cover') {
             persistViewSettings(state, { solverTool: 'cover' });
         }
+        let ui = uiOf(state);
+        if (state.coverFinder.run.status === 'idle' && ui.setupCollapsed) {
+            ui = { ...ui, setupCollapsed: false };
+        }
+        // Cover reads the queue as the page shows it, like resolveCoverTargets
+        const { pages, currentIndex } = state.fumen;
+        const loaded = isRunning(state) || pages[currentIndex] === undefined ? null : withCommentQueueOnOpen(
+            state.coverFinder.input, ui, currentIndex, resolvePcFinderOriginKind(pages, currentIndex).queueBefore,
+        );
         return {
             ...closePageStripState(state),
             modal: { ...state.modal, coldClearMenu: false, pcFinder: false, coverFinder: true },
             ...(state.editorUi !== undefined
                 ? { editorUi: { ...state.editorUi, solverTool: 'cover' as SolverTool } }
                 : {}),
-            ...(state.coverFinder.run.status === 'idle' && uiOf(state).setupCollapsed
-                ? withCover(state, { ui: { ...uiOf(state), setupCollapsed: false } })
-                : {}),
+            ...(loaded !== null ? withCover(state, { ...loaded, warning: null })
+                : ui !== uiOf(state) ? withCover(state, { ui }) : {}),
         };
     },
     // Closing does not stop a running search; reopening shows its progress or its result

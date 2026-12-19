@@ -1,7 +1,7 @@
 import { closePageStripState, NextState, sequence } from './commons';
 import { action, actions } from '../actions';
 import { SolverTool, State, UserSettingsTab } from '../states';
-import { coldClearActions, isCurrentColdClearResult } from './cold_clear';
+import { coldClearActions, isCurrentColdClearResult, showCommentQueueOnOpen } from './cold_clear';
 import { pcFinderActions } from './pc_finder';
 import { coverFinderActions } from './cover_finder';
 import { persistViewSettings } from './view_settings';
@@ -121,6 +121,7 @@ export const modalActions: Readonly<ModalActions> = {
         return sequence(state, [
             // Switching back from another solver must not edit the queue under a preview.
             result && !resume ? coldClearActions.dismissColdClearResult() : undefined,
+            showCommentQueueOnOpen,
             nextState => ({
                 ...closePageStripState(nextState),
                 modal: {

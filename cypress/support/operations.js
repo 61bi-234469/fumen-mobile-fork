@@ -1194,7 +1194,13 @@ export const operations = {
     },
     // パフェ探索モーダル（UTILS → パフェ探索）。状態は data-status / data-rate に出る
     pcFinder: {
+        // Types a pattern. Opening on a page whose comment has a queue shows Slots, so switch first
         setQueue: (text) => {
+            cy.get(datatest('select-pc-finder-queue-format')).then(($select) => {
+                if ($select.val() !== 'pattern') {
+                    cy.wrap($select).select('pattern');
+                }
+            });
             const input = cy.get(datatest('input-pc-finder-queue')).clear();
             if (text !== '') {
                 input.type(text, { parseSpecialCharSequences: false });
@@ -1298,7 +1304,13 @@ export const operations = {
             cy.get(datatest('select-cover-finder-source')).select(source);
             cy.get(datatest('select-cover-finder-source')).should('have.value', source);
         },
+        // Types a pattern. Opening on a page whose comment has a queue shows Slots, so switch first
         setQueue: (text) => {
+            cy.get(datatest('select-cover-finder-queue-format')).then(($select) => {
+                if ($select.val() !== 'pattern') {
+                    cy.wrap($select).select('pattern');
+                }
+            });
             const input = cy.get(datatest('input-cover-finder-queue')).clear();
             if (text !== '') {
                 input.type(text, { parseSpecialCharSequences: false });

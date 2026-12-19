@@ -156,6 +156,8 @@ export interface PcFinderUiState {
     inputOriginPageIndex: number | null;
     // The same for the slots / quiz queue, which keeps its own text
     quizInputOriginPageIndex?: number | null;
+    // Slots / quiz queue last loaded from the page comment on opening
+    commentQueueText?: string | null;
     // Slot the piece buttons fill in the Slots notation; 'next' when unset
     queueSlotFocus?: SolverQueueSlot;
 }

@@ -24,6 +24,7 @@ const makeState = (overrides: {
     coverOpen?: boolean;
 } = {}): State => ({
     pageStrip: { open: false },
+    fumen: { pages: [], currentIndex: 0 },
     modal: {
         menu: false,
         userSettings: false,
@@ -130,7 +131,7 @@ describe('solver hub modalActions', () => {
                 ...makeState({ solverTool: 'pc' }),
                 mode: { screen: Screens.Editor },
                 events: { inferences: [0, 1, 2, 3] },
-                fumen: {},
+                fumen: { pages: [], currentIndex: 0 },
             } as unknown as State;
             const result = modalActions.openSolverModal()(state);
             expect(fixInferencePiece).toHaveBeenCalledTimes(1);

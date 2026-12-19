@@ -142,6 +142,48 @@ export interface SolverInputOriginUi {
     quizInputOriginPageIndex?: number | null;
 }
 
+export interface SolverCommentQueueUi extends SolverInputOriginUi {
+    // Fixed queue last loaded from the page comment; the user has not edited it while it still matches
+    commentQueueText?: string | null;
+}
+
+/**
+ * Loads the page comment's queue into the fixed notation when a solver opens. Input the user typed on this
+ * same page is kept; input carried over from another page, the default pattern and a queue loaded earlier
+ * give way. Null when nothing changes.
+ */
+export const withCommentQueueOnOpen = <I extends SolverQueueInput, U extends SolverCommentQueueUi>(
+    input: I, ui: U, pageIndex: number, pageQueue: { hold: Piece | null; draws: Piece[] } | null,
+): { input: I; ui: U } | null => {
+    if (pageQueue === null) {
+        return null;
+    }
+    const text = formatQuizQueueText(pageQueue.hold, pageQueue.draws[0] ?? null, pageQueue.draws.slice(1));
+    if (text === '') {
+        return null;
+    }
+    const format = queueFormatOf(input);
+    if (isFixedQueueFormat(format)) {
+        const typed = (input.quizText ?? '').trim();
+        const here = ui.quizInputOriginPageIndex === pageIndex;
+        if (here && typed === text && ui.commentQueueText === text) {
+            return null;
+        }
+        if (here && typed !== '' && typed !== text && typed !== ui.commentQueueText) {
+            return null;
+        }
+    } else if (hasManualQueueInput(input) && ui.inputOriginPageIndex === pageIndex) {
+        return null;
+    } else if ((input.quizText ?? '').trim() === text && ui.quizInputOriginPageIndex === pageIndex) {
+        // Loaded on this page already, then the user picked the pattern
+        return null;
+    }
+    return {
+        input: { ...input, queueFormat: isFixedQueueFormat(format) ? format : 'slots', quizText: text },
+        ui: { ...ui, quizInputOriginPageIndex: pageIndex, commentQueueText: text },
+    };
+};
+
 /** The page the active notation's manual input came from; null when it follows the current page. */
 export const solverInputOriginOf = (ui: SolverInputOriginUi, input: SolverQueueInput): number | null => {
     if (!hasManualQueueInput(input)) {

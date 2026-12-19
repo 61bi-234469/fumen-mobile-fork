@@ -3,7 +3,7 @@ import { parsePcFinderPattern } from '../pc_finder/pattern';
 import {
     activeQueueTextOf, appendPatternToken, classifySolverQueueText, formatSolverSlots, hasManualQueueInput,
     initialSolverQueueInput, parseSolverSlots, samplePatternQueue, solverInputOriginOf, solverPlanQueueOf,
-    withActiveQueueText, withSolverInputOrigin,
+    withActiveQueueText, withCommentQueueOnOpen, withSolverInputOrigin,
 } from '../solver_queue';
 
 describe('classifySolverQueueText', () => {
@@ -110,4 +110,63 @@ test('appendPatternToken joins with a comma', () => {
     expect(appendPatternToken('', '*p7')).toBe('*p7');
     expect(appendPatternToken('*p7', '*p4')).toBe('*p7,*p4');
     expect(appendPatternToken('*p7,', '*!')).toBe('*p7,*!');
+});
+
+describe('withCommentQueueOnOpen', () => {
+    const pageQueue = { hold: Piece.T, draws: [Piece.S, Piece.Z, Piece.I] };
+    const ui = { inputOriginPageIndex: null, quizInputOriginPageIndex: null };
+
+    test('switches the default pattern to Slots holding the comment queue', () => {
+        const loaded = withCommentQueueOnOpen(initialSolverQueueInput, ui, 2, pageQueue);
+
+        expect(loaded).not.toBeNull();
+        expect(loaded!.input).toMatchObject({ queueFormat: 'slots', quizText: '#Q=[T](S)ZI', queueText: '*p7' });
+        expect(loaded!.ui).toMatchObject({ quizInputOriginPageIndex: 2, commentQueueText: '#Q=[T](S)ZI' });
+        // The loaded queue counts as this page's input, so it is not shown as carried over
+        expect(solverInputOriginOf(loaded!.ui, loaded!.input)).toBe(2);
+    });
+
+    test('keeps Quiz when it is the notation shown', () => {
+        const input = { ...initialSolverQueueInput, queueFormat: 'quiz' as const };
+        expect(withCommentQueueOnOpen(input, ui, 0, pageQueue)!.input.queueFormat).toBe('quiz');
+    });
+
+    test('changes nothing without a usable comment queue', () => {
+        expect(withCommentQueueOnOpen(initialSolverQueueInput, ui, 0, null)).toBeNull();
+        expect(withCommentQueueOnOpen(initialSolverQueueInput, ui, 0, { hold: null, draws: [] })).toBeNull();
+    });
+
+    test('keeps a queue or pattern typed on this page', () => {
+        const typed = { ...initialSolverQueueInput, queueFormat: 'slots' as const, quizText: '#Q=[](O)O' };
+        expect(withCommentQueueOnOpen(typed, { ...ui, quizInputOriginPageIndex: 1 }, 1, pageQueue)).toBeNull();
+        const pattern = { ...initialSolverQueueInput, queueText: '[IO]p2' };
+        expect(withCommentQueueOnOpen(pattern, { ...ui, inputOriginPageIndex: 1 }, 1, pageQueue)).toBeNull();
+    });
+
+    test('replaces input carried over from another page', () => {
+        const typed = { ...initialSolverQueueInput, queueFormat: 'slots' as const, quizText: '#Q=[](O)O' };
+        const loaded = withCommentQueueOnOpen(typed, { ...ui, quizInputOriginPageIndex: 0 }, 1, pageQueue);
+        expect(loaded!.input.quizText).toBe('#Q=[T](S)ZI');
+        const pattern = { ...initialSolverQueueInput, queueText: '[IO]p2' };
+        expect(withCommentQueueOnOpen(pattern, { ...ui, inputOriginPageIndex: 0 }, 1, pageQueue)!.input)
+            .toMatchObject({ queueFormat: 'slots', queueText: '[IO]p2' });
+    });
+
+    test('follows a comment edited after an earlier load, but not a loaded queue the user edited', () => {
+        const first = withCommentQueueOnOpen(initialSolverQueueInput, ui, 0, pageQueue)!;
+        expect(withCommentQueueOnOpen(first.input, first.ui, 0, pageQueue)).toBeNull();
+
+        const edited = withCommentQueueOnOpen(first.input, first.ui, 0, { hold: null, draws: [Piece.L, Piece.J] });
+        expect(edited!.input.quizText).toBe('#Q=[](L)J');
+
+        const userEdited = { ...first.input, quizText: '#Q=[T](S)ZIO' };
+        expect(withCommentQueueOnOpen(userEdited, first.ui, 0, { hold: null, draws: [Piece.L] })).toBeNull();
+    });
+
+    test('keeps the pattern the user picked after the queue was loaded on this page', () => {
+        const first = withCommentQueueOnOpen(initialSolverQueueInput, ui, 0, pageQueue)!;
+        const pattern = { ...first.input, queueFormat: 'pattern' as const };
+        expect(withCommentQueueOnOpen(pattern, first.ui, 0, pageQueue)).toBeNull();
+        expect(withCommentQueueOnOpen(pattern, first.ui, 1, pageQueue)!.input.queueFormat).toBe('slots');
+    });
 });

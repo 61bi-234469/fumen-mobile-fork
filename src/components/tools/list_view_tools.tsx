@@ -12,7 +12,6 @@ interface Props {
     height: number;
     width: number;
     palette: ColorPalette;
-    treeEnabled: boolean;
     treeViewMode: TreeViewMode;
     listShortcutLabel?: string;
     treeShortcutLabel?: string;
@@ -23,7 +22,6 @@ interface Props {
         toggleUtils: () => void;
         openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) => void;
         openUserSettingsModal: () => void;
-        requestTreeDisable: () => void;
         setTreeViewMode: (mode: TreeViewMode) => void;
         openMenuModal: () => void;
     };
@@ -31,11 +29,11 @@ interface Props {
 
 export const ListViewTools: Component<Props> = (
     {
-        height, width, palette, treeEnabled, treeViewMode,
+        height, width, palette, treeViewMode,
         listShortcutLabel, treeShortcutLabel, homeShortcutLabel, menuShortcutLabel, actions,
     },
 ) => {
-    const fit = chooseToolbarTier({ width, treeEnabled, screen: 'list' });
+    const fit = chooseToolbarTier({ width, screen: 'list' });
     const metrics = fit.metrics;
     const buttonHeight = height - metrics.buttonInset;
 
@@ -56,14 +54,12 @@ export const ListViewTools: Component<Props> = (
 
         <div key="tree-view-toggle" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             <TreeViewToggle
-                treeEnabled={treeEnabled}
                 currentViewMode={treeViewMode}
                 height={buttonHeight}
                 density={fit.treeTabsDensity}
                 listShortcutLabel={listShortcutLabel}
                 treeShortcutLabel={treeShortcutLabel}
                 actions={{
-                    onTreeDisableRequest: actions.requestTreeDisable,
                     onViewModeChange: actions.setTreeViewMode,
                 }}
             />

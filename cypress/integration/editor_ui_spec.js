@@ -1482,13 +1482,9 @@ describe('Bottom bar', () => {
             visit({ reload: true, mode: 'edit' });
             openListScreen({ tree: true });
             assertBottomBar('list-view-tools', 'btn-list-view-user-settings');
-            if (width < 364) {
-                cy.get(datatest('btn-list-view-import')).should('not.exist');
-                cy.get(datatest('btn-list-view-export')).should('not.exist');
-            } else {
-                cy.get(datatest('btn-list-view-import')).should('be.visible');
-                cy.get(datatest('btn-list-view-export')).should('be.visible');
-            }
+            // ツリー管理のスイッチはツールバーにないので、ON でも 320px まで取り込み・書き出しが入る
+            cy.get(datatest('btn-list-view-import')).should('be.visible');
+            cy.get(datatest('btn-list-view-export')).should('be.visible');
         });
     });
 
@@ -1530,7 +1526,8 @@ describe('Bottom bar', () => {
     });
 
     it('opens import and export from the more sheet when the bar hides them', () => {
-        cy.viewport(320, 568);
+        // 取り込み・書き出しを隠すのは 294px 未満だけ。最小対応幅より狭い幅で最後の手段を確かめる
+        cy.viewport(290, 568);
         visit({ reload: true, mode: 'edit' });
         openListScreen({ tree: true });
         cy.get(datatest('btn-list-view-import')).should('not.exist');

@@ -15,7 +15,7 @@ import { setImageImportResources } from '../../lib/image_import_resources';
 
 const baseModal = {
     menu: false, userSettings: false,
-    listViewReplace: false, listViewMenu: false, treeDisableConfirm: false, treeEnableConfirm: false,
+    listViewReplace: false, listViewMenu: false, treeDisableConfirm: false,
     coldClearMenu: false, inputWindow: false, imagePreview: false, imageImport: false,
     pcFinder: false, coverFinder: false,
 };

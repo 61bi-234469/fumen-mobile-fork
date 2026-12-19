@@ -380,15 +380,6 @@ describe('clipboard insert shortcut', () => {
         expect(harddrop).not.toHaveBeenCalled();
     });
 
-    test('edit shortcuts stay disabled while the tree-enable confirm modal is open', () => {
-        (state.modal as State['modal']).treeEnableConfirm = true;
-
-        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ', ctrlKey: true, bubbles: true }));
-        window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyZ', ctrlKey: true, bubbles: true }));
-
-        expect(undo).not.toHaveBeenCalled();
-    });
-
     test('edit shortcuts stay disabled while the tree-disable confirm modal is open', () => {
         (state.modal as State['modal']).treeDisableConfirm = true;
 
@@ -432,7 +423,7 @@ describe('clipboard insert shortcut', () => {
         let editCurrentReaderView: jest.Mock;
         let changeToListViewScreen: jest.Mock;
         let changeToTreeViewScreen: jest.Mock;
-        let requestTreeEnable: jest.Mock;
+        let openTreeView: jest.Mock;
         let changeToDrawerScreen: jest.Mock;
         let closePageStrip: jest.Mock;
 
@@ -454,13 +445,13 @@ describe('clipboard insert shortcut', () => {
             editCurrentReaderView = jest.fn();
             changeToListViewScreen = jest.fn();
             changeToTreeViewScreen = jest.fn();
-            requestTreeEnable = jest.fn();
+            openTreeView = jest.fn();
             changeToDrawerScreen = jest.fn();
             closePageStrip = jest.fn();
             Object.assign(actions, {
                 selectReaderViewFromShortcut, setReaderView, editCurrentReaderView,
                 changeToListViewScreen, changeToTreeViewScreen, changeToDrawerScreen, closePageStrip,
-                requestTreeEnable,
+                openTreeView,
             });
             state.mode.screen = Screens.Reader;
             (state as any).pageStrip = { open: false };
@@ -508,13 +499,13 @@ describe('clipboard insert shortcut', () => {
             expect(setReaderView).not.toHaveBeenCalled();
         });
 
-        test('the editing screens open List directly and ask before creating a tree', () => {
+        test('the editing screens open List directly and show Tree without creating one', () => {
             state.mode.screen = Screens.Editor;
             press('Tab');
             press('KeyT');
             expect(changeToListViewScreen).toHaveBeenCalledTimes(1);
-            // Tree がなければ確認を出すので、画面遷移を直接は呼ばない
-            expect(requestTreeEnable).toHaveBeenCalledWith({ intent: 'screen' });
+            // Tree がなければ作らずに案内を出すので、changeToTreeViewScreen を直接は呼ばない
+            expect(openTreeView).toHaveBeenCalledTimes(1);
             expect(changeToTreeViewScreen).not.toHaveBeenCalled();
             expect(selectReaderViewFromShortcut).not.toHaveBeenCalled();
         });

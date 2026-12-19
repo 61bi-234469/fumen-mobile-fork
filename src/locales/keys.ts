@@ -69,9 +69,6 @@ export const i18n = {
         OpenTreeScreenOnTreeData: {
             Title: () => t('UserSettings.OpenTreeScreenOnTreeData.Title'),
         },
-        ConfirmTreeEnable: {
-            Title: () => t('UserSettings.ConfirmTreeEnable.Title'),
-        },
         Loop: {
             Title: () => t('UserSettings.Loop.Title'),
         },
@@ -164,8 +161,6 @@ export const i18n = {
     EditorPanel: {
         ListTab: () => t('EditorPanel.ListTab'),
         TreeTab: () => t('EditorPanel.TreeTab'),
-        EnableTreeMode: () => t('EditorPanel.EnableTreeMode'),
-        TreeModeDisabled: () => t('EditorPanel.TreeModeDisabled'),
     },
     EditorUi: {
         Rotate180: () => t('EditorUi.Rotate180'), Hold: () => t('EditorUi.Hold'),
@@ -302,25 +297,17 @@ export const i18n = {
             DragGhostPages: (count: number) => t('TreeView.DeleteToast.DragGhostPages', { count }),
             Undo: () => t('TreeView.DeleteToast.Undo'),
         },
-        ToggleTooltip: {
-            Disable: () => t('TreeView.ToggleTooltip.Disable'),
-            Label: () => t('TreeView.ToggleTooltip.Label'),
-        },
+        ManagementSwitch: () => t('TreeView.ManagementSwitch'),
         ViewModeTooltip: {
             List: () => t('TreeView.ViewModeTooltip.List'),
             Tree: () => t('TreeView.ViewModeTooltip.Tree'),
-            TreeEnable: () => t('TreeView.ViewModeTooltip.TreeEnable'),
             Group: () => t('TreeView.ViewModeTooltip.Group'),
         },
-        EnableConfirm: {
-            Title: () => t('TreeView.EnableConfirm.Title'),
-            Message: () => t('TreeView.EnableConfirm.Message'),
-            Compatibility: () => t('TreeView.EnableConfirm.Compatibility'),
-            DontShowAgain: () => t('TreeView.EnableConfirm.DontShowAgain'),
-            Cancel: () => t('TreeView.EnableConfirm.Cancel'),
-            ConfirmOpen: () => t('TreeView.EnableConfirm.ConfirmOpen'),
-            Confirm: () => t('TreeView.EnableConfirm.Confirm'),
-            EnabledToast: () => t('TreeView.EnableConfirm.EnabledToast'),
+        Intro: {
+            Title: () => t('TreeView.Intro.Title'),
+            Message: () => t('TreeView.Intro.Message'),
+            Compatibility: () => t('TreeView.Intro.Compatibility'),
+            Enable: () => t('TreeView.Intro.Enable'),
         },
         DisableConfirm: {
             Title: () => t('TreeView.DisableConfirm.Title'),

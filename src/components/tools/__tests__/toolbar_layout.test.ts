@@ -91,63 +91,43 @@ describe('chooseToolbarTier', () => {
         expect(result.requiredWidth).toBeLessThanOrEqual(1024);
     });
 
-    // halfEm では List / Tree タブが ラベル付き 156px・アイコンのみ 84px、ON のスイッチが +49px
+    // halfEm では List / Tree タブが ラベル付き 156px・アイコンのみ 84px。ツリー管理の ON / OFF で幅は変わらない
     test.each([
-        [472, 'normal', 'label'],
-        [471, 'compact', 'label'],
-        [430, 'compact', 'label'],
-        [429, 'narrow', 'label'],
-        [415, 'narrow', 'label'],
-        [414, 'normal', 'icon'],
-        [400, 'normal', 'icon'],
-        [399, 'compact', 'icon'],
-        [358, 'compact', 'icon'],
-        [357, 'narrow', 'icon'],
-        [343, 'narrow', 'icon'],
+        [423, 'normal', 'label'],
+        [422, 'compact', 'label'],
+        [381, 'compact', 'label'],
+        [380, 'narrow', 'label'],
+        [366, 'narrow', 'label'],
+        [365, 'normal', 'icon'],
+        [351, 'normal', 'icon'],
+        [350, 'compact', 'icon'],
+        [309, 'compact', 'icon'],
+        [308, 'narrow', 'icon'],
+        [294, 'narrow', 'icon'],
     ] as const)('list at %ipx uses the %s tier with %s tabs and keeps import/export', (width, tier, density) => {
-        // 段階とタブの形は ON のときの幅で決めるので、ON / OFF で変わらない
-        for (const treeEnabled of [false, true]) {
-            const result = fit({ treeEnabled, width, screen: 'list' });
-            expect(result.tier).toBe(tier);
-            expect(result.treeTabsDensity).toBe(density);
-            expect(result.hideListTransfer).toBe(false);
-            expect(result.requiredWidth).toBeLessThanOrEqual(width);
-        }
-    });
-
-    test('the list toolbar is narrower with tree management off', () => {
-        const on = fit({ screen: 'list', width: 500, treeEnabled: true });
-        const off = fit({ screen: 'list', width: 500, treeEnabled: false });
-        expect(on.requiredWidth - off.requiredWidth).toBe(49);
+        const result = fit({ width, screen: 'list' });
+        expect(result.tier).toBe(tier);
+        expect(result.treeTabsDensity).toBe(density);
+        expect(result.hideListTransfer).toBe(false);
+        expect(result.requiredWidth).toBeLessThanOrEqual(width);
     });
 
     test('list hides import/export only when even the icon tabs on the narrow tier do not fit', () => {
-        const result = fit({ screen: 'list', width: 342, treeEnabled: true });
+        const result = fit({ screen: 'list', width: 293 });
         expect(result.tier).toBe('narrow');
         expect(result.treeTabsDensity).toBe('icon');
         expect(result.hideListTransfer).toBe(true);
-        expect(result.requiredWidth).toBe(6 + 32 + 1 + 133 + 32 + 73);
+        expect(result.requiredWidth).toBe(6 + 32 + 1 + 84 + 32 + 73);
 
-        expect(fit({ screen: 'list', width: 320, treeEnabled: true }).requiredWidth).toBeLessThanOrEqual(320);
-
-        // 右側のボタンは List の位置に影響しないので、OFF で入るなら出す
-        const off = fit({ screen: 'list', width: 320, treeEnabled: false });
-        expect(off.tier).toBe('narrow');
-        expect(off.treeTabsDensity).toBe('icon');
-        expect(off.hideListTransfer).toBe(false);
-        expect(fit({ screen: 'list', width: 293, treeEnabled: false }).hideListTransfer).toBe(true);
+        expect(fit({ screen: 'list', width: 320 }).hideListTransfer).toBe(false);
     });
 });
 
 describe('chooseToolbarTier at the 320px minimum width', () => {
-    // 1文字の幅を多めに見積もる estimateTextWidth でも、最長の想定（1826ページ・ツリーON）が収まる
-    test.each([
-        ['editor', false],
-        ['reader', false],
-        ['list', true],
-    ] as const)('%s fits', (screen, treeEnabled) => {
+    // 1文字の幅を多めに見積もる estimateTextWidth でも、最長の想定（1826ページ）が収まる
+    test.each(['editor', 'reader', 'list'] as const)('%s fits', (screen) => {
         const result = chooseToolbarTier({
-            screen, treeEnabled, width: 320, currentPage: 1826, maxPage: 1826, measure: estimateTextWidth,
+            screen, width: 320, currentPage: 1826, maxPage: 1826, measure: estimateTextWidth,
         });
         // requiredWidth には、実際に表示するページ文字列をその文字サイズで測った幅が入る
         expect(result.requiredWidth).toBeLessThanOrEqual(320);

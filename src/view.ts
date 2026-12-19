@@ -16,7 +16,6 @@ import { ListViewMenuModal } from './components/modals/list_view_menu';
 import { ImagePreviewModal } from './components/modals/image_preview';
 import { ImageImportModal } from './components/modals/image_import';
 import { TreeDisableConfirmModal } from './components/modals/tree_disable_confirm';
-import { TreeEnableConfirmModal } from './components/modals/tree_enable_confirm';
 import { InputWindowModal } from './components/modals/input_window';
 import { PcFinderModal } from './components/modals/pc_finder';
 import {
@@ -104,7 +103,6 @@ export const view: View<State, Actions> = (state, actions) => {
             flagsHidden: state.temporary.userSettings.flagsHidden,
             initialScreen: state.temporary.userSettings.initialScreen,
             openTreeScreenOnTreeData: state.temporary.userSettings.openTreeScreenOnTreeData,
-            confirmTreeEnable: state.temporary.userSettings.confirmTreeEnable,
             loop: state.temporary.userSettings.loop,
             shortcutLabelVisible: state.temporary.userSettings.shortcutLabelVisible,
             gradient: state.temporary.userSettings.gradient,
@@ -166,11 +164,6 @@ export const view: View<State, Actions> = (state, actions) => {
 
         state.modal.treeDisableConfirm ? TreeDisableConfirmModal({
             actions,
-        }) : undefined as any,
-
-        state.modal.treeEnableConfirm ? TreeEnableConfirmModal({
-            actions,
-            intent: state.temporary.treeEnableIntent,
         }) : undefined as any,
 
         state.modal.inputWindow ? (() => {

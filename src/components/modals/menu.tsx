@@ -1,6 +1,6 @@
 import { Component, ComponentWithText, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
-import { ImagePreviewFormat, resources, SolverTool, TreeEnableIntent } from '../../states';
+import { ImagePreviewFormat, resources, SolverTool } from '../../states';
 import { Screens } from '../../lib/enums';
 import { TreeViewMode } from '../../lib/fumen/tree_types';
 import { i18n } from '../../locales/keys';
@@ -24,7 +24,7 @@ interface MenuProps {
         changeToDrawerScreen: (data: { refresh?: boolean }) => void;
         changeToInputScreen: () => void;
         changeToListViewScreen: () => void;
-        requestTreeEnable: (data: { intent: TreeEnableIntent }) => void;
+        openTreeView: () => void;
         openReplayScreen: () => void;
         setTreeViewMode: (data: { mode: TreeViewMode }) => void;
         removeUnsettledItems: () => void;
@@ -65,10 +65,11 @@ export const MenuModal: Component<MenuProps> = (
         resources.modals.menu = undefined;
     };
 
-    const isTreeScreen = screen === Screens.ListView && treeEnabled && treeViewMode === TreeViewMode.Tree;
+    // ツリー管理が OFF でも Tree タブ（案内）を開いていれば Tree 画面として扱う
+    const isTreeScreen = screen === Screens.ListView && treeViewMode === TreeViewMode.Tree;
     const isListScreen = screen === Screens.ListView && !isTreeScreen;
     // Only Edit (including INPUT) and Tree host the solvers; elsewhere switch to Edit first.
-    const solverReady = screen === Screens.Editor || isTreeScreen;
+    const solverReady = screen === Screens.Editor || (isTreeScreen && treeEnabled);
 
     const modeButtons = [
         screen !== Screens.Reader ?
@@ -94,7 +95,7 @@ export const MenuModal: Component<MenuProps> = (
                            icons={[{ name: 'list', size: 31.25 }]}
                            onclick={() => {
                                actions.removeUnsettledItems();
-                               if (treeEnabled && treeViewMode === TreeViewMode.Tree) {
+                               if (treeViewMode === TreeViewMode.Tree) {
                                    actions.setTreeViewMode({ mode: TreeViewMode.List });
                                }
                                actions.changeToListViewScreen();
@@ -107,9 +108,8 @@ export const MenuModal: Component<MenuProps> = (
                            icons={[{ name: 'account_tree', size: 30 }]}
                            onclick={() => {
                                actions.removeUnsettledItems();
-                               // Tree がなければ確認を出す。Menu を先に閉じる
+                               actions.openTreeView();
                                actions.closeMenuModal();
-                               actions.requestTreeEnable({ intent: 'screen' });
                            }}>{i18n.Menu.Buttons.Tree()}</SettingButton>
             : undefined,
 

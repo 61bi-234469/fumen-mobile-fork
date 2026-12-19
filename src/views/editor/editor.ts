@@ -591,7 +591,7 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
             openMenuModal: actions.openMenuModal,
             changeToListViewScreen: actions.changeToListViewScreen,
             // Tree がなければ確認を出す
-            requestTreeScreen: () => actions.requestTreeEnable({ intent: 'screen' }),
+            requestTreeScreen: () => actions.openTreeView(),
             startAnimation: actions.startAnimation,
             pauseAnimation: actions.pauseAnimation,
             backPage: actions.backPage,

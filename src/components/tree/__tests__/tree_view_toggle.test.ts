@@ -34,10 +34,9 @@ beforeAll(async () => {
 
 describe('TreeViewToggle', () => {
     const render = (overrides = {}) => {
-        const actions = { onTreeDisableRequest: jest.fn(), onViewModeChange: jest.fn() };
+        const actions = { onViewModeChange: jest.fn() };
         const root = TreeViewToggle({
             actions,
-            treeEnabled: false,
             currentViewMode: TreeViewMode.List,
             height: 40,
             ...overrides,
@@ -47,44 +46,30 @@ describe('TreeViewToggle', () => {
             actions,
             list: byDatatest(root, 'btn-list-view-tab-list')[0],
             tree: byDatatest(root, 'btn-list-view-tab-tree')[0],
-            switches: byDatatest(root, 'switch-tree-management'),
         };
     };
 
-    test('with tree management off, shows both tabs, no switch, and List selected', () => {
-        // OFF のあいだは viewMode が Tree のまま残っていても List を選択中として見せる
-        const { list, tree, switches } = render({ currentViewMode: TreeViewMode.Tree });
-        expect(switches).toHaveLength(0);
+    test('shows only the List / Tree tabs, with no on/off switch in the toolbar', () => {
+        const { root, list, tree } = render();
+        expect(byDatatest(root, 'switch-tree-management')).toHaveLength(0);
+        expect(root.children).toHaveLength(1);
+        expect(root.children[0].attributes.datatest).toBe('list-view-tabs');
         expect(list.attributes['aria-checked']).toBe('true');
         expect(tree.attributes['aria-checked']).toBe('false');
-        expect(tree.attributes.title).toBe('Turn on tree management and open the tree view');
+        expect(tree.attributes.title).toBe('Show pages in tree view');
     });
 
-    test('with tree management off, Tree is passed on so the caller can confirm', () => {
-        const { tree, actions } = render();
-        tree.attributes.onclick();
-        expect(actions.onViewModeChange).toHaveBeenCalledWith(TreeViewMode.Tree);
-        expect(actions.onTreeDisableRequest).not.toHaveBeenCalled();
-    });
-
-    test('with tree management on, shows the switch after the tabs and asks before turning off', () => {
-        const { root, list, tree, switches, actions } = render({
-            treeEnabled: true, currentViewMode: TreeViewMode.Tree,
-        });
+    test('selects the Tree tab from the view mode alone, so it can show the intro while off', () => {
+        const { list, tree } = render({ currentViewMode: TreeViewMode.Tree });
         expect(tree.attributes['aria-checked']).toBe('true');
         expect(list.attributes['aria-checked']).toBe('false');
-        expect(tree.attributes.title).toBe('Show pages in tree view');
+    });
 
-        expect(switches).toHaveLength(1);
-        expect(switches[0].attributes.role).toBe('switch');
-        expect(switches[0].attributes['aria-checked']).toBe('true');
-        expect(switches[0].attributes['aria-label']).toBe('Tree management');
-        // タブが先、スイッチが後。List の位置は ON / OFF で動かない
-        expect(root.children[0].attributes.datatest).toBe('list-view-tabs');
-
-        switches[0].attributes.onclick();
-        expect(actions.onTreeDisableRequest).toHaveBeenCalledTimes(1);
-        expect(actions.onViewModeChange).not.toHaveBeenCalled();
+    test('passes the chosen view mode on', () => {
+        const { tree, list, actions } = render();
+        tree.attributes.onclick();
+        list.attributes.onclick();
+        expect(actions.onViewModeChange.mock.calls).toEqual([[TreeViewMode.Tree], [TreeViewMode.List]]);
     });
 
     test('uses the same icons and English labels as the Reader tabs, also in Japanese', async () => {
@@ -106,13 +91,8 @@ describe('TreeViewToggle', () => {
         expect(list.attributes.style.flexDirection).toBe('column');
     });
 
-    test('the width estimate grows only by the divider and the switch when turned on', () => {
-        for (const density of ['label', 'icon'] as const) {
-            const off = estimateTreeViewToggleWidth({ density, treeEnabled: false }, halfEm);
-            const on = estimateTreeViewToggleWidth({ density, treeEnabled: true }, halfEm);
-            expect(on - off).toBe(49);
-        }
-        expect(estimateTreeViewToggleWidth({ density: 'label', treeEnabled: false }, halfEm)).toBe(156);
-        expect(estimateTreeViewToggleWidth({ density: 'icon', treeEnabled: false }, halfEm)).toBe(84);
+    test('estimates the width of the tabs alone', () => {
+        expect(estimateTreeViewToggleWidth({ density: 'label' }, halfEm)).toBe(156);
+        expect(estimateTreeViewToggleWidth({ density: 'icon' }, halfEm)).toBe(84);
     });
 });

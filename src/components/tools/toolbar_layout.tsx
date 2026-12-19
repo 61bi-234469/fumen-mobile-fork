@@ -53,7 +53,6 @@ export interface ToolbarFitInput {
     width: number;
     currentPage?: number;
     maxPage?: number;
-    treeEnabled?: boolean;
     // Reader の左端に置く表示切替タブの幅（広い画面のみ）
     readerTabsWidth?: number;
     measure?: MeasureText;
@@ -111,7 +110,7 @@ const fixedWidth = (
 // ページ表示を11pxや今のページ番号だけにする）でも収まらない場合がある
 export const chooseToolbarTier = (
     {
-        screen, width, currentPage = 1, maxPage = 1, treeEnabled = false, readerTabsWidth = 0,
+        screen, width, currentPage = 1, maxPage = 1, readerTabsWidth = 0,
         measure = measureTextWidth,
     }: ToolbarFitInput,
 ): ToolbarFit => {
@@ -131,30 +130,17 @@ export const chooseToolbarTier = (
     });
 
     if (screen === 'list') {
-        const toggleWidth = (density: ViewTabsDensity, enabled: boolean) => (
-            estimateTreeViewToggleWidth({ density, treeEnabled: enabled }, measure)
-        );
-        // 収まるかは常に ON のときの幅で判定する。OFF のときだけラベルを出すと、
-        // ON / OFF でタブの形と List の位置が変わってしまう
+        const toggleWidth = (density: ViewTabsDensity) => estimateTreeViewToggleWidth({ density }, measure);
         for (const density of TREE_TABS_DENSITIES) {
             for (const tier of TIERS) {
-                if (fixedWidth(screen, TOOLBAR_METRICS[tier], toggleWidth(density, true), false) <= width) {
-                    return result(
-                        tier,
-                        fixedWidth(screen, TOOLBAR_METRICS[tier], toggleWidth(density, treeEnabled), false),
-                        { treeTabsDensity: density },
-                    );
+                const requiredWidth = fixedWidth(screen, TOOLBAR_METRICS[tier], toggleWidth(density), false);
+                if (requiredWidth <= width) {
+                    return result(tier, requiredWidth, { treeTabsDensity: density });
                 }
             }
         }
-        // アイコンだけでも入らないときは、取り込み・書き出しを ⋮ のシートに任せる。
-        // 右側のボタンは List の位置に影響しないので、こちらは今の ON / OFF の幅で決める
-        const narrow = TOOLBAR_METRICS.narrow;
-        const withTransfer = fixedWidth(screen, narrow, toggleWidth('icon', treeEnabled), false);
-        if (withTransfer <= width) {
-            return result('narrow', withTransfer, { treeTabsDensity: 'icon' });
-        }
-        return result('narrow', fixedWidth(screen, narrow, toggleWidth('icon', treeEnabled), true), {
+        // アイコンだけでも入らないときは、取り込み・書き出しを ⋮ のシートに任せる
+        return result('narrow', fixedWidth(screen, TOOLBAR_METRICS.narrow, toggleWidth('icon'), true), {
             hideListTransfer: true,
             treeTabsDensity: 'icon',
         });

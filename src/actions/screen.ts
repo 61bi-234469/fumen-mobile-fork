@@ -57,7 +57,6 @@ export interface ScreenActions {
     changeFlagsHidden: (data: { hidden: boolean }) => action;
     changeInitialScreen: (data: { initialScreen: InitialScreenSetting }) => action;
     changeOpenTreeScreenOnTreeData: (data: { enable: boolean }) => action;
-    changeConfirmTreeEnable: (data: { enable: boolean }) => action;
     changeUtilsMenuPinned: (data: { enable: boolean }) => action;
     changeLoop: (data: { enable: boolean }) => action;
     changeShortcutLabelVisible: (data: { visible: boolean }) => action;
@@ -333,12 +332,6 @@ export const modeActions: Readonly<ScreenActions> = {
             return undefined;
         }
         return { mode: { ...state.mode, openTreeScreenOnTreeData: enable } };
-    },
-    changeConfirmTreeEnable: ({ enable }) => (state): NextState => {
-        if (state.mode.confirmTreeEnable === enable) {
-            return undefined;
-        }
-        return { mode: { ...state.mode, confirmTreeEnable: enable } };
     },
     changeUtilsMenuPinned: ({ enable }) => (state): NextState => {
         if (state.mode.utilsMenuPinned === enable) {

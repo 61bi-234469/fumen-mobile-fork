@@ -187,7 +187,6 @@ export const modalActions: Readonly<ModalActions> = {
                 listViewReplace: false,
                 listViewMenu: false,
                 treeDisableConfirm: false,
-                treeEnableConfirm: false,
                 coldClearMenu: state.coldClear.isRunning ? true : false,
                 inputWindow: false,
                 imagePreview: false,
@@ -200,7 +199,6 @@ export const modalActions: Readonly<ModalActions> = {
                 imagePreview: null,
                 imageImport: null,
                 listViewImportText: '',
-                treeEnableIntent: null,
             },
         };
     },

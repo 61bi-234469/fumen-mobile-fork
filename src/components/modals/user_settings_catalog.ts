@@ -4,7 +4,7 @@ import { i18n } from '../../locales/keys';
 export type SettingId =
     | 'delete-spawn-mino-on-paint-drag' | 'keep-gray-on-paint-drag' | 'paint-palette-mino-design' | 'flags-hidden'
     | 'gradient' | 'gray-after-line-clear'
-    | 'open-tree-screen-on-tree-data' | 'confirm-tree-enable' | 'piece-shortcuts' | 'ghost-visible'
+    | 'open-tree-screen-on-tree-data' | 'piece-shortcuts' | 'ghost-visible'
     | 'piece-arr' | 'piece-das' | 'piece-dcd' | 'piece-sdf' | 'piece-softdrop-priority'
     | 'piece-spawn-rotation'
     | 'palette-shortcuts' | 'edit-shortcuts' | 'shortcut-label'
@@ -49,10 +49,6 @@ export const settingsCatalog: Record<SettingId, SettingDefinition> = {
         type: 'switch', datatestBase: 'switch-open-tree-screen-on-tree-data',
         title: i18n.UserSettings.OpenTreeScreenOnTreeData.Title,
     },
-    'confirm-tree-enable': {
-        type: 'switch', datatestBase: 'switch-confirm-tree-enable',
-        title: i18n.UserSettings.ConfirmTreeEnable.Title,
-    },
     'piece-shortcuts': { type: 'custom', title: i18n.UserSettings.PieceShortcuts.Title },
     'ghost-visible': { type: 'switch', datatestBase: 'switch-ghost-visible', title: i18n.UserSettings.Ghost.Title },
     'piece-arr': { type: 'custom', title: i18n.UserSettings.PieceShortcuts.ArrFrames },
@@ -85,7 +81,7 @@ export const tabLayout: Record<UserSettingsTab, SettingId[]> = {
     keys: ['palette-shortcuts', 'edit-shortcuts', 'piece-shortcuts', 'shortcut-label'],
     // 実際の描画順に合わせる。open-tree-screen-on-tree-data は初期画面の従属項目として直下に置く。
     general: [
-        'loop', 'initial-screen', 'open-tree-screen-on-tree-data', 'confirm-tree-enable', 'page-rotation-limit',
+        'loop', 'initial-screen', 'open-tree-screen-on-tree-data', 'page-rotation-limit',
     ],
 };
 

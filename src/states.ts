@@ -66,9 +66,6 @@ export type EditorSidePanelTab = 'list' | 'tree';
 // Reader 内の表示切替。保存しない
 export type ReaderView = 'field' | 'list' | 'tree';
 
-// ツリー管理を ON にした後の続き。screen: Tree 画面を開く、viewMode: List 画面のまま Tree 表示、panel: 画面を移らない
-export type TreeEnableIntent = 'screen' | 'viewMode' | 'panel';
-
 export interface ReaderState {
     view: ReaderView;
     listScale: number;
@@ -432,7 +429,6 @@ export interface State {
         listViewReplace: boolean;
         listViewMenu: boolean;
         treeDisableConfirm: boolean;
-        treeEnableConfirm: boolean;
         coldClearMenu: boolean;
         inputWindow: boolean;
         imagePreview: boolean;
@@ -448,8 +444,6 @@ export interface State {
             keepGrayOnPaintDrag: boolean;
             initialScreen: InitialScreenSetting;
             openTreeScreenOnTreeData: boolean;
-            // ツリー管理をONにするとき、確認ダイアログを出す
-            confirmTreeEnable: boolean;
             utilsMenuPinned: boolean;
             loop: boolean;
             shortcutLabelVisible: boolean;
@@ -479,8 +473,6 @@ export interface State {
         imagePreview: ImagePreviewState | null;
         imageImport: ImageImportState | null;
         listViewImportText: string;
-        // ON確認の後に行う続き。確認ダイアログを閉じると捨てる
-        treeEnableIntent: TreeEnableIntent | null;
         reloading: boolean;
     };
     handlers: {
@@ -519,8 +511,6 @@ export interface State {
         flagsHidden: boolean;
         initialScreen: InitialScreenSetting;
         openTreeScreenOnTreeData: boolean;
-        // ツリー管理をONにするとき、確認ダイアログを出す
-        confirmTreeEnable: boolean;
         // UTILSメニューを選択後も閉じず、背景の暗転とクリック遮断も行わない
         utilsMenuPinned: boolean;
         loop: boolean;
@@ -694,7 +684,6 @@ export const initState: Readonly<State> = {
         listViewReplace: false,
         listViewMenu: false,
         treeDisableConfirm: false,
-        treeEnableConfirm: false,
         coldClearMenu: false,
         inputWindow: false,
         imagePreview: false,
@@ -710,7 +699,6 @@ export const initState: Readonly<State> = {
             keepGrayOnPaintDrag: false,
             initialScreen: 'reader',
             openTreeScreenOnTreeData: true,
-            confirmTreeEnable: true,
             utilsMenuPinned: false,
             loop: false,
             shortcutLabelVisible: false,
@@ -738,7 +726,6 @@ export const initState: Readonly<State> = {
         imagePreview: null,
         imageImport: null,
         listViewImportText: '',
-        treeEnableIntent: null,
         reloading: false,
     },
     handlers: {
@@ -768,7 +755,6 @@ export const initState: Readonly<State> = {
         flagsHidden: true,
         initialScreen: 'reader',
         openTreeScreenOnTreeData: true,
-        confirmTreeEnable: true,
         utilsMenuPinned: false,
         loop: false,
         shortcutLabelVisible: false,
@@ -887,7 +873,6 @@ export const resources = {
         listViewReplace: undefined as any,
         listViewMenu: undefined as any,
         treeDisableConfirm: undefined as any,
-        treeEnableConfirm: undefined as any,
         inputWindow: undefined as any,
         imagePreview: undefined as any,
         imageImport: undefined as any,

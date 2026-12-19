@@ -397,11 +397,6 @@ const loadUserSettings = () => {
         updated = true;
     }
 
-    if (settings.confirmTreeEnable !== undefined) {
-        main.changeConfirmTreeEnable({ enable: settings.confirmTreeEnable });
-        updated = true;
-    }
-
     if (settings.utilsMenuPinned !== undefined) {
         main.changeUtilsMenuPinned({ enable: settings.utilsMenuPinned });
         updated = true;

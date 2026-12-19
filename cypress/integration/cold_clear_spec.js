@@ -4,11 +4,10 @@ import { operations } from '../support/operations';
 const ensureTreeGraphView = () => {
     cy.get(datatest('btn-list-view')).click();
 
+    operations.tree.showTree();
     cy.get('body').then(($body) => {
-        if ($body.find(datatest('switch-tree-management')).length === 0) {
-            operations.tree.enable();
-        } else {
-            operations.tree.showTree();
+        if ($body.find(datatest('tree-management-intro')).length > 0) {
+            operations.tree.enableFromIntro();
         }
     });
     cy.get(datatest('btn-tree-ai-menu')).should('be.visible');

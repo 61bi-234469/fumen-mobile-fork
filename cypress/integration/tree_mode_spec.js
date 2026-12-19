@@ -169,90 +169,85 @@ describe('Tree mode in list view', () => {
         cy.get('[datatest^="tree-node-"]').should('have.length', 1);
     });
 
-    it('asks before turning tree management on and changes nothing on cancel', () => {
+    it('shows an intro on the Tree tab and creates the tree only from its button', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
         cy.get(datatest('btn-list-view')).click();
 
-        // OFF: スイッチはなく、List / Tree のタブだけがある
-        operations.tree.expectEnabled(false);
+        // OFF: ツールバーにはスイッチがなく、List / Tree のタブだけがある
+        cy.get(datatest('list-view-tools')).find(datatest('switch-tree-management')).should('not.exist');
         cy.get(datatest('btn-list-view-tab-list')).should('have.attr', 'aria-checked', 'true');
         cy.get(datatest('btn-list-view-tab-tree')).should('have.attr', 'aria-checked', 'false');
-
-        cy.get(datatest('btn-list-view-tab-tree')).click();
-        cy.get(datatest('mdl-tree-enable-confirm')).should('be.visible')
-            .and('contain.text', 'ツリー管理をONにしますか？')
-            .and('contain.text', '独自形式でページをツリー管理できるようになります。')
-            .and('contain.text', '他のFumenツールでも読み込みはできますが、ツリー構造は再現されません。');
-        cy.get(datatest('btn-tree-enable-confirm')).should('have.text', 'ONにして開く');
-
-        // 印を付けてキャンセルしても、設定は保存しない
-        cy.get(datatest('check-tree-enable-dont-show')).check({ force: true });
-        cy.get(datatest('btn-tree-enable-cancel')).click();
-        cy.get(datatest('mdl-tree-enable-confirm')).should('not.exist');
-        operations.tree.expectEnabled(false);
-        cy.get('[datatest^="tree-node-"]').should('not.exist');
-        cy.get(datatest('list-view-item-0')).should('have.prop', 'draggable', true);
 
         cy.get(datatest('btn-list-view-tab-list')).then(($list) => {
             const left = $list[0].getBoundingClientRect().left;
 
-            cy.get(datatest('btn-list-view-tab-tree')).click();
-            cy.get(datatest('check-tree-enable-dont-show')).should('not.be.checked');
-            operations.tree.confirmEnable();
+            // Tree タブを押しても Tree は作らず、ダイアログも出さずに案内だけを出す
+            operations.tree.showTree();
+            cy.get(datatest('tree-management-intro')).should('be.visible')
+                .and('contain.text', 'ツリー管理はOFFです')
+                .and('contain.text', '他のFumenツールでも読み込めますが、ツリー構造は再現されません。');
+            cy.get('.modal.open').should('not.exist');
+            cy.get('[datatest^="tree-node-"]').should('not.exist');
 
-            // ON: Tree 表示になり、スイッチが出る。List の位置は動かない
-            operations.tree.expectEnabled(true);
+            // 案内のあいだは表示設定にツリー管理のスイッチだけを出す
+            operations.tree.openViewSettings();
+            cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'false');
+            cy.get(datatest('range-view-zoom')).should('not.exist');
+            operations.tree.closeViewSettings();
+
+            // List に戻ると何も変わっていない
+            operations.tree.showList();
+            cy.get(datatest('tree-management-intro')).should('not.exist');
+            cy.get(datatest('list-view-item-0')).should('have.prop', 'draggable', true);
+
+            operations.tree.showTree();
+            cy.get(datatest('btn-enable-tree-management')).should('have.text', 'ツリー管理をONにする');
+            operations.tree.enableFromIntro();
+
+            // ON: その場で Tree を表示する。List の位置は動かない
             cy.get(datatest('btn-list-view-tab-tree')).should('have.attr', 'aria-checked', 'true');
             cy.get('[datatest^="tree-node-"]').should('have.length', 1);
+            operations.tree.expectEnabled(true);
             cy.get(datatest('btn-list-view-tab-list')).should(($after) => {
                 expect($after[0].getBoundingClientRect().left).to.equal(left);
             });
         });
     });
 
-    it('skips the confirm after "do not show again" until the setting is turned back on', () => {
-        const turnOff = () => {
-            operations.tree.requestDisable();
-            cy.get(datatest('btn-tree-disable-confirm')).click();
-            operations.tree.expectEnabled(false);
-        };
-
+    it('turns tree management on and off from the view settings switch', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
         cy.get(datatest('btn-list-view')).click();
 
-        cy.get(datatest('btn-list-view-tab-tree')).click();
-        cy.get(datatest('check-tree-enable-dont-show')).check({ force: true });
-        operations.tree.confirmEnable();
-        operations.tree.expectEnabled(true);
-        turnOff();
+        // List 表示のまま ON にできる。確認は出さない
+        operations.tree.openViewSettings();
+        cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'false')
+            .and('contain.text', 'Tree management')
+            .click();
+        cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'true');
+        cy.get('.modal.open').should('not.exist');
+        operations.tree.closeViewSettings();
+        cy.get(datatest('btn-list-view-tab-list')).should('have.attr', 'aria-checked', 'true');
+        cy.get(datatest('list-view-item-0')).should('have.prop', 'draggable', false);
 
-        // 次からは確認なしで ON になり、トーストで知らせる
-        cy.get(datatest('btn-list-view-tab-tree')).click();
-        cy.get(datatest('mdl-tree-enable-confirm')).should('not.exist');
-        operations.tree.expectEnabled(true);
-        cy.get('.toast').should('contain.text', 'Tree management turned on');
-        turnOff();
+        operations.tree.showTree();
+        cy.get('[datatest^="tree-node-"]').should('have.length', 1);
 
-        // 設定画面のスイッチも OFF になっていて、ON に戻すとまた確認が出る
-        cy.get(datatest('btn-list-view-user-settings')).click();
-        cy.get(datatest('switch-confirm-tree-enable')).should('not.be.checked').check({ force: true });
-        cy.get(datatest('btn-save')).click();
-
-        cy.get(datatest('btn-list-view-tab-tree')).click();
-        cy.get(datatest('mdl-tree-enable-confirm')).should('be.visible');
-        cy.get(datatest('btn-tree-enable-cancel')).click();
+        // OFF はツリー構造が消えるので確認する。OFF にすると Tree タブには案内が戻る
+        operations.tree.requestDisable();
+        cy.get(datatest('btn-tree-disable-confirm')).click();
+        cy.get(datatest('tree-management-intro')).should('be.visible');
         operations.tree.expectEnabled(false);
     });
 
-    it('asks from the Menu, the List button long press and the shortcut, but not for a tree URL', () => {
-        const expectConfirmThenCancel = () => {
-            cy.get(datatest('mdl-tree-enable-confirm')).should('be.visible');
-            cy.get(datatest('btn-tree-enable-cancel')).click();
-            cy.get(datatest('mdl-tree-enable-confirm')).should('not.exist');
-            // キャンセルすると Edit 画面のまま
-            cy.get(datatest('list-view-tools')).should('not.exist');
+    it('opens the Tree tab intro from the Menu, the List button long press and the shortcut', () => {
+        const expectIntroThenBack = () => {
+            cy.get(datatest('list-view-tools')).should('be.visible');
+            cy.get(datatest('btn-list-view-tab-tree')).should('have.attr', 'aria-checked', 'true');
+            cy.get(datatest('tree-management-intro')).should('be.visible');
+            cy.get('[datatest^="tree-node-"]').should('not.exist');
+            cy.get(datatest('btn-back-to-editor')).click();
             cy.get(datatest('btn-list-view')).should('be.visible');
         };
 
@@ -261,34 +256,34 @@ describe('Tree mode in list view', () => {
 
         operations.menu.open();
         cy.get(datatest('btn-tree-screen')).click();
-        expectConfirmThenCancel();
+        expectIntroThenBack();
 
-        // 長押しが成立した時点で確認が開き、ボタンを覆う
+        // 長押しが成立した時点で List 画面へ移るので、pointerup は送らない
         cy.get(datatest('btn-list-view')).trigger('pointerdown', { pointerId: 1, button: 0 });
-        cy.get(datatest('mdl-tree-enable-confirm')).should('be.visible');
-        cy.get(datatest('btn-list-view')).trigger('pointerup', { pointerId: 1, button: 0, force: true });
-        expectConfirmThenCancel();
+        expectIntroThenBack();
 
         cy.get('body').trigger('keydown', { code: 'KeyT', key: 't' }).trigger('keyup', { code: 'KeyT', key: 't' });
-        cy.get(datatest('mdl-tree-enable-confirm')).should('be.visible');
-        operations.tree.confirmEnable();
-        cy.get(datatest('list-view-tools')).should('be.visible');
-        operations.tree.expectEnabled(true);
+        cy.get(datatest('tree-management-intro')).should('be.visible');
+        operations.tree.enableFromIntro();
         cy.get('[datatest^="tree-node-"]').should('have.length', 1);
 
-        // URL で Tree を指定した場合は確認を出さない
+        // URL で Tree を指定した場合は、そのまま Tree を表示する
         cy.clearLocalStorage();
         cy.visit('fumen-mobile-fork/#?screen=list&tree=1&treeView=tree&lng=en&mobile=1');
         cy.get(datatest('list-view-tools')).should('be.visible');
-        cy.get(datatest('mdl-tree-enable-confirm')).should('not.exist');
-        operations.tree.expectEnabled(true);
+        cy.get(datatest('tree-management-intro')).should('not.exist');
+        cy.get('[datatest^="tree-node-"]').should('have.length', 1);
     });
 
-    it('compresses the tabs to icons on narrow screens without moving them between off and on', () => {
-        const expectFit = ({ labels, transfer }) => {
-            cy.get(datatest('btn-list-view-tab-list')).should(labels ? 'contain.text' : 'not.contain.text', 'List');
-            cy.get(datatest('btn-list-view-tab-tree')).should(labels ? 'contain.text' : 'not.contain.text', 'Tree');
-            cy.get(datatest('btn-list-view-import')).should(transfer ? 'be.visible' : 'not.exist');
+    it('compresses the tabs to icons on narrow screens and keeps them unchanged when turned on', () => {
+        const expectFit = ({ labels }) => {
+            if (labels !== undefined) {
+                cy.get(datatest('btn-list-view-tab-list'))
+                    .should(labels ? 'contain.text' : 'not.contain.text', 'List');
+                cy.get(datatest('btn-list-view-tab-tree'))
+                    .should(labels ? 'contain.text' : 'not.contain.text', 'Tree');
+            }
+            cy.get(datatest('btn-list-view-import')).should('be.visible');
             cy.get(datatest('list-view-tools')).find('.nav-wrapper').should(($row) => {
                 expect($row[0].scrollWidth, 'toolbar does not overflow').to.be.at.most($row[0].clientWidth);
             });
@@ -303,16 +298,15 @@ describe('Tree mode in list view', () => {
         cy.get(datatest('btn-list-view')).click();
 
         [
-            { width: 320, labels: false, transferOn: false },
-            { width: 375, labels: false, transferOn: true },
-            { width: 460, labels: true, transferOn: true },
-        ].forEach(({ width, labels, transferOn }) => {
+            { width: 320, labels: false },
+            { width: 375, labels: undefined },
+            { width: 460, labels: true },
+        ].forEach(({ width, labels }) => {
             cy.viewport(width, 667);
 
-            // OFF では右側に余裕があるので、取り込み・書き出しは出る
-            expectFit({ labels, transfer: true });
+            expectFit({ labels });
             operations.tree.enable();
-            expectFit({ labels, transfer: transferOn });
+            expectFit({ labels });
 
             operations.tree.requestDisable();
             cy.get(datatest('btn-tree-disable-confirm')).click();

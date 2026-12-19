@@ -371,7 +371,6 @@ interface UserSettings {
     flagsHidden: boolean;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
-    confirmTreeEnable: boolean;
     utilsMenuPinned: boolean;
     loop: boolean;
     shortcutLabelVisible: boolean;
@@ -574,7 +573,6 @@ export const localStorageWrapper = {
             flagsHidden: safer.boolean(obj.flagsHidden),
             initialScreen: initialScreenSettingFrom(obj),
             openTreeScreenOnTreeData: safer.boolean(obj.openTreeScreenOnTreeData),
-            confirmTreeEnable: safer.boolean(obj.confirmTreeEnable),
             utilsMenuPinned: safer.boolean(obj.utilsMenuPinned),
             loop: safer.boolean(obj.loop),
             shortcutLabelVisible: safer.boolean(obj.shortcutLabelVisible),

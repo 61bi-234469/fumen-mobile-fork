@@ -10,6 +10,13 @@ interface Props {
     isTreeView: boolean;
     trimTopBlank: boolean;
     grayAfterLineClear: boolean;
+    // ツリー管理の ON / OFF。List と Tree のどちらの表示でも先頭に出す
+    treeManagement: {
+        enabled: boolean;
+        onToggle: () => void;
+    };
+    // Tree 表示の案内を出している間は、表示の設定（空白行・ズーム）を出さない
+    treeIntro?: boolean;
     zoom: {
         percent: number;
         min: number;
@@ -89,10 +96,22 @@ const renderSettingsRow = (
     label: string,
     isOn: boolean,
     onClick: () => void,
+    datatest?: string,
 ) => div({
     key,
+    datatest,
+    role: 'switch',
+    'aria-checked': isOn ? 'true' : 'false',
+    'aria-label': label,
+    tabindex: '0',
     style: settingsRowStyle,
     onclick: onClick,
+    onkeydown: (e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClick();
+        }
+    },
 }, [
     h('span', { style: treeButtonToggleLabelStyle }, label),
     h('div', {
@@ -103,7 +122,7 @@ const renderSettingsRow = (
 ]);
 
 export const ViewSettingsPopover: Component<Props> = (
-    { positioning, isTreeView, trimTopBlank, grayAfterLineClear, zoom, actions },
+    { positioning, isTreeView, trimTopBlank, grayAfterLineClear, treeManagement, treeIntro = false, zoom, actions },
 ) => {
     const rootStyle = style({
         position: positioning.type,
@@ -140,12 +159,31 @@ export const ViewSettingsPopover: Component<Props> = (
         ),
     ];
 
+    const treeManagementRow = renderSettingsRow(
+        'settings-tree-management',
+        i18n.TreeView.ManagementSwitch(),
+        treeManagement.enabled,
+        () => treeManagement.onToggle(),
+        'switch-tree-management',
+    );
+
+    if (treeIntro) {
+        return div({
+            key: 'view-settings-popover',
+            datatest: 'view-settings-popover',
+            className: 'corner-glass',
+            style: rootStyle,
+        }, [treeManagementRow]);
+    }
+
     return div({
         key: 'view-settings-popover',
         datatest: 'view-settings-popover',
         className: 'corner-glass',
         style: rootStyle,
     }, [
+        treeManagementRow,
+        div({ key: 'settings-divider-tree', style: settingsDividerStyle }),
         ...toggleRows,
         div({ key: 'settings-divider-zoom', style: settingsDividerStyle }),
         div({

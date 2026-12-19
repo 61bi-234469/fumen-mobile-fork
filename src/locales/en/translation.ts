@@ -65,9 +65,6 @@
         OpenTreeScreenOnTreeData: {
             Title: 'Open fumen with tree data (#TREE) in Tree screen',
         },
-        ConfirmTreeEnable: {
-            Title: 'Confirm before turning on tree management',
-        },
         Loop: {
             Title: 'Loop on page navigation',
         },
@@ -160,8 +157,6 @@
     EditorPanel: {
         ListTab: 'List',
         TreeTab: 'Tree',
-        EnableTreeMode: 'Turn on tree management',
-        TreeModeDisabled: 'Tree management is off.',
     },
     EditorUi: {
         Rotate180: 'Rotate 180°', Hold: 'Hold', SoftDrop: 'Soft drop', HardDrop: 'Hard drop',
@@ -279,25 +274,17 @@
             DragGhostPages: '{{count}} pages',
             Undo: 'Undo',
         },
-        ToggleTooltip: {
-            Disable: 'Turn off tree management',
-            Label: 'Tree management',
-        },
+        ManagementSwitch: 'Tree management',
         ViewModeTooltip: {
             List: 'Show pages in list view',
             Tree: 'Show pages in tree view',
-            TreeEnable: 'Turn on tree management and open the tree view',
             Group: 'View',
         },
-        EnableConfirm: {
-            Title: 'Turn on tree management?',
-            Message: 'Pages can be organized as a tree in this app\'s own format.',
-            Compatibility: 'Other Fumen tools can still load the data, but the tree structure is not reproduced.',
-            DontShowAgain: 'Don\'t show this again',
-            Cancel: 'Cancel',
-            ConfirmOpen: 'Turn on and open',
-            Confirm: 'Turn on',
-            EnabledToast: 'Tree management turned on',
+        Intro: {
+            Title: 'Tree management is off',
+            Message: 'Turn it on to organize pages as a tree with branches. The tree is saved in this app\'s own format.',
+            Compatibility: 'Other Fumen tools can still load the data, but without the tree structure.',
+            Enable: 'Turn on tree management',
         },
         DisableConfirm: {
             Title: 'Turn off tree management?',

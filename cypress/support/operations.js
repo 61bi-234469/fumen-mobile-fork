@@ -1038,20 +1038,17 @@ export const operations = {
             cy.get(datatest('btn-tree-scope-chip')).click();
             cy.get(datatest(`tree-scope-option-${scope}`)).click();
         },
-        // ON 確認ダイアログで ON にする。入口（Tree タブ、Menu、サイドパネルなど）を押した後に呼ぶ
-        confirmEnable: () => {
-            cy.get(datatest('mdl-tree-enable-confirm')).should('be.visible');
-            cy.get(datatest('btn-tree-enable-confirm')).click();
-            cy.get(datatest('mdl-tree-enable-confirm')).should('not.exist');
-            // 背景の幕が残っている間は、座標で押す操作がそれに当たる
-            cy.get('.modal-overlay').should('not.exist');
+        // OFF のときの Tree 表示（List 画面・サイドパネル）に出る案内のボタンで ON にする
+        enableFromIntro: () => {
+            cy.get(datatest('tree-management-intro')).should('be.visible');
+            cy.get(datatest('btn-enable-tree-management')).click();
+            cy.get(datatest('tree-management-intro')).should('not.exist');
         },
         // List 画面で、OFF から ON にして Tree 表示を開く
         enable: () => {
-            cy.get(datatest('btn-list-view-tab-tree')).click();
-            operations.tree.confirmEnable();
-            operations.tree.expectEnabled(true);
-            cy.get(datatest('btn-list-view-tab-tree')).should('have.attr', 'aria-checked', 'true');
+            operations.tree.showTree();
+            operations.tree.enableFromIntro();
+            cy.get('[datatest^="tree-node-"]').should('exist');
         },
         // ON にしたあと List 表示に戻す（Tree が ON の List を確かめるとき）
         enableInList: () => {
@@ -1066,13 +1063,25 @@ export const operations = {
             cy.get(datatest('btn-list-view-tab-list')).click();
             cy.get(datatest('btn-list-view-tab-list')).should('have.attr', 'aria-checked', 'true');
         },
-        // スイッチを押す。OFF 確認ダイアログが出る
-        requestDisable: () => {
-            cy.get(datatest('switch-tree-management')).click();
+        // 表示設定（右下の tune ボタン）を開く。ツリー管理のスイッチはここにある
+        openViewSettings: () => {
+            cy.get(datatest('btn-view-settings')).click();
+            cy.get(datatest('view-settings-popover')).should('be.visible');
         },
-        // スイッチは ON のときだけ出る
+        closeViewSettings: () => {
+            cy.get(datatest('btn-view-settings')).click();
+            cy.get(datatest('view-settings-popover')).should('not.exist');
+        },
+        // 表示設定のスイッチを押す。ON のときは OFF 確認ダイアログが出る
+        requestDisable: () => {
+            operations.tree.openViewSettings();
+            cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'true').click();
+            cy.get(datatest('view-settings-popover')).should('not.exist');
+        },
         expectEnabled: (enabled) => {
-            cy.get(datatest('switch-tree-management')).should(enabled ? 'be.visible' : 'not.exist');
+            operations.tree.openViewSettings();
+            cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', `${enabled}`);
+            operations.tree.closeViewSettings();
         },
     },
     // AI モーダル。見出しのエンジン名をタップすると Cold Clear / Sold Slear を切り替える

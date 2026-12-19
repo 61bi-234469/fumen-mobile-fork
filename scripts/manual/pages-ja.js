@@ -126,17 +126,17 @@ const pages = [
         <div class="sample-grid">
           <div class="sample-card">
             <h3>基本の4ページ譜面</h3>
-            <p>1ページずつ手順が進むシンプルなセットアップ例です。ページ送り・サムネイル・Edit操作を試せます。</p>
+            <p>I・J・S・Zを1ページに1つずつ積んでいくシンプルな例です。ページ送り・サムネイル・Edit操作を試せます。</p>
             <a class="sample-cta" href="../index.html#?d=${samples.basic}" target="_blank" rel="noopener">アプリで開く ↗</a>
           </div>
           <div class="sample-card">
             <h3>分岐付きのTreeサンプル</h3>
-            <p>3ページ目から2つの手順に枝分かれする <code>#TREE=</code> 付きデータです。分岐表示やドラッグ移動を試せます。</p>
+            <p>1ページ目から3つの手順に枝分かれする <code>#TREE=</code> 付きデータです。分岐表示やドラッグ移動を試せます。</p>
             <a class="sample-cta" href="../index.html#?d=${samples.tree}" target="_blank" rel="noopener">Treeで開く ↗</a>
           </div>
           <div class="sample-card">
             <h3>INPUT &amp; AI練習用盤面</h3>
-            <p><code>#Q=[T](I)LOJZS…</code> キュー付きの盤面です。レールの <strong>INPUT</strong> や <strong>SOLVE → AI</strong> を押してそのまま試せます。</p>
+            <p>HOLDとCURRENTがT、NEXTがIZJSLOの <code>#Q=[T](T)IZJSLO</code> キュー付き盤面です。レールの <strong>INPUT</strong> や <strong>SOLVE → AI</strong> を押してそのまま試せます。</p>
             <a class="sample-cta" href="../index.html#?d=${samples.input}&amp;screen=edit" target="_blank" rel="noopener">盤面を開く ↗</a>
           </div>
         </div>`,

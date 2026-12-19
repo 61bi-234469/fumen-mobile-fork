@@ -710,7 +710,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     // PIECEはSELECT/PAINTと同じ全幅セルなので、compact判定も同じ基準にする。
     const pieceModeCell = toolCell({
         key: 'btn-piece-mode', datatest: 'btn-piece-mode', label: railLabels.Piece(), height: cellHeight,
-        modeSwitch: !playLayout,
+        modeSwitch: true,
         selected: state.editorUi.primaryTool === 'piece' && state.editorUi.pieceLayout === 'select',
         onpress: () => actions.selectPieceLayout({ layout: 'select' }),
         onlongpress: () => executePieceShortcut('Reset', actions),
@@ -771,34 +771,38 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         }),
     }, [auxiliaryGroup, playAndAiGroup]);
 
-    // SELECT/PAINTはPlayでのみ2分割になる。分割時は縦積み、全幅のときは従来どおり横並び。
-    const modeCellChildren = (key: string, iconName: string, label: string) => {
-        if (compactPairedCell) return [icon(iconName, iconSize)];
-        return playLayout
-            ? [stackedCellContent(`${key}-stack`, iconName, label, cellHeight)]
-            : labeledCellContent(key, iconName, label);
-    };
     const modeCells = [
         toolCell({
             key: 'btn-select-mode', datatest: 'btn-select-mode', label: railLabels.Select(), height: cellHeight,
-            modeSwitch: !playLayout,
+            modeSwitch: true,
             selected: state.editorUi.primaryTool === 'select',
             onpress: () => actions.changePrimaryTool({ tool: 'select' }),
-            children: modeCellChildren('select', 'select_all', railLabels.Select()),
+            children: labeledCellContent('select', 'select_all', railLabels.Select()),
         }),
         toolCell({
             key: 'btn-paint-mode', datatest: 'btn-paint-mode', label: railLabels.Paint(), height: cellHeight,
-            modeSwitch: !playLayout,
+            modeSwitch: true,
             selected: state.editorUi.primaryTool === 'paint',
             onpress: () => actions.changePrimaryTool({ tool: 'paint' }),
-            children: modeCellChildren('paint', 'brush', railLabels.Paint()),
+            children: labeledCellContent('paint', 'brush', railLabels.Paint()),
         }),
     ];
     // PIECE/SELECT/PAINTは排他的な編集モード3種なので、PIECEを先頭にした縦並びでまとめる。
-    // Playだけは縦幅をNEXTへ回すため、下2つを [PAINT|SELECT] の1行へ畳む。
-    const modeRows = playLayout
-        ? [pieceModeCell, row('rail-modes-row-play', [modeCells[1], modeCells[0]])]
-        : [pieceModeCell, ...modeCells];
+    const modeRows = [pieceModeCell, ...modeCells];
+    // INPUTではPIECE/SELECT/PAINTを並べず、入る前の編集画面へ戻るボタン1つにまとめる。
+    // 戻る操作だと分かるよう、矢印とEDITのラベルを常に出して最下段に置く。
+    const backToEditCell = toolCell({
+        key: 'btn-back-to-edit', datatest: 'btn-back-to-edit', label: i18n.EditorUi.BackToEdit(),
+        height: cellHeight,
+        onpress: () => actions.returnFromInputLayout(),
+        children: [span({
+            key: 'back-to-edit-wrap',
+            style: style({ alignItems: 'center', display: 'inline-flex', justifyContent: 'center' }),
+        }, [icon('arrow_back', Math.max(12, Math.min(16, iconSize - 1))), span({
+            key: 'back-to-edit-label',
+            style: style({ marginLeft: '2px' }),
+        }, railLabels.Edit())])],
+    });
 
     const selections: PaletteSelection[] = [
         Piece.I, Piece.L, Piece.O, Piece.Z, Piece.T, Piece.J, Piece.S, Piece.Empty, Piece.Gray, 'comp',
@@ -937,7 +941,11 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
 
     // Playレイアウトではキューと操作セルを広げるため、共有・設定・ページ・インスペクタ操作を描画しない
     const railGroups = playLayout
-        ? [playAndAiGroup, toolGroup('rail-modes', modeRows, true), toolGroup('rail-reset', [playResetRow], true)]
+        ? [
+            playAndAiGroup,
+            toolGroup('rail-reset', [playResetRow], true),
+            toolGroup('rail-back', [backToEditCell], true),
+        ]
         : [systemGroup, pageGroup, auxiliaryAndAiGroup, toolGroup('rail-modes', [...modeRows, palette])];
     const railBottomPadding = Math.max(0, layout.field.size.height
         - (layout.comment.topLeft.y - layout.field.topLeft.y));

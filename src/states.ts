@@ -555,6 +555,8 @@ export interface State {
     editorUi: {
         primaryTool: PrimaryTool;
         previousPrimaryTool?: Exclude<PrimaryTool, 'piece'>;
+        // INPUTのEDITボタンの戻り先。'piece' はPIECE（選択レイアウト）を指す
+        inputReturnTool?: PrimaryTool;
         paintTool: PaintTool;
         pieceAction: PieceAction;
         inspector: EditorInspector;

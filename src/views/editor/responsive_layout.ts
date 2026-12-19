@@ -19,8 +19,8 @@ export const getInputStatsPanelTier = (availableHeight: number): InputStatsPanel
     return 'summary';
 };
 
-// 操作重視レイアウト。[PLAY|AI]、PIECE、[PAINT|SELECT]、非常操作の4行を載せる。
-export const PLAY_RAIL_ROWS = 4;
+// 操作重視レイアウト。[INPUT|AI]、[保存|RESET]、EDITへ戻るの3行を載せる。
+export const PLAY_RAIL_ROWS = 3;
 // 3グループの枠線とグループ間gap
 export const PLAY_RAIL_CHROME_HEIGHT = 20;
 export const MAX_PLAY_NEXT_MINO_HEIGHT = 96;

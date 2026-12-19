@@ -251,6 +251,53 @@ describe('editorInteractionActions', () => {
             .editorUi.pieceLayout).toBe('select');
     });
 
+    test('EDIT returns from INPUT to the editing screen it was entered from', () => {
+        const enterAndReturn = (state: State) => {
+            const input = apply(state, editorInteractionActions.selectPieceLayout({ layout: 'play' }));
+            // Re-selecting INPUT inside INPUT must keep the original destination.
+            const again = apply(input, editorInteractionActions.selectPieceLayout({ layout: 'play' }));
+            return apply(again, editorInteractionActions.returnFromInputLayout());
+        };
+
+        const paint = enterAndReturn(createState());
+        expect(paint.editorUi.primaryTool).toBe('paint');
+
+        const selectState = createState();
+        selectState.editorUi.primaryTool = 'select';
+        const select = enterAndReturn(selectState);
+        expect(select.editorUi.primaryTool).toBe('select');
+        expect(select.mode.type).toBe(ModeTypes.Select);
+
+        const pieceState = apply(createState(), editorInteractionActions.selectPieceLayout({ layout: 'select' }));
+        const piece = enterAndReturn(pieceState);
+        expect(piece.editorUi.primaryTool).toBe('piece');
+        expect(piece.editorUi.pieceLayout).toBe('select');
+    });
+
+    test('EDIT falls back to PIECE when INPUT was restored without an origin', () => {
+        const state = createState();
+        state.mode.type = ModeTypes.Piece;
+        state.mode.touch = TouchTypes.Piece;
+        state.editorUi.primaryTool = 'piece';
+        state.editorUi.pieceLayout = 'play';
+
+        const back = apply(state, editorInteractionActions.returnFromInputLayout());
+
+        expect(back.editorUi.primaryTool).toBe('piece');
+        expect(back.editorUi.pieceLayout).toBe('select');
+    });
+
+    test('toggling PIECE into INPUT returns to PIECE', () => {
+        const state = createState();
+        state.mode.type = ModeTypes.Piece;
+        state.editorUi.primaryTool = 'piece';
+        state.editorUi.previousPrimaryTool = 'paint';
+
+        const input = apply(state, editorInteractionActions.togglePieceLayout());
+
+        expect(input.editorUi.inputReturnTool).toBe('piece');
+    });
+
     test('clicking a mino palette entry keeps PIECE mode active', () => {
         const state = createState();
         state.editorUi.primaryTool = 'piece';

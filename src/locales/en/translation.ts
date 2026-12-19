@@ -169,10 +169,11 @@
         InputStateSavedToast: 'Saved state (RESET to restore, long-press pin to clear)',
         InputStateClearedToast: 'Cleared saved state',
         PieceLayoutPlay: 'INPUT',
+        BackToEdit: 'Back to Edit',
         // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
         RailLabel: {
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
-            Solve: 'SOLVE',
+            Solve: 'SOLVE', Edit: 'EDIT',
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
             Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },

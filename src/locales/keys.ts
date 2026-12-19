@@ -176,11 +176,12 @@ export const i18n = {
         InfiniteBag: () => t('EditorUi.InfiniteBag'),
         SevenBagGray: () => t('EditorUi.SevenBagGray'),
         PieceLayoutPlay: () => t('EditorUi.PieceLayoutPlay'),
+        BackToEdit: () => t('EditorUi.BackToEdit'),
         RailLabel: {
             Add: () => t('EditorUi.RailLabel.Add'), Insert: () => t('EditorUi.RailLabel.Insert'),
             Copy: () => t('EditorUi.RailLabel.Copy'), Cut: () => t('EditorUi.RailLabel.Cut'),
             Utils: () => t('EditorUi.RailLabel.Utils'), Flags: () => t('EditorUi.RailLabel.Flags'),
-            Solve: () => t('EditorUi.RailLabel.Solve'),
+            Solve: () => t('EditorUi.RailLabel.Solve'), Edit: () => t('EditorUi.RailLabel.Edit'),
             Piece: () => t('EditorUi.RailLabel.Piece'), Select: () => t('EditorUi.RailLabel.Select'),
             Paint: () => t('EditorUi.RailLabel.Paint'),
             Colors: () => t('EditorUi.RailLabel.Colors'), Parts: () => t('EditorUi.RailLabel.Parts'),

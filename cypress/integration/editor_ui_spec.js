@@ -216,44 +216,44 @@ const assertPieceNormalModeRows = () => {
 };
 
 const assertPlayRailArrangement = () => {
-    const selectors = ['editor-rail', 'btn-cold-clear', 'btn-piece-mode', 'btn-piece-layout',
-        'btn-paint-mode', 'btn-select-mode', 'btn-piece-save-state', 'btn-piece-reset'];
+    const selectors = ['editor-rail', 'btn-cold-clear', 'btn-piece-layout',
+        'btn-piece-save-state', 'btn-piece-reset', 'btn-back-to-edit'];
+    // INPUTではPIECE/PAINT/SELECTを並べず、EDITへ戻るボタン1つにまとめる
+    ['btn-piece-mode', 'btn-paint-mode', 'btn-select-mode'].forEach((selector) => {
+        cy.get(datatest(selector)).should('not.exist');
+    });
     cy.get(selectors.map(datatest).join(',')).then(elements => {
         const rect = selector => elements.filter(datatest(selector))[0].getBoundingClientRect();
         const rail = rect('editor-rail');
         const ai = rect('btn-cold-clear');
-        const piece = rect('btn-piece-mode');
         const play = rect('btn-piece-layout');
-        const paint = rect('btn-paint-mode');
-        const select = rect('btn-select-mode');
         const save = rect('btn-piece-save-state');
         const reset = rect('btn-piece-reset');
-        // [PLAY|AI] が最上段、その下にPIECEの全幅行が続く
+        const back = rect('btn-back-to-edit');
+        // [PLAY|AI] が最上段
         expect(play.top).to.be.closeTo(ai.top, 1);
         expect(play.left).to.be.lessThan(ai.left);
         expect(play.left).to.be.closeTo(rail.left, 1);
         expect(ai.right).to.be.closeTo(rail.right, 1);
-        expect(piece.top).to.be.greaterThan(play.top);
-        expect(piece.left).to.be.closeTo(rail.left, 1);
-        expect(piece.right).to.be.closeTo(rail.right, 1);
-        expect(paint.top).to.be.greaterThan(piece.top);
-        expect(paint.top).to.be.closeTo(select.top, 1);
-        expect(paint.left).to.be.lessThan(select.left);
-        // 最下段は控えめなピン保存ボタンとRESETを横並びにする
-        expect(save.top).to.be.greaterThan(paint.top);
+        // 控えめなピン保存ボタンとRESETを横並びにする
+        expect(save.top).to.be.greaterThan(play.top);
         expect(save.top).to.be.closeTo(reset.top, 1);
         expect(save.left).to.be.closeTo(rail.left, 1);
         expect(save.left).to.be.lessThan(reset.left);
         expect(save.width).to.be.lessThan(reset.width);
         expect(reset.right).to.be.closeTo(rail.right, 1);
+        // 最下段はRESETの下に全幅のEDITへ戻るボタン
+        expect(back.top).to.be.greaterThan(reset.bottom);
+        expect(back.left).to.be.closeTo(rail.left, 1);
+        expect(back.right).to.be.closeTo(rail.right, 1);
+        expect(back.bottom).to.be.at.most(rail.bottom + 1);
     });
     cy.get(datatest('btn-piece-reset')).should('contain.text', 'RESET');
+    cy.get(datatest('btn-back-to-edit')).should('contain.text', 'EDIT');
     // Playの2分割セルは、ラベルが収まる幅のときだけアイコンの下に文字を出す
     [
         ['btn-piece-layout', 'INPUT'],
         ['btn-cold-clear', 'SOLVE'],
-        ['btn-paint-mode', 'PAINT'],
-        ['btn-select-mode', 'SELECT'],
     ].forEach(([selector, label]) => {
         cy.get(datatest(selector)).then(([cell]) => {
             const button = cell.getBoundingClientRect();
@@ -1174,7 +1174,8 @@ describe('Editor UI final concept', () => {
         visit({ mode: 'edit' });
         cy.get(datatest('btn-piece-layout')).click();
         cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'play');
-        cy.get(datatest('btn-paint-mode')).click();
+        cy.get(datatest('btn-back-to-edit')).click();
+        cy.get(datatest('btn-paint-mode')).should('have.attr', 'aria-pressed', 'true');
 
         cy.get(datatest('btn-piece-i')).trigger('pointerdown', { pointerId: 1, button: 0 });
         cy.wait(600);
@@ -1182,6 +1183,22 @@ describe('Editor UI final concept', () => {
 
         cy.get(datatest('btn-piece-mode')).should('have.attr', 'aria-pressed', 'true');
         cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'select');
+    });
+
+    it('returns from INPUT to the editing screen it was entered from with EDIT', () => {
+        visit({ mode: 'edit' });
+        [
+            ['btn-paint-mode', 'none'],
+            ['btn-select-mode', 'none'],
+            ['btn-piece-mode', 'select'],
+        ].forEach(([origin, pieceLayout]) => {
+            cy.get(datatest(origin)).click();
+            cy.get(datatest('btn-piece-layout')).click();
+            cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'play');
+            cy.get(datatest('btn-back-to-edit')).should('have.attr', 'aria-label', 'Back to Edit').click();
+            cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', pieceLayout);
+            cy.get(datatest(origin)).should('have.attr', 'aria-pressed', 'true');
+        });
     });
 
     it('uses the configured DAS for PIECE tray end movement', () => {

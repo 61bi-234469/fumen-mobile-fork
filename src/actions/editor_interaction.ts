@@ -20,6 +20,7 @@ export interface EditorInteractionActions {
     changePrimaryTool(data: { tool: PrimaryTool }): action;
     togglePieceMode(): action;
     selectPieceLayout(data: { layout: PieceLayoutMode }): action;
+    returnFromInputLayout(): action;
     changePieceLayout(data: { layout: PieceLayoutMode; persist?: boolean }): action;
     togglePieceLayout(): action;
     changePaintTool(data: { tool: PaintTool; restorePalette?: boolean }): action;
@@ -81,6 +82,18 @@ const previousPrimaryTool = (state: State): Exclude<PrimaryTool, 'piece'> | unde
         : state.editorUi.primaryTool
 );
 
+const isInputLayout = (state: State): boolean => (
+    state.editorUi.primaryTool === 'piece' && state.editorUi.pieceLayout === 'play'
+);
+
+// INPUTへ入る直前の画面を戻り先として覚える。INPUT内での再選択では上書きしない。
+const inputReturnToolFor = (state: State, layout: PieceLayoutMode): PrimaryTool | undefined => {
+    if (layout !== 'play') {
+        return state.editorUi.inputReturnTool;
+    }
+    return isInputLayout(state) ? state.editorUi.inputReturnTool : state.editorUi.primaryTool;
+};
+
 export const editorInteractionActions: Readonly<EditorInteractionActions> = {
     changePrimaryTool: ({ tool }) => settleSelectionPreviewAndSet((state) => {
         // 同じボタンをもう一度押したときはトレイを閉じるトグル動作にする。
@@ -111,6 +124,7 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
                 ...state.editorUi,
                 bottomSlot,
                 previousPrimaryTool: previousPrimaryTool(state),
+                inputReturnTool: inputReturnToolFor(state, state.editorUi.pieceLayout),
                 primaryTool: tool,
                 inspector: inspectorAfterToolChange(state),
             };
@@ -171,6 +185,7 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
                     pieceAction,
                     bottomSlot: 'tray',
                     previousPrimaryTool: previousPrimaryTool(nextState),
+                    inputReturnTool: inputReturnToolFor(nextState, layout),
                     primaryTool: 'piece',
                     inspector: inspectorAfterToolChange(nextState),
                     pieceLayout: layout,
@@ -186,6 +201,13 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
             }),
         ]);
     }),
+    // INPUTのEDITボタン。INPUTに入る前の編集画面へ戻す。戻り先が不明ならPIECEへ戻す。
+    returnFromInputLayout: () => (state): NextState => {
+        const tool = state.editorUi.inputReturnTool ?? 'piece';
+        return tool === 'piece'
+            ? editorInteractionActions.selectPieceLayout({ layout: 'select' })(state)
+            : editorInteractionActions.changePrimaryTool({ tool })(state);
+    },
     // 既存のショートカット／呼び出し元との互換性を保つ。
     // 直接入口ではないため、復元済みのレイアウト設定をそのまま使う。
     togglePieceMode: () => (state): NextState => (
@@ -204,6 +226,9 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
             editorUi: {
                 ...state.editorUi,
                 pieceLayout: layout,
+                ...(state.editorUi.primaryTool === 'piece'
+                    ? { inputReturnTool: inputReturnToolFor(state, layout) }
+                    : {}),
             },
         };
     },

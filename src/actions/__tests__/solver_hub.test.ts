@@ -13,6 +13,7 @@ import { initialPcFinderState } from '../../lib/pc_finder/state';
 import { initialCoverFinderState } from '../../lib/cover_finder/state';
 import type { State } from '../../states';
 import { persistViewSettings } from '../view_settings';
+import { actions } from '../../actions';
 
 const makeState = (overrides: {
     solverTool?: 'ai' | 'pc' | 'cover';
@@ -115,6 +116,35 @@ describe('solver hub modalActions', () => {
         expect(result?.modal?.pcFinder).toBe(true);
         expect(result?.editorUi?.solverTool).toBe('pc');
         expect(persistViewSettings).toHaveBeenCalledWith(expect.anything(), { solverTool: 'pc' });
+    });
+
+    test('commits a pending COMP mino before the solver reads the page', () => {
+        const fixInferencePiece = jest.fn(() => (state: State) => ({
+            events: { ...state.events, inferences: [] },
+            fumen: { ...state.fumen, committed: true },
+        }));
+        (actions as any).fixInferencePiece = fixInferencePiece;
+        try {
+            const state = {
+                ...makeState({ solverTool: 'pc' }),
+                events: { inferences: [0, 1, 2, 3] },
+                fumen: {},
+            } as unknown as State;
+            const result = modalActions.openSolverModal()(state);
+            expect(fixInferencePiece).toHaveBeenCalledTimes(1);
+            expect(result?.events?.inferences).toEqual([]);
+            expect(result?.fumen).toMatchObject({ committed: true });
+            expect(result?.modal?.pcFinder).toBe(true);
+
+            fixInferencePiece.mockClear();
+            modalActions.openSolverModal()({
+                ...makeState({ solverTool: 'pc' }),
+                events: { inferences: [0, 1, 2] },
+            } as unknown as State);
+            expect(fixInferencePiece).not.toHaveBeenCalled();
+        } finally {
+            delete (actions as any).fixInferencePiece;
+        }
     });
 
     test('setSolverTool updates solverTool and returns undefined when unchanged', () => {

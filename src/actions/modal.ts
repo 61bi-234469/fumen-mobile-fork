@@ -1,5 +1,5 @@
 import { closePageStripState, NextState, sequence } from './commons';
-import { action } from '../actions';
+import { action, actions } from '../actions';
 import { SolverTool, State, UserSettingsTab } from '../states';
 import { coldClearActions, isCurrentColdClearResult } from './cold_clear';
 import { pcFinderActions } from './pc_finder';
@@ -36,6 +36,31 @@ const setModal = (name: ModalName, open: boolean) =>
             [name]: open,
         },
     });
+
+// A COMP set that already forms a mino is drawn as one, but it lives in events.inferences
+// until the next tap commits it. The solvers read the page, so commit it before opening them.
+const commitPendingComp = (state: State): NextState => (
+    (state.events?.inferences?.length ?? 0) >= 4 ? actions.fixInferencePiece()(state) : undefined
+);
+
+const openSolverTool = (data: { tool?: SolverTool }) => (state: State): NextState => {
+    const target: SolverTool = state.coldClear.isRunning
+        ? 'ai'
+        : data.tool !== undefined
+            ? data.tool
+            : state.pcFinder?.run?.status === 'running'
+                ? 'pc'
+                : state.coverFinder?.run?.status === 'running'
+                    ? 'cover'
+                    : (state.editorUi?.solverTool ?? 'ai');
+    if (target === 'pc') {
+        return pcFinderActions.openPcFinderModal()(state);
+    }
+    if (target === 'cover') {
+        return coverFinderActions.openCoverFinderModal()(state);
+    }
+    return modalActions.openColdClearMenuModal()(state);
+};
 
 export const modalActions: Readonly<ModalActions> = {
     openMenuModal: () => setModal('menu', true),
@@ -123,24 +148,10 @@ export const modalActions: Readonly<ModalActions> = {
             },
         };
     },
-    openSolverModal: (data = {}) => (state): NextState => {
-        const target: SolverTool = state.coldClear.isRunning
-            ? 'ai'
-            : data.tool !== undefined
-                ? data.tool
-                : state.pcFinder?.run?.status === 'running'
-                    ? 'pc'
-                    : state.coverFinder?.run?.status === 'running'
-                        ? 'cover'
-                        : (state.editorUi?.solverTool ?? 'ai');
-        if (target === 'pc') {
-            return pcFinderActions.openPcFinderModal()(state);
-        }
-        if (target === 'cover') {
-            return coverFinderActions.openCoverFinderModal()(state);
-        }
-        return modalActions.openColdClearMenuModal()(state);
-    },
+    openSolverModal: (data = {}) => (state): NextState => sequence(state, [
+        commitPendingComp,
+        openSolverTool(data),
+    ]),
     closeListViewMenuModal: () => (state): NextState => ({
         modal: {
             ...state.modal,

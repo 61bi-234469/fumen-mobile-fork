@@ -898,8 +898,6 @@
         },
         Import: {
             Button: 'Import ({{count}})',
-            SingleOnly: 'With Tree off, one solution is imported after this page.',
-            EnableTree: 'Enable Tree',
             OpenTreeAfter: 'Open Tree after import',
             OpenInNewTab: 'Open in new tab',
             CopyShareLink: 'Copy share link',
@@ -1039,7 +1037,6 @@
             Options: '{{rotation}} · Hold {{hold}} · {{drop}} · Mirror {{mirror}}',
         },
         Import: {
-            SingleOnly: 'With Tree off, one setup is imported after this page.',
             DiagramUnavailable: 'A selected setup places pieces on rows filled in after a clear. Import it with its steps.',
         },
         Toast: {

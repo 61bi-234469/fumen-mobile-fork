@@ -22,18 +22,6 @@ const mockActions = {
     selectTreeNode: jest.fn((data: { nodeId: string }) => (state: any) => ({
         tree: { ...state.tree, activeNodeId: data.nodeId },
     })),
-    toggleTreeMode: jest.fn(() => (state: any) => ({
-        tree: {
-            ...state.tree,
-            enabled: true,
-            rootId: 'v',
-            activeNodeId: 'n0',
-            nodes: [
-                { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['n0'] },
-                { id: 'n0', parentId: 'v', pageIndex: 0, childrenIds: [] },
-            ],
-        },
-    })),
 };
 jest.mock('../../actions', () => ({ actions: mockActions, main: mockMain }));
 
@@ -414,7 +402,7 @@ describe('pc finder actions', () => {
         expect(typed.pcFinder.input).toMatchObject({ queueText: 'II', holdTouched: true });
     });
 
-    test('with Tree off one solution is selected at a time; with Tree on up to the limit', () => {
+    test('solutions are selected in order up to the limit, with Tree on or off', () => {
         expect(PC_FINDER_IMPORT_LIMIT).toBe(100);
         const solutions = Array.from({ length: PC_FINDER_IMPORT_LIMIT + 1 }, (_, index) => solution(`s${index}`));
         let state = dispatch(createState(), 'startPcFinderSearch');
@@ -422,14 +410,14 @@ describe('pc finder actions', () => {
             type: 'done', enumeration: 'complete', success: 1, newSolutions: solutions, queueCounts: {},
         }));
 
+        state = dispatch(state, 'togglePcFinderSolution', { id: 's1' });
         state = dispatch(state, 'togglePcFinderSolution', { id: 's0' });
+        expect(state.pcFinder.run.selectedIds).toEqual(['s1', 's0']);
         state = dispatch(state, 'togglePcFinderSolution', { id: 's1' });
-        expect(state.pcFinder.run.selectedIds).toEqual(['s1']);
-        state = dispatch(state, 'togglePcFinderSolution', { id: 's1' });
+        state = dispatch(state, 'togglePcFinderSolution', { id: 's0' });
         expect(state.pcFinder.run.selectedIds).toEqual([]);
         expect(pcFinderActions.togglePcFinderSolution({ id: 'unknown' })(state)).toBeUndefined();
 
-        state = { ...state, tree: { ...state.tree, enabled: true } };
         for (let index = 0; index < PC_FINDER_IMPORT_LIMIT; index += 1) {
             state = dispatch(state, 'togglePcFinderSolution', { id: `s${index}` });
         }
@@ -574,7 +562,7 @@ describe('pc finder actions', () => {
         expect(mockShowToast).not.toHaveBeenCalled();
     });
 
-    test('returns to the origin page and enables Tree mode while keeping origin valid', () => {
+    test('returns to the origin page', () => {
         const twoPages: Page[] = [
             { index: 0, field: { obj: board() }, comment: { text: '' }, flags: { ...FLAGS } },
             { index: 1, field: { obj: board() }, comment: { text: '' }, flags: { ...FLAGS } },
@@ -589,12 +577,5 @@ describe('pc finder actions', () => {
         const returned = dispatch(moved, 'returnToPcFinderOrigin');
         expect(mockActions.openPage).toHaveBeenCalledWith({ index: 0 });
         expect(returned.fumen.currentIndex).toBe(0);
-
-        // Enabling Tree mode updates origin.nodeId and signature so multi-import stays valid
-        const withTree = dispatch(returned, 'enableTreeForPcFinder');
-        expect(mockActions.toggleTreeMode).toHaveBeenCalledTimes(1);
-        expect(withTree.tree.enabled).toBe(true);
-        expect(withTree.pcFinder.run.origin.nodeId).toBe('n0');
-        expect(withTree.pcFinder.run.origin.signature).not.toBe(returned.pcFinder.run.origin.signature);
     });
 });

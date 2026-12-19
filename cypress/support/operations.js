@@ -1229,11 +1229,6 @@ export const operations = {
         openImportOptions: () => {
             openImportOptions('btn-pc-finder-toggle-import-options');
         },
-        // Tree OFF の案内と「Tree を ON にする」は取り込みオプション内にある
-        enableTree: () => {
-            openImportOptions('btn-pc-finder-toggle-import-options');
-            cy.get(datatest('btn-pc-finder-enable-tree')).click();
-        },
         setIncludeSteps: (enabled) => {
             openImportOptions('btn-pc-finder-toggle-import-options');
             const target = cy.get(datatest('checkbox-pc-finder-include-steps'));
@@ -1368,11 +1363,6 @@ export const operations = {
         },
         openImportOptions: () => {
             openImportOptions('btn-cover-finder-toggle-import-options');
-        },
-        // Tree OFF の案内と「Tree を ON にする」は取り込みオプション内にある
-        enableTree: () => {
-            openImportOptions('btn-cover-finder-toggle-import-options');
-            cy.get(datatest('btn-cover-finder-enable-tree')).click();
         },
         setIncludeSteps: (enabled) => {
             openImportOptions('btn-cover-finder-toggle-import-options');

@@ -9,7 +9,7 @@ import {
     buildPcFinderOrigin, buildPcFinderRequest, findValidPcFinderLines, PcFinderOriginStatus, PcFinderPlan,
     PcFinderPlanInput, resolvePcFinderNodeId, resolvePcFinderOriginStatus, resolvePcFinderPlan,
 } from '../lib/pc_finder/plan';
-import { buildPcFinderSignature, resolvePcFinderOriginKind, resolvePcFinderStart } from '../lib/pc_finder/start';
+import { resolvePcFinderOriginKind } from '../lib/pc_finder/start';
 import { clearPcFinderThumbnailPages } from '../lib/pc_finder/solution_pages';
 import {
     applyPcFinderResponse, cancelPcFinderRun, defaultPcFinderUiState, FinderSelectMode, normalizePcFinderOptions,
@@ -49,7 +49,6 @@ export interface PcFinderActions {
     showMorePcFinderSolutions: () => action;
     copyPcFinderFailQueues: () => action;
     returnToPcFinderOrigin: () => action;
-    enableTreeForPcFinder: () => action;
 }
 
 // The wrapper uses import.meta, which only the bundler understands; loading it on first use keeps
@@ -302,9 +301,6 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         let selectedIds: string[];
         if (run.selectedIds.indexOf(id) !== -1) {
             selectedIds = run.selectedIds.filter(selected => selected !== id);
-        } else if (!state.tree.enabled) {
-            // Without the tree only one solution can be imported
-            selectedIds = [id];
         } else if (run.selectedIds.length >= PC_FINDER_IMPORT_LIMIT) {
             showToast(i18n.PcFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT));
             return undefined;
@@ -358,38 +354,5 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             return sequence(state, [actions.selectTreeNode({ nodeId: originStatus.nodeId })]);
         }
         return sequence(state, [actions.openPage({ index: originStatus.pageIndex })]);
-    },
-    enableTreeForPcFinder: () => (state): NextState => {
-        if (state.tree.enabled || isRunning(state)) {
-            return undefined;
-        }
-        const origin = state.pcFinder.run.origin;
-        const wasMatchingOrigin = origin !== undefined && resolveCurrentPcFinderOriginStatus(state).kind === 'match';
-        return sequence(state, [
-            actions.toggleTreeMode(),
-            (nextState): NextState => {
-                if (!wasMatchingOrigin || origin === undefined || !nextState.tree.enabled) {
-                    return undefined;
-                }
-                const nodeId = resolvePcFinderNodeId(nextState.tree, nextState.fumen.currentIndex);
-                const start = resolvePcFinderStart(
-                    nextState.fumen.pages, nextState.fumen.currentIndex, origin.options.lines,
-                );
-                const signature = buildPcFinderSignature(start, {
-                    nodeId,
-                    rotationSystem: nextState.mode.rotationSystem,
-                    includePageQueue: origin.includesPageQueue,
-                });
-                return {
-                    pcFinder: {
-                        ...nextState.pcFinder,
-                        run: {
-                            ...nextState.pcFinder.run,
-                            origin: { ...origin, nodeId, signature },
-                        },
-                    },
-                };
-            },
-        ]);
     },
 };

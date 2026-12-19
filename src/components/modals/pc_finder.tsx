@@ -73,7 +73,6 @@ interface PcFinderModalProps {
         showMorePcFinderSolutions: () => void;
         copyPcFinderFailQueues: () => void;
         returnToPcFinderOrigin: () => void;
-        enableTreeForPcFinder: () => void;
         importPcFinderSolutions: () => void;
         sharePcFinderSolutions: (data: { mode: 'open' | 'copy' }) => void;
         openUserSettingsModal: (data?: { initialTab?: UserSettingsTab }) => void;
@@ -852,8 +851,6 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
         const importHint = props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
             : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
                 : null;
-        const showEnableTree = !props.treeEnabled && !running && run.solutions.length > 1
-            && props.originStatus.kind === 'match';
         const showImportOptions = !running && props.originStatus.kind === 'match';
         const importOptionsOpen = ui.importOptionsOpen === true;
         const importOptions = [
@@ -1118,7 +1115,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                             datatest={`checkbox-pc-finder-solution-${index}`}
                                             checked={isPicked}
                                             label={i18n.PcFinder.Solution.ToggleSelect(index + 1)}
-                                            mark={isPicked ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
+                                            mark={isPicked ? `${selectOrder + 1}` : ''}
                                             onToggle={() => actions.togglePcFinderSolution({ id: solution.id })}
                                         />
                                     ) : undefined as any}
@@ -1179,30 +1176,11 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                     ) : undefined as any}
                                 </a>
                                 {importOptionsOpen ? (
-                                    <div key="body" style={style({ marginTop: px(6) })}>
-                                        {!props.treeEnabled ? (
-                                            <div key="single-only" datatest="pc-finder-single-only" style={style({
-                                                alignItems: 'baseline', color: MUTED_COLOR, display: 'flex',
-                                                flexWrap: 'wrap', fontSize: px(12), gap: px(8), marginBottom: px(6),
-                                            })}>
-                                                <span key="text">{i18n.PcFinder.Import.SingleOnly()}</span>
-                                                {showEnableTree ? (
-                                                    <a href="#" key="enable-tree" datatest="btn-pc-finder-enable-tree"
-                                                       style={style({
-                                                           color: EDITOR_ACTIVE_COLOR, fontWeight: '500',
-                                                           whiteSpace: 'nowrap',
-                                                       })}
-                                                       onclick={prevent(actions.enableTreeForPcFinder)}>
-                                                        {i18n.PcFinder.Import.EnableTree()}
-                                                    </a>
-                                                ) : undefined as any}
-                                            </div>
-                                        ) : undefined as any}
-                                        <div key="checkboxes" style={style({
-                                            alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6),
-                                        })}>
-                                            {importOptions.map(importCheckbox)}
-                                        </div>
+                                    <div key="body" style={style({
+                                        alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(6),
+                                        marginTop: px(6),
+                                    })}>
+                                        {importOptions.map(importCheckbox)}
                                     </div>
                                 ) : undefined as any}
                                 <FinderShareLinks openDatatest="btn-pc-finder-open-new-tab"
@@ -1486,8 +1464,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                        actions.importPcFinderSolutions();
                                    }
                                })}>
-                                {i18n.PcFinder.Import.Button(props.treeEnabled ? importTargets.length
-                                    : Math.min(importTargets.length, 1))}
+                                {i18n.PcFinder.Import.Button(importTargets.length)}
                             </a>
                         ) : undefined as any}
                         {running ? (

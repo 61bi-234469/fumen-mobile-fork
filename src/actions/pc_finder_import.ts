@@ -129,7 +129,7 @@ export const buildPcFinderImport = (input: PcFinderImportInput): PcFinderImportR
         pageRotationLimit: input.pageRotationLimit,
         removesOriginPiece: start.removesOriginPiece,
         linearLane: !includeSteps && input.treeLayout === 'linear',
-        buildChains: () => buildChainsOf(input, start, input.tree.enabled ? solutions : solutions.slice(0, 1)),
+        buildChains: () => buildChainsOf(input, start, solutions),
     });
 };
 

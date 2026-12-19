@@ -15,18 +15,6 @@ const mockActions = {
         fumen: { ...state.fumen, currentIndex: data.index },
     })),
     selectTreeNode: jest.fn(() => () => undefined),
-    toggleTreeMode: jest.fn(() => (state: any) => ({
-        tree: {
-            ...state.tree,
-            enabled: true,
-            rootId: 'v',
-            activeNodeId: 'n0',
-            nodes: [
-                { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['n0'] },
-                { id: 'n0', parentId: 'v', pageIndex: 0, childrenIds: [] },
-            ],
-        },
-    })),
 };
 jest.mock('../../actions', () => ({ actions: mockActions, main: mockMain }));
 
@@ -168,7 +156,7 @@ describe('cover finder actions', () => {
         expect(state.coverFinder.run).toMatchObject({ status: 'stopped', stopReason: 'cancel' });
     });
 
-    test('only setups with a sequence can be selected, one at a time without the tree', () => {
+    test('only setups with a sequence can be selected', () => {
         let state = dispatch(createState(), 'startCoverFinderSearch');
         state = dispatch(state, 'onCoverFinderMessage', { response: { ...delta(), type: 'done' } });
         state = dispatch(state, 'toggleCoverFinderSetup', { index: 0 });
@@ -185,7 +173,7 @@ describe('cover finder actions', () => {
         expect(dispatch(noSequence, 'toggleCoverFinderSetup', { index: 0 })).toBe(noSequence);
     });
 
-    test('Minimal becomes the selection: its setups with a sequence, one without the tree, none over the limit', () => {
+    test('Minimal becomes the selection: its setups with a sequence, with Tree on or off, none over the limit', () => {
         const withRun = (setups: number, minimal: number[], treeEnabled: boolean) => {
             const state = createState();
             const representative = { setup: 0, hold: 0, queue: 'OO', steps: [] };
@@ -209,7 +197,7 @@ describe('cover finder actions', () => {
         };
         const selectedOf = (state: any) => dispatch(state, 'selectCoverMinimal').coverFinder.run.selected;
         expect(selectedOf(withRun(5, [3, 1, 0], true))).toEqual([3, 0]);
-        expect(selectedOf(withRun(5, [3, 1, 0], false))).toEqual([3]);
+        expect(selectedOf(withRun(5, [3, 1, 0], false))).toEqual([3, 0]);
         const many = withRun(102, Array.from({ length: 102 }, (_, index) => index).filter(i => i !== 1), true);
         expect(selectedOf(many)).toEqual([9]);
         expect(mockShowToast).toHaveBeenCalled();
@@ -287,20 +275,5 @@ describe('cover finder actions', () => {
 
         state = dispatch(state, 'resetCoverFinderInput');
         expect(state.coverFinder.ui).toMatchObject({ inputOriginPageIndex: null, quizInputOriginPageIndex: null });
-    });
-
-    test('enabling Tree keeps a matching result importable by moving its origin onto the new node', () => {
-        let state = dispatch(createState(), 'startCoverFinderSearch');
-        state = dispatch(state, 'onCoverFinderMessage', { response: { ...delta(), type: 'done' } });
-        const before = state.coverFinder.run.origin;
-
-        const withTree = dispatch(state, 'enableTreeForCoverFinder');
-        expect(mockActions.toggleTreeMode).toHaveBeenCalledTimes(1);
-        expect(withTree.tree.enabled).toBe(true);
-        expect(withTree.coverFinder.run.origin.nodeId).toBe('n0');
-        expect(withTree.coverFinder.run.origin.signature).not.toBe(before.signature);
-
-        // Already on, or while running: nothing to do
-        expect(coverFinderActions.enableTreeForCoverFinder()(withTree)).toBeUndefined();
     });
 });

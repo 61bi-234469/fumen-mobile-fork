@@ -173,9 +173,7 @@ export const buildCoverFinderImport = (input: CoverFinderImportInput): FinderImp
         // Every source keeps the origin page as it is: the imported pages carry their own boards
         removesOriginPiece: false,
         linearLane: !input.includeSteps && input.linearLane,
-        buildChains: () => buildCoverChains(
-            input, plan, input.tree.enabled ? input.selected : input.selected.slice(0, 1),
-        ),
+        buildChains: () => buildCoverChains(input, plan, input.selected),
     });
 };
 

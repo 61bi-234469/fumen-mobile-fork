@@ -790,7 +790,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     // PIECE/SELECT/PAINTは排他的な編集モード3種なので、PIECEを先頭にした縦並びでまとめる。
     const modeRows = [pieceModeCell, ...modeCells];
     // INPUTではPIECE/SELECT/PAINTを並べず、入る前の編集画面へ戻るボタン1つにまとめる。
-    // 戻る操作だと分かるよう、ペンのアイコンと「Edit画面に戻る」を常に出して最下段に置く。
+    // 戻る操作だと分かるよう、ペンのアイコンと「Back to Edit」を常に出して最下段に置く。
     const backToEditIconSize = Math.max(12, Math.min(16, iconSize - 1));
     const backToEditLabel = i18n.EditorUi.BackToEdit();
     const backToEditLabelWidth = layout.buttons.size.width - RAIL_GROUP_CHROME_WIDTH - CELL_PADDING_WIDTH

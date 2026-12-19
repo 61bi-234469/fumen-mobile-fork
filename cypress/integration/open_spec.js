@@ -509,6 +509,15 @@ describe('Open fumen', () => {
             cy.get(cell).should('have.attr', 'color', Color.Empty.Normal);
         });
 
+        // A press outside the field commits a pending COMP mino, and the Z ghost below must not
+        // land on it, so tap its cells again to take the unconfirmed O back off the field.
+        [[5, 11], [6, 11], [5, 12], [6, 12]].forEach(([x, y]) => {
+            operations.mode.block.click(x, y);
+        });
+        [[5, 11], [6, 11], [5, 12], [6, 12]].forEach(([x, y]) => {
+            cy.get(block(x, y)).should('have.attr', 'color', Color.Empty.Normal);
+        });
+
         // スポーン操作はPIECEモードのトレイに依存するため、モードを切り替えてから行う
         operations.mode.piece.open();
         operations.mode.piece.spawn.Z();

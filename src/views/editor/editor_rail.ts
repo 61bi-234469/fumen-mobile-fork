@@ -14,7 +14,7 @@ import { i18n } from '../../locales/keys';
 import { EditorLayout } from './editor';
 import {
     fitsRailPairedLabels, getRailLabelFontSize, getResponsiveRailCellHeight, PALETTE_HEADING_HEIGHT,
-    PIECE_RAIL_GROUP_GAP_DUAL,
+    PIECE_RAIL_GROUP_GAP_DUAL, PLAY_RAIL_BACK_GAP, PLAY_RAIL_GROUP_GAP,
     RAIL_LABEL_GAP, RAIL_LABEL_ICON_MAX_SIZE, shouldUseCompactEditorRail,
 } from './responsive_layout';
 import {
@@ -606,8 +606,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
             railLabels.Add(), railLabels.Insert(), railLabels.Copy(), railLabels.Cut(),
         ]),
         ...(state.mode.flagsHidden && !playLayout ? [railLabels.Utils()] : []),
-        railLabels.Piece(),
-        ...(playLayout ? [] : [railLabels.Select(), railLabels.Paint()]),
+        ...(playLayout ? [railLabels.Solve()] : [railLabels.Piece(), railLabels.Select(), railLabels.Paint()]),
     ];
     const labeledIconSize = Math.min(iconSize, RAIL_LABEL_ICON_MAX_SIZE);
     // ラベルを出さない（compact）か、9pxでも入らないときは undefined
@@ -710,7 +709,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     // PIECEはSELECT/PAINTと同じ全幅セルなので、compact判定も同じ基準にする。
     const pieceModeCell = toolCell({
         key: 'btn-piece-mode', datatest: 'btn-piece-mode', label: railLabels.Piece(), height: cellHeight,
-        modeSwitch: !playLayout,
+        modeSwitch: true,
         selected: state.editorUi.primaryTool === 'piece' && state.editorUi.pieceLayout === 'select',
         onpress: () => actions.selectPieceLayout({ layout: 'select' }),
         onlongpress: () => executePieceShortcut('Reset', actions),
@@ -730,15 +729,16 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
 
     const finderRunning = state.pcFinder.run.status === 'running' || state.coverFinder.run.status === 'running';
     const solverRunning = state.coldClear.isRunning || finderRunning;
+    const solverIcon = solverRunning ? 'hourglass_top' : SOLVER_ICON;
     const coldClearCell = toolCell({
         key: 'btn-cold-clear', datatest: 'btn-cold-clear', label: i18n.Solver.OpenLabel(),
         height: cellHeight, status: solverRunning,
         onpress: () => actions.openSolverModal(),
         children: [
-            ...(compactPairedCell
-                ? [icon(solverRunning ? 'hourglass_top' : SOLVER_ICON, iconSize)]
-                : [stackedCellContent('ai-stack',
-                    solverRunning ? 'hourglass_top' : SOLVER_ICON, railLabels.Solve(), cellHeight)]),
+            // INPUTではAIが1行を占めるので、全幅セルと同じくアイコンの右に名前を出す
+            ...(playLayout ? labeledCellContent('ai-label', solverIcon, railLabels.Solve())
+                : compactPairedCell ? [icon(solverIcon, iconSize)]
+                    : [stackedCellContent('ai-stack', solverIcon, railLabels.Solve(), cellHeight)]),
             ...(state.coldClear.progress ? [span({
                 key: 'progress-badge',
                 style: style({
@@ -760,7 +760,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     // PLAYは別画面への行先、AIは探索の呼び出し。編集モード群とは別種なので1行に併置する。
     const playAndAiGroup = toolGroup('rail-play-ai', [
         row('rail-play-ai-row', [playLayoutCell, coldClearCell]),
-    ], playLayout);
+    ]);
     const auxiliaryAndAiGroup = div({
         key: 'rail-auxiliary-ai',
         style: style({
@@ -771,34 +771,53 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         }),
     }, [auxiliaryGroup, playAndAiGroup]);
 
-    // SELECT/PAINTはPlayでのみ2分割になる。分割時は縦積み、全幅のときは従来どおり横並び。
-    const modeCellChildren = (key: string, iconName: string, label: string) => {
-        if (compactPairedCell) return [icon(iconName, iconSize)];
-        return playLayout
-            ? [stackedCellContent(`${key}-stack`, iconName, label, cellHeight)]
-            : labeledCellContent(key, iconName, label);
-    };
     const modeCells = [
         toolCell({
             key: 'btn-select-mode', datatest: 'btn-select-mode', label: railLabels.Select(), height: cellHeight,
-            modeSwitch: !playLayout,
+            modeSwitch: true,
             selected: state.editorUi.primaryTool === 'select',
             onpress: () => actions.changePrimaryTool({ tool: 'select' }),
-            children: modeCellChildren('select', 'select_all', railLabels.Select()),
+            children: labeledCellContent('select', 'select_all', railLabels.Select()),
         }),
         toolCell({
             key: 'btn-paint-mode', datatest: 'btn-paint-mode', label: railLabels.Paint(), height: cellHeight,
-            modeSwitch: !playLayout,
+            modeSwitch: true,
             selected: state.editorUi.primaryTool === 'paint',
             onpress: () => actions.changePrimaryTool({ tool: 'paint' }),
-            children: modeCellChildren('paint', 'brush', railLabels.Paint()),
+            children: labeledCellContent('paint', 'brush', railLabels.Paint()),
         }),
     ];
     // PIECE/SELECT/PAINTは排他的な編集モード3種なので、PIECEを先頭にした縦並びでまとめる。
-    // Playだけは縦幅をNEXTへ回すため、下2つを [PAINT|SELECT] の1行へ畳む。
-    const modeRows = playLayout
-        ? [pieceModeCell, row('rail-modes-row-play', [modeCells[1], modeCells[0]])]
-        : [pieceModeCell, ...modeCells];
+    const modeRows = [pieceModeCell, ...modeCells];
+    // INPUTではPIECE/SELECT/PAINTを並べず、入る前の編集画面へ戻るボタン1つにまとめる。
+    // 戻る操作だと分かるよう、ペンのアイコンと「Back to Edit」を常に出して最下段に置く。
+    const backToEditIconSize = Math.max(12, Math.min(16, iconSize - 1));
+    const backToEditLabel = i18n.EditorUi.BackToEdit();
+    const backToEditLabelWidth = layout.buttons.size.width - RAIL_GROUP_CHROME_WIDTH - CELL_PADDING_WIDTH
+        - backToEditIconSize - 2;
+    // 狭いレールでは1行に入らないので、アイコンの右で2行に折り返す。
+    const backToEditWraps = measureTextWidth(backToEditLabel, getToolCellFontSize(cellHeight), 400)
+        > backToEditLabelWidth;
+    // 盤面を操作するセルと見分けられるよう、編集モード切替と同じ未選択の地色にする
+    const backToEditCell = toolCell({
+        key: 'btn-back-to-edit', datatest: 'btn-back-to-edit', label: i18n.EditorUi.BackToEdit(),
+        height: cellHeight,
+        modeSwitch: true,
+        onpress: () => actions.returnFromInputLayout(),
+        children: [span({
+            key: 'back-to-edit-wrap',
+            style: style({ alignItems: 'center', display: 'inline-flex', justifyContent: 'center' }),
+        }, [icon('edit', backToEditIconSize), span({
+            key: 'back-to-edit-label',
+            style: style({
+                lineHeight: backToEditWraps ? '1.05' : 'normal',
+                marginLeft: '2px',
+                maxWidth: px(Math.max(0, backToEditLabelWidth)),
+                textAlign: 'left',
+                whiteSpace: backToEditWraps ? 'normal' : 'nowrap',
+            }),
+        }, backToEditLabel)])],
+    });
 
     const selections: PaletteSelection[] = [
         Piece.I, Piece.L, Piece.O, Piece.Z, Piece.T, Piece.J, Piece.S, Piece.Empty, Piece.Gray, 'comp',
@@ -935,9 +954,17 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         ...paletteRows,
     ]);
 
-    // Playレイアウトではキューと操作セルを広げるため、共有・設定・ページ・インスペクタ操作を描画しない
+    // Playレイアウトではキューと操作セルを広げるため、共有・設定・ページ・インスペクタ操作を描画しない。
+    // INPUTにいることは画面自体が示すのでINPUTセルは置かず、AI・盤面の状態操作・画面移動の順に役割で分ける。
     const railGroups = playLayout
-        ? [playAndAiGroup, toolGroup('rail-modes', modeRows, true), toolGroup('rail-reset', [playResetRow], true)]
+        ? [
+            toolGroup('rail-ai', [coldClearCell], true),
+            toolGroup('rail-reset', [playResetRow], true),
+            div({
+                key: 'rail-back',
+                style: style({ flexShrink: 0, marginTop: px(PLAY_RAIL_BACK_GAP - PLAY_RAIL_GROUP_GAP) }),
+            }, [toolGroup('rail-back-group', [backToEditCell], true)]),
+        ]
         : [systemGroup, pageGroup, auxiliaryAndAiGroup, toolGroup('rail-modes', [...modeRows, palette])];
     const railBottomPadding = Math.max(0, layout.field.size.height
         - (layout.comment.topLeft.y - layout.field.topLeft.y));
@@ -949,7 +976,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         display: 'flex',
         flex: '1 1 auto',
         flexDirection: 'column',
-        gap: px(twoColumns ? PIECE_RAIL_GROUP_GAP_DUAL : 6),
+        gap: px(twoColumns ? PIECE_RAIL_GROUP_GAP_DUAL : PLAY_RAIL_GROUP_GAP),
         justifyContent: 'flex-end',
         minHeight: '0',
         overflow: 'hidden',

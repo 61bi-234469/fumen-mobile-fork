@@ -177,6 +177,8 @@ export interface CoverUiState {
     inputOriginPageIndex: number | null;
     // The same for the slots / quiz queue, which keeps its own text
     quizInputOriginPageIndex?: number | null;
+    // Slots / quiz queue last loaded from the page comment on opening
+    commentQueueText?: string | null;
     // Slot the piece buttons fill in the Slots notation; 'next' when unset
     queueSlotFocus?: SolverQueueSlot;
     // Congruent results: setups drawn in the list, only the Minimal set, the example sequence open in the detail

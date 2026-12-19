@@ -841,6 +841,22 @@ export const resolveCurrentColdClearMenuQueueState = (
     };
 };
 
+// Opening the AI tab shows a valid comment queue in Slots instead of the Pattern box, unless the Pattern
+// notation was picked on this page
+export const showCommentQueueOnOpen = (state: Readonly<State>): NextState => {
+    const { coldClear } = state;
+    if (coldClear.isRunning || (coldClear.queueFormat ?? 'slots') !== 'pattern'
+        || coldClear.patternPageIndex === state.fumen.currentIndex) {
+        return undefined;
+    }
+    const queueState = resolveCurrentColdClearMenuQueueState(state);
+    if (queueState === null
+        || (queueState.hold === null && queueState.current === null && queueState.queue.length === 0)) {
+        return undefined;
+    }
+    return { coldClear: { ...coldClear, queueFormat: 'slots', patternPageIndex: null } };
+};
+
 type SearchInputError =
     | 'targetNotFound'
     | 'unsupportedPageFlags'
@@ -2393,7 +2409,13 @@ export const coldClearActions: Readonly<ColdClearActions> = {
         if (state.coldClear.isRunning || queueFormat === (state.coldClear.queueFormat ?? 'slots')) {
             return undefined;
         }
-        return { coldClear: { ...state.coldClear, queueFormat } };
+        return {
+            coldClear: {
+                ...state.coldClear,
+                queueFormat,
+                patternPageIndex: queueFormat === 'pattern' ? state.fumen.currentIndex : null,
+            },
+        };
     },
     setColdClearPatternText: ({ text }) => (state): NextState => {
         if (state.coldClear.isRunning || text === state.coldClear.patternText) {

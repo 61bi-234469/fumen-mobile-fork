@@ -10,6 +10,7 @@ import {
     initColdClearActions,
     resolveCurrentColdClearMenuQueueState,
     replayInputGuideMove,
+    showCommentQueueOnOpen,
     resetForTesting,
     stopInputAiGuideSession,
 } from '../../../actions/cold_clear';
@@ -3232,6 +3233,29 @@ describe('coldClearActions run isolation', () => {
         expect(state.fumen.pages[0].comment.text).toBe('original note');
         state.fumen.pages[0].comment.text = '#Q=[](O)S';
         expect(resolveCurrentColdClearMenuQueueState(edited)).toMatchObject({ current: Piece.O, queue: [Piece.S] });
+    });
+
+    test('opening the AI tab shows a valid comment queue in Slots instead of the Pattern box', () => {
+        const withPattern = (commentText: string, patternPageIndex: number | null = null) => {
+            const state = makeColdClearState({ commentText }) as any;
+            state.coldClear = { patternPageIndex, ...state.coldClear, queueFormat: 'pattern' };
+            return state;
+        };
+
+        expect((showCommentQueueOnOpen(withPattern('#Q=[S](T)I')) as any).coldClear.queueFormat).toBe('slots');
+        expect(showCommentQueueOnOpen(withPattern(''))).toBeUndefined();
+        expect(showCommentQueueOnOpen(withPattern('original note'))).toBeUndefined();
+        // Picked on this page: the user wants the pattern
+        expect(showCommentQueueOnOpen(withPattern('#Q=[S](T)I', 0))).toBeUndefined();
+        const running = withPattern('#Q=[S](T)I');
+        running.coldClear.isRunning = true;
+        expect(showCommentQueueOnOpen(running)).toBeUndefined();
+    });
+
+    test('picking the Pattern notation remembers its page', () => {
+        const state = makeColdClearState({ commentText: '#Q=[S](T)I' }) as any;
+        const picked = coldClearActions.setColdClearQueueFormat({ format: 'pattern' })(state) as any;
+        expect(picked.coldClear).toMatchObject({ queueFormat: 'pattern', patternPageIndex: 0 });
     });
 
     test('resolveCurrentColdClearMenuQueueState returns editable empty state for empty comment', () => {

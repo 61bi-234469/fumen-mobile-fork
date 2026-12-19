@@ -126,6 +126,30 @@ describe('pc finder actions', () => {
         jest.useRealTimers();
     });
 
+    test('opening loads a valid comment queue into Slots', () => {
+        const pages = [{
+            index: 0, field: { obj: board() }, comment: { text: '#Q=[](O)OT' }, flags: { ...FLAGS },
+        }] as Page[];
+        const state = createState({ pages, queueText: '*p7' });
+        const opened = dispatch({ ...state, modal: { pcFinder: false } }, 'openPcFinderModal');
+
+        expect(opened.modal.pcFinder).toBe(true);
+        expect(opened.pcFinder.input).toMatchObject({ queueFormat: 'slots', quizText: '#Q=[](O)OT', queueText: '*p7' });
+        expect(opened.pcFinder.ui.quizInputOriginPageIndex).toBe(0);
+    });
+
+    test('opening keeps the input without a comment queue or while a search runs', () => {
+        const plain = createState({ queueText: '*p7' });
+        expect(dispatch(plain, 'openPcFinderModal').pcFinder.input).toBe(plain.pcFinder.input);
+
+        const pages = [{
+            index: 0, field: { obj: board() }, comment: { text: '#Q=[](O)OT' }, flags: { ...FLAGS },
+        }] as Page[];
+        const running = dispatch(createState({ pages }), 'startPcFinderSearch');
+        expect(running.pcFinder.run.status).toBe('running');
+        expect(dispatch(running, 'openPcFinderModal').pcFinder.input).toBe(running.pcFinder.input);
+    });
+
     test('starts the worker with a request built from the page and the input', () => {
         const state = dispatch(createState(), 'startPcFinderSearch');
 

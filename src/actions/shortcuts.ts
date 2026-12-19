@@ -7,6 +7,7 @@ import { extractClipboardImageBlob, looksImportableText } from '../lib/import_in
 import { hasAnyQueuePiece, parseExplicitQuizQueueInput } from '../lib/piece_queue';
 import { resolvePageCommentText } from '../lib/pages';
 import { TreeViewMode } from '../lib/fumen/tree_types';
+import { hasPendingComp } from '../lib/comp_commit_guard';
 import {
     endPieceShortcut,
     PieceShortcutKey,
@@ -174,6 +175,14 @@ const executeInsertWithPaste = (
     });
 };
 
+// Edit shortcuts act on the page, so a pending COMP mino is committed first, as a press outside
+// the field does (see comp_commit_guard).
+const commitPendingComp = (state: State, actions: Actions) => {
+    if (hasPendingComp(state)) {
+        actions.fixInferencePiece();
+    }
+};
+
 // 編集用ショートカット短押し動作を実行
 const executeEditShortPress = (
     key: EditShortcutKey,
@@ -181,6 +190,7 @@ const executeEditShortPress = (
     actions: Actions,
     capturedPaste?: CapturedPasteData,
 ) => {
+    commitPendingComp(state, actions);
     const screen = state.mode.screen;
     const loop = state.mode.loop;
 
@@ -251,6 +261,7 @@ const executeEditLongPress = (
     actions: Actions,
     capturedPaste?: CapturedPasteData,
 ) => {
+    commitPendingComp(state, actions);
     switch (key) {
     case 'PrevPage':
         actions.firstPage();

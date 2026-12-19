@@ -124,12 +124,11 @@ describe('PIECE queues', () => {
         cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'play');
         cy.get(datatest('piece-queue-next')).should('be.visible');
 
-        // Play中のPIECEも通常PIECEへの対等な直接入口
-        cy.get(datatest('btn-piece-mode')).click();
-        cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'select');
+        // INPUTのEDITは入る前のPAINTへ戻す
+        cy.get(datatest('btn-back-to-edit')).click();
+        cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'none');
         cy.get(datatest('piece-queue-next')).should('not.exist');
-        cy.get(datatest('btn-piece-t')).should('be.visible');
-        cy.get(datatest('btn-piece-mode')).should('have.attr', 'aria-pressed', 'true');
+        cy.get(datatest('btn-paint-mode')).should('have.attr', 'aria-pressed', 'true');
         cy.get(datatest('btn-piece-layout')).should('have.attr', 'aria-pressed', 'false');
     });
 
@@ -140,8 +139,8 @@ describe('PIECE queues', () => {
 
         cy.get(datatest('btn-piece-layout')).click();
 
-        cy.get(datatest('btn-piece-mode')).should('have.attr', 'aria-pressed', 'false');
-        cy.get(datatest('btn-piece-layout')).should('have.attr', 'aria-pressed', 'true');
+        cy.get(datatest('btn-piece-mode')).should('not.exist');
+        cy.get(datatest('btn-piece-layout')).should('not.exist');
         cy.get(datatest('editor-rail')).should('have.attr', 'data-piece-layout', 'play');
         cy.get(datatest('piece-queue-hold')).should('have.attr', 'data-piece', 'T');
         cy.get(datatest('tray-piece-harddrop')).should('be.visible');
@@ -841,6 +840,7 @@ describe('PIECE queues', () => {
         operations.menu.importFromClipboard('v115@vhAAgH', 'import');
         cy.get(datatest('text-pages')).should('contain', '1 / 1');
 
+        cy.get(datatest('btn-back-to-edit')).click();
         cy.get(datatest('btn-paint-mode')).click();
         cy.get(datatest('text-comment')).clear().type('#Q=[](S)ZL').blur();
         operations.mode.piece.open();

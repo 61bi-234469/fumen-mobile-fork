@@ -51,8 +51,18 @@ const closeInspectorIfOpen = () => {
 // 判定して押下をスキップする方式は使わない（インスペクタ（utils/flags）がトレイの上に被さっている場合、
 // トレイの DOM 自体は残っているため誤って「表示中」と判定してしまう）。必ず一度押し、
 // その結果トレイが閉じてしまっていたら（インスペクタも必ず閉じているはずなので）もう一度押して開き直す。
+// INPUTのレールにはPIECE/PAINT/SELECTが無く、EDITへ戻るボタンだけがある。モードを切り替える前に戻る。
+const leaveInputLayout = () => {
+    cy.get('body').then(($body) => {
+        if ($body.find('[datatest="btn-back-to-edit"]').length > 0) {
+            cy.get(datatest('btn-back-to-edit')).click();
+            cy.get(datatest('btn-back-to-edit')).should('not.exist');
+        }
+    });
+};
 const ensureModeActive = (selector) => {
     closeInspectorIfOpen();
+    leaveInputLayout();
     cy.get(datatest(selector)).click();
     cy.get('body').then(($body) => {
         const nowActive = $body.find(`[datatest="${selector}"][aria-pressed="true"]`).length > 0
@@ -66,6 +76,7 @@ const ensureModeActive = (selector) => {
 // 汎用の ensureModeActive では区別できない。PAINT のペントレイが出ているかで直接判定する。
 const ensurePaintPenHome = () => {
     closeInspectorIfOpen();
+    leaveInputLayout();
     cy.get(datatest('btn-paint-mode')).click();
     cy.get('body').then(($body) => {
         if ($body.find('[datatest="tray-paint-pen"]').length === 0) {
@@ -90,7 +101,7 @@ const longPress = (selector) => {
 };
 // PIECE状態のレイアウトを揃える。ミノパレット(btn-piece-i など)は通常レイアウトだけに、
 // HOLD/NEXTキューはPlayレイアウトだけに存在する。PIECE状態でないときは何もしない。
-// Playへは Play セル、通常へは PIECE セル（Playレイアウトでは戻るボタンを兼ねる）を押す。
+// Playへは Play セルを押す。通常へは EDIT で戻り、戻り先がPIECE以外ならPIECEセルを押す。
 const ensurePieceLayout = (layout) => {
     cy.get('body').then(($body) => {
         const rail = $body.find('[datatest="editor-rail"][data-piece-layout]');
@@ -98,7 +109,16 @@ const ensurePieceLayout = (layout) => {
         if (current === 'none' || current === layout) {
             return;
         }
-        cy.get(datatest(layout === 'play' ? 'btn-piece-layout' : 'btn-piece-mode')).click();
+        if (layout === 'play') {
+            cy.get(datatest('btn-piece-layout')).click();
+            return;
+        }
+        leaveInputLayout();
+        cy.get(datatest('editor-rail')).then(($rail) => {
+            if ($rail.attr('data-piece-layout') !== 'select') {
+                cy.get(datatest('btn-piece-mode')).click();
+            }
+        });
     });
 };
 
@@ -1174,7 +1194,13 @@ export const operations = {
     },
     // パフェ探索モーダル（UTILS → パフェ探索）。状態は data-status / data-rate に出る
     pcFinder: {
+        // Types a pattern. Opening on a page whose comment has a queue shows Slots, so switch first
         setQueue: (text) => {
+            cy.get(datatest('select-pc-finder-queue-format')).then(($select) => {
+                if ($select.val() !== 'pattern') {
+                    cy.wrap($select).select('pattern');
+                }
+            });
             const input = cy.get(datatest('input-pc-finder-queue')).clear();
             if (text !== '') {
                 input.type(text, { parseSpecialCharSequences: false });
@@ -1278,7 +1304,13 @@ export const operations = {
             cy.get(datatest('select-cover-finder-source')).select(source);
             cy.get(datatest('select-cover-finder-source')).should('have.value', source);
         },
+        // Types a pattern. Opening on a page whose comment has a queue shows Slots, so switch first
         setQueue: (text) => {
+            cy.get(datatest('select-cover-finder-queue-format')).then(($select) => {
+                if ($select.val() !== 'pattern') {
+                    cy.wrap($select).select('pattern');
+                }
+            });
             const input = cy.get(datatest('input-cover-finder-queue')).clear();
             if (text !== '') {
                 input.type(text, { parseSpecialCharSequences: false });

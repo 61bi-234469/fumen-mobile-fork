@@ -126,17 +126,17 @@ const pages = [
         <div class="sample-grid">
           <div class="sample-card">
             <h3>Basic 4-page sequence</h3>
-            <p>A clean step-by-step opener setup. Try navigating pages, opening Thumbnails, and editing blocks.</p>
+            <p>Stacks I, J, S, and Z one piece per page. Try navigating pages, opening Thumbnails, and editing blocks.</p>
             <a class="sample-cta" href="../../index.html#?d=${samples.basic}" target="_blank" rel="noopener">Open in app ↗</a>
           </div>
           <div class="sample-card">
             <h3>Branching Tree sample</h3>
-            <p>A <code>#TREE=</code> fumen that branches into two routes from page 3. Try Tree view and drag operations.</p>
+            <p>A <code>#TREE=</code> fumen that branches into three routes from page 1. Try Tree view and drag operations.</p>
             <a class="sample-cta" href="../../index.html#?d=${samples.tree}" target="_blank" rel="noopener">Open in Tree ↗</a>
           </div>
           <div class="sample-card">
             <h3>INPUT &amp; AI practice board</h3>
-            <p>Includes a <code>#Q=[T](I)LOJZS...</code> queue. Tap <strong>INPUT</strong> or <strong>SOLVE → AI</strong> on the rail to start immediately.</p>
+            <p>Includes a <code>#Q=[T](T)IZJSLO</code> queue: T in HOLD and CURRENT, IZJSLO in NEXT. Tap <strong>INPUT</strong> or <strong>SOLVE → AI</strong> on the rail to start immediately.</p>
             <a class="sample-cta" href="../../index.html#?d=${samples.input}&amp;screen=edit" target="_blank" rel="noopener">Open board ↗</a>
           </div>
         </div>`,

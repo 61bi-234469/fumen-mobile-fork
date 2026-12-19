@@ -44,9 +44,11 @@ describe('PC finder', () => {
         expectPages('1 / 1');
 
         operations.mode.utils.openPcFinder();
-        // The input starts as *p7; an empty input uses the page queue
-        operations.pcFinder.setQueue('');
-        cy.get(datatest('select-pc-finder-hold-piece')).find('option[value="none"]').should('have.text', 'Empty');
+        // The comment queue is loaded into the slots on opening
+        cy.get(datatest('select-pc-finder-queue-format')).should('have.value', 'slots');
+        cy.get(datatest('input-pc-finder-queue-current')).should('have.value', 'O');
+        cy.get(datatest('input-pc-finder-queue-next')).should('have.value', 'O');
+        cy.get(datatest('input-pc-finder-queue-hold')).should('have.value', '');
         cy.get(datatest('pc-finder-hint')).should('contain.text', 'Pieces needed: 2');
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
@@ -361,7 +363,7 @@ describe('PC finder', () => {
     });
 
     it('switches the queue between Slots, Quiz and Pattern, each keeping its own text', () => {
-        visit({ mode: 'edit', fumen: TSD_FUMEN });
+        visit({ mode: 'edit', fumen: PLAIN_FUMEN });
         operations.mode.utils.openPcFinder();
         cy.get(datatest('select-pc-finder-queue-format')).should('have.value', 'pattern');
         cy.get(datatest('input-pc-finder-queue')).should('have.value', '*p7');
@@ -402,7 +404,10 @@ describe('PC finder', () => {
         cy.get(datatest('pc-finder-condition-note')).should('have.attr', 'data-error', '');
         cy.get(datatest('switch-pc-finder-hard-drop-only')).should('not.be.checked');
 
-        // Inline syntax help, page-queue copy, clear button, and Enter-to-run
+        // Inline syntax help, page-queue copy, clear button, and Enter-to-run. The comment queue opened
+        // in the slots; the pattern keeps its own text
+        cy.get(datatest('input-pc-finder-queue-next')).should('have.value', 'I');
+        cy.get(datatest('select-pc-finder-queue-format')).select('pattern');
         cy.get(datatest('btn-pc-finder-queue-help')).click();
         cy.get(datatest('pc-finder-queue-help-box')).should('be.visible');
         cy.get(datatest('btn-pc-finder-use-page-queue')).click();

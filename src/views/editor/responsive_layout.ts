@@ -19,10 +19,13 @@ export const getInputStatsPanelTier = (availableHeight: number): InputStatsPanel
     return 'summary';
 };
 
-// 操作重視レイアウト。[PLAY|AI]、PIECE、[PAINT|SELECT]、非常操作の4行を載せる。
-export const PLAY_RAIL_ROWS = 4;
-// 3グループの枠線とグループ間gap
-export const PLAY_RAIL_CHROME_HEIGHT = 20;
+// 操作重視レイアウト。AI、[保存|RESET]、EDITへ戻るの3行を載せる。
+export const PLAY_RAIL_ROWS = 3;
+export const PLAY_RAIL_GROUP_GAP = 6;
+// 画面移動のEDITへ戻るは盤面操作のRESETと押し間違えないよう、広く離す
+export const PLAY_RAIL_BACK_GAP = 12;
+// 3グループの上下枠線、グループ間gap、2pxの余裕
+export const PLAY_RAIL_CHROME_HEIGHT = 3 * 2 + PLAY_RAIL_GROUP_GAP + PLAY_RAIL_BACK_GAP + 2;
 export const MAX_PLAY_NEXT_MINO_HEIGHT = 96;
 export const MIN_PLAY_NEXT_MINO_HEIGHT = 20;
 // HOLD／NEXT列は他クライアントと同じく盤面3.4マス幅を基準にする

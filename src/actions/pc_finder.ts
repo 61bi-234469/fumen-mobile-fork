@@ -9,7 +9,7 @@ import {
     buildPcFinderOrigin, buildPcFinderRequest, findValidPcFinderLines, PcFinderOriginStatus, PcFinderPlan,
     PcFinderPlanInput, resolvePcFinderNodeId, resolvePcFinderOriginStatus, resolvePcFinderPlan,
 } from '../lib/pc_finder/plan';
-import { buildPcFinderSignature, resolvePcFinderStart } from '../lib/pc_finder/start';
+import { buildPcFinderSignature, resolvePcFinderOriginKind, resolvePcFinderStart } from '../lib/pc_finder/start';
 import { clearPcFinderThumbnailPages } from '../lib/pc_finder/solution_pages';
 import {
     applyPcFinderResponse, cancelPcFinderRun, defaultPcFinderUiState, FinderSelectMode, normalizePcFinderOptions,
@@ -22,7 +22,7 @@ import {
 import type { PcFinderWorkerWrapper } from '../lib/pc_finder/PcFinderWorkerWrapper';
 import {
     activeQueueTextOf, initialSolverQueueInput, normalizeSolverQueueFormat, queueFormatOf,
-    SolverQueueFormat, solverPlanQueueOf, withActiveQueueText, withSolverInputOrigin,
+    SolverQueueFormat, solverPlanQueueOf, withActiveQueueText, withCommentQueueOnOpen, withSolverInputOrigin,
 } from '../lib/solver_queue';
 import { persistViewSettings } from './view_settings';
 
@@ -127,15 +127,22 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         if (state.editorUi !== undefined && state.editorUi.solverTool !== 'pc') {
             persistViewSettings(state, { solverTool: 'pc' });
         }
+        let ui = uiOf(state);
+        if (state.pcFinder.run.status === 'idle' && ui.setupCollapsed) {
+            ui = { ...ui, setupCollapsed: false };
+        }
+        const { pages, currentIndex } = state.fumen;
+        const loaded = isRunning(state) || pages[currentIndex] === undefined ? null : withCommentQueueOnOpen(
+            state.pcFinder.input, ui, currentIndex, resolvePcFinderOriginKind(pages, currentIndex).queueAfter,
+        );
         return {
             ...closePageStripState(state),
             modal: { ...state.modal, coldClearMenu: false, pcFinder: true, coverFinder: false },
             ...(state.editorUi !== undefined
                 ? { editorUi: { ...state.editorUi, solverTool: 'pc' as SolverTool } }
                 : {}),
-            ...(state.pcFinder.run.status === 'idle' && uiOf(state).setupCollapsed
-                ? withPcFinder(state, { ui: { ...uiOf(state), setupCollapsed: false } })
-                : {}),
+            ...(loaded !== null ? withPcFinder(state, { ...loaded, warning: null })
+                : ui !== uiOf(state) ? withPcFinder(state, { ui }) : {}),
         };
     },
     // Closing does not stop a running search; reopening shows its progress or its result

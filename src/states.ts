@@ -555,6 +555,8 @@ export interface State {
     editorUi: {
         primaryTool: PrimaryTool;
         previousPrimaryTool?: Exclude<PrimaryTool, 'piece'>;
+        // INPUTのEDITボタンの戻り先。'piece' はPIECE（選択レイアウト）を指す
+        inputReturnTool?: PrimaryTool;
         paintTool: PaintTool;
         pieceAction: PieceAction;
         inspector: EditorInspector;
@@ -596,6 +598,8 @@ export interface State {
         queuePreview: { pageIndex: number; text: string; historyKey?: string; seeded?: boolean } | null;
         // Notation of the AI tab's queue editor; Slots when unset
         queueFormat?: SolverQueueFormat;
+        // Page the Pattern notation was picked on; opening the AI tab there keeps it over the comment queue
+        patternPageIndex?: number | null;
         // Pattern the AI tab draws a queue from; *p7 when unset
         patternText?: string;
         inputGuide: {
@@ -679,7 +683,7 @@ export const initState: Readonly<State> = {
         userSettings: {
             ghostVisible: true,
             deleteSpawnMinoOnPaintDrag: true,
-            paintPaletteMinoDesign: false,
+            paintPaletteMinoDesign: true,
             keepGrayOnPaintDrag: false,
             initialScreen: 'reader',
             openTreeScreenOnTreeData: true,
@@ -734,7 +738,7 @@ export const initState: Readonly<State> = {
         piece: undefined,  // UI上で選択されているのピースの種類
         ghostVisible: true,
         deleteSpawnMinoOnPaintDrag: true,
-        paintPaletteMinoDesign: false,
+        paintPaletteMinoDesign: true,
         keepGrayOnPaintDrag: false,
         flagsHidden: true,
         initialScreen: 'reader',

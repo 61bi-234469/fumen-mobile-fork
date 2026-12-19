@@ -171,6 +171,7 @@ export const resources = {
         InputStateSavedToast: 'ステートを保存しました（RESETで復元／ピン長押しで解除）',
         InputStateClearedToast: '保存ステートを解除しました',
         PieceLayoutPlay: 'INPUT',
+        BackToEdit: 'Back to Edit',
         // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
         RailLabel: {
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
@@ -232,16 +233,20 @@ export const resources = {
         },
     },
     Menu: {
+        ManualPath: './manual/',
         Sections: {
             Screens: '画面',
-            Page: 'ページ',
+            Solve: 'SOLVE',
+            File: 'ファイル',
             General: 'ツール',
+            Other: 'その他',
             View: '表示',
         },
         Buttons: {
             Input: 'INPUT',
             Image: 'Image',
             Thumbnails: 'Thumbnails',
+            Manual: 'Manual',
         },
     },
     TreeView: {

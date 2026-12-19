@@ -92,8 +92,9 @@ describe('editor layout', () => {
         expect(playLayout.pieceQueue.width / playLayout.field.size.width).toBeLessThan(0.36);
         // 依頼の「キューが狭い」への回帰ガード（従来は26px）
         expect(playLayout.pieceQueue.nextMinoHeight).toBeGreaterThanOrEqual(50);
-        // [PLAY|AI] への統合でグループが1つ減った分、NEXTへ回る高さが増える
-        expect(playLayout.pieceQueue.nextMinoHeight).toBe(79);
+        // PIECE/[PAINT|SELECT] の2行をEDITへ戻る1行にまとめた分、NEXTへ回る高さが増える。
+        // EDITへ戻るをRESETから広く離した6px分だけ、1個あたり1px低くなる
+        expect(playLayout.pieceQueue.nextMinoHeight).toBe(84);
         expect(playLayout.pieceQueue.ceilingOffset).toBeGreaterThan(0);
         expect(playLayout.buttons.columns).toBe(1);
     });

@@ -111,6 +111,18 @@ describe('cover finder actions', () => {
         expect(mockSaveViewSettings.mock.calls[0][0].solverTool).toBe('cover');
     });
 
+    test('opening loads a valid comment queue into Slots', () => {
+        const base = createState('*p7');
+        const state = {
+            ...base,
+            fumen: { ...base.fumen, pages: [{ ...base.fumen.pages[0], comment: { text: '#Q=[](O)O' } }] },
+        };
+        const opened = dispatch(state, 'openCoverFinderModal');
+
+        expect(opened.coverFinder.input).toMatchObject({ queueFormat: 'slots', quizText: '#Q=[](O)O' });
+        expect(opened.coverFinder.ui.commentQueueText).toBe('#Q=[](O)O');
+    });
+
     test('options are normalized and saved apart from the PC finder ones', () => {
         const state = dispatch(createState(), 'setCoverFinderOptions', { mirror: 'include', timeLimitSec: 7 });
         expect(state.coverFinder.options.mirror).toBe('include');

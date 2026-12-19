@@ -1,0 +1,92 @@
+import { ReaderState, ReaderView, State } from '../states';
+import { Screens } from './enums';
+import { LIST_VIEW_SCALE_RANGE, TREE_VIEW_SCALE_RANGE, TreeNode } from './fumen/tree_types';
+import { isVirtualNode } from './fumen/tree_utils';
+import { canShowSidePanel, SIDE_PANEL_MIN_WIDTH } from '../views/editor/side_panel_layout';
+import { getNavigatorHeight } from '../views/commons';
+import { getBoardSpan, getLayout } from '../views/reader_layout';
+
+// 狭い画面でコメント帯の上に出す表示切替タブの高さ
+export const READER_TABS_HEIGHT = 40;
+
+// 並置したときの盤面の左右の余白
+const READER_BOARD_MARGIN = 16;
+
+// 'switch': 盤面の場所を List / Tree が置き換える。'split': 盤面の左に List / Tree を並べる
+export type ReaderBrowseLayout = 'switch' | 'split';
+
+type TreeLike = Pick<State['tree'], 'enabled' | 'rootId' | 'nodes'>;
+
+export const hasBrowsableTree = (tree: TreeLike): boolean => (
+    tree.enabled && tree.rootId !== null && tree.nodes.length > 0
+);
+
+// 1ページだけの譜面は一覧を見る意味がないので、タブを出さない
+export const canShowReaderTabs = (state: Readonly<State>): boolean => 2 <= state.fumen.pages.length;
+
+// 要求された表示を、今の譜面で出せるものに正規化する
+export const resolveReaderView = (state: Readonly<State>): ReaderView => {
+    // 部分的な state（テストなど）では reader がないことがあるので Field とみなす
+    const view = state.reader?.view ?? 'field';
+    if (view === 'field' || !canShowReaderTabs(state)) {
+        return 'field';
+    }
+    if (view === 'tree' && !hasBrowsableTree(state.tree)) {
+        return 'field';
+    }
+    return view;
+};
+
+export const isReaderBrowsing = (state: Readonly<State>): boolean => (
+    state.mode.screen === Screens.Reader && resolveReaderView(state) !== 'field'
+);
+
+export const resolveReaderBrowseLayout = (state: Readonly<State>): ReaderBrowseLayout => (
+    canShowSidePanel(state) ? 'split' : 'switch'
+);
+
+// 広い画面ではツールバーの左端、狭い画面ではコメント帯の上にタブを置く
+export const isReaderTabsBandVisible = (state: Readonly<State>): boolean => (
+    canShowReaderTabs(state) && resolveReaderBrowseLayout(state) === 'switch'
+);
+
+export const isReaderTabsInToolbar = (state: Readonly<State>): boolean => (
+    canShowReaderTabs(state) && resolveReaderBrowseLayout(state) === 'split'
+);
+
+// 末端ノードの数 = 手順の本数。仮想ルートは数えない
+export const countTreeLeaves = (nodes: readonly TreeNode[]): number => (
+    nodes.filter(node => !isVirtualNode(node) && node.childrenIds.length === 0).length
+);
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+export const clampReaderScale = (view: Exclude<ReaderView, 'field'>, scale: number): number => {
+    const range = view === 'tree' ? TREE_VIEW_SCALE_RANGE : LIST_VIEW_SCALE_RANGE;
+    return clamp(Number.isFinite(scale) ? scale : 1, range.min, range.max);
+};
+
+// Reader に入る・出る・新しい譜面を読むたびに、表示は Field、倍率は編集用の値に戻す
+export const resetReaderState = (state: Readonly<State>): ReaderState => ({
+    view: 'field',
+    listScale: clampReaderScale('list', state.listView?.scale ?? 1),
+    treeScale: clampReaderScale('tree', state.tree?.scale ?? 1),
+    session: (state.reader?.session ?? 0) + 1,
+});
+
+// 並置したときの左パネルの幅。並置しないときは 0。
+// 全幅で盤面を置いたときに余る幅をパネルに回し、足りなければ盤面のほうを縮める
+export const getReaderSidePanelWidth = (state: Readonly<State>): number => {
+    if (resolveReaderBrowseLayout(state) !== 'split' || resolveReaderView(state) === 'field') {
+        return 0;
+    }
+    const displayWidth = state.display.width;
+    const fullLayout = getLayout({
+        topLeftY: getNavigatorHeight(state.platform),
+        width: displayWidth,
+        height: state.display.height,
+    });
+    const boardWidth = getBoardSpan(fullLayout) + READER_BOARD_MARGIN * 2;
+    const max = Math.floor(displayWidth * 0.5);
+    return Math.round(clamp(displayWidth - boardWidth, SIDE_PANEL_MIN_WIDTH, max));
+};

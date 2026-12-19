@@ -296,8 +296,9 @@ describe('Unified import/export menu', () => {
         operations.listView.setExportMetadata({ pageNumbers: false, comments: false });
         cy.get(datatest('btn-cancel')).click();
 
+        // 再読み込み後は Reader に開く
         cy.reload();
-        cy.get(datatest('btn-list-view')).click();
+        operations.menu.listScreen();
         cy.get('[title="Enable tree mode"], [title="ツリーモードを有効にする"]').click();
         cy.get('[title="Show pages in tree view"], [title="ページをTree表示に切り替え"]').click();
         operations.listView.openExport();

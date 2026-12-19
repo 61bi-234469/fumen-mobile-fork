@@ -830,6 +830,12 @@ export const operations = {
         open: () => {
             cy.get(datatest('btn-open-menu')).click();
         },
+        // 編集用の List 画面へ。Reader のツールバーには List ボタンがないので Menu から開く
+        listScreen: () => {
+            operations.menu.open();
+            cy.get(datatest('btn-list-screen')).click();
+            cy.get(datatest('list-view-tools')).should('be.visible');
+        },
         newPage: () => {
             operations.menu.open();
             cy.get(datatest('btn-new-fumen')).click();
@@ -999,6 +1005,20 @@ export const operations = {
         },
     },
     // ページ表示（text-pages）タップで開くサムネイルスライダー
+    // Reader の表示切替タブ（Field / List / Tree）。狭い画面はコメント帯の上、広い画面はツールバーの左端
+    readerView: {
+        select: (view) => {
+            cy.get(datatest(`btn-reader-view-${view}`)).click();
+            cy.get(datatest(`btn-reader-view-${view}`)).should('have.attr', 'aria-checked', 'true');
+        },
+        expectSelected: (view) => {
+            cy.get(datatest(`btn-reader-view-${view}`)).should('have.attr', 'aria-checked', 'true');
+        },
+        // 表示中のもの（盤面 / List / Tree）を編集する画面へ移る
+        edit: () => {
+            cy.get(datatest('btn-writable-in-reader')).click();
+        },
+    },
     pageStrip: {
         open: () => {
             cy.get(datatest('text-pages')).click();

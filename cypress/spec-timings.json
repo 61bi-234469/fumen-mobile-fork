@@ -30,6 +30,7 @@
     "piece_queue_spec.js": 73,
     "put_piece_spec.js": 77,
     "quiz_spec.js": 42,
+    "reader_view_spec.js": 10,
     "replay_spec.js": 68,
     "right_click_spec.js": 23,
     "sent_spec.js": 13,

@@ -28,6 +28,7 @@ import { convertActions, ConvertActions } from './actions/convert';
 import { userSettingsActions, UserSettingsActions } from './actions/user_settings';
 import { listViewActions, ListViewActions } from './actions/list_view';
 import { editorPanelActions, EditorPanelActions } from './actions/editor_panel';
+import { readerViewActions, ReaderViewActions } from './actions/reader_view';
 import { treeOperationActions, TreeOperationActions } from './actions/tree_operations';
 import { coldClearActions, ColdClearActions, initColdClearActions } from './actions/cold_clear';
 import { i18n } from './locales/keys';
@@ -74,6 +75,7 @@ export type Actions = AnimationActions
     & UserSettingsActions
     & ListViewActions
     & EditorPanelActions
+    & ReaderViewActions
     & TreeOperationActions
     & ColdClearActions
     & EditorInteractionActions
@@ -103,6 +105,7 @@ export const actions: Readonly<Actions> = {
     ...userSettingsActions,
     ...listViewActions,
     ...editorPanelActions,
+    ...readerViewActions,
     ...treeOperationActions,
     ...coldClearActions,
     ...editorInteractionActions,

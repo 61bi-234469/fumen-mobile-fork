@@ -20,6 +20,7 @@ import { FumenError } from '../lib/errors';
 import { Field } from '../lib/fumen/field';
 import { decode, encode, encodeSync } from '../lib/fumen/fumen';
 import { liftableCellIndices } from '../lib/spawn_mino_convert';
+import { isReaderBrowsing } from '../lib/reader_browse';
 import {
     embedTreeInPages,
     createTreeFromPages,
@@ -311,7 +312,7 @@ export const pageActions: Readonly<PageActions> = {
         return pageActions.openPage({ index })(state);
     },
     openPageStrip: () => (state): NextState => {
-        if (state.pageStrip.open || state.fumen.maxPage < 2) {
+        if (state.pageStrip.open || state.fumen.maxPage < 2 || isReaderBrowsing(state)) {
             return undefined;
         }
         return {
@@ -322,7 +323,8 @@ export const pageActions: Readonly<PageActions> = {
         };
     },
     togglePageStrip: () => (state): NextState => {
-        if (!state.pageStrip.open && state.fumen.maxPage < 2) {
+        // Reader で List / Tree を出している間は帯を開かない（Editor は従来どおり）
+        if (!state.pageStrip.open && (state.fumen.maxPage < 2 || isReaderBrowsing(state))) {
             return undefined;
         }
         return {

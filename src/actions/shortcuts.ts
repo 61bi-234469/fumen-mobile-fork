@@ -8,6 +8,7 @@ import { hasAnyQueuePiece, parseExplicitQuizQueueInput } from '../lib/piece_queu
 import { resolvePageCommentText } from '../lib/pages';
 import { TreeViewMode } from '../lib/fumen/tree_types';
 import { hasPendingComp } from '../lib/comp_commit_guard';
+import { isReaderBrowsing } from '../lib/reader_browse';
 import {
     endPieceShortcut,
     PieceShortcutKey,
@@ -211,18 +212,26 @@ const executeEditShortPress = (
         if (screen === Screens.ListView) {
             // ListView画面ではListモードに切り替え
             actions.setTreeViewMode({ mode: TreeViewMode.List });
+        } else if (screen === Screens.Reader) {
+            // Reader では編集画面へ移らず、Reader 内の List を出す
+            actions.selectReaderViewFromShortcut({ view: 'list' });
         } else {
             actions.changeToListViewScreen();
         }
         break;
     case 'TreeView':
-        actions.changeToTreeViewScreen();
+        if (screen === Screens.Reader) {
+            actions.selectReaderViewFromShortcut({ view: 'tree' });
+        } else {
+            actions.changeToTreeViewScreen();
+        }
         break;
     case 'EditHome':
         if (screen === Screens.Editor) {
             actions.changeToDrawingToolMode();
         } else if (screen === Screens.Reader) {
-            actions.changeToDrawerScreen({ refresh: true });
+            // 表示中のもの（盤面 / List / Tree）を編集する画面へ移る
+            actions.editCurrentReaderView();
         } else if (screen === Screens.ListView) {
             actions.changeToEditorFromListView();
         }
@@ -270,8 +279,12 @@ const executeEditLongPress = (
         actions.lastPage();
         break;
     case 'ListView':
-        // ListView長押し → TreeView
-        actions.changeToTreeViewScreen();
+        // ListView長押し → TreeView。Reader では Tree を作らず、Reader 内の Tree を出す
+        if (state.mode.screen === Screens.Reader) {
+            actions.selectReaderViewFromShortcut({ view: 'tree' });
+        } else {
+            actions.changeToTreeViewScreen();
+        }
         break;
     case 'Insert':
         executeInsertWithPaste('import', state, actions, capturedPaste);
@@ -484,6 +497,11 @@ const handleKeyDown = (event: KeyboardEvent) => {
         // 一番手前に出ているので、インスペクタや矩形選択より先に閉じる
         if (state.pageStrip?.open) {
             actions.closePageStrip();
+            event.preventDefault();
+            return;
+        }
+        if (isReaderBrowsing(state)) {
+            actions.setReaderView({ view: 'field' });
             event.preventDefault();
             return;
         }

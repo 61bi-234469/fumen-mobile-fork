@@ -38,6 +38,7 @@ import { warnIfTreeCommentOverLimit } from '../lib/tree_overflow_toast';
 import { saveTabSourceUrlKey } from '../lib/autosave_session';
 import { extractInputSnapshotsFromPages, InputSnapshot, rotationSystemLabel } from '../lib/input_snapshot';
 import { showToast } from '../lib/toast';
+import { resetReaderState } from '../lib/reader_browse';
 import { resetPcFinderStateForNewDocument } from '../lib/pc_finder/state';
 import { resetCoverFinderStateForNewDocument } from '../lib/cover_finder/state';
 
@@ -407,6 +408,8 @@ export const utilsActions: Readonly<UtilsActions> = {
                 ),
             })(newState),
             openInput ? newState => ({ mode: { ...newState.mode, screen: Screens.Editor } }) : screenUpdate,
+            // 読み込みは changeScreen を通らないので、Reader の表示切替はここでも初期化する
+            newState => ({ reader: resetReaderState(newState) }),
             // 前の作業の直前ラベルと回転の記録、保存ステートは読み込んだページと関係がない
             newState => ({
                 editorUi: { ...newState.editorUi, inputSavedState: null },

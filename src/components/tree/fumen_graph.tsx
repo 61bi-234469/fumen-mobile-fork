@@ -204,7 +204,7 @@ const consumeHeaderControlClick = (): boolean => {
 // Props Interface
 // ============================================================================
 
-interface Props {
+interface CommonProps {
     tree: SerializedTree;
     pages: Page[];
     guideLineColor: boolean;
@@ -212,33 +212,60 @@ interface Props {
     containerWidth: number;
     containerHeight: number;
     scale: number;
+    trimTopBlank: boolean;
+}
+
+interface EditActions {
+    onNodeActivate: (nodeId: TreeNodeId) => void;
+    onNodeTouchStart: (nodeId: TreeNodeId, event: TouchEvent) => void;
+    onPageClick: (nodeId: TreeNodeId) => void;
+    onAddBranch: (parentNodeId: TreeNodeId) => void;
+    onInsertNode: (parentNodeId: TreeNodeId) => void;
+    onCopyNode: (nodeId: TreeNodeId) => void;
+    onDeleteNode: (nodeId: TreeNodeId) => void;
+    onAddRoot: () => void;
+    onCommentChange: (pageIndex: number, comment: string) => void;
+    onHandleMouseDown: (nodeId: TreeNodeId, event: MouseEvent) => void;
+    // Returns false when the view has no touch drag (the touch then stays an ordinary tap)
+    onHandleTouchStart: (nodeId: TreeNodeId, event: TouchEvent) => boolean;
+    // Pointer moved during a drag (client coordinates)
+    onDragMove: (clientX: number, clientY: number) => void;
+    // Drag released at a client position; leftView = the pointer left the tree viewport
+    onDrop: (clientX: number, clientY: number, leftView: boolean) => void;
+    ackTreeAutoFocus?: () => void;
+}
+
+interface EditableProps extends CommonProps {
+    readonly?: false;
     dragSourceNodeId: TreeNodeId | null;
     dragTargetButtonParentId: TreeNodeId | null;
     dragTargetButtonType: 'insert' | 'branch' | null;
     dragDropSlotIndex: number | null;
     operationScope: TreeOperationScope;
     dragOperationScope?: TreeOperationScope;
-    trimTopBlank: boolean;
     autoFocusPending?: boolean;
+    actions: EditActions;
+}
+
+// Viewing only (Reader): no edit controls, comment inputs or drag handlers. The
+// container carries its own datatest so it never matches the editor's selector.
+interface ReadonlyProps extends CommonProps {
+    readonly: true;
+    containerDatatest: string;
     actions: {
-        onNodeActivate: (nodeId: TreeNodeId) => void;
-        onNodeTouchStart: (nodeId: TreeNodeId, event: TouchEvent) => void;
-        onPageClick: (nodeId: TreeNodeId) => void;
-        onAddBranch: (parentNodeId: TreeNodeId) => void;
-        onInsertNode: (parentNodeId: TreeNodeId) => void;
-        onCopyNode: (nodeId: TreeNodeId) => void;
-        onDeleteNode: (nodeId: TreeNodeId) => void;
-        onAddRoot: () => void;
-        onCommentChange: (pageIndex: number, comment: string) => void;
-        onHandleMouseDown: (nodeId: TreeNodeId, event: MouseEvent) => void;
-        // Returns false when the view has no touch drag (the touch then stays an ordinary tap)
-        onHandleTouchStart: (nodeId: TreeNodeId, event: TouchEvent) => boolean;
-        // Pointer moved during a drag (client coordinates)
-        onDragMove: (clientX: number, clientY: number) => void;
-        // Drag released at a client position; leftView = the pointer left the tree viewport
-        onDrop: (clientX: number, clientY: number, leftView: boolean) => void;
-        ackTreeAutoFocus?: () => void;
+        onSelect: (nodeId: TreeNodeId) => void;
+        // Called on every render of the scroll container (position restore / follow)
+        onContainerRender?: (container: HTMLElement, created: boolean) => void;
+        onPanStart?: () => void;
+        onPanEnd?: () => void;
     };
+}
+
+type Props = EditableProps | ReadonlyProps;
+
+interface CardHandlers {
+    activate: (nodeId: TreeNodeId) => void;
+    touchStart?: (nodeId: TreeNodeId, event: TouchEvent) => void;
 }
 
 // ============================================================================
@@ -304,12 +331,13 @@ const renderNodeCard = (
     pages: Page[],
     guideLineColor: boolean,
     activeNodeId: TreeNodeId | null,
-    actions: Props['actions'],
+    handlers: CardHandlers,
     isDragAffected: boolean,
     isDragging: boolean,
     trimTopBlank: boolean,
     thumbnailRenderScale: number,
     canStartDrag: boolean,
+    readonly: boolean,
 ) => {
     const pos = { x: nodeLayout.x, y: nodeLayout.y };
     const isActive = node.id === activeNodeId;
@@ -346,11 +374,22 @@ const renderNodeCard = (
                 WebkitUserSelect: 'none',
                 WebkitTouchCallout: 'none',
             }}
+            role={readonly ? 'button' : undefined}
+            tabindex={readonly ? '0' : undefined}
+            aria-label={readonly ? i18n.ReaderView.OpenPage(node.pageIndex + 1) : undefined}
+            aria-current={readonly && isActive ? 'page' : undefined}
             onclick={() => {
                 if (!isDragging) {
-                    actions.onNodeActivate(node.id);
+                    handlers.activate(node.id);
                 }
             }}
+            onkeydown={readonly ? (e: KeyboardEvent) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handlers.activate(node.id);
+                }
+            } : undefined}
             oncontextmenu={(e: Event) => {
                 // Android browsers otherwise show the native image menu when
                 // a field thumbnail is held before the drag timer completes.
@@ -360,8 +399,8 @@ const renderNodeCard = (
                 e.preventDefault();
             }}
             ontouchstart={(e: TouchEvent) => {
-                if (!isDragging && canStartDrag && e.touches.length === 1) {
-                    actions.onNodeTouchStart(node.id, e);
+                if (!isDragging && canStartDrag && e.touches.length === 1 && handlers.touchStart) {
+                    handlers.touchStart(node.id, e);
                 }
             }}
         >
@@ -421,7 +460,37 @@ const renderNodeCard = (
                     onupdate={thumbnailLifecycle.onupdate}
                     ondestroy={thumbnailLifecycle.ondestroy}
                 />
+                {readonly && renderPageBadge(node.pageIndex + 1, isActive)}
             </g>
+        </g>
+    );
+};
+
+// The page number pill alone, for the read-only card (the editor draws it with its controls)
+const renderPageBadge = (pageNumber: number, isActive: boolean) => {
+    const rect = getPageLinkRect(pageNumber);
+    return (
+        <g key="page-badge" style={style({ pointerEvents: 'none' })}>
+            <rect
+                x={rect.x}
+                y={rect.y}
+                width={rect.width}
+                height={rect.height}
+                rx={rect.height / 2}
+                ry={rect.height / 2}
+                fill={isActive ? TREE_COLORS.accent : TREE_COLORS.accentBadgeBg}
+            />
+            <text
+                x={TREE_NODE_WIDTH / 2}
+                y={TREE_NODE_HEADER_HEIGHT / 2}
+                text-anchor="middle"
+                dominant-baseline="central"
+                font-size="12"
+                font-weight="bold"
+                fill={isActive ? '#fff' : TREE_COLORS.accent}
+            >
+                {`#${pageNumber}`}
+            </text>
         </g>
     );
 };
@@ -431,7 +500,7 @@ const renderNodeControls = (
     node: TreeNode,
     nodeLayout: TreeNodeLayout,
     activeNodeId: TreeNodeId | null,
-    actions: Props['actions'],
+    actions: EditActions,
     pageNumber: number,
     isDragAffected: boolean,
     isDragging: boolean,
@@ -775,24 +844,33 @@ let panCleanupFn: (() => void) | null = null;
 // over a card does not select the page / open the editor on mouseup.
 const PAN_CLICK_SUPPRESS_THRESHOLD = 10;
 
-export const FumenGraph: Component<Props> = ({
-    tree,
-    pages,
-    guideLineColor,
-    activeNodeId,
-    containerWidth,
-    containerHeight,
-    scale,
-    dragSourceNodeId,
-    dragTargetButtonParentId,
-    dragTargetButtonType,
-    dragDropSlotIndex,
-    operationScope,
-    dragOperationScope,
-    trimTopBlank,
-    autoFocusPending,
-    actions,
-}) => {
+const READONLY_NOOP_EDIT_SCOPE: TreeOperationScope = 'node';
+
+export const FumenGraph: Component<Props> = (props) => {
+    const {
+        tree,
+        pages,
+        guideLineColor,
+        activeNodeId,
+        containerWidth,
+        containerHeight,
+        scale,
+        trimTopBlank,
+    } = props;
+    const readonly = props.readonly === true;
+    const editProps = props.readonly ? null : props;
+    const dragSourceNodeId = editProps?.dragSourceNodeId ?? null;
+    const dragTargetButtonParentId = editProps?.dragTargetButtonParentId ?? null;
+    const dragTargetButtonType = editProps?.dragTargetButtonType ?? null;
+    const dragDropSlotIndex = editProps?.dragDropSlotIndex ?? null;
+    const operationScope = editProps?.operationScope ?? READONLY_NOOP_EDIT_SCOPE;
+    const dragOperationScope = editProps?.dragOperationScope;
+    const autoFocusPending = editProps?.autoFocusPending;
+    const containerDatatest = props.readonly ? props.containerDatatest : 'fumen-graph-container';
+    const cardHandlers: CardHandlers = props.readonly
+        ? { activate: props.actions.onSelect }
+        : { activate: props.actions.onNodeActivate, touchStart: props.actions.onNodeTouchStart };
+
     // Handle empty tree
     if (!tree.rootId || tree.nodes.length === 0) {
         const emptyStyle = style({
@@ -848,10 +926,11 @@ export const FumenGraph: Component<Props> = ({
         && dragTargetButtonType === 'branch';
 
     // Calculate SVG dimensions (add extra space for add button on the right and ghost add row at bottom)
-    const buttonExtraWidth = TREE_BUTTON_HIT_RADIUS * 2 + 10;
+    const buttonExtraWidth = readonly ? 0 : TREE_BUTTON_HIT_RADIUS * 2 + 10;
     const baseWidth = TREE_PADDING * 2 + (treeViewLayout.layout.maxDepth + 1) * (TREE_NODE_WIDTH + TREE_HORIZONTAL_GAP)
         + buttonExtraWidth + TREE_SCROLL_PADDING_RIGHT;
-    const baseHeight = TREE_PADDING * 2 + ghostTreeContentHeight + TREE_SCROLL_PADDING_BOTTOM;
+    const contentHeight = readonly ? treeViewLayout.contentHeight : ghostTreeContentHeight;
+    const baseHeight = TREE_PADDING * 2 + contentHeight + TREE_SCROLL_PADDING_BOTTOM;
 
     // Apply scale to dimensions
     const scaledWidth = Math.max(containerWidth, baseWidth * scale);
@@ -1008,25 +1087,31 @@ export const FumenGraph: Component<Props> = ({
             return null;
         }
 
+        const card = renderNodeCard(
+            node,
+            nodeLayout,
+            pages,
+            guideLineColor,
+            activeNodeId,
+            cardHandlers,
+            isDragAffected,
+            isDragging,
+            trimTopBlank,
+            thumbnailRenderScale,
+            canStartDrag,
+            readonly,
+        );
+        if (editProps === null) {
+            return { card, controls: null };
+        }
+
         return {
-            card: renderNodeCard(
-                node,
-                nodeLayout,
-                pages,
-                guideLineColor,
-                activeNodeId,
-                actions,
-                isDragAffected,
-                isDragging,
-                trimTopBlank,
-                thumbnailRenderScale,
-                canStartDrag,
-            ),
+            card,
             controls: renderNodeControls(
                 node,
                 nodeLayout,
                 activeNodeId,
-                actions,
+                editProps.actions,
                 pageNumber,
                 isDragAffected,
                 isDragging,
@@ -1074,14 +1159,14 @@ export const FumenGraph: Component<Props> = ({
             onclick={(e: MouseEvent) => {
                 stopAndPrevent(e);
                 if (!isDragging) {
-                    actions.onAddRoot();
+                    editProps?.actions.onAddRoot();
                 }
             }}
             ontouchstart={stopAndPrevent}
             ontouchend={(e: TouchEvent) => {
                 stopAndPrevent(e);
                 if (!isDragging) {
-                    actions.onAddRoot();
+                    editProps?.actions.onAddRoot();
                 }
             }}
         >
@@ -1233,6 +1318,25 @@ export const FumenGraph: Component<Props> = ({
             zIndex: 2,
         });
 
+        if (readonly) {
+            // Plain text; a tap on it selects the card like a tap on the thumbnail
+            return h('div', {
+                key: `tree-comment-${node.id}`,
+                datatest: `tree-comment-${node.id}`,
+                style: style({
+                    ...textareaStyle,
+                    overflow: 'hidden',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-all',
+                    lineHeight: '1.3',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                }),
+                'aria-hidden': 'true',
+                onclick: () => cardHandlers.activate(node.id),
+            }, commentText);
+        }
+
         return h('textarea', {
             key: `tree-comment-${node.id}`,
             style: textareaStyle,
@@ -1240,7 +1344,7 @@ export const FumenGraph: Component<Props> = ({
             placeholder: i18n.EditorUi.CommentPlaceholder(),
             oninput: (e: Event) => {
                 const target = e.target as HTMLTextAreaElement;
-                actions.onCommentChange(node.pageIndex, target.value);
+                editProps?.actions.onCommentChange(node.pageIndex, target.value);
             },
             onmousedown: stopPropagation,
             onclick: stopPropagation,
@@ -1253,7 +1357,7 @@ export const FumenGraph: Component<Props> = ({
 
     // Handle auto-focus to active node when entering tree view
     const handleAutoFocus = (container: HTMLElement) => {
-        const ackFn = actions.ackTreeAutoFocus;
+        const ackFn = editProps?.actions.ackTreeAutoFocus;
         if (!autoFocusPending || !ackFn) return;
 
         requestAnimationFrame(() => {
@@ -1361,6 +1465,9 @@ export const FumenGraph: Component<Props> = ({
             if (panMoved) {
                 suppressNextClick();
             }
+            if (props.readonly) {
+                props.actions.onPanEnd?.();
+            }
         };
 
         const onPanStart = (e: MouseEvent) => {
@@ -1377,6 +1484,9 @@ export const FumenGraph: Component<Props> = ({
             panStartScrollLeft = container.scrollLeft;
             panStartScrollTop  = container.scrollTop;
             container.style.cursor = 'grabbing';
+            if (props.readonly) {
+                props.actions.onPanStart?.();
+            }
             document.addEventListener('mousemove', onPanMove);
             document.addEventListener('mouseup',   onPanEnd);
             e.preventDefault();  // suppress text selection during drag
@@ -1394,6 +1504,16 @@ export const FumenGraph: Component<Props> = ({
         };
 
         handleAutoFocus(container);
+        if (props.readonly) {
+            props.actions.onContainerRender?.(container, true);
+        }
+    };
+
+    const handleUpdate = (container: HTMLElement) => {
+        handleAutoFocus(container);
+        if (props.readonly) {
+            props.actions.onContainerRender?.(container, false);
+        }
     };
 
     // Handle container destruction: remove all pan and press listeners
@@ -1407,32 +1527,34 @@ export const FumenGraph: Component<Props> = ({
     // Mouse released inside the tree: the drop target is resolved at the release point.
     const handleMouseUp = (e: MouseEvent) => {
         if (dragSourceNodeId !== null) {
-            actions.onDrop(e.clientX, e.clientY, false);
+            editProps?.actions.onDrop(e.clientX, e.clientY, false);
         }
     };
 
     // Pointer left the tree viewport: only an add button under it still drops.
     const handleMouseLeave = (e: MouseEvent) => {
         if (dragSourceNodeId !== null) {
-            actions.onDrop(e.clientX, e.clientY, true);
+            editProps?.actions.onDrop(e.clientX, e.clientY, true);
         }
     };
 
     // Mouse move during a drag: the view resolves the candidate and drives the ghost
     const handleSvgMouseMove = (e: MouseEvent) => {
         if (!isDragging || dragSourceNodeId === null) return;
-        actions.onDragMove(e.clientX, e.clientY);
+        editProps?.actions.onDragMove(e.clientX, e.clientY);
     };
 
     return (
         <div
             key="fumen-graph-container"
-            datatest="fumen-graph-container"
+            datatest={containerDatatest}
+            role={readonly ? 'group' : undefined}
+            aria-label={readonly ? i18n.ReaderView.TreeRegion() : undefined}
             style={containerStyle}
             onmouseup={handleMouseUp}
             onmouseleave={handleMouseLeave}
             oncreate={handleCreate}
-            onupdate={handleAutoFocus}
+            onupdate={handleUpdate}
             ondestroy={handleDestroy}
         >
             <div
@@ -1509,7 +1631,7 @@ export const FumenGraph: Component<Props> = ({
                     <g key="controls-scale-group" transform={`scale(${scale})`}>
                         <g key="controls-layer" style={style({ pointerEvents: 'auto' })}>
                             {nodeControls}
-                            {rootAddGhostButton}
+                            {!readonly && rootAddGhostButton}
                         </g>
                         {/* Drag ghost stays above every control. */}
                         {dragGhost}

@@ -14,6 +14,7 @@ import { guideLineColorFromRotationSystem, synchronizeFirstPageColorize } from '
 import { inspectorAfterToolChange } from '../lib/editor_interaction';
 import { Page } from '../lib/fumen/types';
 import type { SpawnRotationMode } from '../lib/spawn_rotation';
+import { resetReaderState } from '../lib/reader_browse';
 
 const focusCommentInput = () => {
     if (typeof document === 'undefined') {
@@ -243,6 +244,10 @@ export const modeActions: Readonly<ScreenActions> = {
             actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
             actions.cancelSpawnMinoPick(),
             actions.closePageStrip(),
+            // Reader の表示切替と一覧の倍率は、Reader に入るたび・出るたびに初期化する
+            state.mode.screen === Screens.Reader || screen === Screens.Reader
+                ? newState => ({ reader: resetReaderState(newState) })
+                : undefined,
             newState => ({
                 mode: {
                     ...newState.mode,

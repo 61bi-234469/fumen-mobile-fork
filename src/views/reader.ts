@@ -1,8 +1,9 @@
-import { Coordinate, getNavigatorHeight, Size } from './commons';
+import { getNavigatorHeight } from './commons';
 import { View } from 'hyperapp';
-import { resources, State } from '../states';
+import { EditShortcuts, resources, State } from '../states';
 import { Actions } from '../actions';
 import { div } from '@hyperapp/html';
+import { style } from '../lib/types';
 import { KonvaCanvas } from '../components/konva_canvas';
 import { comment } from '../components/comment';
 import { GradientPattern, isMinoPiece, Piece, Screens } from '../lib/enums';
@@ -14,176 +15,20 @@ import { ReaderTools } from '../components/tools/reader_tools';
 import { HighlightType } from '../state_types';
 import { navigatorElement } from './navigator';
 import { PageThumbnailStrip } from '../components/page_thumbnail_strip';
-
-interface FieldLayout {
-    topLeft: Coordinate;
-    size: Size;
-}
-
-interface ReaderLayout {
-    canvas: {
-        topLeft: Coordinate;
-        size: Size;
-    };
-    field: {
-        blockSize: number;
-        bottomBorderWidth: number;
-        topLeft: Coordinate;
-        size: Size;
-    };
-    hold: {
-        boxSize: number;
-        size: Size;
-        topLeft: Coordinate;
-    };
-    nexts: {
-        boxSize: number;
-        size: Size;
-        topLeft: (index: number) => Coordinate;
-    };
-    comment: {
-        topLeft: Coordinate;
-        size: Size;
-    };
-    tools: {
-        topLeft: Coordinate;
-        size: Size;
-    };
-}
-
-export const getFieldLayout = (
-    { topLeftY, width, height }: { topLeftY: number, width: number, height: number },
-): FieldLayout => {
-    const commentHeight = 35;
-    const toolsHeight = 50;
-    const borderWidthBottomField = 2.4;
-
-    // キャンバスの大きさ
-    const canvasSize = {
-        width,
-        height: height - (toolsHeight + commentHeight + topLeftY),
-    };
-
-    // フィールドのブロックサイズ
-    const blockSize = Math.min(
-        Math.floor(Math.min(canvasSize.height / 23.5, canvasSize.width / 10)) - 2,
-        (canvasSize.width / 16),
-    );
-
-    // フィールドの大きさ
-    const fieldSize = {
-        width: (blockSize + 1) * 10 + 1,
-        height: (blockSize + 1) * 23.5 + 1 + borderWidthBottomField,
-    };
-
-    // フィールドの左上
-    const fieldTopLeft = {
-        x: (canvasSize.width - fieldSize.width) / 2,
-        y: (canvasSize.height - fieldSize.height) / 2,
-    };
-
-    return {
-        topLeft: fieldTopLeft,
-        size: fieldSize,
-    };
-};
-
-export const getLayout = (
-    { topLeftY, width, height }: { topLeftY: number, width: number, height: number },
-): ReaderLayout => {
-    const commentHeight = 35;
-    const toolsHeight = 50;
-    const borderWidthBottomField = 2.4;
-
-    // キャンバスの大きさ
-    const canvasSize = {
-        width,
-        height: height - (toolsHeight + commentHeight + topLeftY),
-    };
-
-    // フィールドのブロックサイズ
-    const blockSize = Math.min(
-        Math.floor(Math.min(canvasSize.height / 23.5, canvasSize.width / 10)) - 2,
-        (canvasSize.width / 16),
-    );
-
-    // フィールドの大きさ
-    const fieldSize = {
-        width: (blockSize + 1) * 10 + 1,
-        height: (blockSize + 1) * 23.5 + 1 + borderWidthBottomField + 1,
-    };
-
-    // Hold・Nextのボックスサイズ
-    const boxSize = Math.max(
-        Math.min(fieldSize.width / 5 * 1.15, (canvasSize.width - fieldSize.width) / 2 - 15),
-        5,
-    );
-    const boxMargin = boxSize / 4;
-
-    // フィールドの左上
-    const fieldTopLeft = {
-        x: (canvasSize.width - fieldSize.width) / 2,
-        y: (canvasSize.height - fieldSize.height) / 2,
-    };
-
-    return {
-        canvas: {
-            topLeft: {
-                x: 0,
-                y: topLeftY,
-            },
-            size: canvasSize,
-        },
-        field: {
-            blockSize,
-            bottomBorderWidth: borderWidthBottomField,
-            topLeft: fieldTopLeft,
-            size: fieldSize,
-        },
-        hold: {
-            boxSize,
-            size: {
-                width: boxSize,
-                height: boxSize,
-            },
-            topLeft: {
-                x: fieldTopLeft.x - (boxSize + boxMargin / 2),
-                y: fieldTopLeft.y,
-            },
-        },
-        nexts: {
-            boxSize,
-            size: {
-                width: boxSize,
-                height: boxSize,
-            },
-            topLeft: (index: number) => ({
-                x: fieldTopLeft.x + fieldSize.width + boxMargin / 2,
-                y: fieldTopLeft.y + index * (boxSize + boxMargin),
-            }),
-        },
-        comment: {
-            topLeft: {
-                x: 0,
-                y: height - (toolsHeight + commentHeight),
-            },
-            size: {
-                width,
-                height: commentHeight,
-            },
-        },
-        tools: {
-            topLeft: {
-                x: 0,
-                y: height - toolsHeight,
-            },
-            size: {
-                width,
-                height: toolsHeight,
-            },
-        },
-    };
-};
+import { getLayout, ReaderLayout } from './reader_layout';
+import { ReaderViewTabs, estimateReaderViewTabsWidth } from '../components/reader_view_tabs';
+import { readerBrowsePanel } from './reader_browse';
+import { displayShortcut } from '../lib/shortcuts';
+import {
+    countTreeLeaves,
+    getReaderSidePanelWidth,
+    hasBrowsableTree,
+    isReaderTabsBandVisible,
+    isReaderTabsInToolbar,
+    READER_TABS_HEIGHT,
+    resolveReaderBrowseLayout,
+    resolveReaderView,
+} from '../lib/reader_browse';
 
 const Events = (state: State, actions: Actions, layout: any) => {
     return EventCanvas({
@@ -193,7 +38,7 @@ const Events = (state: State, actions: Actions, layout: any) => {
     });
 };
 
-const ScreenField = (state: State, actions: Actions, layout: any) => {
+const ScreenField = (state: State, actions: Actions, layout: any, visible: boolean) => {
     const getGradientPattern = (piece: Piece | 'inference') => {
         if (piece === 'inference') {
             return GradientPattern.None;
@@ -263,23 +108,55 @@ const ScreenField = (state: State, actions: Actions, layout: any) => {
         ];
     };
 
+    // 狭い画面で List / Tree を出している間は隠すだけにする。Konva のステージは作り直さない
     return div({
         key: 'field-top',
         id: 'field-top',
+        style: visible ? undefined : style({ display: 'none' }),
     }, getChildren());
 };
 
+const shortcutLabel = (state: State, key: keyof EditShortcuts): string | undefined => {
+    if (!state.mode.shortcutLabelVisible) {
+        return undefined;
+    }
+    const code = state.mode.editShortcuts[key];
+    return code ? displayShortcut(code) : undefined;
+};
+
+const readerTabs = (state: State, actions: Actions, variant: 'band' | 'toolbar') => {
+    const props = {
+        variant,
+        value: resolveReaderView(state),
+        treeVisible: hasBrowsableTree(state.tree),
+        pageCount: state.fumen.pages.length,
+        leafCount: countTreeLeaves(state.tree.nodes),
+    };
+    return {
+        width: estimateReaderViewTabsWidth(props),
+        vnode: ReaderViewTabs({
+            ...props,
+            height: READER_TABS_HEIGHT,
+            listShortcutLabel: shortcutLabel(state, 'ListView'),
+            treeShortcutLabel: shortcutLabel(state, 'TreeView'),
+            onSelect: view => actions.setReaderView({ view }),
+        }),
+    };
+};
+
 const Tools = (state: State, actions: Actions, height: number, palette: ColorPalette) => {
+    const tabs = isReaderTabsInToolbar(state) ? readerTabs(state, actions, 'toolbar') : undefined;
     return ReaderTools({
         height,
         palette,
         width: state.display.width,
         editShortcuts: state.mode.editShortcuts,
         shortcutLabelVisible: state.mode.shortcutLabelVisible,
+        pageStripEnabled: 1 < state.fumen.maxPage && resolveReaderView(state) === 'field',
+        tabs: tabs?.vnode,
+        tabsWidth: tabs?.width,
         actions: {
-            changeToDrawerScreen: actions.changeToDrawerScreen,
-            changeToListViewScreen: actions.changeToListViewScreen,
-            changeToTreeViewScreen: actions.changeToTreeViewScreen,
+            editCurrentReaderView: actions.editCurrentReaderView,
             openMenuModal: actions.openMenuModal,
             openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'general' }),
             startAnimation: actions.startAnimation,
@@ -298,17 +175,17 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
     });
 };
 
-// ページ表示タップで開くサムネイルスライダー。ツールバーの真上に重ねる
-const pageThumbnailStrip = (state: State, actions: Actions, toolsHeight: number) => {
+// ページ表示タップで開くサムネイルスライダー。ツールバーの真上に重ねる（下部タブ帯があるときはその上）
+const pageThumbnailStrip = (state: State, actions: Actions, bottom: number) => {
     const modalOpen = Object.values(state.modal).some(flag => flag);
-    if (!state.pageStrip.open || state.fumen.maxPage < 2 || modalOpen) {
+    if (!state.pageStrip.open || state.fumen.maxPage < 2 || modalOpen || resolveReaderView(state) !== 'field') {
         return [];
     }
     return PageThumbnailStrip({
+        bottom,
         pages: state.fumen.pages,
         currentIndex: state.fumen.currentIndex,
         guideLineColor: state.fumen.guideLineColor,
-        bottom: toolsHeight,
         width: state.display.width,
         tree: state.tree.enabled ? { nodes: state.tree.nodes, rootId: state.tree.rootId } : undefined,
         actions: {
@@ -336,21 +213,35 @@ export const getComment = (state: State, actions: Actions, layout: ReaderLayout)
 
 export const view: View<State, Actions> = (state, actions) => {
     const navigatorHeight = getNavigatorHeight(state.platform);
+    const readerView = resolveReaderView(state);
+    const split = resolveReaderBrowseLayout(state) === 'split';
+    const bandVisible = isReaderTabsBandVisible(state);
+    const panelWidth = getReaderSidePanelWidth(state);
 
     // 初期化
     const layout = getLayout({
         ...state.display,
         topLeftY: navigatorHeight,
+        bandHeight: bandVisible ? READER_TABS_HEIGHT : 0,
+        canvasWidth: state.display.width - panelWidth,
     });
     const palette = Palette(Screens.Reader);
-    const batchDraw = () => resources.konva.stage.batchDraw();
+    const browsing = readerView !== 'field';
+    const fieldVisible = !browsing || split;
+    const batchDraw = () => {
+        if (fieldVisible) {
+            resources.konva.stage.batchDraw();
+        }
+    };
+    const stripBottom = layout.tools.size.height
+        + (bandVisible ? layout.comment.size.height + READER_TABS_HEIGHT : 0);
 
     return div({
         oncreate: batchDraw,
         onupdate: batchDraw,
         key: 'view',
     }, [ // Hyperappでは最上位のノードが最後に実行される
-        resources.konva.stage.isReady ? Events(state, actions, layout) : undefined as any,
+        resources.konva.stage.isReady && fieldVisible ? Events(state, actions, layout) : undefined as any,
 
         navigatorElement({
             palette,
@@ -362,16 +253,32 @@ export const view: View<State, Actions> = (state, actions) => {
             },
         }),
 
-        ScreenField(state, actions, layout),
+        div({
+            key: 'reader-body',
+            style: style({
+                display: 'flex',
+                flexDirection: 'row',
+                alignItems: 'stretch',
+            }),
+        }, [
+            browsing ? readerBrowsePanel(state, actions, readerView, {
+                width: split ? panelWidth : state.display.width,
+                height: layout.canvas.size.height,
+            }, split) : undefined as any,
+
+            ScreenField(state, actions, layout, fieldVisible),
+        ]),
 
         div({
             key: 'menu-top',
         }, [
+            bandVisible ? readerTabs(state, actions, 'band').vnode : undefined as any,
+
             getComment(state, actions, layout),
 
             Tools(state, actions, layout.tools.size.height, palette),
 
-            ...pageThumbnailStrip(state, actions, layout.tools.size.height),
+            ...pageThumbnailStrip(state, actions, stripBottom),
         ]),
     ]);
 };

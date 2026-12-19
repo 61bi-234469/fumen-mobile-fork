@@ -1,35 +1,45 @@
 import { Component, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
 import { Page } from '../../lib/fumen/types';
-import { ListViewItem } from './list_view_item';
+import { ListViewItem, ListViewItemEditActions } from './list_view_item';
 import { generateThumbnail, getThumbnailHeight, THUMBNAIL_WIDTH } from '../../lib/thumbnail';
 import { Pages, isTextCommentResult } from '../../lib/pages';
+import { i18n } from '../../locales/keys';
 
-interface Props {
+interface CommonProps {
     pages: Page[];
     guideLineColor: boolean;
-    draggingIndex: number | null;
-    dropTargetIndex: number | null;  // Now represents slot index (0 to pages.length)
     containerWidth: number;
     containerHeight: number;
     scale: number;
     trimTopBlank: boolean;
-    sortable: boolean;
-    // 現在ページのハイライト（エディタのサイドパネル用。フル画面では undefined）
+    // 現在ページのハイライト（エディタのサイドパネル・Reader 用。フル画面では undefined）
     currentIndex?: number;
     // 浮きボタンに最後の行が隠れないよう、下に空ける余白
     bottomPadding?: number;
+    // スクロールコンテナの datatest
+    datatest?: string;
+}
+
+interface EditableProps extends CommonProps {
+    readonly?: false;
+    draggingIndex: number | null;
+    dropTargetIndex: number | null;  // Now represents slot index (0 to pages.length)
+    sortable: boolean;
+    actions: ListViewItemEditActions;
+}
+
+// 閲覧用。並べ替え・コメント入力を出さず、カードの選択だけを受け取る
+interface ReadonlyProps extends CommonProps {
+    readonly: true;
     actions: {
-        onDragStart: (pageIndex: number) => void;
-        onDragOver: (pageIndex: number, e: DragEvent) => void;
-        onDragLeave: () => void;
-        onDrop: () => void;
-        onDragEnd: () => void;
-        onCommentChange: (pageIndex: number, comment: string) => void;
-        onItemClick: (pageIndex: number) => void;
-        onPageClick: (pageIndex: number) => void;
+        onSelect: (pageIndex: number) => void;
+        // スクロールコンテナが描かれるたびに呼ぶ（位置の復元と追従に使う）
+        onContainerRender?: (container: HTMLElement, created: boolean) => void;
     };
 }
+
+type Props = EditableProps | ReadonlyProps;
 
 const COLUMNS = 5;
 const ITEM_MIN_WIDTH = 100;
@@ -47,20 +57,20 @@ export const alignGrid = (itemSize: number) => (container: HTMLElement) => {
     grid.style.justifyContent = itemSize <= innerWidth ? 'center' : 'flex-start';
 };
 
-export const ListViewGrid: Component<Props> = ({
-    pages,
-    guideLineColor,
-    draggingIndex,
-    dropTargetIndex,
-    containerWidth,
-    containerHeight,
-    scale,
-    trimTopBlank,
-    sortable,
-    currentIndex,
-    bottomPadding = CONTAINER_PADDING,
-    actions,
-}) => {
+export const ListViewGrid: Component<Props> = (props) => {
+    const {
+        pages,
+        guideLineColor,
+        containerWidth,
+        containerHeight,
+        scale,
+        trimTopBlank,
+        currentIndex,
+        bottomPadding = CONTAINER_PADDING,
+        datatest,
+    } = props;
+    const draggingIndex = props.readonly ? null : props.draggingIndex;
+    const dropTargetIndex = props.readonly ? null : props.dropTargetIndex;
     const baseItemSize = Math.max(
         ITEM_MIN_WIDTH,
         Math.min(ITEM_MAX_WIDTH, Math.floor((containerWidth - 20) / COLUMNS)),
@@ -124,9 +134,7 @@ export const ListViewGrid: Component<Props> = ({
             && index === pages.length - 1
             && draggingIndex !== null;
 
-        return ListViewItem({
-            sortable,
-            actions,
+        const common = {
             itemSize,
             thumbnailSource,
             thumbnailHeight,
@@ -137,15 +145,29 @@ export const ListViewGrid: Component<Props> = ({
             isCommentChanged: commentChanged,
             isDragging: draggingIndex === index,
             isCurrent: currentIndex === index,
-        });
+        };
+        return props.readonly
+            ? ListViewItem({ ...common, readonly: true, actions: { onSelect: props.actions.onSelect } })
+            : ListViewItem({ ...common, sortable: props.sortable, actions: props.actions });
     });
+
+    const onContainerRender = props.readonly ? props.actions.onContainerRender : undefined;
 
     return (
         <div
             key="list-view-grid-container"
+            datatest={datatest}
+            role={props.readonly ? 'list' : undefined}
+            aria-label={props.readonly ? i18n.ReaderView.ListRegion() : undefined}
             style={containerStyle}
-            oncreate={alignGrid(itemSize)}
-            onupdate={alignGrid(itemSize)}
+            oncreate={(element: HTMLElement) => {
+                alignGrid(itemSize)(element);
+                onContainerRender?.(element, true);
+            }}
+            onupdate={(element: HTMLElement) => {
+                alignGrid(itemSize)(element);
+                onContainerRender?.(element, false);
+            }}
         >
             <div
                 key="list-view-grid"

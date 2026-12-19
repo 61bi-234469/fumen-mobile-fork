@@ -54,6 +54,8 @@ export interface ToolbarFitInput {
     currentPage?: number;
     maxPage?: number;
     treeEnabled?: boolean;
+    // Reader の左端に置く表示切替タブの幅（広い画面のみ）
+    readerTabsWidth?: number;
     measure?: MeasureText;
 }
 
@@ -76,7 +78,9 @@ const sumRow = (widths: number[], gap: number) => widths.length === 0
 const clusterWidth = (metrics: ToolbarMetrics) => SEPARATOR_TOTAL + metrics.edgeWidth * 2;
 
 // ページ表示を除いた、各画面の左右と中央の幅の合計（左右の余白を含む）
-const fixedWidth = (screen: ToolbarScreen, metrics: ToolbarMetrics, treeEnabled: boolean, hideTransfer: boolean) => {
+const fixedWidth = (
+    screen: ToolbarScreen, metrics: ToolbarMetrics, treeEnabled: boolean, hideTransfer: boolean, readerTabsWidth = 0,
+) => {
     const { edgeWidth, navigationWidth, addWidth, gap } = metrics;
     const padding = TOOLBAR_SIDE_PADDING * 2;
     switch (screen) {
@@ -87,7 +91,8 @@ const fixedWidth = (screen: ToolbarScreen, metrics: ToolbarMetrics, treeEnabled:
         return padding + left + center + clusterWidth(metrics);
     }
     case 'reader': {
-        const left = sumRow([edgeWidth, edgeWidth], gap);
+        // ［表示切替タブ（広い画面のみ）｜再生］
+        const left = sumRow(readerTabsWidth > 0 ? [readerTabsWidth, edgeWidth] : [edgeWidth], gap);
         // 前・ページ・次・編集 の4つ
         const center = navigationWidth * 2 + edgeWidth + gap * 3;
         return padding + left + center + clusterWidth(metrics);
@@ -103,7 +108,10 @@ const fixedWidth = (screen: ToolbarScreen, metrics: ToolbarMetrics, treeEnabled:
 // 対応する最小の画面幅は320px。それより狭いと、最後の手段（List の取り込み・書き出しを隠す、
 // ページ表示を11pxや今のページ番号だけにする）でも収まらない場合がある
 export const chooseToolbarTier = (
-    { screen, width, currentPage = 1, maxPage = 1, treeEnabled = false, measure = measureTextWidth }: ToolbarFitInput,
+    {
+        screen, width, currentPage = 1, maxPage = 1, treeEnabled = false, readerTabsWidth = 0,
+        measure = measureTextWidth,
+    }: ToolbarFitInput,
 ): ToolbarFit => {
     const fullText = `${currentPage} / ${maxPage}`;
     const result = (
@@ -135,7 +143,7 @@ export const chooseToolbarTier = (
     for (const tier of TIERS) {
         const metrics = TOOLBAR_METRICS[tier];
         const pageWidth = Math.max(metrics.pageMinWidth, measure(fullText, metrics.pageFontSize, PAGE_FONT_WEIGHT));
-        const requiredWidth = fixedWidth(screen, metrics, false, false) + pageWidth;
+        const requiredWidth = fixedWidth(screen, metrics, false, false, readerTabsWidth) + pageWidth;
         if (requiredWidth <= width) {
             return result(tier, requiredWidth);
         }
@@ -143,7 +151,7 @@ export const chooseToolbarTier = (
 
     // narrow でも入らないときは、ページ表示だけを縮める。全体の表記が入らなければ今のページ番号だけにする
     const metrics = TOOLBAR_METRICS.narrow;
-    const fixed = fixedWidth(screen, metrics, false, false);
+    const fixed = fixedWidth(screen, metrics, false, false, readerTabsWidth);
     const available = Math.max(0, width - fixed);
     const pageMinWidth = Math.min(metrics.pageMinWidth, available);
     const fitText = (text: string): number | undefined => {

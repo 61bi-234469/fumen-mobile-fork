@@ -1,6 +1,13 @@
 import { chooseToolbarTier, TOOLBAR_METRICS, ToolbarFitInput } from '../toolbar_layout';
 import { estimateTextWidth } from '../../../lib/text_measure';
 import { AppActionCluster } from '../app_action_cluster';
+import { estimateReaderViewTabsWidth } from '../../reader_view_tabs';
+import { default as i18next } from 'i18next';
+import { resources as resourcesEn } from '../../../locales/en/translation';
+
+beforeAll(async () => {
+    await i18next.init({ lng: 'en', resources: { en: { translation: resourcesEn } } });
+});
 
 // 1文字 = 文字サイズの半分の幅とみなす測定関数
 const halfEm = (text: string, size: number) => text.length * size * .5;
@@ -14,10 +21,10 @@ describe('chooseToolbarTier', () => {
         ['editor', 330, 'compact'],
         ['editor', 329, 'narrow'],
         ['editor', 320, 'narrow'],
-        ['reader', 376, 'normal'],
-        ['reader', 375, 'compact'],
-        ['reader', 301, 'compact'],
-        ['reader', 300, 'narrow'],
+        ['reader', 332, 'normal'],
+        ['reader', 331, 'compact'],
+        ['reader', 265, 'compact'],
+        ['reader', 264, 'narrow'],
     ] as const)('%s at %ipx uses the %s tier', (screen, width, tier) => {
         const result = fit({ screen, width, currentPage: 1, maxPage: 5 });
         expect(result.tier).toBe(tier);
@@ -30,9 +37,10 @@ describe('chooseToolbarTier', () => {
         expect(fit({ screen: 'editor', width: 1000 }).requiredWidth).toBe(6 + 49 + 270 + 89);
         expect(fit({ screen: 'editor', width: 413 }).requiredWidth).toBe(6 + 43 + 204 + 77);
         expect(fit({ screen: 'editor', width: 329 }).requiredWidth).toBe(6 + 41 + 185 + 73);
-        expect(fit({ screen: 'reader', width: 1000 }).requiredWidth).toBe(6 + 84 + 197 + 89);
-        expect(fit({ screen: 'reader', width: 375 }).requiredWidth).toBe(6 + 70 + 148 + 77);
-        expect(fit({ screen: 'reader', width: 300 }).requiredWidth).toBe(6 + 65 + 135 + 73);
+        // Reader の左端は再生ボタンだけ（List ボタンは表示切替タブに置き換えた）
+        expect(fit({ screen: 'reader', width: 1000 }).requiredWidth).toBe(6 + 40 + 197 + 89);
+        expect(fit({ screen: 'reader', width: 331 }).requiredWidth).toBe(6 + 34 + 148 + 77);
+        expect(fit({ screen: 'reader', width: 264 }).requiredWidth).toBe(6 + 32 + 135 + 73);
     });
 
     test('measures the actual page text and drops a tier when it exceeds the minimum width', () => {
@@ -55,14 +63,32 @@ describe('chooseToolbarTier', () => {
     });
 
     test('shows only the current page when the shrunk text still does not fit', () => {
-        // Reader の narrow のページ以外は 279 - 48 = 231px。260px では 29px しか残らない
-        const result = fit({ screen: 'reader', width: 260, currentPage: 1826, maxPage: 1826 });
+        // Reader の narrow のページ以外は 246 - 48 = 198px。227px では 29px しか残らない
+        const result = fit({ screen: 'reader', width: 227, currentPage: 1826, maxPage: 1826 });
         expect(result.tier).toBe('narrow');
         expect(result.pageText).toBe('1826');
         expect(result.pageTitle).toBe('1826 / 1826');
         expect(result.pageFontSize).toBe(14.5);
         expect(result.pageMinWidth).toBe(29);
-        expect(result.requiredWidth).toBeLessThanOrEqual(260);
+        expect(result.requiredWidth).toBeLessThanOrEqual(227);
+    });
+
+    test('adds the Reader view tabs on the left when they sit in the toolbar', () => {
+        const withoutTabs = fit({ screen: 'reader', width: 1000 }).requiredWidth;
+        expect(fit({ screen: 'reader', width: 1000, readerTabsWidth: 250 }).requiredWidth)
+            .toBe(withoutTabs + 250 + TOOLBAR_METRICS.normal.gap);
+    });
+
+    test('the widest Reader tabs (List 999 / Tree 128) still fit the normal tier at 1024px', () => {
+        const readerTabsWidth = estimateReaderViewTabsWidth({
+            variant: 'toolbar', treeVisible: true, pageCount: 999, leafCount: 128,
+        }, estimateTextWidth);
+        const result = chooseToolbarTier({
+            readerTabsWidth,
+            screen: 'reader', width: 1024, currentPage: 999, maxPage: 999, measure: estimateTextWidth,
+        });
+        expect(result.tier).toBe('normal');
+        expect(result.requiredWidth).toBeLessThanOrEqual(1024);
     });
 
     test.each([

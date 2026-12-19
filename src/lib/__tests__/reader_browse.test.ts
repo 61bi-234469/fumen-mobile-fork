@@ -1,0 +1,142 @@
+import {
+    canShowReaderTabs,
+    clampReaderScale,
+    countTreeLeaves,
+    getReaderSidePanelWidth,
+    hasBrowsableTree,
+    isReaderTabsBandVisible,
+    isReaderTabsInToolbar,
+    resetReaderState,
+    resolveReaderBrowseLayout,
+    resolveReaderView,
+} from '../reader_browse';
+import { Platforms, Screens } from '../enums';
+import { State } from '../../states';
+import { getBoardSpan, getLayout } from '../../views/reader_layout';
+import { getNavigatorHeight } from '../../views/commons';
+import { TreeNode } from '../fumen/tree_types';
+
+const nodes: TreeNode[] = [
+    { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['a'] },
+    { id: 'a', parentId: 'v', pageIndex: 0, childrenIds: ['b', 'c'] },
+    { id: 'b', parentId: 'a', pageIndex: 1, childrenIds: [] },
+    { id: 'c', parentId: 'a', pageIndex: 2, childrenIds: ['d'] },
+    { id: 'd', parentId: 'c', pageIndex: 3, childrenIds: [] },
+];
+
+interface Options {
+    pages?: number;
+    tree?: boolean;
+    view?: 'field' | 'list' | 'tree';
+    platform?: Platforms;
+    width?: number;
+    height?: number;
+}
+
+const createState = (
+    { pages = 4, tree = true, view = 'field', platform = Platforms.Mobile, width = 375, height = 812 }: Options = {},
+): State => ({
+    platform,
+    mode: { screen: Screens.Reader },
+    display: { width, height },
+    fumen: { pages: Array.from({ length: pages }, (_, index) => ({ index })) },
+    tree: { enabled: tree, rootId: tree ? 'v' : null, nodes: tree ? nodes : [], scale: 5 },
+    listView: { scale: 0.1 },
+    reader: { view, listScale: 1, treeScale: 1, session: 2 },
+} as unknown as State);
+
+describe('hasBrowsableTree', () => {
+    test('requires an enabled tree with a root and nodes', () => {
+        expect(hasBrowsableTree({ nodes, enabled: true, rootId: 'v' })).toBe(true);
+        expect(hasBrowsableTree({ nodes, enabled: false, rootId: 'v' })).toBe(false);
+        expect(hasBrowsableTree({ nodes, enabled: true, rootId: null })).toBe(false);
+        expect(hasBrowsableTree({ enabled: true, rootId: 'v', nodes: [] })).toBe(false);
+    });
+});
+
+describe('resolveReaderView', () => {
+    test('a single-page fumen only shows the field, even with a tree', () => {
+        expect(canShowReaderTabs(createState({ pages: 1 }))).toBe(false);
+        expect(resolveReaderView(createState({ pages: 1, view: 'tree' }))).toBe('field');
+        expect(resolveReaderView(createState({ pages: 1, view: 'list' }))).toBe('field');
+    });
+
+    test('tree falls back to field when the tree is gone', () => {
+        expect(resolveReaderView(createState({ view: 'tree', tree: false }))).toBe('field');
+        expect(resolveReaderView(createState({ view: 'tree' }))).toBe('tree');
+        expect(resolveReaderView(createState({ view: 'list', tree: false }))).toBe('list');
+    });
+});
+
+describe('resolveReaderBrowseLayout', () => {
+    test.each([
+        [Platforms.PC, 1023, 'switch'],
+        [Platforms.PC, 1024, 'split'],
+        [Platforms.Mobile, 1024, 'switch'],
+        [Platforms.Mobile, 1920, 'switch'],
+    ] as const)('%s at %ipx is %s', (platform, width, layout) => {
+        const state = createState({ platform, width });
+        expect(resolveReaderBrowseLayout(state)).toBe(layout);
+        expect(isReaderTabsInToolbar(state)).toBe(layout === 'split');
+        expect(isReaderTabsBandVisible(state)).toBe(layout === 'switch');
+    });
+
+    test('no tabs anywhere on a single-page fumen', () => {
+        expect(isReaderTabsBandVisible(createState({ pages: 1 }))).toBe(false);
+        expect(isReaderTabsInToolbar(createState({ pages: 1, platform: Platforms.PC, width: 1280 }))).toBe(false);
+    });
+});
+
+describe('countTreeLeaves', () => {
+    test('counts leaves without the virtual root', () => {
+        expect(countTreeLeaves(nodes)).toBe(2);
+        expect(countTreeLeaves([{ id: 'v', parentId: null, pageIndex: -1, childrenIds: [] }])).toBe(0);
+    });
+});
+
+describe('clampReaderScale and resetReaderState', () => {
+    test('clamps to the list and tree ranges', () => {
+        expect(clampReaderScale('list', 0.1)).toBe(0.5);
+        expect(clampReaderScale('tree', 0.1)).toBe(0.3);
+        expect(clampReaderScale('tree', 9)).toBe(3);
+        expect(clampReaderScale('list', NaN)).toBe(1);
+    });
+
+    test('resets to field with the editing zoom clamped and advances the session', () => {
+        expect(resetReaderState(createState({ view: 'tree' }))).toEqual({
+            view: 'field', listScale: 0.5, treeScale: 3, session: 3,
+        });
+    });
+});
+
+describe('getReaderSidePanelWidth', () => {
+    const boardSpanAt = (state: State, canvasWidth: number) => getBoardSpan(getLayout({
+        canvasWidth,
+        topLeftY: getNavigatorHeight(state.platform),
+        width: state.display.width,
+        height: state.display.height,
+    }));
+
+    test('is 0 when the field is shown or the layout is not side by side', () => {
+        expect(getReaderSidePanelWidth(createState({ platform: Platforms.PC, width: 1280 }))).toBe(0);
+        expect(getReaderSidePanelWidth(createState({ view: 'list', width: 1280 }))).toBe(0);
+    });
+
+    test('on a wide screen the board keeps its size and the panel takes at most half the width', () => {
+        const state = createState({ view: 'list', platform: Platforms.PC, width: 1920, height: 1080 });
+        const panel = getReaderSidePanelWidth(state);
+        expect(panel).toBeLessThanOrEqual(960);
+        expect(boardSpanAt(state, 1920 - panel)).toBeCloseTo(boardSpanAt(state, 1920));
+    });
+
+    test('caps the panel at half the width', () => {
+        const state = createState({ view: 'tree', platform: Platforms.PC, width: 2400, height: 800 });
+        expect(getReaderSidePanelWidth(state)).toBe(1200);
+    });
+
+    test('on a portrait screen the panel keeps its 280px minimum and the board shrinks', () => {
+        const state = createState({ view: 'tree', platform: Platforms.PC, width: 1024, height: 1366 });
+        expect(getReaderSidePanelWidth(state)).toBe(280);
+        expect(boardSpanAt(state, 1024 - 280)).toBeLessThan(boardSpanAt(state, 1024));
+    });
+});

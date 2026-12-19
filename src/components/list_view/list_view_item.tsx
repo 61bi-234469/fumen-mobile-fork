@@ -26,7 +26,18 @@ const clearTouchTimer = () => {
     }
 };
 
-interface Props {
+export interface ListViewItemEditActions {
+    onDragStart: (pageIndex: number) => void;
+    onDragOver: (pageIndex: number, e: DragEvent) => void;
+    onDragLeave: () => void;
+    onDrop: () => void;
+    onDragEnd: () => void;
+    onCommentChange: (pageIndex: number, comment: string) => void;
+    onItemClick: (pageIndex: number) => void;
+    onPageClick: (pageIndex: number) => void;
+}
+
+interface CommonProps {
     pageIndex: number;
     thumbnailSource: () => string;
     thumbnailHeight: number;
@@ -36,21 +47,149 @@ interface Props {
     isDragging: boolean;
     showLeftIndicator: boolean;
     showRightIndicator: boolean;
-    sortable: boolean;
     isCurrent?: boolean;
+}
+
+interface EditableProps extends CommonProps {
+    readonly?: false;
+    sortable: boolean;
+    actions: ListViewItemEditActions;
+}
+
+interface ReadonlyProps extends CommonProps {
+    readonly: true;
     actions: {
-        onDragStart: (pageIndex: number) => void;
-        onDragOver: (pageIndex: number, e: DragEvent) => void;
-        onDragLeave: () => void;
-        onDrop: () => void;
-        onDragEnd: () => void;
-        onCommentChange: (pageIndex: number, comment: string) => void;
-        onItemClick: (pageIndex: number) => void;
-        onPageClick: (pageIndex: number) => void;
+        onSelect: (pageIndex: number) => void;
     };
 }
 
-export const ListViewItem: Component<Props> = ({
+type Props = EditableProps | ReadonlyProps;
+
+export const ListViewItem: Component<Props> = (props) => {
+    if (props.readonly) {
+        return ReadonlyListViewItem(props);
+    }
+    return EditableListViewItem(props);
+};
+
+const pageNumberBaseStyle = {
+    alignSelf: 'center',
+    fontSize: '11px',
+    lineHeight: '16px',
+    color: '#455a64',
+    backgroundColor: '#e3e8ee',
+    borderRadius: '8px',
+    padding: '0 6px',
+    textAlign: 'center',
+    marginTop: '2px',
+    fontWeight: 'bold',
+    textDecoration: 'none',
+} as const;
+
+const thumbnailStyleOf = (thumbnailHeight: number, itemSize: number) => style({
+    width: '100%',
+    height: px(thumbnailHeight * Math.max(1, itemSize - 8) / 100),
+    display: 'block',
+    borderRadius: '2px',
+    border: '1px solid #666',
+    pointerEvents: 'none',
+});
+
+// 閲覧用のカード。カード全体（コメント部分を含む）が1つのボタンになる
+const ReadonlyListViewItem = ({
+    pageIndex, thumbnailSource, thumbnailHeight, comment, isCommentChanged, itemSize, isCurrent, actions,
+}: ReadonlyProps) => {
+    const showGreenStyle = comment !== '' && isCommentChanged;
+    const thumbnailLifecycle = lazyThumbnail(thumbnailSource);
+    const select = () => actions.onSelect(pageIndex);
+
+    return (
+        <div
+            key={`list-view-item-${pageIndex}`}
+            datatest={`list-view-item-${pageIndex}`}
+            role="button"
+            tabindex="0"
+            aria-label={i18n.ReaderView.OpenPage(pageIndex + 1)}
+            aria-current={isCurrent ? 'page' : undefined}
+            style={{
+                ...style({
+                    width: px(itemSize),
+                    minWidth: px(itemSize),
+                    padding: '4px',
+                    boxSizing: 'border-box',
+                    border: isCurrent ? '2px solid #2563EB' : '2px solid transparent',
+                    borderRadius: '4px',
+                    backgroundColor: isCurrent ? '#eff6ff' : 'transparent',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    userSelect: 'none',
+                }),
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
+            }}
+            onclick={select}
+            onkeydown={(e: KeyboardEvent) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    select();
+                }
+            }}
+            oncontextmenu={(e: Event) => {
+                e.preventDefault();
+            }}
+        >
+            <div style={style({
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'flex-end',
+                flexGrow: 1,
+            })}>
+                <img
+                    style={thumbnailStyleOf(thumbnailHeight, itemSize)}
+                    alt={`Page ${pageIndex + 1}`}
+                    draggable={false}
+                    oncreate={thumbnailLifecycle.oncreate}
+                    onupdate={thumbnailLifecycle.onupdate}
+                    ondestroy={thumbnailLifecycle.ondestroy}
+                />
+                <div style={style({
+                    ...pageNumberBaseStyle,
+                    color: isCurrent ? '#fff' : pageNumberBaseStyle.color,
+                    backgroundColor: isCurrent ? '#2563EB' : pageNumberBaseStyle.backgroundColor,
+                })}>
+                    #{pageIndex + 1}
+                </div>
+            </div>
+            <div
+                datatest={`list-view-comment-${pageIndex}`}
+                style={style({
+                    width: '100%',
+                    minHeight: '40px',
+                    maxHeight: '64px',
+                    overflow: 'hidden',
+                    fontSize: '11px',
+                    lineHeight: '1.35',
+                    border: '1px solid #ddd',
+                    borderRadius: '2px',
+                    padding: '2px 4px',
+                    marginTop: '2px',
+                    boxSizing: 'border-box',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-all',
+                    backgroundColor: showGreenStyle ? '#43a047' : '#fff',
+                    color: showGreenStyle ? '#fff' : '#333',
+                })}
+            >
+                {comment}
+            </div>
+        </div>
+    );
+};
+
+const EditableListViewItem = ({
     pageIndex,
     thumbnailSource,
     thumbnailHeight,
@@ -63,7 +202,7 @@ export const ListViewItem: Component<Props> = ({
     sortable,
     isCurrent,
     actions,
-}) => {
+}: EditableProps) => {
     const containerStyle = style({
         width: px(itemSize),
         minWidth: px(itemSize),
@@ -91,28 +230,11 @@ export const ListViewItem: Component<Props> = ({
         zIndex: 10,
     });
 
-    const thumbnailStyle = style({
-        width: '100%',
-        height: px(thumbnailHeight * Math.max(1, itemSize - 8) / 100),
-        display: 'block',
-        borderRadius: '2px',
-        border: '1px solid #666',
-        pointerEvents: 'none',
-    });
+    const thumbnailStyle = thumbnailStyleOf(thumbnailHeight, itemSize);
 
     const pageNumberStyle = style({
-        alignSelf: 'center',
-        fontSize: '11px',
-        lineHeight: '16px',
-        color: '#455a64',
-        backgroundColor: '#e3e8ee',
-        borderRadius: '8px',
-        padding: '0 6px',
-        textAlign: 'center',
-        marginTop: '2px',
-        fontWeight: 'bold',
+        ...pageNumberBaseStyle,
         cursor: 'pointer',
-        textDecoration: 'none',
     });
 
     const hasComment = comment !== '';

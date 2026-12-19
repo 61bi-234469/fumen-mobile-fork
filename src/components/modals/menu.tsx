@@ -14,6 +14,8 @@ interface MenuProps {
     isInputMode: boolean;
     replayLoaded: boolean;
     maxPage: number;
+    // Thumbnails を押せるか。Reader で List / Tree を出している間は押せない
+    pageStripAvailable: boolean;
     treeEnabled: boolean;
     treeViewMode: TreeViewMode;
     actions: {
@@ -40,7 +42,7 @@ interface MenuProps {
 
 export const MenuModal: Component<MenuProps> = (
     {
-        version, screen, isInputMode, replayLoaded, maxPage, treeEnabled, treeViewMode, actions,
+        version, screen, isInputMode, replayLoaded, maxPage, pageStripAvailable, treeEnabled, treeViewMode, actions,
     },
 ) => {
     const oncreate = (element: HTMLDivElement) => {
@@ -249,9 +251,9 @@ export const MenuModal: Component<MenuProps> = (
             <SettingButton key="btn-page-strip" href="#"
                            datatest="btn-page-strip"
                            icons={[{ name: 'view_carousel', size: 30 }]}
-                           enable={1 < maxPage}
+                           enable={pageStripAvailable}
                            onclick={() => {
-                               if (maxPage < 2) {
+                               if (!pageStripAvailable) {
                                    return;
                                }
                                actions.closeMenuModal();

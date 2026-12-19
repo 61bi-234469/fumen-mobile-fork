@@ -1,5 +1,5 @@
 import { Component } from '../../lib/types';
-import { h } from 'hyperapp';
+import { h, VNode } from 'hyperapp';
 import { ToolButton } from './tool_button';
 import { ToolText } from './tool_text';
 import { AnimationState } from '../../lib/enums';
@@ -21,10 +21,13 @@ interface Props {
     pageStripOpen: boolean;
     editShortcuts: EditShortcuts;
     shortcutLabelVisible: boolean;
+    // ページ表示のタップでサムネイル帯を開けるか（Reader の Field 表示で2ページ以上）
+    pageStripEnabled: boolean;
+    // 広い画面ではツールバーの左端に表示切替タブを置く
+    tabs?: VNode<any>;
+    tabsWidth?: number;
     actions: {
-        changeToDrawerScreen: (data: { refresh?: boolean }) => void;
-        changeToListViewScreen: () => void;
-        changeToTreeViewScreen: () => void;
+        editCurrentReaderView: () => void;
         openMenuModal: () => void;
         openUserSettingsModal: () => void;
         startAnimation: () => void;
@@ -49,10 +52,15 @@ export const ReaderTools: Component<Props> = (
         editShortcuts,
         shortcutLabelVisible,
         pageStripOpen,
+        pageStripEnabled,
+        tabs,
+        tabsWidth,
         actions,
     },
 ) => {
-    const fit = chooseToolbarTier({ width, currentPage, maxPage, screen: 'reader' });
+    const fit = chooseToolbarTier({
+        width, currentPage, maxPage, screen: 'reader', readerTabsWidth: tabs !== undefined ? tabsWidth : 0,
+    });
     const metrics = fit.metrics;
     const buttonHeight = height - metrics.buttonInset;
 
@@ -65,15 +73,9 @@ export const ReaderTools: Component<Props> = (
         return code ? displayShortcut(code) : undefined;
     };
 
+    // List ボタンは表示切替タブに置き換えた。狭い画面のタブはコメント帯の上にある
     const left = [
-        <ToolButton iconName="view_list" datatest="btn-list-view"
-                    width={metrics.edgeWidth} height={buttonHeight}
-                    key="btn-list-view" fontSize={metrics.edgeIconSize} colors={palette}
-                    shortcutLabel={getLabel('ListView')}
-                    actions={{
-                        onclick: () => actions.changeToListViewScreen(),
-                        onlongpress: () => actions.changeToTreeViewScreen(),
-                    }}/>,
+        ...(tabs !== undefined ? [tabs] : []),
 
         <ToolButton iconName={animationState !== 'pause' ? 'pause' : 'play_arrow'} datatest="btn-play-anime"
                     key="btn-play-anime" width={metrics.edgeWidth} height={buttonHeight}
@@ -104,7 +106,7 @@ export const ReaderTools: Component<Props> = (
 
         <ToolText key="text-pages" datatest="text-pages" height={buttonHeight}
                   minWidth={fit.pageMinWidth} fontSize={fit.pageFontSize} title={fit.pageTitle}
-                  buttonTitle={i18n.PageStrip.Open()} enable={1 < maxPage} expanded={pageStripOpen}
+                  buttonTitle={i18n.PageStrip.Open()} enable={pageStripEnabled} expanded={pageStripOpen}
                   onclick={() => actions.togglePageStrip()}>
             {fit.pageText}
         </ToolText>,
@@ -124,9 +126,8 @@ export const ReaderTools: Component<Props> = (
                     key="btn-writable-in-reader" fontSize={metrics.iconSize} colors={palette}
                     shortcutLabel={getLabel('EditHome')}
                     actions={{
-                        onclick: () => {
-                            actions.changeToDrawerScreen({ refresh: true });
-                        },
+                        // 表示中のもの（盤面 / List / Tree）を編集する画面へ移る
+                        onclick: () => actions.editCurrentReaderView(),
                     }}/>,
     ];
 

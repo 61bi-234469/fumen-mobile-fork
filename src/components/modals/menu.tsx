@@ -5,7 +5,6 @@ import { Screens } from '../../lib/enums';
 import { TreeViewMode } from '../../lib/fumen/tree_types';
 import { i18n } from '../../locales/keys';
 import { Icon } from '../atomics/icons';
-import { SOLVER_ICON } from '../../views/editor/editor_control_style';
 
 declare const M: any;
 
@@ -134,7 +133,7 @@ export const MenuModal: Component<MenuProps> = (
     ];
 
     const solveButtons = ([
-        { tool: 'ai', icon: SOLVER_ICON, label: i18n.Solver.Tabs.Ai() },
+        { tool: 'ai', icon: 'auto_fix_high', label: i18n.Solver.Tabs.Ai() },
         { tool: 'pc', icon: 'auto_awesome', label: i18n.Solver.Tabs.Pc() },
         { tool: 'cover', icon: 'percent', label: i18n.Solver.Tabs.Cover() },
     ] as { tool: SolverTool, icon: string, label: string }[]).map(({ tool, icon, label }) => (

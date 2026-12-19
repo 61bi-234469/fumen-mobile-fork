@@ -790,7 +790,14 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     // PIECE/SELECT/PAINTは排他的な編集モード3種なので、PIECEを先頭にした縦並びでまとめる。
     const modeRows = [pieceModeCell, ...modeCells];
     // INPUTではPIECE/SELECT/PAINTを並べず、入る前の編集画面へ戻るボタン1つにまとめる。
-    // 戻る操作だと分かるよう、矢印とEDITのラベルを常に出して最下段に置く。
+    // 戻る操作だと分かるよう、ペンのアイコンと「Edit画面に戻る」を常に出して最下段に置く。
+    const backToEditIconSize = Math.max(12, Math.min(16, iconSize - 1));
+    const backToEditLabel = i18n.EditorUi.BackToEdit();
+    const backToEditLabelWidth = layout.buttons.size.width - RAIL_GROUP_CHROME_WIDTH - CELL_PADDING_WIDTH
+        - backToEditIconSize - 2;
+    // 狭いレールでは1行に入らないので、アイコンの右で2行に折り返す。
+    const backToEditWraps = measureTextWidth(backToEditLabel, getToolCellFontSize(cellHeight), 400)
+        > backToEditLabelWidth;
     const backToEditCell = toolCell({
         key: 'btn-back-to-edit', datatest: 'btn-back-to-edit', label: i18n.EditorUi.BackToEdit(),
         height: cellHeight,
@@ -798,10 +805,16 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         children: [span({
             key: 'back-to-edit-wrap',
             style: style({ alignItems: 'center', display: 'inline-flex', justifyContent: 'center' }),
-        }, [icon('arrow_back', Math.max(12, Math.min(16, iconSize - 1))), span({
+        }, [icon('edit', backToEditIconSize), span({
             key: 'back-to-edit-label',
-            style: style({ marginLeft: '2px' }),
-        }, railLabels.Edit())])],
+            style: style({
+                lineHeight: backToEditWraps ? '1.05' : 'normal',
+                marginLeft: '2px',
+                maxWidth: px(Math.max(0, backToEditLabelWidth)),
+                textAlign: 'left',
+                whiteSpace: backToEditWraps ? 'normal' : 'nowrap',
+            }),
+        }, backToEditLabel)])],
     });
 
     const selections: PaletteSelection[] = [

@@ -171,11 +171,12 @@ export const resources = {
         InputStateSavedToast: 'ステートを保存しました（RESETで復元／ピン長押しで解除）',
         InputStateClearedToast: '保存ステートを解除しました',
         PieceLayoutPlay: 'INPUT',
+        // INPUTの戻るボタンは表示名も日本語にする（オーナー指定）
         BackToEdit: 'Edit画面に戻る',
         // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
         RailLabel: {
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
-            Solve: 'SOLVE', Edit: 'EDIT',
+            Solve: 'SOLVE',
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
             Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },

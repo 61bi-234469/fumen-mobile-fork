@@ -249,7 +249,15 @@ const assertPlayRailArrangement = () => {
         expect(back.bottom).to.be.at.most(rail.bottom + 1);
     });
     cy.get(datatest('btn-piece-reset')).should('contain.text', 'RESET');
-    cy.get(datatest('btn-back-to-edit')).should('contain.text', 'EDIT');
+    cy.get(datatest('btn-back-to-edit')).should('contain.text', 'Back to Edit').then(([cell]) => {
+        // 狭いレールでも表示名がボタンからはみ出さない
+        const button = cell.getBoundingClientRect();
+        const content = cell.firstElementChild.getBoundingClientRect();
+        expect(content.left).to.be.at.least(button.left - 0.5);
+        expect(content.right).to.be.at.most(button.right + 0.5);
+        expect(content.bottom).to.be.at.most(button.bottom + 0.5);
+        expect(cell.querySelector('.material-icons').textContent).to.equal('edit');
+    });
     // Playの2分割セルは、ラベルが収まる幅のときだけアイコンの下に文字を出す
     [
         ['btn-piece-layout', 'INPUT'],

@@ -181,7 +181,7 @@ export const i18n = {
             Add: () => t('EditorUi.RailLabel.Add'), Insert: () => t('EditorUi.RailLabel.Insert'),
             Copy: () => t('EditorUi.RailLabel.Copy'), Cut: () => t('EditorUi.RailLabel.Cut'),
             Utils: () => t('EditorUi.RailLabel.Utils'), Flags: () => t('EditorUi.RailLabel.Flags'),
-            Solve: () => t('EditorUi.RailLabel.Solve'), Edit: () => t('EditorUi.RailLabel.Edit'),
+            Solve: () => t('EditorUi.RailLabel.Solve'),
             Piece: () => t('EditorUi.RailLabel.Piece'), Select: () => t('EditorUi.RailLabel.Select'),
             Paint: () => t('EditorUi.RailLabel.Paint'),
             Colors: () => t('EditorUi.RailLabel.Colors'), Parts: () => t('EditorUi.RailLabel.Parts'),

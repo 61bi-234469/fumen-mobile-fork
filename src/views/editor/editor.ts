@@ -3,7 +3,7 @@ import { Coordinate, getNavigatorHeight, Size } from '../commons';
 import { View } from 'hyperapp';
 import { PieceLayoutMode, resources, State } from '../../states';
 import { EditorTools } from '../../components/tools/editor_tools';
-import { ColorPalette, Palette } from '../../lib/colors';
+import { ColorPalette, INPUT_PALETTE, Palette } from '../../lib/colors';
 import { Actions } from '../../actions';
 import { Field } from '../../components/field';
 import { KonvaCanvas } from '../../components/konva_canvas';
@@ -674,6 +674,7 @@ export const view: View<State, Actions> = (state, actions) => {
         || state.mode.type === ModeTypes.Comment;
     const reserveCommentHeight = commentVisible || state.editorUi.primaryTool === 'piece';
 
+    const inputLayoutActive = state.editorUi.primaryTool === 'piece' && state.editorUi.pieceLayout === 'play';
     const layout = getLayout({
         rightInspectorWidth,
         sidePanelWidth,
@@ -682,12 +683,11 @@ export const view: View<State, Actions> = (state, actions) => {
         reserveCommentHeight,
         pieceModeVisible: state.editorUi.primaryTool === 'piece',
         pieceLayout: state.editorUi.pieceLayout,
-        inputGarbageGaugeVisible: state.editorUi.primaryTool === 'piece'
-            && state.editorUi.pieceLayout === 'play',
+        inputGarbageGaugeVisible: inputLayoutActive,
         ...state.display,
         topLeftY: navigatorHeight,
     });
-    const palette = Palette(Screens.Editor);
+    const palette = inputLayoutActive ? INPUT_PALETTE : Palette(Screens.Editor);
     const refreshEditor = () => {
         resources.konva.stage.batchDraw();
         actions.syncInputAiGuide();

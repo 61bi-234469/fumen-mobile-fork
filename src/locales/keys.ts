@@ -255,10 +255,13 @@ export const i18n = {
     Menu: {
         Title: () => t('Menu.Title'),
         Build: (version: string) => t('Menu.Build', { version }),
+        ManualPath: () => t('Menu.ManualPath'),
         Sections: {
             Screens: () => t('Menu.Sections.Screens'),
-            Page: () => t('Menu.Sections.Page'),
+            Solve: () => t('Menu.Sections.Solve'),
+            File: () => t('Menu.Sections.File'),
             General: () => t('Menu.Sections.General'),
+            Other: () => t('Menu.Sections.Other'),
             View: () => t('Menu.Sections.View'),
         },
         Buttons: {
@@ -275,6 +278,7 @@ export const i18n = {
             UserSettings: () => t('Menu.Buttons.UserSettings'),
             Image: () => t('Menu.Buttons.Image'),
             ForceReload: () => t('Menu.Buttons.ForceReload'),
+            Manual: () => t('Menu.Buttons.Manual'),
         },
     },
     TreeView: {

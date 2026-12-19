@@ -16,9 +16,10 @@ describe('Unified import/export menu', () => {
 
             it('shows split Import and Export buttons and no legacy combined button', () => {
                 operations.menu.open();
-                cy.get(datatest('btn-list-menu-import')).should('be.visible')
+                // The File section sits below SOLVE, under the fold of the mobile sheet
+                cy.get(datatest('btn-list-menu-import')).scrollIntoView().should('be.visible')
                     .find('.material-icons').should('contain.text', 'file_download');
-                cy.get(datatest('btn-list-menu-export')).should('be.visible')
+                cy.get(datatest('btn-list-menu-export')).scrollIntoView().should('be.visible')
                     .find('.material-icons').should('contain.text', 'file_upload');
                 cy.get(datatest('btn-list-menu')).should('not.exist');
                 cy.get(datatest('btn-external-site')).should('not.exist');
@@ -755,7 +756,9 @@ describe('Unified import/export menu', () => {
 });
 
 describe('Menu sheet', () => {
-    const sectionOrder = ['menu-section-mode', 'menu-section-page', 'menu-section-general', 'menu-section-view'];
+    const sectionOrder = [
+        'menu-section-mode', 'menu-section-solve', 'menu-section-file', 'menu-section-view', 'menu-section-other',
+    ];
     const removedButtons = [
         'btn-copy-fumen',
         'btn-open-fumen',
@@ -784,14 +787,24 @@ describe('Menu sheet', () => {
             cy.get(datatest('menu-section-mode-heading')).should('have.text', 'Screens');
             cy.get(datatest('menu-section-mode')).find(datatest('btn-input-screen')).should('exist');
             cy.get(datatest('menu-section-mode')).find(datatest('btn-replay-screen')).should('exist');
-            cy.get(datatest('menu-section-general-heading')).should('have.text', 'Tools');
-            ['btn-new-fumen', 'btn-list-menu-import', 'btn-list-menu-export'].forEach((name) => {
-                cy.get(datatest('menu-section-page')).find(datatest(name)).should('exist');
+            cy.get(datatest('menu-section-solve-heading')).should('have.text', 'SOLVE');
+            ['btn-menu-solve-ai', 'btn-menu-solve-pc', 'btn-menu-solve-cover'].forEach((name) => {
+                cy.get(datatest('menu-section-solve')).find(datatest(name)).should('exist');
             });
+            cy.get(datatest('menu-section-file-heading')).should('have.text', 'File');
+            ['btn-new-fumen', 'btn-list-menu-import', 'btn-list-menu-export'].forEach((name) => {
+                cy.get(datatest('menu-section-file')).find(datatest(name)).should('exist');
+            });
+            cy.get(datatest('menu-section-other-heading')).should('have.text', 'Other');
+            ['btn-user-settings', 'btn-force-reload', 'btn-help'].forEach((name) => {
+                cy.get(datatest('menu-section-other')).find(datatest(name)).should('exist');
+            });
+            cy.get(datatest('menu-section-other')).find(datatest('btn-manual')).closest('a')
+                .should('have.attr', 'href', './manual/en/');
             removedButtons.forEach((name) => {
                 cy.get(datatest(name)).should('not.exist');
             });
-            cy.get(datatest('menu-section-general')).find(datatest('btn-image-preview'))
+            cy.get(datatest('menu-section-file')).find(datatest('btn-image-preview'))
                 .should('exist')
                 .find('.material-icons').should('contain.text', 'image');
             ['btn-first-page', 'btn-last-page'].forEach((name) => {
@@ -812,7 +825,7 @@ describe('Menu sheet', () => {
         cy.get('.bottom-sheet').should('not.exist');
     };
 
-    it('groups the buttons into mode, page, general and view sections on every screen', () => {
+    it('groups the buttons into screen, solve, file, view and other sections on every screen', () => {
         visit({ reload: true, mode: 'edit', fumen: 'v115@vhAAgH' });
         assertMenuSheet({ thumbnails: true, thumbnailsDisabled: true });
 
@@ -848,6 +861,28 @@ describe('Menu sheet', () => {
             .should('contain.text', 'TETR.IO Replay');
         cy.get(datatest('btn-replay-screen')).click();
         cy.get(datatest('replay-screen')).should('exist');
+    });
+
+    it('opens each SOLVE tool from the Menu sheet, switching to Edit when needed', () => {
+        visit({ reload: true, mode: 'edit', fumen: 'v115@vhAAgH' });
+        operations.menu.open();
+        cy.get(datatest('btn-menu-solve-pc')).click();
+        cy.get(datatest('mdl-pc-finder')).should('be.visible');
+        cy.get(datatest('tab-solver-pc')).should('have.attr', 'aria-selected', 'true');
+        cy.get('.modal-overlay').last().click({ force: true });
+        cy.get(datatest('mdl-pc-finder')).should('not.exist');
+
+        // Reader から開くと Edit に切り替わってから SOLVE が開く
+        visit({ reload: true, fumen: 'v115@vhAAgH' });
+        operations.menu.open();
+        cy.get(datatest('btn-menu-solve-cover')).click();
+        cy.get(datatest('mdl-cover-finder')).should('be.visible');
+        cy.get(datatest('tab-solver-cover')).should('have.attr', 'aria-selected', 'true');
+        cy.get(datatest('tab-solver-ai')).click();
+        cy.get(datatest('mdl-cold-clear-menu')).should('be.visible');
+        cy.get('.modal-overlay').last().click({ force: true });
+        cy.get(datatest('mdl-cold-clear-menu')).should('not.exist');
+        cy.get(datatest('btn-cold-clear')).should('exist');
     });
 
     it('offers TETR.IO Replay (.ttrm) from the Import modal as well', () => {

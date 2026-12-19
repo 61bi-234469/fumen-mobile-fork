@@ -233,16 +233,20 @@ export const resources = {
         },
     },
     Menu: {
+        ManualPath: './manual/',
         Sections: {
             Screens: '画面',
-            Page: 'ページ',
+            Solve: 'SOLVE',
+            File: 'ファイル',
             General: 'ツール',
+            Other: 'その他',
             View: '表示',
         },
         Buttons: {
             Input: 'INPUT',
             Image: 'Image',
             Thumbnails: 'Thumbnails',
+            Manual: 'Manual',
         },
     },
     TreeView: {

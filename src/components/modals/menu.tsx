@@ -1,10 +1,11 @@
 import { Component, ComponentWithText, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
-import { ImagePreviewFormat, resources } from '../../states';
+import { ImagePreviewFormat, resources, SolverTool } from '../../states';
 import { Screens } from '../../lib/enums';
 import { TreeViewMode } from '../../lib/fumen/tree_types';
 import { i18n } from '../../locales/keys';
 import { Icon } from '../atomics/icons';
+import { SOLVER_ICON } from '../../views/editor/editor_control_style';
 
 declare const M: any;
 
@@ -34,6 +35,7 @@ interface MenuProps {
         forceReload: () => void;
         openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) => void;
         openImageExportPreview: (data: { format: ImagePreviewFormat }) => void;
+        openSolverModal: (data: { tool: SolverTool }) => void;
     };
 }
 
@@ -64,6 +66,8 @@ export const MenuModal: Component<MenuProps> = (
 
     const isTreeScreen = screen === Screens.ListView && treeEnabled && treeViewMode === TreeViewMode.Tree;
     const isListScreen = screen === Screens.ListView && !isTreeScreen;
+    // Only Edit (including INPUT) and Tree host the solvers; elsewhere switch to Edit first.
+    const solverReady = screen === Screens.Editor || isTreeScreen;
 
     const modeButtons = [
         screen !== Screens.Reader ?
@@ -129,7 +133,26 @@ export const MenuModal: Component<MenuProps> = (
             : undefined,
     ];
 
-    const pageButtons = [
+    const solveButtons = ([
+        { tool: 'ai', icon: SOLVER_ICON, label: i18n.Solver.Tabs.Ai() },
+        { tool: 'pc', icon: 'auto_awesome', label: i18n.Solver.Tabs.Pc() },
+        { tool: 'cover', icon: 'percent', label: i18n.Solver.Tabs.Cover() },
+    ] as { tool: SolverTool, icon: string, label: string }[]).map(({ tool, icon, label }) => (
+        <SettingButton key={`btn-menu-solve-${tool}`} datatest={`btn-menu-solve-${tool}`} href="#"
+                       icons={[{ name: icon, size: 30 }]}
+                       onclick={() => {
+                           if (!solverReady) {
+                               actions.removeUnsettledItems();
+                               actions.changeToDrawerScreen({ refresh: true });
+                           }
+                           actions.closeMenuModal();
+                           actions.openSolverModal({ tool });
+                       }}>
+            {label}
+        </SettingButton>
+    ));
+
+    const fileButtons = [
         <SettingButton key="btn-new-fumen" datatest="btn-new-fumen" href="#"
                        icons={[{ name: 'insert_drive_file', size: 32.3 }]}
                        onclick={() => {
@@ -160,9 +183,7 @@ export const MenuModal: Component<MenuProps> = (
                        }}>
             {i18n.ListViewMenu.Tabs.Export()}
         </SettingButton>,
-    ];
 
-    const generalButtons = [
         <SettingButton key="btn-image-preview" href="#"
                        datatest="btn-image-preview"
                        icons={[{ name: 'image', size: 30 }]}
@@ -173,7 +194,9 @@ export const MenuModal: Component<MenuProps> = (
                        }}>
             {i18n.Menu.Buttons.Image()}
         </SettingButton>,
+    ];
 
+    const otherButtons = [
         <SettingButton key="btn-user-settings" datatest="btn-user-settings" href="#"
                        icons={[{ name: 'build', size: 30 }]}
                        onclick={() => {
@@ -196,6 +219,11 @@ export const MenuModal: Component<MenuProps> = (
         <SettingButton key="btn-help" datatest="btn-help" href="./help.html"
                        icons={[{ name: 'help_outline', size: 31.25 }]}>
             {i18n.Menu.Buttons.Help()}
+        </SettingButton>,
+
+        <SettingButton key="btn-manual" datatest="btn-manual" href={i18n.Menu.ManualPath()}
+                       icons={[{ name: 'menu_book', size: 30 }]}>
+            {i18n.Menu.Buttons.Manual()}
         </SettingButton>,
     ];
 
@@ -255,19 +283,24 @@ export const MenuModal: Component<MenuProps> = (
                         {modeButtons}
                     </MenuSection>
 
-                    <MenuSection key="menu-section-page" datatest="menu-section-page"
-                                 label={i18n.Menu.Sections.Page()}>
-                        {pageButtons}
+                    <MenuSection key="menu-section-solve" datatest="menu-section-solve"
+                                 label={i18n.Menu.Sections.Solve()}>
+                        {solveButtons}
                     </MenuSection>
 
-                    <MenuSection key="menu-section-general" datatest="menu-section-general"
-                                 label={i18n.Menu.Sections.General()}>
-                        {generalButtons}
+                    <MenuSection key="menu-section-file" datatest="menu-section-file"
+                                 label={i18n.Menu.Sections.File()}>
+                        {fileButtons}
                     </MenuSection>
 
                     <MenuSection key="menu-section-view" datatest="menu-section-view"
                                  label={i18n.Menu.Sections.View()}>
                         {viewButtons}
+                    </MenuSection>
+
+                    <MenuSection key="menu-section-other" datatest="menu-section-other"
+                                 label={i18n.Menu.Sections.Other()}>
+                        {otherButtons}
                     </MenuSection>
 
                     <div key="menu-build" datatest="menu-build" style={style({

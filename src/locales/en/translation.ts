@@ -232,10 +232,13 @@
     Menu: {
         Title: 'Menu',
         Build: 'build {{version}}',
+        ManualPath: './manual/en/',
         Sections: {
             Screens: 'Screens',
-            Page: 'Page',
+            Solve: 'SOLVE',
+            File: 'File',
             General: 'Tools',
+            Other: 'Other',
             View: 'View',
         },
         Buttons: {
@@ -252,6 +255,7 @@
             UserSettings: 'Settings',
             Image: 'Image',
             ForceReload: 'Reload',
+            Manual: 'Manual',
         },
     },
     TreeView: {

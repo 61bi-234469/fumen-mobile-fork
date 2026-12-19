@@ -208,11 +208,11 @@ describe('openPageFromReaderView', () => {
         expect(next.reader.view).toBe('field');
     });
 
-    test('keeps the panel open in the PC side-by-side layout', () => {
+    test('returns to field on PC too while side-by-side display is turned off', () => {
         const state = createState({ view: 'tree', pc: true, width: 1280 });
         const next = apply(state, readerViewActions.openPageFromReaderView({ index: 1 })(state));
         expect(next.fumen.currentIndex).toBe(1);
-        expect(next.reader.view).toBe('tree');
+        expect(next.reader.view).toBe('field');
     });
 
     test('pauses even when the selected page is already open', () => {

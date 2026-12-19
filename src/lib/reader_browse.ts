@@ -15,6 +15,9 @@ const READER_BOARD_MARGIN = 16;
 // 'switch': 盤面の場所を List / Tree が置き換える。'split': 盤面の左に List / Tree を並べる
 export type ReaderBrowseLayout = 'switch' | 'split';
 
+// 広い画面でも List / Tree だけを出す（並置は止めている）。true にすると 1024px 以上で盤面の左に並べる
+export const READER_SPLIT_PANEL_ENABLED = false;
+
 type TreeLike = Pick<State['tree'], 'enabled' | 'rootId' | 'nodes'>;
 
 export const hasBrowsableTree = (tree: TreeLike): boolean => (
@@ -41,17 +44,20 @@ export const isReaderBrowsing = (state: Readonly<State>): boolean => (
     state.mode.screen === Screens.Reader && resolveReaderView(state) !== 'field'
 );
 
-export const resolveReaderBrowseLayout = (state: Readonly<State>): ReaderBrowseLayout => (
-    canShowSidePanel(state) ? 'split' : 'switch'
+export const resolveReaderBrowseLayout = (
+    state: Readonly<State>,
+    splitEnabled: boolean = READER_SPLIT_PANEL_ENABLED,
+): ReaderBrowseLayout => (
+    splitEnabled && canShowSidePanel(state) ? 'split' : 'switch'
 );
 
-// 広い画面ではツールバーの左端、狭い画面ではコメント帯の上にタブを置く
+// タブの位置は並置の有無と関係なく画面幅で決める。広い画面はツールバーの左端、狭い画面はコメント帯の上
 export const isReaderTabsBandVisible = (state: Readonly<State>): boolean => (
-    canShowReaderTabs(state) && resolveReaderBrowseLayout(state) === 'switch'
+    canShowReaderTabs(state) && !canShowSidePanel(state)
 );
 
 export const isReaderTabsInToolbar = (state: Readonly<State>): boolean => (
-    canShowReaderTabs(state) && resolveReaderBrowseLayout(state) === 'split'
+    canShowReaderTabs(state) && canShowSidePanel(state)
 );
 
 // 末端ノードの数 = 手順の本数。仮想ルートは数えない
@@ -76,8 +82,11 @@ export const resetReaderState = (state: Readonly<State>): ReaderState => ({
 
 // 並置したときの左パネルの幅。並置しないときは 0。
 // 全幅で盤面を置いたときに余る幅をパネルに回し、足りなければ盤面のほうを縮める
-export const getReaderSidePanelWidth = (state: Readonly<State>): number => {
-    if (resolveReaderBrowseLayout(state) !== 'split' || resolveReaderView(state) === 'field') {
+export const getReaderSidePanelWidth = (
+    state: Readonly<State>,
+    splitEnabled: boolean = READER_SPLIT_PANEL_ENABLED,
+): number => {
+    if (resolveReaderBrowseLayout(state, splitEnabled) !== 'split' || resolveReaderView(state) === 'field') {
         return 0;
     }
     const displayWidth = state.display.width;

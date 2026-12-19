@@ -70,15 +70,17 @@ describe('resolveReaderView', () => {
 
 describe('resolveReaderBrowseLayout', () => {
     test.each([
-        [Platforms.PC, 1023, 'switch'],
-        [Platforms.PC, 1024, 'split'],
-        [Platforms.Mobile, 1024, 'switch'],
-        [Platforms.Mobile, 1920, 'switch'],
-    ] as const)('%s at %ipx is %s', (platform, width, layout) => {
+        [Platforms.PC, 1023, false],
+        [Platforms.PC, 1024, true],
+        [Platforms.Mobile, 1024, false],
+        [Platforms.Mobile, 1920, false],
+    ] as const)('%s at %ipx: wide = %s', (platform, width, wide) => {
         const state = createState({ platform, width });
-        expect(resolveReaderBrowseLayout(state)).toBe(layout);
-        expect(isReaderTabsInToolbar(state)).toBe(layout === 'split');
-        expect(isReaderTabsBandVisible(state)).toBe(layout === 'switch');
+        // 並置は止めてあるので、広い画面でも List / Tree が盤面を置き換える
+        expect(resolveReaderBrowseLayout(state)).toBe('switch');
+        expect(resolveReaderBrowseLayout(state, true)).toBe(wide ? 'split' : 'switch');
+        expect(isReaderTabsInToolbar(state)).toBe(wide);
+        expect(isReaderTabsBandVisible(state)).toBe(!wide);
     });
 
     test('no tabs anywhere on a single-page fumen', () => {
@@ -118,25 +120,29 @@ describe('getReaderSidePanelWidth', () => {
     }));
 
     test('is 0 when the field is shown or the layout is not side by side', () => {
-        expect(getReaderSidePanelWidth(createState({ platform: Platforms.PC, width: 1280 }))).toBe(0);
-        expect(getReaderSidePanelWidth(createState({ view: 'list', width: 1280 }))).toBe(0);
+        expect(getReaderSidePanelWidth(createState({ platform: Platforms.PC, width: 1280 }), true)).toBe(0);
+        expect(getReaderSidePanelWidth(createState({ view: 'list', width: 1280 }), true)).toBe(0);
+    });
+
+    test('is 0 while side-by-side display is turned off', () => {
+        expect(getReaderSidePanelWidth(createState({ view: 'list', platform: Platforms.PC, width: 1920 }))).toBe(0);
     });
 
     test('on a wide screen the board keeps its size and the panel takes at most half the width', () => {
         const state = createState({ view: 'list', platform: Platforms.PC, width: 1920, height: 1080 });
-        const panel = getReaderSidePanelWidth(state);
+        const panel = getReaderSidePanelWidth(state, true);
         expect(panel).toBeLessThanOrEqual(960);
         expect(boardSpanAt(state, 1920 - panel)).toBeCloseTo(boardSpanAt(state, 1920));
     });
 
     test('caps the panel at half the width', () => {
         const state = createState({ view: 'tree', platform: Platforms.PC, width: 2400, height: 800 });
-        expect(getReaderSidePanelWidth(state)).toBe(1200);
+        expect(getReaderSidePanelWidth(state, true)).toBe(1200);
     });
 
     test('on a portrait screen the panel keeps its 280px minimum and the board shrinks', () => {
         const state = createState({ view: 'tree', platform: Platforms.PC, width: 1024, height: 1366 });
-        expect(getReaderSidePanelWidth(state)).toBe(280);
+        expect(getReaderSidePanelWidth(state, true)).toBe(280);
         expect(boardSpanAt(state, 1024 - 280)).toBeLessThan(boardSpanAt(state, 1024));
     });
 });

@@ -74,7 +74,7 @@ describe('Reader list and tree views', () => {
         expectPages('7 / 7');
     });
 
-    it('PC wide screens put the tabs in the toolbar and show the panel beside the field', () => {
+    it('PC wide screens put the tabs in the toolbar and show only the list or tree', () => {
         cy.viewport(1280, 800);
         visitTreeInReader({ mobile: false });
 
@@ -82,17 +82,16 @@ describe('Reader list and tree views', () => {
         cy.get(datatest('tools')).find(datatest('reader-view-tabs')).should('be.visible');
         cy.get(datatest('tools')).find(datatest('btn-list-view')).should('not.exist');
 
+        // 盤面とは並べず、Tree が画面の幅いっぱいに出る
         operations.readerView.select('tree');
-        cy.get(datatest('reader-browse-panel')).should('be.visible');
-        cy.get('#field-top').should('be.visible');
+        cy.get(datatest('reader-browse-panel')).should('be.visible').invoke('outerWidth').should('eq', 1280);
+        cy.get('#field-top').should('not.be.visible');
 
         cy.get(nodeForPage(3)).click({ force: true });
         expectPages('3 / 7');
-        operations.readerView.expectSelected('tree');
-        cy.get(datatest('reader-browse-panel')).should('be.visible');
-
-        operations.readerView.select('field');
+        operations.readerView.expectSelected('field');
         cy.get(datatest('reader-browse-panel')).should('not.exist');
+        cy.get('#field-top').should('be.visible');
     });
 
     it('has no Tree tab without tree data and never creates a tree from a shortcut', () => {

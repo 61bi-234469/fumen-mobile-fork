@@ -681,7 +681,7 @@ export const initState: Readonly<State> = {
         userSettings: {
             ghostVisible: true,
             deleteSpawnMinoOnPaintDrag: true,
-            paintPaletteMinoDesign: false,
+            paintPaletteMinoDesign: true,
             keepGrayOnPaintDrag: false,
             initialScreen: 'reader',
             openTreeScreenOnTreeData: true,
@@ -736,7 +736,7 @@ export const initState: Readonly<State> = {
         piece: undefined,  // UI上で選択されているのピースの種類
         ghostVisible: true,
         deleteSpawnMinoOnPaintDrag: true,
-        paintPaletteMinoDesign: false,
+        paintPaletteMinoDesign: true,
         keepGrayOnPaintDrag: false,
         flagsHidden: true,
         initialScreen: 'reader',

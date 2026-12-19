@@ -583,9 +583,9 @@ describe('Editor UI final concept', () => {
             .should('have.css', 'background-color', 'rgb(21, 101, 192)')
             .and('have.css', 'color', 'rgb(255, 255, 255)');
         cy.get(datatest('btn-piece-i'))
-            .find('[data-palette-swatch="mino"]')
-            .should('have.text', 'I');
-        cy.get(datatest('btn-piece-i')).find('img').should('not.exist');
+            .find('[data-palette-swatch="mino-image"]')
+            .should('have.attr', 'alt', 'I');
+        cy.get(datatest('btn-piece-i')).find('[data-palette-swatch="mino"]').should('not.exist');
         cy.get(datatest('btn-piece-empty'))
             .find('[data-palette-swatch="empty"]')
             .should('have.text', '');

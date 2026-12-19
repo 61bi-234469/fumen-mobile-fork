@@ -573,7 +573,7 @@ const pages = [
         })}
         <p><strong>Minimal</strong>を押すと、成功するミノ順をすべてカバーできる最も少ない割り方の組み合わせだけを表示します。<strong>Minimal を選択</strong>でその割り方をまとめて取り込み対象にできます。</p>
         <p>全体の成功率はどれか1つでも組めたミノ順の割合です。同じミノ順で複数の候補が組めても1回と数えます。どの候補でも組めないミノ順をコピーして、別の形を探してみましょう。</p>
-        <div class="callout info"><strong>PC Finder・Coverの取り込み</strong><br>Treeがオフのときは起点の直後に1件だけ取り込めます。複数を分岐として残したいときは、先に<a href="./tree.html#tree-view">Treeを有効にします</a>。起点が変わったら元のページに戻るか、もう一度探索します。</div>`,
+        <div class="callout info"><strong>PC Finder・Coverの取り込み</strong><br>Treeがオフのときは、選んだ結果を選んだ順に起点の直後へ並べて取り込みます。どの結果も起点の盤面から始まります。<a href="./tree.html#tree-view">Tree</a>がオンのときは、完成図だけなら同じレーンに並べ、<strong>分岐として取り込む</strong>をオンにすると起点からの分岐にします。<strong>途中経過も含める</strong>では、結果ごとに起点から分岐します。起点が変わったら元のページに戻るか、もう一度探索します。</div>`,
       },
       {
         id: 'ai-engines',

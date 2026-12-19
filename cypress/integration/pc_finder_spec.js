@@ -476,7 +476,7 @@ describe('PC finder', () => {
         cy.get(datatest('btn-pc-finder-return-origin')).click();
         cy.get(datatest('pc-finder-origin-mismatch')).should('not.exist');
 
-        // Search with 2 solutions and enable Tree inline from the modal to import both with steps
+        // Search with 2 solutions and import both with steps while Tree is off
         operations.pcFinder.toggleSetup();
         operations.pcFinder.setCondition('none');
         operations.pcFinder.setLines(4);
@@ -487,7 +487,6 @@ describe('PC finder', () => {
         operations.pcFinder.setQueue('LJ');
         operations.pcFinder.run();
         operations.pcFinder.waitDone();
-        cy.get(datatest('btn-pc-finder-enable-tree')).click();
         operations.pcFinder.setIncludeSteps(true);
         cy.get(datatest('btn-pc-finder-import')).should('contain.text', 'Import (2)');
         operations.pcFinder.importSelected();

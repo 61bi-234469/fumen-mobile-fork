@@ -293,6 +293,41 @@ describe('buildPcFinderImport with Tree off', () => {
         expect(buildPcFinderImport({ ...input, pageRotationLimit: 3 }).ok).toBe(true);
     });
 
+    test('inserts every selected solution one after another, each from the origin board', () => {
+        const pages = [keyPage(0, 'start'), refPage(1, 0, { piece: lockedL })];
+        const before = pages.map((_, index) => effectiveOf(pages, index));
+        const first = solve(pages, 0, 'OO');
+        const second = solve(pages, 0, 'II');
+        const input = {
+            pages,
+            origin: first.origin,
+            solutions: [first.solutions[0], second.solutions[0]],
+            currentIndex: 0,
+            tree: NO_TREE,
+            rotationSystem: 'srs',
+            pageRotationLimit: 0,
+        };
+
+        const steps = buildPcFinderImport({ ...input, includeSteps: true });
+        expect(steps.ok).toBe(true);
+        const next = steps.candidate.pages;
+        expect(next).toHaveLength(6);
+        expect(steps.candidate.currentIndex).toBe(1);
+        expect(next.map((page: Page) => page.comment.text).slice(1, 5))
+            .toEqual(['#Q=[](O)O', '#Q=[](O)', '#Q=[](I)I', '#Q=[](I)']);
+        // The second solution starts again from the origin board, not from the first one's cleared board
+        expect(effectiveOf(next, 3).field).toBe(before[0].field);
+        expect(new Pages(next).getField(2, PageFieldOperation.All).equals(new Field({}))).toBe(true);
+        expect(new Pages(next).getField(4, PageFieldOperation.All).equals(new Field({}))).toBe(true);
+        expect(effectiveOf(next, 0)).toEqual(before[0]);
+        expect(effectiveOf(next, 5)).toEqual(before[1]);
+
+        const results = buildPcFinderImport({ ...input, includeSteps: false });
+        expect(results.ok).toBe(true);
+        expect(results.candidate.pages).toHaveLength(4);
+        expect(effectiveOf(results.candidate.pages, 3)).toEqual(before[1]);
+    });
+
     test('keeps tree nodes that remain while Tree mode is off matched to the pages', () => {
         const pages = [keyPage(0, 'a'), refPage(1, 0, { piece: lockedL })];
         const tree = chainTree(2, false);

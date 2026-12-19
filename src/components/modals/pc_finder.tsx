@@ -73,7 +73,6 @@ interface PcFinderModalProps {
         showMorePcFinderSolutions: () => void;
         copyPcFinderFailQueues: () => void;
         returnToPcFinderOrigin: () => void;
-        enableTreeForPcFinder: () => void;
         importPcFinderSolutions: () => void;
         sharePcFinderSolutions: (data: { mode: 'open' | 'copy' }) => void;
         openUserSettingsModal: (data?: { initialTab?: UserSettingsTab }) => void;
@@ -851,10 +850,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
 
         const importHint = props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
             : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
-                : props.importBlock !== 'originChanged' && !props.treeEnabled ? i18n.PcFinder.Import.SingleOnly()
-                    : null;
-        const showEnableTree = !props.treeEnabled && !running && run.solutions.length > 1
-            && props.originStatus.kind === 'match';
+                : null;
         const showImportOptions = !running && props.originStatus.kind === 'match';
         const importOptionsOpen = ui.importOptionsOpen === true;
         const importOptions = [
@@ -1119,7 +1115,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                             datatest={`checkbox-pc-finder-solution-${index}`}
                                             checked={isPicked}
                                             label={i18n.PcFinder.Solution.ToggleSelect(index + 1)}
-                                            mark={isPicked ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
+                                            mark={isPicked ? `${selectOrder + 1}` : ''}
                                             onToggle={() => actions.togglePcFinderSolution({ id: solution.id })}
                                         />
                                     ) : undefined as any}
@@ -1151,25 +1147,15 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     </a>
                 ) : undefined as any}
 
-                {0 < run.solutions.length && (importHint !== null || showEnableTree || showImportOptions) ? (
+                {0 < run.solutions.length && (importHint !== null || showImportOptions) ? (
                     <div key="import-group" datatest="pc-finder-import-group" style={style({
                         borderTop: 'solid 1px #eee', marginTop: px(10), paddingTop: px(2),
                     })}>
-                        {(importHint !== null || showEnableTree) ? (
+                        {importHint !== null ? (
                             <div key="import-hint" style={style({
-                                alignItems: 'center', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap',
-                                fontSize: px(12), gap: px(8), marginTop: px(6),
+                                color: MUTED_COLOR, fontSize: px(12), marginTop: px(6),
                             })}>
-                                {importHint !== null ? <span key="text">{importHint}</span> : undefined as any}
-                                {showEnableTree ? (
-                                    <a href="#" key="enable-tree" datatest="btn-pc-finder-enable-tree"
-                                       style={style({
-                                           color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap',
-                                       })}
-                                       onclick={prevent(actions.enableTreeForPcFinder)}>
-                                        {i18n.PcFinder.Import.EnableTree()}
-                                    </a>
-                                ) : undefined as any}
+                                {importHint}
                             </div>
                         ) : undefined as any}
 
@@ -1478,8 +1464,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                                        actions.importPcFinderSolutions();
                                    }
                                })}>
-                                {i18n.PcFinder.Import.Button(props.treeEnabled ? importTargets.length
-                                    : Math.min(importTargets.length, 1))}
+                                {i18n.PcFinder.Import.Button(importTargets.length)}
                             </a>
                         ) : undefined as any}
                         {running ? (

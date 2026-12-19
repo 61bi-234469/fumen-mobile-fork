@@ -891,8 +891,6 @@ export const resources = {
         },
         Import: {
             Button: '取り込む（{{count}} 件）',
-            SingleOnly: 'Tree が OFF のときは、解を 1 件だけこのページの後ろに取り込みます。',
-            EnableTree: 'Tree を ON にする',
             OpenTreeAfter: '取り込み後に Tree を開く',
             OpenInNewTab: '新しいタブで開く',
             CopyShareLink: '共有リンクをコピー',
@@ -1032,7 +1030,6 @@ export const resources = {
             Options: '{{rotation}}・Hold {{hold}}・{{drop}}・Mirror {{mirror}}',
         },
         Import: {
-            SingleOnly: 'Tree が OFF のときは、候補を 1 件だけこのページの後ろに取り込みます。',
             DiagramUnavailable: '途中で補充された行に置くミノがある候補を選んでいます。途中経過も含めて取り込んでください。',
         },
         Toast: {

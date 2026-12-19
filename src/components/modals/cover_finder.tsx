@@ -62,7 +62,6 @@ interface CoverFinderModalProps {
         setCoverFinderHoldPiece: (data: { piece: Piece | null }) => void;
         resetCoverFinderHoldPiece: () => void;
         resetCoverFinderInput: () => void;
-        enableTreeForCoverFinder: () => void;
         setCoverFinderUi: (data: Partial<CoverUiState>) => void;
         startCoverFinderSearch: (data?: { confirmed?: boolean }) => void;
         cancelCoverFinderWarning: () => void;
@@ -764,8 +763,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             : null;
         const selectable = run.setups.filter(setup => setup.representative !== undefined).length;
         const listedTargets = coverListedTargets(run, ui).length;
-        const minimalTooMany = run.minimal !== undefined && props.treeEnabled
-            && PC_FINDER_IMPORT_LIMIT < run.minimal.setups.length;
+        const minimalTooMany = run.minimal !== undefined && PC_FINDER_IMPORT_LIMIT < run.minimal.setups.length;
 
         const importCheckbox = (config: {
             key: string; datatest: string; label: string; checked: boolean; onChange: (checked: boolean) => void;
@@ -826,10 +824,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             : props.importBlock === 'running' ? i18n.PcFinder.Import.Running()
             : props.importBlock === 'ai' ? i18n.PcFinder.Import.Ai()
                 : props.importBlock === 'diagram' ? i18n.CoverFinder.Import.DiagramUnavailable()
-                    : props.importBlock !== 'originChanged' && !props.treeEnabled
-                        ? i18n.CoverFinder.Import.SingleOnly()
-                        : null;
-        const showEnableTree = !props.treeEnabled && !running && selectable > 1 && props.originStatus.kind === 'match';
+                    : null;
         const showImportOptions = !running && props.originStatus.kind === 'match' && selectable > 0;
         const importOptionsOpen = ui.importOptionsOpen === true;
         const importOptions = [
@@ -1118,7 +1113,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                         datatest={`checkbox-cover-finder-setup-${index}`}
                                         checked={isPicked}
                                         label={i18n.CoverFinder.Setup.ToggleSelect(number)}
-                                        mark={isPicked ? (props.treeEnabled ? `${selectOrder + 1}` : '✓') : ''}
+                                        mark={isPicked ? `${selectOrder + 1}` : ''}
                                         onToggle={() => actions.toggleCoverFinderSetup({ index })}
                                     />
                                 ) : undefined as any}
@@ -1170,25 +1165,15 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </div>
                 ) : undefined as any}
 
-                {importHint !== null || showEnableTree || showImportOptions ? (
+                {importHint !== null || showImportOptions ? (
                     <div key="import-group" datatest="cover-finder-import-group" style={style({
                         borderTop: 'solid 1px #eee', marginTop: px(10), paddingTop: px(2),
                     })}>
-                        {importHint !== null || showEnableTree ? (
+                        {importHint !== null ? (
                             <div key="import-hint" style={style({
-                                alignItems: 'baseline', color: MUTED_COLOR, display: 'flex', flexWrap: 'wrap',
-                                fontSize: px(12), gap: px(8), marginTop: px(6),
+                                color: MUTED_COLOR, fontSize: px(12), marginTop: px(6),
                             })}>
-                                {importHint !== null ? <span key="text">{importHint}</span> : undefined as any}
-                                {showEnableTree ? (
-                                    <a href="#" key="enable-tree" datatest="btn-cover-finder-enable-tree"
-                                       style={style({
-                                           color: EDITOR_ACTIVE_COLOR, fontWeight: '500', whiteSpace: 'nowrap',
-                                       })}
-                                       onclick={prevent(actions.enableTreeForCoverFinder)}>
-                                        {i18n.PcFinder.Import.EnableTree()}
-                                    </a>
-                                ) : undefined as any}
+                                {importHint}
                             </div>
                         ) : undefined as any}
 
@@ -1506,8 +1491,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                    actions.importCoverFinderSetups();
                                }
                            })}>
-                            {i18n.PcFinder.Import.Button(props.treeEnabled ? importTargets.length
-                                : Math.min(importTargets.length, 1))}
+                            {i18n.PcFinder.Import.Button(importTargets.length)}
                         </a>
                     ) : undefined as any}
                     {running ? (

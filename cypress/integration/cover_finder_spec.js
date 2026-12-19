@@ -96,10 +96,8 @@ describe('Cover finder', () => {
         cy.get(datatest('btn-cover-finder-copy-fails')).click();
         cy.get('.toast').should('contain.text', 'queue(s)');
 
-        // Tree OFF imports one setup; the inline link turns Tree on and keeps the result importable
-        cy.get(datatest('btn-cover-finder-enable-tree')).click();
-        cy.get(datatest('btn-cover-finder-enable-tree')).should('not.exist');
-        cy.get(datatest('cover-finder-origin-mismatch')).should('not.exist');
+        // Tree OFF imports every listed setup too
+        cy.get(datatest('btn-cover-finder-import')).should('contain.text', 'Import (2)');
 
         // The pattern typed on page 1 is kept on page 2, with a way back to the page's own queue
         operations.coverFinder.close();
@@ -214,8 +212,6 @@ describe('Cover finder', () => {
             expect(labels).to.deep.equal(Array.from({ length: 24 }, (_, index) => `Preview setup ${index + 1}`));
         });
 
-        cy.get(datatest('btn-cover-finder-enable-tree')).click();
-        cy.get(datatest('cover-finder-origin-mismatch')).should('not.exist');
         operations.coverFinder.toggleMinimal();
         cy.get(datatest('btn-cover-finder-filter-minimal')).should('have.attr', 'aria-pressed', 'true')
             .and('contain.text', 'Minimal (15)').and('contain.text', '(optimal)');

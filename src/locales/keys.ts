@@ -935,8 +935,6 @@ export const i18n = {
         },
         Import: {
             Button: (count: number) => t('PcFinder.Import.Button', { count }),
-            SingleOnly: () => t('PcFinder.Import.SingleOnly'),
-            EnableTree: () => t('PcFinder.Import.EnableTree'),
             OpenTreeAfter: () => t('PcFinder.Import.OpenTreeAfter'),
             OpenInNewTab: () => t('PcFinder.Import.OpenInNewTab'),
             CopyShareLink: () => t('PcFinder.Import.CopyShareLink'),
@@ -1081,7 +1079,6 @@ export const i18n = {
                 t('CoverFinder.Result.Options', { rotation, hold, drop, mirror }),
         },
         Import: {
-            SingleOnly: () => t('CoverFinder.Import.SingleOnly'),
             DiagramUnavailable: () => t('CoverFinder.Import.DiagramUnavailable'),
         },
         Toast: {

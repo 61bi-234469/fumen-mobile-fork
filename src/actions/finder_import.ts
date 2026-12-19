@@ -44,7 +44,7 @@ export interface FinderImportInput {
     // 0 or less: no limit
     pageRotationLimit: number;
     // The pages of each result, in import order; called once the origin node is known to be usable.
-    // Without the tree only the first chain is imported
+    // Without the tree the chains follow the origin one after another; every chain starts with its own board
     buildChains: () => Page[][] | null;
     // Imported with the tree: the results follow each other on one lane instead of branching from the origin
     linearLane: boolean;
@@ -282,7 +282,7 @@ export const buildFinderImport = (input: FinderImportInput): FinderImportResult 
     if (built === null || built.length === 0 || built.some(chain => chain.length === 0)) {
         return finderImportFail('invalid');
     }
-    const chains = treeEnabled ? built : built.slice(0, 1);
+    const chains = built;
 
     const originals = recordOriginals(pages);
     let candidate = pages.map(clonePage);
@@ -318,7 +318,7 @@ export const buildFinderImport = (input: FinderImportInput): FinderImportResult 
         nextTree = grown;
         toCandidate = pages.map((_, index) => index);
     } else {
-        const chain = chains[0];
+        const chain = ([] as Page[]).concat(...chains);
         const accessor = new Pages(candidate);
         accessor.insertPage(originIndex + 1, chain);
         candidate = accessor.pages;
@@ -438,7 +438,7 @@ export const applyFinderImport = (
         },
         { pages: next.pages.map(toPrimitivePage), index: next.currentIndex, tree: next.tree },
     );
-    const imported = next.tree.enabled ? options.imported : 1;
+    const imported = options.imported;
 
     const shouldOpenTree = next.tree.enabled && options.openTreeAfterImport
         && state.mode.screen !== Screens.ListView;

@@ -7,10 +7,9 @@ import { copyTextToClipboard } from '../lib/clipboard_copy';
 import { showToast } from '../lib/toast';
 import { PC_FINDER_IMPORT_LIMIT, PC_FINDER_MEMO_LIMIT_LARGE, PC_FINDER_MEMO_LIMIT_SMALL } from '../lib/pc_finder/types';
 import {
-    buildCoverOrigin, buildCoverRequest, CoverOriginStatus, CoverPlan, CoverPlanInput, coverSignatureAt,
+    buildCoverOrigin, buildCoverRequest, CoverOriginStatus, CoverPlan, CoverPlanInput,
     resolveCoverOriginStatus, resolveCoverPlan,
 } from '../lib/cover_finder/plan';
-import { resolvePcFinderNodeId } from '../lib/pc_finder/plan';
 import {
     applyCoverResponse, cancelCoverRun, COVER_RESULT_UI, CoverFinderInput, CoverFinderOptions, coverFinderRuntime,
     CoverFinderState, CoverUiState, defaultCoverUiState, normalizeCoverFinderOptions, startCoverRun,
@@ -35,7 +34,6 @@ export interface CoverFinderActions {
     setCoverFinderHoldPiece: (data: { piece: Piece | null }) => action;
     resetCoverFinderHoldPiece: () => action;
     resetCoverFinderInput: () => action;
-    enableTreeForCoverFinder: () => action;
     setCoverFinderUi: (data: Partial<CoverUiState>) => action;
     startCoverFinderSearch: (data?: { confirmed?: boolean }) => action;
     cancelCoverFinderWarning: () => action;
@@ -225,38 +223,6 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
             warning: null,
         });
     },
-    // Like PC Finder: turning Tree on keeps a matching result importable by moving its origin onto the new node
-    enableTreeForCoverFinder: () => (state): NextState => {
-        if (state.tree.enabled || isRunning(state)) {
-            return undefined;
-        }
-        const origin = state.coverFinder.run.origin;
-        const wasMatchingOrigin = origin !== undefined && resolveCurrentCoverOriginStatus(state).kind === 'match';
-        return sequence(state, [
-            actions.toggleTreeMode(),
-            (nextState): NextState => {
-                if (!wasMatchingOrigin || origin === undefined || !nextState.tree.enabled) {
-                    return undefined;
-                }
-                const pageIndex = nextState.fumen.currentIndex;
-                const nodeId = resolvePcFinderNodeId(nextState.tree, pageIndex);
-                const signature = coverSignatureAt({
-                    pages: nextState.fumen.pages,
-                    tree: nextState.tree,
-                    rotationSystem: nextState.mode.rotationSystem,
-                }, origin, pageIndex, nodeId);
-                if (signature === null) {
-                    return undefined;
-                }
-                return {
-                    coverFinder: {
-                        ...nextState.coverFinder,
-                        run: { ...nextState.coverFinder.run, origin: { ...origin, nodeId, signature } },
-                    },
-                };
-            },
-        ]);
-    },
     setCoverFinderUi: changes => (state): NextState => withCover(state, { ui: { ...uiOf(state), ...changes } }),
     startCoverFinderSearch: (data = {}) => (state): NextState => {
         if (isRunning(state)) {
@@ -340,8 +306,6 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         let selected: number[];
         if (run.selected.indexOf(index) !== -1) {
             selected = run.selected.filter(value => value !== index);
-        } else if (!state.tree.enabled) {
-            selected = [index];
         } else if (run.selected.length >= PC_FINDER_IMPORT_LIMIT) {
             showToast(i18n.CoverFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT));
             return undefined;
@@ -375,9 +339,6 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
         ));
         if (selectable.length === 0) {
             return undefined;
-        }
-        if (!state.tree.enabled) {
-            return withCover(state, { run: { ...run, selected: selectable.slice(0, 1), selectMode: 'individual' } });
         }
         if (selectable.length > PC_FINDER_IMPORT_LIMIT) {
             showToast(i18n.CoverFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT));

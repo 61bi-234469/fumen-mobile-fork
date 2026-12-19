@@ -253,6 +253,35 @@ describe('buildCoverFinderImport', () => {
         const originNode = result.candidate.tree.nodes.find((node: any) => node.pageIndex === 0);
         expect(originNode.childrenIds).toHaveLength(3);
     });
+
+    test('without the tree the selected setups follow the page one after another', () => {
+        const first = coloredField([1008, 1008], [[Piece.O, [0, 1, 10, 11]]]);
+        const second = coloredField([1008, 1008], [[Piece.O, [2, 3, 12, 13]]]);
+        const pages = [pageOf(0, first, 'a'), pageOf(1, second, 'b')];
+        const run = solve(pages, 0, '*p7', NO_TREE, { source: 'multiPage' });
+        expect(run.setups.every(setup => setup.representative !== undefined)).toBe(true);
+        const input = {
+            run, pages, tree: NO_TREE, selected: [1, 0], currentIndex: 0, rotationSystem: 'srs',
+            pageRotationLimit: 0, linearLane: false,
+        };
+
+        const results = buildCoverFinderImport({ ...input, includeSteps: false });
+        expect(results.ok).toBe(true);
+        const next: Page[] = results.candidate.pages;
+        expect(next).toHaveLength(4);
+        expect(results.candidate.currentIndex).toBe(1);
+        expect(fieldText(next, 0)).toBe(fieldText(pages, 0));
+        expect(fieldText(next, 3)).toBe(fieldText(pages, 1));
+        expect(resolvePageCommentText(next, 3)).toBe('b');
+
+        // Each setup's steps start from the board without colored cells
+        const steps = buildCoverFinderImport({ ...input, includeSteps: true });
+        expect(steps.ok).toBe(true);
+        const gray = coloredField([1008, 1008], []).toPlayFieldPieces().join('');
+        expect(steps.candidate.pages).toHaveLength(4);
+        expect(fieldText(steps.candidate.pages, 1)).toBe(gray);
+        expect(fieldText(steps.candidate.pages, 2)).toBe(gray);
+    });
 });
 
 describe('a congruent run', () => {

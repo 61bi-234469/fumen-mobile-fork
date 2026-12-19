@@ -299,8 +299,7 @@ describe('Unified import/export menu', () => {
         // 再読み込み後は Reader に開く
         cy.reload();
         operations.menu.listScreen();
-        cy.get('[title="Enable tree mode"], [title="ツリーモードを有効にする"]').click();
-        cy.get('[title="Show pages in tree view"], [title="ページをTree表示に切り替え"]').click();
+        operations.tree.enable();
         operations.listView.openExport();
 
         operations.listView.expandImageOptions();
@@ -311,8 +310,7 @@ describe('Unified import/export menu', () => {
     it('shows accurate page counts for the tree export scope', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
         cy.get(datatest('btn-list-view')).click();
-        cy.get('[title="Enable tree mode"], [title="ツリーモードを有効にする"]').click();
-        cy.get('[title="Show pages in tree view"], [title="ページをTree表示に切り替え"]').click();
+        operations.tree.enable();
 
         cy.get('svg circle[fill="#10B981"]').last().click({ force: true });
         cy.get('[datatest^="tree-node-"]').should('have.length', 2);
@@ -351,8 +349,7 @@ describe('Unified import/export menu', () => {
     it('shows the tree notes on the tetgram buttons only while tree mode is enabled', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
         cy.get(datatest('btn-list-view')).click();
-        cy.get('[title="Enable tree mode"], [title="ツリーモードを有効にする"]').click();
-        cy.get('[title="Show pages in tree view"], [title="ページをTree表示に切り替え"]').click();
+        operations.tree.enable();
 
         operations.listView.openExport();
         operations.listView.expandOtherSites();
@@ -384,7 +381,7 @@ describe('Unified import/export menu', () => {
 
         operations.menu.import();
         cy.get(datatest('btn-import')).click();
-        cy.get('[title="Disable tree mode"]').should('be.visible');
+        operations.tree.expectEnabled(true);
         cy.get('[datatest^="tree-node-"]').should('have.length', 1);
     });
 
@@ -633,8 +630,7 @@ describe('Unified import/export menu', () => {
     it('switches Tree/List layout and scope live inside the image preview when tree mode is enabled', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
         cy.get(datatest('btn-list-view')).click();
-        cy.get('[title="Enable tree mode"], [title="ツリーモードを有効にする"]').click();
-        cy.get('[title="Show pages in tree view"], [title="ページをTree表示に切り替え"]').click();
+        operations.tree.enable();
 
         cy.get('svg circle[fill="#10B981"]').last().click({ force: true });
         cy.get('[datatest^="tree-node-"]').should('have.length', 2);

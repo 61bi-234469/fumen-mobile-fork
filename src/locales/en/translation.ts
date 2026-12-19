@@ -65,6 +65,9 @@
         OpenTreeScreenOnTreeData: {
             Title: 'Open fumen with tree data (#TREE) in Tree screen',
         },
+        ConfirmTreeEnable: {
+            Title: 'Confirm before turning on tree management',
+        },
         Loop: {
             Title: 'Loop on page navigation',
         },
@@ -157,8 +160,8 @@
     EditorPanel: {
         ListTab: 'List',
         TreeTab: 'Tree',
-        EnableTreeMode: 'Enable tree mode',
-        TreeModeDisabled: 'Tree mode is disabled.',
+        EnableTreeMode: 'Turn on tree management',
+        TreeModeDisabled: 'Tree management is off.',
     },
     EditorUi: {
         Rotate180: 'Rotate 180°', Hold: 'Hold', SoftDrop: 'Soft drop', HardDrop: 'Hard drop',
@@ -277,18 +280,30 @@
             Undo: 'Undo',
         },
         ToggleTooltip: {
-            Disable: 'Disable tree mode',
-            Enable: 'Enable tree mode',
+            Disable: 'Turn off tree management',
+            Label: 'Tree management',
         },
         ViewModeTooltip: {
             List: 'Show pages in list view',
             Tree: 'Show pages in tree view',
+            TreeEnable: 'Turn on tree management and open the tree view',
+            Group: 'View',
+        },
+        EnableConfirm: {
+            Title: 'Turn on tree management?',
+            Message: 'Pages can be organized as a tree in this app\'s own format.',
+            Compatibility: 'Other Fumen tools can still load the data, but the tree structure is not reproduced.',
+            DontShowAgain: 'Don\'t show this again',
+            Cancel: 'Cancel',
+            ConfirmOpen: 'Turn on and open',
+            Confirm: 'Turn on',
+            EnabledToast: 'Tree management turned on',
         },
         DisableConfirm: {
-            Title: 'Disable Tree mode?',
+            Title: 'Turn off tree management?',
             Message: 'The tree structure will be deleted.',
             Cancel: 'Cancel',
-            Confirm: 'Disable',
+            Confirm: 'Turn off',
         },
     },
     Replay: {

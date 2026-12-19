@@ -24,13 +24,13 @@ const readFumen = (store) => {
 
 const enableTreeMode = () => {
     cy.get(datatest('btn-list-view')).click();
-    cy.get('[title="Enable tree mode"]').click();
+    operations.tree.enableInList();
     cy.get(datatest('btn-back-to-editor')).click();
 };
 
 const countTreeNodes = (store) => {
     cy.get(datatest('btn-list-view')).click();
-    cy.get('[title="Show pages in tree view"]').click();
+    operations.tree.showTree();
     cy.get('[datatest^="tree-node-"]').then(($nodes) => {
         store.value = $nodes.length;
     });
@@ -225,7 +225,7 @@ describe('PC finder', () => {
 
         // All 3 nodes (origin + 2 solutions) must share the same Y lane with strictly increasing X
         cy.get(datatest('btn-list-view')).click();
-        cy.get('[title="Show pages in tree view"]').click();
+        operations.tree.showTree();
         cy.get('[datatest^="tree-node-"]').should('have.length', 3).then(($nodes) => {
             const coords = Array.from($nodes).map((el) => {
                 const match = (el.getAttribute('transform') || '').match(/translate\(([-\d.]+),\s*([-\d.]+)\)/);

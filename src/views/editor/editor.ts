@@ -590,7 +590,8 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
             openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'edit' }),
             openMenuModal: actions.openMenuModal,
             changeToListViewScreen: actions.changeToListViewScreen,
-            changeToTreeViewScreen: actions.changeToTreeViewScreen,
+            // Tree がなければ確認を出す
+            requestTreeScreen: () => actions.requestTreeEnable({ intent: 'screen' }),
             startAnimation: actions.startAnimation,
             pauseAnimation: actions.pauseAnimation,
             backPage: actions.backPage,

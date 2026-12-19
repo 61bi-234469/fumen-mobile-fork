@@ -69,6 +69,9 @@ export const i18n = {
         OpenTreeScreenOnTreeData: {
             Title: () => t('UserSettings.OpenTreeScreenOnTreeData.Title'),
         },
+        ConfirmTreeEnable: {
+            Title: () => t('UserSettings.ConfirmTreeEnable.Title'),
+        },
         Loop: {
             Title: () => t('UserSettings.Loop.Title'),
         },
@@ -301,11 +304,23 @@ export const i18n = {
         },
         ToggleTooltip: {
             Disable: () => t('TreeView.ToggleTooltip.Disable'),
-            Enable: () => t('TreeView.ToggleTooltip.Enable'),
+            Label: () => t('TreeView.ToggleTooltip.Label'),
         },
         ViewModeTooltip: {
             List: () => t('TreeView.ViewModeTooltip.List'),
             Tree: () => t('TreeView.ViewModeTooltip.Tree'),
+            TreeEnable: () => t('TreeView.ViewModeTooltip.TreeEnable'),
+            Group: () => t('TreeView.ViewModeTooltip.Group'),
+        },
+        EnableConfirm: {
+            Title: () => t('TreeView.EnableConfirm.Title'),
+            Message: () => t('TreeView.EnableConfirm.Message'),
+            Compatibility: () => t('TreeView.EnableConfirm.Compatibility'),
+            DontShowAgain: () => t('TreeView.EnableConfirm.DontShowAgain'),
+            Cancel: () => t('TreeView.EnableConfirm.Cancel'),
+            ConfirmOpen: () => t('TreeView.EnableConfirm.ConfirmOpen'),
+            Confirm: () => t('TreeView.EnableConfirm.Confirm'),
+            EnabledToast: () => t('TreeView.EnableConfirm.EnabledToast'),
         },
         DisableConfirm: {
             Title: () => t('TreeView.DisableConfirm.Title'),

@@ -195,7 +195,7 @@ const renderTreeDisabled = (actions: Actions) => {
             key: 'editor-panel-enable-tree',
             datatest: 'editor-panel-enable-tree',
             className: 'btn',
-            onclick: () => actions.toggleTreeMode(),
+            onclick: () => actions.requestTreeEnable({ intent: 'panel' }),
         }, i18n.EditorPanel.EnableTreeMode()),
     ]);
 };

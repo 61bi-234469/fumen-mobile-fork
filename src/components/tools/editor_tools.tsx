@@ -26,7 +26,7 @@ interface Props {
         openUserSettingsModal: () => void;
         openMenuModal: () => void;
         changeToListViewScreen: () => void;
-        changeToTreeViewScreen: () => void;
+        requestTreeScreen: () => void;
         startAnimation: () => void;
         pauseAnimation: () => void;
         backPage: (data: { loop: boolean }) => void;
@@ -84,7 +84,7 @@ export const EditorTools: Component<Props> = (
                     shortcutLabel={getLabel('ListView')}
                     actions={{
                         onclick: () => actions.changeToListViewScreen(),
-                        onlongpress: () => actions.changeToTreeViewScreen(),
+                        onlongpress: () => actions.requestTreeScreen(),
                     }}/>,
         <ToolbarSeparator key="tools-left-separator"/>,
     ];

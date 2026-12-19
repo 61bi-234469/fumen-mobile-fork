@@ -22,7 +22,7 @@ const expectPages = (text) => {
 
 const countTreeNodes = (store) => {
     cy.get(datatest('btn-list-view')).click();
-    cy.get('[title="Show pages in tree view"]').click();
+    operations.tree.showTree();
     cy.get('[datatest^="tree-node-"]').then(($nodes) => {
         store.value = $nodes.length;
     });

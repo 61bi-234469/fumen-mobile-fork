@@ -19,6 +19,7 @@ export interface UserSettingsActions {
     keepFlagsHidden: (data: { hidden: boolean }) => action;
     keepInitialScreen: (data: { initialScreen: InitialScreenSetting }) => action;
     keepOpenTreeScreenOnTreeData: (data: { enable: boolean }) => action;
+    keepConfirmTreeEnable: (data: { enable: boolean }) => action;
     keepLoop: (data: { enable: boolean }) => action;
     keepShortcutLabelVisible: (data: { visible: boolean }) => action;
     keepGradient: (data: { gradient: string }) => action;
@@ -71,6 +72,7 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
                     flagsHidden: state.mode.flagsHidden,
                     initialScreen: state.mode.initialScreen,
                     openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,
+                    confirmTreeEnable: state.mode.confirmTreeEnable,
                     utilsMenuPinned: state.mode.utilsMenuPinned,
                     loop: state.mode.loop,
                     shortcutLabelVisible: state.mode.shortcutLabelVisible,
@@ -109,6 +111,7 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
             actions.changeOpenTreeScreenOnTreeData({
                 enable: state.temporary.userSettings.openTreeScreenOnTreeData,
             }),
+            actions.changeConfirmTreeEnable({ enable: state.temporary.userSettings.confirmTreeEnable }),
             actions.changeUtilsMenuPinned({ enable: state.temporary.userSettings.utilsMenuPinned }),
             actions.changeLoop({ enable: state.temporary.userSettings.loop }),
             actions.changeShortcutLabelVisible({ visible: state.temporary.userSettings.shortcutLabelVisible }),
@@ -158,7 +161,7 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
             actions.setTreeState({
                 grayAfterLineClear: state.temporary.userSettings.grayAfterLineClear,
             }),
-            saveToLocalStorage,
+            saveUserSettingsFromState,
             actions.reopenCurrentPage(),
         ]);
     },
@@ -169,6 +172,7 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
     keepFlagsHidden: ({ hidden }) => keepTemporary({ flagsHidden: hidden }),
     keepInitialScreen: ({ initialScreen }) => keepTemporary({ initialScreen }),
     keepOpenTreeScreenOnTreeData: ({ enable }) => keepTemporary({ openTreeScreenOnTreeData: enable }),
+    keepConfirmTreeEnable: ({ enable }) => keepTemporary({ confirmTreeEnable: enable }),
     keepLoop: ({ enable }) => keepTemporary({ loop: enable }),
     keepShortcutLabelVisible: ({ visible }) => keepTemporary({ shortcutLabelVisible: visible }),
     keepGradient: ({ gradient }) => keepTemporary({ gradient }),
@@ -284,16 +288,16 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
     keepPieceSpawnRotation: ({ mode }) => keepTemporary({ pieceSpawnRotation: mode }),
     setGifFrameDelay: ({ delayMs }) => (state): NextState => sequence(state, [
         actions.changeGifFrameDelay({ delayMs: normalizeGifFrameDelayMs(delayMs) }),
-        saveToLocalStorage,
+        saveUserSettingsFromState,
     ]),
     setSevenBagGrayEnabled: ({ enable }) => (state): NextState => sequence(state, [
         actions.changeSevenBagGrayEnabled({ enable }),
-        saveToLocalStorage,
+        saveUserSettingsFromState,
     ]),
     // UTILSの窓のピンから切り替え、設定モーダルを経ずにすぐ保存する
     setUtilsMenuPinned: ({ enable }) => (state): NextState => sequence(state, [
         actions.changeUtilsMenuPinned({ enable }),
-        saveToLocalStorage,
+        saveUserSettingsFromState,
     ]),
     keepRotationSystem: ({ rotationSystem }) => keepTemporary({ rotationSystem }),
     keepGrayAfterLineClear: ({ enable }) => keepTemporary({ grayAfterLineClear: enable }),
@@ -313,7 +317,8 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
     },
 };
 
-const saveToLocalStorage = (state: Readonly<State>): NextState => {
+// 保存は設定オブジェクト全体を置き換える。設定モーダルを経ずに保存する箇所もこれを使う
+export const saveUserSettingsFromState = (state: Readonly<State>): NextState => {
     localStorageWrapper.saveUserSettings({
         ghostVisible: state.mode.ghostVisible,
         deleteSpawnMinoOnPaintDrag: state.mode.deleteSpawnMinoOnPaintDrag,
@@ -322,6 +327,7 @@ const saveToLocalStorage = (state: Readonly<State>): NextState => {
         flagsHidden: state.mode.flagsHidden,
         initialScreen: state.mode.initialScreen,
         openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,
+        confirmTreeEnable: state.mode.confirmTreeEnable,
         utilsMenuPinned: state.mode.utilsMenuPinned,
         loop: state.mode.loop,
         shortcutLabelVisible: state.mode.shortcutLabelVisible,

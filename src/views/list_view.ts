@@ -683,10 +683,11 @@ export const view: View<State, Actions> = (state, actions) => {
                 openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) =>
                     actions.openListViewMenuModal(data),
                 openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'general' }),
-                toggleTreeMode: () => state.tree.enabled
-                    ? actions.openTreeDisableConfirmModal()
-                    : actions.toggleTreeMode(),
-                setTreeViewMode: (mode: TreeViewMode) => actions.setTreeViewMode({ mode }),
+                requestTreeDisable: () => actions.openTreeDisableConfirmModal(),
+                // OFF のとき Tree を選ぶと、確認してから ON にして Tree 表示にする
+                setTreeViewMode: (mode: TreeViewMode) => mode === TreeViewMode.Tree
+                    ? actions.requestTreeEnable({ intent: 'viewMode' })
+                    : actions.setTreeViewMode({ mode }),
                 openMenuModal: () => actions.openMenuModal(),
             },
             height: TOOLS_HEIGHT,

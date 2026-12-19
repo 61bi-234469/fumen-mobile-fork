@@ -1,6 +1,6 @@
 import { Component, ComponentWithText, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
-import { ImagePreviewFormat, resources, SolverTool } from '../../states';
+import { ImagePreviewFormat, resources, SolverTool, TreeEnableIntent } from '../../states';
 import { Screens } from '../../lib/enums';
 import { TreeViewMode } from '../../lib/fumen/tree_types';
 import { i18n } from '../../locales/keys';
@@ -24,7 +24,7 @@ interface MenuProps {
         changeToDrawerScreen: (data: { refresh?: boolean }) => void;
         changeToInputScreen: () => void;
         changeToListViewScreen: () => void;
-        changeToTreeViewScreen: () => void;
+        requestTreeEnable: (data: { intent: TreeEnableIntent }) => void;
         openReplayScreen: () => void;
         setTreeViewMode: (data: { mode: TreeViewMode }) => void;
         removeUnsettledItems: () => void;
@@ -107,8 +107,9 @@ export const MenuModal: Component<MenuProps> = (
                            icons={[{ name: 'account_tree', size: 30 }]}
                            onclick={() => {
                                actions.removeUnsettledItems();
-                               actions.changeToTreeViewScreen();
+                               // Tree がなければ確認を出す。Menu を先に閉じる
                                actions.closeMenuModal();
+                               actions.requestTreeEnable({ intent: 'screen' });
                            }}>{i18n.Menu.Buttons.Tree()}</SettingButton>
             : undefined,
 

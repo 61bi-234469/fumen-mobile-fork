@@ -1,56 +1,99 @@
 /**
- * TreeViewToggle component - Toggle tree mode and view type (List/Tree)
+ * TreeViewToggle component - List / Tree tabs plus the tree management switch
  *
- * Two-tier control kept intentionally:
- *   - An always-visible tree ON/OFF switch so the presence of a tree structure
- *     is readable at a glance (and a tree-off list is never confused with a
- *     tree-on list).
- *   - A List/Graph segmented control that appears only while tree mode is on.
- *
- * Laid out as a single "tree mode" group that lights up (blue) when enabled, and
- * sized to fit small screens (iPhone SE / 320px) without overflowing the toolbar.
+ *   - The List / Tree tabs are always visible and share their look with the
+ *     Reader view tabs. With tree management off, choosing Tree asks the caller
+ *     to turn it on (the caller confirms first).
+ *   - The switch appears only while tree management is on, right of a divider,
+ *     so the List tab never moves. Pressing it asks the caller to turn it off.
  */
 
 import { Component, px, style } from '../../lib/types';
 import { h } from 'hyperapp';
 import { TreeViewMode } from '../../lib/fumen/tree_types';
 import { i18n } from '../../locales/keys';
-
-// ============================================================================
-// Props Interface
-// ============================================================================
+import { measureTextWidth, MeasureText } from '../../lib/text_measure';
+import { estimateViewTabsWidth, ViewTabs, ViewTabsDensity, ViewTabSpec, ViewTabsPalette } from '../view_tabs';
 
 interface Props {
     treeEnabled: boolean;
     currentViewMode: TreeViewMode;
     height: number;
+    // 狭い画面ではアイコンだけにする。ON / OFF で変えないよう、呼び出し側が幅から決める
+    density?: ViewTabsDensity;
     listShortcutLabel?: string;
     treeShortcutLabel?: string;
     actions: {
-        onTreeToggle: () => void;
+        onTreeDisableRequest: () => void;
+        // Tree が OFF のときの Tree も、そのままここへ渡す
         onViewModeChange: (mode: TreeViewMode) => void;
     };
 }
 
-// ============================================================================
-// Main Component
-// ============================================================================
+type TabValue = 'list' | 'tree';
 
-// The toolbar cascades a tall line-height onto .material-icons, so every icon
-// here needs an explicit box or the glyph height balloons / gets clipped.
-const iconBox = (size: number, box: number) => style({
-    display: 'block',
-    width: px(box),
-    height: px(box),
-    fontSize: px(size),
-    lineHeight: px(box),
-    textAlign: 'center',
-});
+const INDIGO_DARK = '#283593';
+
+const CONTAINER_PADDING_X = 2;
+const TAB_HEIGHT = 34;
+const TAB_PADDING_X = 12;
+const DIVIDER_WIDTH = 1;
+const DIVIDER_MARGIN_X = 6;
+const SWITCH_BUTTON_WIDTH = 36;
+
+const palette: ViewTabsPalette = {
+    groove: 'rgba(0,0,0,.2)',
+    text: '#fff',
+    selectedText: INDIGO_DARK,
+    selectedShadow: '0 1px 3px rgba(26,35,126,.3)',
+    badgeBackground: 'rgba(255,255,255,.22)',
+    badgeText: '#fff',
+    selectedBadgeBackground: INDIGO_DARK,
+};
+
+const tabSpecs = (
+    { treeEnabled, listShortcutLabel, treeShortcutLabel }: Pick<Props,
+        'treeEnabled' | 'listShortcutLabel' | 'treeShortcutLabel'>,
+): ViewTabSpec<TabValue>[] => [
+    {
+        value: 'list',
+        key: 'btn-list-view',
+        datatest: 'btn-list-view-tab-list',
+        icon: 'view_module',
+        label: i18n.ReaderView.List(),
+        title: i18n.TreeView.ViewModeTooltip.List(),
+        shortcutLabel: listShortcutLabel,
+    },
+    {
+        value: 'tree',
+        key: 'btn-tree-view',
+        datatest: 'btn-list-view-tab-tree',
+        icon: 'account_tree',
+        label: i18n.ReaderView.Tree(),
+        title: treeEnabled ? i18n.TreeView.ViewModeTooltip.Tree() : i18n.TreeView.ViewModeTooltip.TreeEnable(),
+        shortcutLabel: treeShortcutLabel,
+    },
+];
+
+// ツールバーの幅計算に使う。描画と同じ寸法から見積もる
+export const estimateTreeViewToggleWidth = (
+    { treeEnabled, density = 'label' }: Pick<Props, 'treeEnabled' | 'density'>,
+    measure: MeasureText = measureTextWidth,
+): number => {
+    const tabs = estimateViewTabsWidth(tabSpecs({ treeEnabled }), {
+        density,
+        tabPaddingX: TAB_PADDING_X,
+        tabMinWidth: 0,
+    }, measure);
+    const switchWidth = treeEnabled ? DIVIDER_WIDTH + DIVIDER_MARGIN_X * 2 + SWITCH_BUTTON_WIDTH : 0;
+    return CONTAINER_PADDING_X * 2 + tabs + switchWidth;
+};
 
 export const TreeViewToggle: Component<Props> = ({
     treeEnabled,
     currentViewMode,
     height,
+    density = 'label',
     listShortcutLabel,
     treeShortcutLabel,
     actions,
@@ -60,148 +103,83 @@ export const TreeViewToggle: Component<Props> = ({
         flexDirection: 'row',
         alignItems: 'center',
         height: px(height),
-        padding: '0 2px',
+        padding: `0 ${px(CONTAINER_PADDING_X)}`,
     });
 
-    // Single "tree mode" group: muted when off, lit (blue panel) when on so the
-    // presence of a tree structure is obvious at a glance.
-    const groupStyle = style({
+    const dividerStyle = style({
+        display: 'block',
+        flex: 'none',
+        width: px(DIVIDER_WIDTH),
+        height: px(22),
+        margin: `0 ${px(DIVIDER_MARGIN_X)}`,
+        backgroundColor: 'rgba(255,255,255,.35)',
+    });
+
+    // 見た目は小さいが、押せる範囲はツールバーの高さまで取る
+    const switchButtonStyle = style({
         display: 'flex',
-        flexDirection: 'row',
         alignItems: 'center',
-        gap: px(5),
-        height: px(Math.min(height, 34)),
-        padding: '0 6px',
-        borderRadius: '17px',
-        backgroundColor: treeEnabled ? '#283593' : 'rgba(255,255,255,0.12)',
-        transition: 'background-color 0.2s',
-    });
-
-    const treeIconStyle = style({
-        ...iconBox(18, 22),
-        color: treeEnabled ? '#fff' : '#cfd8dc',
-        cursor: 'pointer',
+        justifyContent: 'center',
         flex: 'none',
+        width: px(SWITCH_BUTTON_WIDTH),
+        height: px(height),
+        padding: 0,
+        border: 'none',
+        backgroundColor: 'transparent',
+        cursor: 'pointer',
     });
 
-    // Switch toggle styles (intentionally compact; the wide segment is the
-    // primary mis-tap-resistant target).
-    const switchStyle = style({
+    // 選択中のタブと同じ白系にして、ON の色とタブの選択色を競合させない
+    const switchTrackStyle = style({
         position: 'relative',
-        width: '28px',
-        height: '16px',
-        backgroundColor: treeEnabled ? '#3B82F6' : '#9e9e9e',
-        borderRadius: '8px',
-        cursor: 'pointer',
-        transition: 'background-color 0.3s',
-        flex: 'none',
+        display: 'block',
+        width: px(28),
+        height: px(16),
+        borderRadius: px(8),
+        backgroundColor: 'rgba(255,255,255,.92)',
     });
 
     const switchKnobStyle = style({
         position: 'absolute',
-        top: '2px',
-        left: treeEnabled ? '14px' : '2px',
-        width: '12px',
-        height: '12px',
-        backgroundColor: '#fff',
+        top: px(2),
+        left: px(14),
+        width: px(12),
+        height: px(12),
         borderRadius: '50%',
-        transition: 'left 0.3s',
-        boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+        backgroundColor: INDIGO_DARK,
     });
 
-    // Icon-only segmented control (List / Graph)
-    const segmentStyle = style({
-        display: 'flex',
-        flexDirection: 'row',
-        backgroundColor: 'rgba(255,255,255,0.15)',
-        borderRadius: '8px',
-        padding: '2px',
-        gap: '2px',
-    });
-
-    const segmentButtonStyle = (isActive: boolean) => style({
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '36px',
-        height: '24px',
-        border: 'none',
-        borderRadius: '6px',
-        padding: 0,
-        cursor: 'pointer',
-        outline: 'none',
-        backgroundColor: isActive ? '#3B82F6' : 'transparent',
-        color: '#fff',
-        transition: 'background-color 0.2s',
-    });
-
-    // White hint with a soft shadow stays legible over both the blue selected
-    // button and the dark indigo group.
-    const shortcutLabelStyle = style({
-        position: 'absolute',
-        right: px(1),
-        bottom: px(-1),
-        fontSize: px(8),
-        lineHeight: '1',
-        fontWeight: 500,
-        color: '#fff',
-        textShadow: '0 0 2px rgba(0,0,0,0.45)',
-        pointerEvents: 'none',
-    });
+    const value: TabValue = treeEnabled && currentViewMode === TreeViewMode.Tree ? 'tree' : 'list';
 
     return (
         <div key="tree-view-toggle" style={containerStyle}>
-            <div style={groupStyle}>
-                {/* Tree mode toggle (icon + switch, both toggle tree mode) */}
-                <i
-                    className="material-icons"
-                    style={treeIconStyle}
-                    onclick={() => actions.onTreeToggle()}
-                >account_tree</i>
-                <div
-                    key="tree-switch"
-                    style={switchStyle}
-                    onclick={() => actions.onTreeToggle()}
-                    title={treeEnabled ? i18n.TreeView.ToggleTooltip.Disable() : i18n.TreeView.ToggleTooltip.Enable()}
-                >
-                    <div style={switchKnobStyle} />
-                </div>
+            {ViewTabs<TabValue>({
+                value,
+                density,
+                palette,
+                key: 'list-view-tabs',
+                datatest: 'list-view-tabs',
+                ariaLabel: i18n.TreeView.ViewModeTooltip.Group(),
+                tabs: tabSpecs({ treeEnabled, listShortcutLabel, treeShortcutLabel }),
+                tabHeight: TAB_HEIGHT,
+                tabPaddingX: TAB_PADDING_X,
+                tabMinWidth: 0,
+                onSelect: next => actions.onViewModeChange(next === 'tree' ? TreeViewMode.Tree : TreeViewMode.List),
+            })}
 
-                {/* View mode buttons (only shown when tree is enabled) */}
-                {treeEnabled && (
-                    <div style={segmentStyle}>
-                        <button
-                            key="btn-list-view"
-                            style={segmentButtonStyle(currentViewMode === TreeViewMode.List)}
-                            onclick={() => actions.onViewModeChange(TreeViewMode.List)}
-                            title={i18n.TreeView.ViewModeTooltip.List()}
-                            aria-label={i18n.TreeView.ViewModeTooltip.List()}
-                        >
-                            <i className="material-icons" aria-hidden="true" style={iconBox(20, 22)}>view_list</i>
-                            {listShortcutLabel && (
-                                <span style={shortcutLabelStyle}>
-                                    {listShortcutLabel}
-                                </span>
-                            )}
-                        </button>
-                        <button
-                            key="btn-tree-view"
-                            style={segmentButtonStyle(currentViewMode === TreeViewMode.Tree)}
-                            onclick={() => actions.onViewModeChange(TreeViewMode.Tree)}
-                            title={i18n.TreeView.ViewModeTooltip.Tree()}
-                            aria-label={i18n.TreeView.ViewModeTooltip.Tree()}
-                        >
-                            <i className="material-icons" aria-hidden="true" style={iconBox(20, 22)}>device_hub</i>
-                            {treeShortcutLabel && (
-                                <span style={shortcutLabelStyle}>
-                                    {treeShortcutLabel}
-                                </span>
-                            )}
-                        </button>
-                    </div>
-                )}
-            </div>
+            {treeEnabled
+                ? <span key="tree-switch-divider" aria-hidden="true" style={dividerStyle}/>
+                : undefined as any}
+            {treeEnabled
+                ? <button key="tree-switch" datatest="switch-tree-management" type="button"
+                          role="switch" aria-checked="true"
+                          aria-label={i18n.TreeView.ToggleTooltip.Label()}
+                          title={i18n.TreeView.ToggleTooltip.Disable()}
+                          style={switchButtonStyle}
+                          onclick={() => actions.onTreeDisableRequest()}>
+                    <span style={switchTrackStyle}><span style={switchKnobStyle}/></span>
+                </button>
+                : undefined as any}
         </div>
     );
 };

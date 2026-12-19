@@ -65,6 +65,9 @@ export const resources = {
         OpenTreeScreenOnTreeData: {
             Title: 'ツリーデータ(#TREE)を含むテト譜はTree画面で開く',
         },
+        ConfirmTreeEnable: {
+            Title: 'ツリー管理をONにするときに確認する',
+        },
         Loop: {
             Title: 'ページ移動のループ',
         },
@@ -157,8 +160,8 @@ export const resources = {
     EditorPanel: {
         ListTab: 'List',
         TreeTab: 'Tree',
-        EnableTreeMode: 'ツリーモードを有効にする',
-        TreeModeDisabled: 'ツリーモードが無効です。',
+        EnableTreeMode: 'ツリー管理をONにする',
+        TreeModeDisabled: 'ツリー管理がOFFです。',
     },
     EditorUi: {
         // 編集画面に表示するボタン名は日本語ロケールでも en と同じ英語にする（AGENTS.md の UI 用語方針）。
@@ -268,18 +271,30 @@ export const resources = {
             Undo: '元に戻す',
         },
         ToggleTooltip: {
-            Disable: 'ツリーモードを無効にする',
-            Enable: 'ツリーモードを有効にする',
+            Disable: 'ツリー管理をOFFにする',
+            Label: 'ツリー管理',
         },
         ViewModeTooltip: {
             List: 'ページをList表示に切り替え',
             Tree: 'ページをTree表示に切り替え',
+            TreeEnable: 'ツリー管理をONにしてTree表示を開く',
+            Group: '表示切替',
+        },
+        EnableConfirm: {
+            Title: 'ツリー管理をONにしますか？',
+            Message: '独自形式でページをツリー管理できるようになります。',
+            Compatibility: '他のFumenツールでも読み込みはできますが、ツリー構造は再現されません。',
+            DontShowAgain: '次回から表示しない',
+            Cancel: 'キャンセル',
+            ConfirmOpen: 'ONにして開く',
+            Confirm: 'ONにする',
+            EnabledToast: 'ツリー管理をONにしました',
         },
         DisableConfirm: {
-            Title: 'ツリーモードを無効にしますか？',
+            Title: 'ツリー管理をOFFにしますか？',
             Message: 'ツリー構造が削除されます。',
             Cancel: 'キャンセル',
-            Confirm: '無効にする',
+            Confirm: 'OFFにする',
         },
     },
     Replay: {

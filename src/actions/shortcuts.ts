@@ -223,7 +223,8 @@ const executeEditShortPress = (
         if (screen === Screens.Reader) {
             actions.selectReaderViewFromShortcut({ view: 'tree' });
         } else {
-            actions.changeToTreeViewScreen();
+            // Tree がなければ確認を出す
+            actions.requestTreeEnable({ intent: 'screen' });
         }
         break;
     case 'EditHome':
@@ -283,7 +284,7 @@ const executeEditLongPress = (
         if (state.mode.screen === Screens.Reader) {
             actions.selectReaderViewFromShortcut({ view: 'tree' });
         } else {
-            actions.changeToTreeViewScreen();
+            actions.requestTreeEnable({ intent: 'screen' });
         }
         break;
     case 'Insert':

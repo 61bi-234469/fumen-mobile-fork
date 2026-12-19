@@ -91,31 +91,51 @@ describe('chooseToolbarTier', () => {
         expect(result.requiredWidth).toBeLessThanOrEqual(1024);
     });
 
+    // halfEm では List / Tree タブが ラベル付き 156px・アイコンのみ 84px、ON のスイッチが +49px
     test.each([
-        [false, 338, 'normal'],
-        [false, 337, 'compact'],
-        [false, 296, 'compact'],
-        [false, 295, 'narrow'],
-        [true, 421, 'normal'],
-        [true, 420, 'compact'],
-        [true, 379, 'compact'],
-        [true, 378, 'narrow'],
-        [true, 364, 'narrow'],
-    ] as const)('list with tree=%s at %ipx uses the %s tier and keeps import/export', (treeEnabled, width, tier) => {
-        const result = fit({ treeEnabled, width, screen: 'list' });
-        expect(result.tier).toBe(tier);
-        expect(result.hideListTransfer).toBe(false);
-        expect(result.requiredWidth).toBeLessThanOrEqual(width);
+        [472, 'normal', 'label'],
+        [471, 'compact', 'label'],
+        [430, 'compact', 'label'],
+        [429, 'narrow', 'label'],
+        [415, 'narrow', 'label'],
+        [414, 'normal', 'icon'],
+        [400, 'normal', 'icon'],
+        [399, 'compact', 'icon'],
+        [358, 'compact', 'icon'],
+        [357, 'narrow', 'icon'],
+        [343, 'narrow', 'icon'],
+    ] as const)('list at %ipx uses the %s tier with %s tabs and keeps import/export', (width, tier, density) => {
+        // 段階とタブの形は ON のときの幅で決めるので、ON / OFF で変わらない
+        for (const treeEnabled of [false, true]) {
+            const result = fit({ treeEnabled, width, screen: 'list' });
+            expect(result.tier).toBe(tier);
+            expect(result.treeTabsDensity).toBe(density);
+            expect(result.hideListTransfer).toBe(false);
+            expect(result.requiredWidth).toBeLessThanOrEqual(width);
+        }
     });
 
-    test('list hides import/export only when even the narrow tier does not fit', () => {
-        const result = fit({ screen: 'list', width: 363, treeEnabled: true });
+    test('the list toolbar is narrower with tree management off', () => {
+        const on = fit({ screen: 'list', width: 500, treeEnabled: true });
+        const off = fit({ screen: 'list', width: 500, treeEnabled: false });
+        expect(on.requiredWidth - off.requiredWidth).toBe(49);
+    });
+
+    test('list hides import/export only when even the icon tabs on the narrow tier do not fit', () => {
+        const result = fit({ screen: 'list', width: 342, treeEnabled: true });
         expect(result.tier).toBe('narrow');
+        expect(result.treeTabsDensity).toBe('icon');
         expect(result.hideListTransfer).toBe(true);
-        expect(result.requiredWidth).toBe(6 + 187 + 32 + 73);
+        expect(result.requiredWidth).toBe(6 + 32 + 1 + 133 + 32 + 73);
 
         expect(fit({ screen: 'list', width: 320, treeEnabled: true }).requiredWidth).toBeLessThanOrEqual(320);
-        expect(fit({ screen: 'list', width: 320, treeEnabled: false }).hideListTransfer).toBe(false);
+
+        // 右側のボタンは List の位置に影響しないので、OFF で入るなら出す
+        const off = fit({ screen: 'list', width: 320, treeEnabled: false });
+        expect(off.tier).toBe('narrow');
+        expect(off.treeTabsDensity).toBe('icon');
+        expect(off.hideListTransfer).toBe(false);
+        expect(fit({ screen: 'list', width: 293, treeEnabled: false }).hideListTransfer).toBe(true);
     });
 });
 

@@ -1,6 +1,8 @@
 import { h, VNode } from 'hyperapp';
 import { Component, px, style } from '../../lib/types';
 import { measureTextWidth, MeasureText } from '../../lib/text_measure';
+import { estimateTreeViewToggleWidth } from '../tree/tree_view_toggle';
+import { ViewTabsDensity } from '../view_tabs';
 
 export type ToolbarTier = 'normal' | 'compact' | 'narrow';
 export type ToolbarScreen = 'editor' | 'reader' | 'list';
@@ -35,6 +37,8 @@ export const TOOLBAR_METRICS: { [tier in ToolbarTier]: ToolbarMetrics } = {
 };
 
 const TIERS: ToolbarTier[] = ['normal', 'compact', 'narrow'];
+// ラベル付きを先に試し、入らなければアイコンだけにする
+const TREE_TABS_DENSITIES: ViewTabsDensity[] = ['label', 'icon'];
 
 export const TOOLBAR_SIDE_PADDING = 3;
 export const SEPARATOR_WIDTH = 1;
@@ -43,10 +47,6 @@ const SEPARATOR_TOTAL = SEPARATOR_WIDTH + SEPARATOR_MARGIN * 2;
 const PAGE_FONT_WEIGHT = 400;
 const MIN_PAGE_FONT_SIZE = 11;
 const PAGE_FONT_STEP = .5;
-
-// TreeViewToggle の固定寸法から求めた幅。部品の寸法を変えたら合わせて更新する
-export const TREE_TOGGLE_WIDTH_OFF = 71;
-export const TREE_TOGGLE_WIDTH_ON = 154;
 
 export interface ToolbarFitInput {
     screen: ToolbarScreen;
@@ -68,6 +68,8 @@ export interface ToolbarFit {
     pageFontSize: number;
     pageMinWidth: number;
     hideListTransfer: boolean;
+    // List 画面の List / Tree タブ。狭い画面ではアイコンだけにする
+    treeTabsDensity: ViewTabsDensity;
 }
 
 const sumRow = (widths: number[], gap: number) => widths.length === 0
@@ -79,7 +81,7 @@ const clusterWidth = (metrics: ToolbarMetrics) => SEPARATOR_TOTAL + metrics.edge
 
 // ページ表示を除いた、各画面の左右と中央の幅の合計（左右の余白を含む）
 const fixedWidth = (
-    screen: ToolbarScreen, metrics: ToolbarMetrics, treeEnabled: boolean, hideTransfer: boolean, readerTabsWidth = 0,
+    screen: ToolbarScreen, metrics: ToolbarMetrics, treeToggleWidth: number, hideTransfer: boolean, readerTabsWidth = 0,
 ) => {
     const { edgeWidth, navigationWidth, addWidth, gap } = metrics;
     const padding = TOOLBAR_SIDE_PADDING * 2;
@@ -98,7 +100,7 @@ const fixedWidth = (
         return padding + left + center + clusterWidth(metrics);
     }
     case 'list': {
-        const left = sumRow([edgeWidth, treeEnabled ? TREE_TOGGLE_WIDTH_ON : TREE_TOGGLE_WIDTH_OFF], gap);
+        const left = sumRow([edgeWidth, treeToggleWidth], gap);
         const tools = sumRow(hideTransfer ? [edgeWidth] : [edgeWidth, edgeWidth, edgeWidth], gap);
         return padding + left + tools + clusterWidth(metrics);
     }
@@ -124,26 +126,44 @@ export const chooseToolbarTier = (
         pageFontSize: TOOLBAR_METRICS[tier].pageFontSize,
         pageMinWidth: TOOLBAR_METRICS[tier].pageMinWidth,
         hideListTransfer: false,
+        treeTabsDensity: 'label',
         ...overrides,
     });
 
     if (screen === 'list') {
-        for (const tier of TIERS) {
-            const requiredWidth = fixedWidth(screen, TOOLBAR_METRICS[tier], treeEnabled, false);
-            if (requiredWidth <= width) {
-                return result(tier, requiredWidth);
+        const toggleWidth = (density: ViewTabsDensity, enabled: boolean) => (
+            estimateTreeViewToggleWidth({ density, treeEnabled: enabled }, measure)
+        );
+        // 収まるかは常に ON のときの幅で判定する。OFF のときだけラベルを出すと、
+        // ON / OFF でタブの形と List の位置が変わってしまう
+        for (const density of TREE_TABS_DENSITIES) {
+            for (const tier of TIERS) {
+                if (fixedWidth(screen, TOOLBAR_METRICS[tier], toggleWidth(density, true), false) <= width) {
+                    return result(
+                        tier,
+                        fixedWidth(screen, TOOLBAR_METRICS[tier], toggleWidth(density, treeEnabled), false),
+                        { treeTabsDensity: density },
+                    );
+                }
             }
         }
-        // narrow でも入らないときだけ、取り込み・書き出しを ⋮ のシートに任せる
-        return result('narrow', fixedWidth(screen, TOOLBAR_METRICS.narrow, treeEnabled, true), {
+        // アイコンだけでも入らないときは、取り込み・書き出しを ⋮ のシートに任せる。
+        // 右側のボタンは List の位置に影響しないので、こちらは今の ON / OFF の幅で決める
+        const narrow = TOOLBAR_METRICS.narrow;
+        const withTransfer = fixedWidth(screen, narrow, toggleWidth('icon', treeEnabled), false);
+        if (withTransfer <= width) {
+            return result('narrow', withTransfer, { treeTabsDensity: 'icon' });
+        }
+        return result('narrow', fixedWidth(screen, narrow, toggleWidth('icon', treeEnabled), true), {
             hideListTransfer: true,
+            treeTabsDensity: 'icon',
         });
     }
 
     for (const tier of TIERS) {
         const metrics = TOOLBAR_METRICS[tier];
         const pageWidth = Math.max(metrics.pageMinWidth, measure(fullText, metrics.pageFontSize, PAGE_FONT_WEIGHT));
-        const requiredWidth = fixedWidth(screen, metrics, false, false, readerTabsWidth) + pageWidth;
+        const requiredWidth = fixedWidth(screen, metrics, 0, false, readerTabsWidth) + pageWidth;
         if (requiredWidth <= width) {
             return result(tier, requiredWidth);
         }
@@ -151,7 +171,7 @@ export const chooseToolbarTier = (
 
     // narrow でも入らないときは、ページ表示だけを縮める。全体の表記が入らなければ今のページ番号だけにする
     const metrics = TOOLBAR_METRICS.narrow;
-    const fixed = fixedWidth(screen, metrics, false, false, readerTabsWidth);
+    const fixed = fixedWidth(screen, metrics, 0, false, readerTabsWidth);
     const available = Math.max(0, width - fixed);
     const pageMinWidth = Math.min(metrics.pageMinWidth, available);
     const fitText = (text: string): number | undefined => {

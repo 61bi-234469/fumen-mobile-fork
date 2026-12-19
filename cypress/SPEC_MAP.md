@@ -49,7 +49,7 @@ spec の追加・削除と `spec-timings.json` のずれは `src/__tests__/spec_
 | `sent_spec.js` | せり上がりライン（Highlight・Reverse・v110互換） | `src/lib/fumen/field.ts`（sentLine）, `src/lib/rotation_system.ts` | `menu.setRotationSystem` | 0:13 | readonly |
 | `slide_spec.js` | Slideモード（上下移動・UTILトレイを保持したままの全体ドラッグ） | `src/views/editor/context_tray.ts`（Slideトレイ）, `src/actions/convert.ts`（shiftTo系） | `mode.block/slide` | 0:03 | - |
 | `spawn_mino_toggle_spec.js` | SPAWNミノ⇄ペイント変換（候補ハイライト・タップで対象決定・継承ミノの持ち上げ・ボタン/キーボード/不可セルでのキャンセル・1回のUndoで復元・Undoでピック解除） | `src/lib/spawn_mino_convert.ts`, `src/lib/spawn_mino_toggle_toast.ts`, `src/actions/field_editor.ts`, `src/views/editor/context_tray.ts`, `src/views/editor/editor_overlay.ts`（UTILS） | `mode.spawnMinoToggle`, `mode.block/flags/piece/tools/utils`, `menu.copyToClipboard` | 0:26 | - |
-| `tree_mode_spec.js` | Tree（グラフ表示・ノードD&D・ヘッダー帯のハンドル・分岐/挿入・レーン入れ替え・削除Undo・スコープ選択） | `src/actions/tree_operations.ts`, `src/components/tree/`, `src/views/list_view.ts`, `src/views/tree_mouse_interaction.ts`, `src/lib/fumen/tree_utils.ts`, `src/lib/fumen/tree_view_layout.ts`, `src/lib/fumen/tree_types.ts` | `tree.setScope`（他は合成タッチ・マウスイベント直接） | 0:24 | AGENTS.md「tree root仮想ノード/DFS pre-order」invariantに直結 |
+| `tree_mode_spec.js` | Tree（グラフ表示・ノードD&D・ヘッダー帯のハンドル・分岐/挿入・レーン入れ替え・削除Undo・スコープ選択・ツリー管理の ON 確認と「次回から表示しない」・Menu / 長押し / ショートカットからの確認・List / Tree タブとスイッチ・狭い幅でのアイコン表示） | `src/actions/tree_operations.ts`, `src/actions/tree_enable.ts`, `src/components/tree/`, `src/components/view_tabs.tsx`, `src/components/modals/tree_enable_confirm.tsx`, `src/components/tools/toolbar_layout.tsx`, `src/views/list_view.ts`, `src/views/tree_mouse_interaction.ts`, `src/lib/fumen/tree_utils.ts`, `src/lib/fumen/tree_view_layout.ts`, `src/lib/fumen/tree_types.ts` | `tree.setScope/enable/enableInList/confirmEnable/showTree/showList/requestDisable/expectEnabled`（他は合成タッチ・マウスイベント直接） | 0:24 | AGENTS.md「tree root仮想ノード/DFS pre-order」invariantに直結 |
 | `url_behavior_spec.js` | URL/hashパラメータの横断挙動（screen/tree/lng/mobile維持、モーダルキャンセル時のURL不変、同じURLの再読み込みで編集内容と開いていたページを復元、外部スクリプトの読み込みが遅くても起動時の復元を待たせない） | `src/actions.ts`, `src/memento.ts` | `menu.openUserSettings`, `mode.block` | 0:10 | 一部 `it.skip`（未実装のライブURL同期。e2e skill参照） |
 | `user_settings_spec.js` | ユーザー設定モーダル（ハンドリング(DAS/ARR/DCD/SDF)と0値の補足・同時押しの優先セグメント・ショートカットのプレースホルダと×クリア・最大ページ数・List/Treeタブの廃止（表示設定はポップオーバーのみ）・キックテーブルのヘッダー常設と影響説明・Rotate180のSRS+バッジ・グラデーション折りたたみ・Ghost・Loop・ライン消去後グレー・Readerの歯車・スイッチ行と強調色） | `src/components/modals/user_settings.tsx`, `src/actions/user_settings.ts`, `resources/index.html`（設定モーダルの色） | `menu.lastPage/loopOn/openUserSettings/selectUserSettingsTab`, `mode.block/piece/tools` | 0:30 | - |
 | `utils_spec.js` | Utilsモード（Paintツールとの分離・スコープ別グルーピング・ヘッダーのピン留めと保存・Mirror・全ページリセット） | `src/views/editor/editor_overlay.ts` | `mode.tools/utils` | 0:14 | - |
@@ -99,7 +99,7 @@ spec の追加・削除と `spec-timings.json` のずれは `src/__tests__/spec_
 - `src/lib/input_stats.ts`, `src/views/editor/input_stats_panel.ts`, `src/lib/seven_bag_gray.ts` →
   `editor_ui`, `piece_queue`, `replay`（INPUTのゲージ継続）
 - `src/views/reader.ts`, `src/views/reader_browse.ts`, `src/lib/reader_browse.ts`, `src/actions/reader_view.ts`,
-  `src/components/reader_view_tabs.tsx` →
+  `src/components/reader_view_tabs.tsx`, `src/components/view_tabs.tsx`（List 画面のタブと共有。触ったら `tree_mode` も） →
   `reader_view`, `page_thumbnail_strip`, `box`, `quiz`, `list_view_menu`（Reader の Menu）。
   閲覧専用の List / Tree は `src/components/list_view/` と `src/components/tree/` を共有するので、そちらを触ったら
   `reader_view` も

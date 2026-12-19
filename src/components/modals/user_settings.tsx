@@ -24,6 +24,7 @@ interface UserSettingsModalProps {
     flagsHidden: boolean;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
+    confirmTreeEnable: boolean;
     loop: boolean;
     shortcutLabelVisible: boolean;
     gradient: string;
@@ -51,6 +52,7 @@ interface UserSettingsModalProps {
         keepFlagsHidden: (data: { hidden: boolean }) => void;
         keepInitialScreen: (data: { initialScreen: InitialScreenSetting }) => void;
         keepOpenTreeScreenOnTreeData: (data: { enable: boolean }) => void;
+        keepConfirmTreeEnable: (data: { enable: boolean }) => void;
         keepLoop: (data: { enable: boolean }) => void;
         keepShortcutLabelVisible: (data: { visible: boolean }) => void;
         keepGradient: (data: { gradient: string }) => void;
@@ -152,6 +154,7 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
         flagsHidden,
         initialScreen,
         openTreeScreenOnTreeData,
+        confirmTreeEnable,
         loop,
         shortcutLabelVisible,
         gradient,
@@ -989,6 +992,14 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                                     })}
                                 </div>
                             </div>
+
+                            {renderSwitch({
+                                key: 'switch-row-confirm-tree-enable',
+                                datatest: 'switch-confirm-tree-enable',
+                                title: i18n.UserSettings.ConfirmTreeEnable.Title(),
+                                checked: confirmTreeEnable,
+                                onChange: checked => actions.keepConfirmTreeEnable({ enable: checked }),
+                            })}
 
                             {renderNumberField({
                                 labelDatatest: 'label-page-rotation-limit',

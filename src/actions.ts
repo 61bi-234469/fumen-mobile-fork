@@ -29,6 +29,7 @@ import { userSettingsActions, UserSettingsActions } from './actions/user_setting
 import { listViewActions, ListViewActions } from './actions/list_view';
 import { editorPanelActions, EditorPanelActions } from './actions/editor_panel';
 import { readerViewActions, ReaderViewActions } from './actions/reader_view';
+import { treeEnableActions, TreeEnableActions } from './actions/tree_enable';
 import { treeOperationActions, TreeOperationActions } from './actions/tree_operations';
 import { coldClearActions, ColdClearActions, initColdClearActions } from './actions/cold_clear';
 import { i18n } from './locales/keys';
@@ -76,6 +77,7 @@ export type Actions = AnimationActions
     & ListViewActions
     & EditorPanelActions
     & ReaderViewActions
+    & TreeEnableActions
     & TreeOperationActions
     & ColdClearActions
     & EditorInteractionActions
@@ -106,6 +108,7 @@ export const actions: Readonly<Actions> = {
     ...listViewActions,
     ...editorPanelActions,
     ...readerViewActions,
+    ...treeEnableActions,
     ...treeOperationActions,
     ...coldClearActions,
     ...editorInteractionActions,
@@ -391,6 +394,11 @@ const loadUserSettings = () => {
 
     if (settings.openTreeScreenOnTreeData !== undefined) {
         main.changeOpenTreeScreenOnTreeData({ enable: settings.openTreeScreenOnTreeData });
+        updated = true;
+    }
+
+    if (settings.confirmTreeEnable !== undefined) {
+        main.changeConfirmTreeEnable({ enable: settings.confirmTreeEnable });
         updated = true;
     }
 

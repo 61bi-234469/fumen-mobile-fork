@@ -23,7 +23,7 @@ interface Props {
         toggleUtils: () => void;
         openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) => void;
         openUserSettingsModal: () => void;
-        toggleTreeMode: () => void;
+        requestTreeDisable: () => void;
         setTreeViewMode: (mode: TreeViewMode) => void;
         openMenuModal: () => void;
     };
@@ -59,10 +59,11 @@ export const ListViewTools: Component<Props> = (
                 treeEnabled={treeEnabled}
                 currentViewMode={treeViewMode}
                 height={buttonHeight}
+                density={fit.treeTabsDensity}
                 listShortcutLabel={listShortcutLabel}
                 treeShortcutLabel={treeShortcutLabel}
                 actions={{
-                    onTreeToggle: actions.toggleTreeMode,
+                    onTreeDisableRequest: actions.requestTreeDisable,
                     onViewModeChange: actions.setTreeViewMode,
                 }}
             />

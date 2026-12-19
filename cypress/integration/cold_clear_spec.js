@@ -5,12 +5,12 @@ const ensureTreeGraphView = () => {
     cy.get(datatest('btn-list-view')).click();
 
     cy.get('body').then(($body) => {
-        if ($body.find('[title="Enable tree mode"]').length > 0) {
-            cy.get('[title="Enable tree mode"]').click();
+        if ($body.find(datatest('switch-tree-management')).length === 0) {
+            operations.tree.enable();
+        } else {
+            operations.tree.showTree();
         }
     });
-
-    cy.get('[title="Show pages in tree view"]').should('be.visible').click();
     cy.get(datatest('btn-tree-ai-menu')).should('be.visible');
 };
 
@@ -257,7 +257,7 @@ describe('Cold Clear menu', () => {
         operations.aiMenu.importResult();
         cy.get('[datatest^="tree-node-"]').should('have.length', 2);
         cy.get(datatest('btn-undo')).click();
-        cy.get('[title="Enable tree mode"]').should('be.visible');
+        operations.tree.expectEnabled(false);
         cy.get('[datatest^="list-view-item-"]').should('have.length', 1);
     });
 

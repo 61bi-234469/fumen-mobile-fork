@@ -1449,8 +1449,8 @@ const openListScreen = ({ tree }) => {
     cy.get(datatest('btn-list-view')).click();
     cy.get(datatest('list-view-tools')).should('be.visible');
     if (tree) {
-        cy.get('[title="Enable tree mode"]').click();
-        cy.get('[title="Disable tree mode"]').should('exist');
+        operations.tree.enableInList();
+        operations.tree.expectEnabled(true);
     }
 };
 

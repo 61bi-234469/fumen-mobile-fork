@@ -257,6 +257,7 @@ describe('Editor side panel', () => {
 
         // ツリーモード無効時は有効化ボタンが表示される
         cy.get(datatest('editor-panel-enable-tree')).click();
+        operations.tree.confirmEnable();
         cy.get('[datatest^="tree-node-"]').should('have.length', 1);
 
         cy.get(datatest('btn-tree-scope-chip'))
@@ -319,6 +320,7 @@ describe('Editor side panel', () => {
         operations.editorPanel.enable();
         operations.editorPanel.selectTab('tree');
         cy.get(datatest('editor-panel-enable-tree')).click();
+        operations.tree.confirmEnable();
 
         operations.mode.block.open();
         operations.mode.block.Completion();
@@ -352,6 +354,7 @@ describe('Editor side panel', () => {
         operations.editorPanel.enable();
         operations.editorPanel.selectTab('tree');
         cy.get(datatest('editor-panel-enable-tree')).click();
+        operations.tree.confirmEnable();
 
         operations.mode.block.T();
         operations.mode.block.click(1, 1);
@@ -374,6 +377,7 @@ describe('Editor side panel', () => {
         operations.editorPanel.enable();
         operations.editorPanel.selectTab('tree');
         cy.get(datatest('editor-panel-enable-tree')).click();
+        operations.tree.confirmEnable();
 
         operations.mode.block.T();
         operations.mode.block.click(1, 1);

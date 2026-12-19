@@ -131,13 +131,13 @@ describe('URL behavior', () => {
         cy.visit('fumen-mobile-fork/#?screen=list&tree=1&treeView=tree&lng=en&mobile=1');
         cy.wait(800);
 
-        cy.get('[title="Disable tree mode"]').click();
+        operations.tree.requestDisable();
         cy.location('href').should('include', 'tree=0');
 
         cy.reload();
         cy.wait(800);
         cy.location('href').should('include', 'tree=0');
-        cy.get('[title="Enable tree mode"]').should('be.visible');
+        operations.tree.expectEnabled(false);
     });
 
     it('exports left segment URL with only d and reopens per the receiver settings', () => {
@@ -150,8 +150,7 @@ describe('URL behavior', () => {
         cy.get(datatest('btn-list-view')).click();
         cy.wait(400);
 
-        cy.get('[title="Enable tree mode"]').click();
-        cy.get('[title="Show pages in tree view"]').click();
+        operations.tree.enable();
         cy.wait(300);
 
         operations.listView.openExport();

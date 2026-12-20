@@ -219,6 +219,25 @@ export const chooseToolbarTier = (
     });
 };
 
+export interface PivotPlacement {
+    pivotLeft: number;
+    pivotWidth: number;
+}
+
+// ページ表示の幅。ToolText は minWidth と文字幅の大きい方になる
+export const getPageTextWidth = (fit: ToolbarFit, measure: MeasureText = measureTextWidth): number => (
+    Math.max(fit.pageMinWidth, measure(fit.pageText, fit.pageFontSize, PAGE_FONT_WEIGHT))
+);
+
+// ページ表示の左端をバー左端から pivotLeft の位置に置く列の定義。
+// 左の区画が入りきらないときは max-content まで広がり、重ならないことを優先する
+export const getOffsetPivotColumns = (
+    { pivotLeft, pivotWidth }: PivotPlacement, gap: number,
+): string => {
+    const startWidth = Math.max(0, pivotLeft - TOOLBAR_SIDE_PADDING - gap);
+    return `minmax(max-content, ${px(startWidth)}) ${px(pivotWidth)} minmax(max-content, 1fr)`;
+};
+
 const SHARED_SCREENS: ToolbarScreen[] = ['editor', 'reader', 'list'];
 
 // Reader・Edit・List で同じ大きさのタブを出すための密度。3 画面それぞれに収まる密度のうち、最も小さいものを取る。
@@ -281,6 +300,8 @@ interface LayoutProps {
     centerGap: number;
     // 中央の群のうち、バーの中心に置く要素の key（ページ表示）
     pivotKey?: string;
+    // 指定すると、pivotKey の要素をバーの中心ではなくこの位置（バー左端からの左端座標と幅）に置く
+    pivotPlacement?: PivotPlacement;
 }
 
 const cellStyle = style({
@@ -291,11 +312,22 @@ const cellStyle = style({
     minWidth: 0,
 });
 
+const pivotCellStyle = style({
+    display: 'flex',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 0,
+});
+
 // 左右の区画は中身の幅のまま、中央の区画が残りを使う。
 // pivotKey があれば、その要素をバーの中心に置き、前後の要素を左右の区画の内側に寄せる。
 // 左右のどちらかが半分に収まらないときだけ中心からずらし、重ならないことを優先する
 export const ToolbarLayout: Component<LayoutProps> = (
-    { datatest, className, height, fixedToBottom = false, left, center, right, leftGap, centerGap, pivotKey },
+    {
+        datatest, className, height, fixedToBottom = false, left, center, right, leftGap, centerGap, pivotKey,
+        pivotPlacement,
+    },
 ) => {
     const navProperties = style({
         width: '100%',
@@ -315,7 +347,9 @@ export const ToolbarLayout: Component<LayoutProps> = (
         display: 'grid',
         gridTemplateColumns: pivotIndex < 0
             ? 'max-content minmax(0, 1fr) max-content'
-            : 'minmax(max-content, 1fr) max-content minmax(max-content, 1fr)',
+            : pivotPlacement !== undefined
+                ? getOffsetPivotColumns(pivotPlacement, centerGap)
+                : 'minmax(max-content, 1fr) max-content minmax(max-content, 1fr)',
         columnGap: pivotIndex < 0 ? undefined : px(centerGap),
         alignItems: 'center',
     });
@@ -342,7 +376,7 @@ export const ToolbarLayout: Component<LayoutProps> = (
                     <ToolbarRow key="toolbar-left" gap={leftGap}>{left}</ToolbarRow>
                     <ToolbarRow key="toolbar-before" gap={centerGap}>{before}</ToolbarRow>
                 </div>
-                <div key="toolbar-pivot" style={cellStyle}>{center[pivotIndex]}</div>
+                <div key="toolbar-pivot" style={pivotCellStyle}>{center[pivotIndex]}</div>
                 <div key="toolbar-end" style={cellStyle}>
                     <ToolbarRow key="toolbar-after" gap={centerGap}>{after}</ToolbarRow>
                     <ToolbarRow key="toolbar-right" gap={0} justifyContent="flex-end">{right}</ToolbarRow>

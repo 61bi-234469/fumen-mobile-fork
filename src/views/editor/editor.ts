@@ -273,6 +273,16 @@ export const getLayout = (
     };
 };
 
+// サイドパネル表示中の盤面の中心（画面左端からの x 座標）。ScreenField の並び
+// （パネル → 余白 → HOLD 列 → 盤面）に合わせる。パネル非表示なら undefined
+export const getSidePanelFieldCenterX = (sidePanelWidth: number, layout: EditorLayout): number | undefined => {
+    if (sidePanelWidth <= 0) {
+        return undefined;
+    }
+    const holdColumnWidth = layout.pieceQueue.visible ? layout.pieceQueue.width + layout.pieceQueue.gap : 0;
+    return sidePanelWidth + EDITOR_CONTENT_START_GAP + holdColumnWidth + layout.field.size.width / 2;
+};
+
 // B2B and COMBO rows plus the panel margin.
 const INPUT_CHAIN_PANEL_MIN_HEIGHT = 42;
 
@@ -579,10 +589,13 @@ const Events = (state: State, actions: Actions) => {
     });
 };
 
-const Tools = (state: State, actions: Actions, height: number, palette: ColorPalette) => {
+const Tools = (
+    state: State, actions: Actions, height: number, palette: ColorPalette, centerGroupX: number | undefined,
+) => {
     return EditorTools({
         height,
         palette,
+        centerGroupX,
         width: state.display.width,
         editShortcuts: state.mode.editShortcuts,
         shortcutLabelVisible: state.mode.shortcutLabelVisible,
@@ -739,7 +752,8 @@ export const view: View<State, Actions> = (state, actions) => {
                     style: style({ height: px(layout.comment.reservedHeight) }),
                 }) : undefined as any,
 
-            Tools(state, actions, layout.tools.size.height, palette),
+            Tools(state, actions, layout.tools.size.height, palette,
+                getSidePanelFieldCenterX(sidePanelWidth, layout)),
 
             ...pageThumbnailStrip(state, actions, layout.tools.size.height),
         ]),

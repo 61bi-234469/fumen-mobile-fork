@@ -126,6 +126,17 @@ describe('Editor side panel', () => {
                 expect($field[0].getBoundingClientRect().left - panelRight).to.be.closeTo(16, 2);
             });
         });
+        // 下部の undo〜＋ の群は盤面の中心の下にそろう
+        cy.get(datatest('editor-field-frame')).then(($field) => {
+            const field = $field[0].getBoundingClientRect();
+            cy.get(datatest('btn-undo')).then(($undo) => {
+                cy.get(datatest('btn-insert-page')).should(($add) => {
+                    const groupCenter = ($undo[0].getBoundingClientRect().left
+                        + $add[0].getBoundingClientRect().right) / 2;
+                    expect(groupCenter).to.be.closeTo(field.left + field.width / 2, 1);
+                });
+            });
+        });
         cy.get(datatest('editor-rail')).then(($rail) => {
             const railRight = $rail[0].getBoundingClientRect().right;
             cy.get(datatest('overlay-utils')).should(($overlay) => {

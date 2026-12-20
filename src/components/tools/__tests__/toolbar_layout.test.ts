@@ -1,5 +1,6 @@
 import {
-    chooseSharedTabsDensity, chooseToolbarTier, TabsWidthEstimator, TOOLBAR_METRICS, ToolbarFitInput,
+    chooseSharedTabsDensity, chooseToolbarTier, getOffsetPivotColumns, getPageTextWidth, TabsWidthEstimator,
+    TOOLBAR_METRICS, ToolbarFitInput,
 } from '../toolbar_layout';
 import { estimateTextWidth } from '../../../lib/text_measure';
 import { AppActionCluster } from '../app_action_cluster';
@@ -304,5 +305,30 @@ describe('AppActionCluster without the settings button', () => {
         expect(root.children.filter(Boolean).map((child: any) => child.attributes.datatest)).toEqual([
             'tools-cluster-separator', 'btn-open-menu',
         ]);
+    });
+});
+
+describe('getOffsetPivotColumns', () => {
+    test('sizes the start column so the page text starts at the given x', () => {
+        // 左の余白 3px と区画の間の gap 4px を引いた幅
+        expect(getOffsetPivotColumns({ pivotLeft: 507, pivotWidth: 75 }, 4))
+            .toBe('minmax(max-content, 500px) 75px minmax(max-content, 1fr)');
+    });
+
+    test('never asks for a negative start column', () => {
+        expect(getOffsetPivotColumns({ pivotLeft: 2, pivotWidth: 48 }, 1))
+            .toBe('minmax(max-content, 0px) 48px minmax(max-content, 1fr)');
+    });
+});
+
+describe('getPageTextWidth', () => {
+    test('keeps the minimum width for short page text', () => {
+        const result = fit({ screen: 'editor', width: 1440, currentPage: 1, maxPage: 7 });
+        expect(getPageTextWidth(result, halfEm)).toBe(result.pageMinWidth);
+    });
+
+    test('uses the measured width for long page text', () => {
+        const result = fit({ screen: 'editor', width: 1440, currentPage: 12345, maxPage: 12345 });
+        expect(getPageTextWidth(result, halfEm)).toBe('12345 / 12345'.length * result.pageFontSize * .5);
     });
 });

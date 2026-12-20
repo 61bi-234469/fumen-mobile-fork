@@ -5,7 +5,7 @@ import { ToolText } from './tool_text';
 import { ColorPalette } from '../../lib/colors';
 import { EditShortcuts } from '../../states';
 import { displayShortcut } from '../../lib/shortcuts';
-import { chooseSharedTabsDensity, chooseToolbarTier, ToolbarLayout } from './toolbar_layout';
+import { chooseSharedTabsDensity, chooseToolbarTier, getPageTextWidth, ToolbarLayout } from './toolbar_layout';
 import { EditView, EditViewTabs, estimateEditViewTabsWidth } from '../edit_view_tabs';
 import { AppActionCluster } from './app_action_cluster';
 import { ViewTabsDensity } from '../view_tabs';
@@ -26,6 +26,8 @@ interface Props {
     shortcutLabelVisible: boolean;
     loop: boolean;
     pageStripOpen: boolean;
+    // サイドパネル表示中、undo〜＋ の群の中心を合わせる x 座標（バー左端から。盤面の中心）
+    centerGroupX?: number;
     actions: {
         openUserSettingsModal: () => void;
         openMenuModal: () => void;
@@ -59,6 +61,7 @@ export const EditorTools: Component<Props> = (
         shortcutLabelVisible,
         loop,
         pageStripOpen,
+        centerGroupX,
         actions,
     },
 ) => {
@@ -148,9 +151,21 @@ export const EditorTools: Component<Props> = (
                           }}/>,
     ];
 
+    // undo・redo・前 ｜ページ｜ 次・＋ の幅から、群の中心が centerGroupX に来るページ表示の左端を求める
+    const pivotPlacement = (() => {
+        if (centerGroupX === undefined) {
+            return undefined;
+        }
+        const pivotWidth = getPageTextWidth(fit);
+        const beforeWidth = metrics.navigationWidth * 3 + metrics.gap * 2;
+        const afterWidth = metrics.navigationWidth + metrics.addWidth + metrics.gap;
+        const groupWidth = beforeWidth + afterWidth + pivotWidth + metrics.gap * 2;
+        return { pivotWidth, pivotLeft: centerGroupX - groupWidth / 2 + beforeWidth + metrics.gap };
+    })();
+
     return (
         <ToolbarLayout datatest="tools" className={`page-footer tools ${palette.baseClass}`} height={height}
                        left={left} center={center} right={right} leftGap={0} centerGap={metrics.gap}
-                       pivotKey="text-pages"/>
+                       pivotKey="text-pages" pivotPlacement={pivotPlacement}/>
     );
 };

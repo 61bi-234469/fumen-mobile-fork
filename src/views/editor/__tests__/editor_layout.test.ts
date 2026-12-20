@@ -1,5 +1,5 @@
 import { getRailLabelAvailableWidth, shouldUseCompactEditorRail } from '../responsive_layout';
-import { getLayout } from '../editor';
+import { getLayout, getSidePanelFieldCenterX } from '../editor';
 
 jest.mock('../../../env', () => ({
     PageEnv: {
@@ -148,5 +148,29 @@ describe('editor layout', () => {
         });
         expect(layout.buttons.size.width).toBeCloseTo(61.543, 3);
         expect(getRailLabelAvailableWidth(layout.buttons.size.width, 18)).toBeCloseTo(35.543, 3);
+    });
+
+    describe('getSidePanelFieldCenterX', () => {
+        const layoutWith = (pieceModeVisible: boolean) => getLayout({
+            pieceModeVisible,
+            ...pieceCommon(1440, 900, 30),
+            sidePanelWidth: 700,
+            pieceLayout: 'play',
+        });
+
+        test('is undefined while the side panel is hidden', () => {
+            expect(getSidePanelFieldCenterX(0, layoutWith(false))).toBeUndefined();
+        });
+
+        test('puts the center after the panel, its gap and half the field', () => {
+            const layout = layoutWith(false);
+            expect(getSidePanelFieldCenterX(700, layout)).toBeCloseTo(700 + 16 + layout.field.size.width / 2, 6);
+        });
+
+        test('adds the HOLD column in the INPUT layout', () => {
+            const layout = layoutWith(true);
+            expect(getSidePanelFieldCenterX(700, layout)).toBeCloseTo(
+                700 + 16 + layout.pieceQueue.width + layout.pieceQueue.gap + layout.field.size.width / 2, 6);
+        });
     });
 });

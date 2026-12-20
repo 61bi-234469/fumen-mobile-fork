@@ -133,6 +133,6 @@ export const ReaderTools: Component<Props> = (
     return (
         <ToolbarLayout datatest="tools" className={`page-footer tools ${palette.baseClass}`} height={height}
                        left={left} center={center} right={right}
-                       leftGap={metrics.gap} centerGap={metrics.gap}/>
+                       leftGap={metrics.gap} centerGap={metrics.gap} pivotKey="text-pages"/>
     );
 };

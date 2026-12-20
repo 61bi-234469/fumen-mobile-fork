@@ -1508,6 +1508,23 @@ describe('Bottom bar', () => {
         });
     });
 
+    it('puts the page text at the center of the bar when both sides fit', () => {
+        const expectCentered = () => {
+            cy.get(datatest('tools')).should(([tools]) => {
+                const bar = tools.getBoundingClientRect();
+                const page = tools.querySelector('[datatest="text-pages"]').getBoundingClientRect();
+                expect((page.left + page.right) / 2).to.be.closeTo((bar.left + bar.right) / 2, 1);
+            });
+        };
+        cy.viewport(1024, 768);
+
+        visit({ reload: true, fumen: emptyPagesFumen(8) });
+        expectCentered();
+
+        visit({ reload: true, mode: 'edit', fumen: emptyPagesFumen(8) });
+        expectCentered();
+    });
+
     it('keeps the bottom bar apart with shortcut labels', () => {
         cy.viewport(420, 800);
         visit({ reload: true, mode: 'edit' });

@@ -19,14 +19,24 @@ const fit = (input: Omit<ToolbarFitInput, 'measure'>, measure = halfEm) => choos
 const fakeTabs: TabsWidthEstimator = density => ({ 'label-badge': 250, label: 200, icon: 100 })[density];
 
 describe('chooseToolbarTier', () => {
+    // まずページ表示をバーの中心に置ける段を探し（Edit 415 / 336 / 312、Reader 337 / 272 / 254）、
+    // どれも入らなければ中心からずれてもよい段を探す（Edit 365 / 287 / 264、Reader 292 / 231 / 214）
     test.each([
-        ['editor', 365, 'normal'],
-        ['editor', 364, 'compact'],
+        ['editor', 415, 'normal'],
+        ['editor', 414, 'compact'],
+        ['editor', 336, 'compact'],
+        ['editor', 335, 'narrow'],
+        ['editor', 312, 'narrow'],
+        ['editor', 311, 'compact'],
         ['editor', 287, 'compact'],
         ['editor', 286, 'narrow'],
         ['editor', 264, 'narrow'],
-        ['reader', 292, 'normal'],
-        ['reader', 291, 'compact'],
+        ['reader', 337, 'normal'],
+        ['reader', 336, 'compact'],
+        ['reader', 272, 'compact'],
+        ['reader', 271, 'narrow'],
+        ['reader', 254, 'narrow'],
+        ['reader', 253, 'compact'],
         ['reader', 231, 'compact'],
         ['reader', 230, 'narrow'],
     ] as const)('%s without tabs at %ipx uses the %s tier', (screen, width, tier) => {
@@ -39,23 +49,26 @@ describe('chooseToolbarTier', () => {
     });
 
     test('required widths match the design table when the page text fits the minimum width', () => {
-        // 左端はタブだけ。Edit の区切り線と Reader の左の再生ボタンはない
-        expect(fit({ screen: 'editor', width: 1000 }).requiredWidth).toBe(6 + 195 + 75 + 89);
-        expect(fit({ screen: 'editor', width: 364 }).requiredWidth).toBe(6 + 152 + 52 + 77);
-        expect(fit({ screen: 'editor', width: 286 }).requiredWidth).toBe(6 + 137 + 48 + 73);
-        // Reader の中央は 再生・前・ページ・次
-        expect(fit({ screen: 'reader', width: 1000 }).requiredWidth).toBe(6 + 122 + 75 + 89);
-        expect(fit({ screen: 'reader', width: 291 }).requiredWidth).toBe(6 + 96 + 52 + 77);
-        expect(fit({ screen: 'reader', width: 230 }).requiredWidth).toBe(6 + 87 + 48 + 73);
-        expect(fit({ screen: 'reader', width: 1000, tabsWidth: fakeTabs }).requiredWidth).toBe(6 + 250 + 122 + 75 + 89);
+        // 余白 6、ページ表示の前後の gap、ページ表示の最小幅。中心に置くときは広い側の 2 倍を取る
+        // Edit: 左は タブ・undo・redo・前、右は 次・＋・［区切り｜歯車｜⋮］
+        expect(fit({ screen: 'editor', width: 1000 }).requiredWidth).toBe(6 + 8 + 163 * 2 + 75);
+        expect(fit({ screen: 'editor', width: 414 }).requiredWidth).toBe(6 + 4 + 137 * 2 + 52);
+        expect(fit({ screen: 'editor', width: 311 }).requiredWidth).toBe(6 + 4 + 88 + 137 + 52);
+        expect(fit({ screen: 'editor', width: 286 }).requiredWidth).toBe(6 + 2 + 80 + 128 + 48);
+        // Reader: 左は タブ・再生・前、右は 次・［区切り｜歯車｜⋮］
+        expect(fit({ screen: 'reader', width: 1000 }).requiredWidth).toBe(6 + 8 + 124 * 2 + 75);
+        expect(fit({ screen: 'reader', width: 253 }).requiredWidth).toBe(6 + 4 + 64 + 105 + 52);
+        expect(fit({ screen: 'reader', width: 230 }).requiredWidth).toBe(6 + 2 + 59 + 99 + 48);
+        expect(fit({ screen: 'reader', width: 1000, tabsWidth: fakeTabs }).requiredWidth)
+            .toBe(6 + 8 + (250 + 79) * 2 + 75);
     });
 
     test('measures the actual page text and drops a tier when it exceeds the minimum width', () => {
         // '1826 / 1826' は 11文字。通常の 18px で 99px となり、最小幅 75px を 24px 超える
         const long = { screen: 'editor' as const, currentPage: 1826, maxPage: 1826 };
-        expect(fit({ ...long, width: 365 }).tier).toBe('compact');
-        expect(fit({ ...long, width: 365 + 24 }).tier).toBe('normal');
-        expect(fit({ ...long, width: 365 + 24 }).requiredWidth).toBe(365 + 24);
+        expect(fit({ ...long, width: 415 + 23 }).tier).toBe('compact');
+        expect(fit({ ...long, width: 415 + 24 }).tier).toBe('normal');
+        expect(fit({ ...long, width: 415 + 24 }).requiredWidth).toBe(415 + 24);
     });
 
     test('shrinks the page font when even the narrow tier does not fit', () => {
@@ -82,17 +95,24 @@ describe('chooseToolbarTier', () => {
         expect(result.requiredWidth).toBeLessThanOrEqual(195);
     });
 
+    // ページ表示を中心に置くことを、タブのラベルやボタンの大きさより優先する
     test.each([
-        ['editor', 615, 'normal', 'label-badge'],
-        ['editor', 614, 'compact', 'label-badge'],
-        ['editor', 514, 'narrow', 'label-badge'],
-        ['editor', 513, 'compact', 'label'],
-        ['editor', 464, 'narrow', 'label'],
-        ['editor', 463, 'compact', 'icon'],
+        ['editor', 815, 'normal', 'label-badge'],
+        ['editor', 814, 'compact', 'label-badge'],
+        ['editor', 716, 'narrow', 'label-badge'],
+        ['editor', 715, 'normal', 'label'],
+        ['editor', 616, 'narrow', 'label'],
+        ['editor', 615, 'normal', 'icon'],
+        ['editor', 416, 'narrow', 'icon'],
+        ['editor', 415, 'compact', 'icon'],
         ['editor', 364, 'narrow', 'icon'],
-        ['reader', 542, 'normal', 'label-badge'],
-        ['reader', 464, 'narrow', 'label-badge'],
-        ['reader', 463, 'compact', 'label'],
+        ['reader', 747, 'normal', 'label-badge'],
+        ['reader', 674, 'narrow', 'label-badge'],
+        ['reader', 673, 'normal', 'label'],
+        ['reader', 574, 'narrow', 'label'],
+        ['reader', 573, 'normal', 'icon'],
+        ['reader', 374, 'narrow', 'icon'],
+        ['reader', 373, 'compact', 'icon'],
         ['reader', 314, 'narrow', 'icon'],
     ] as const)('%s with tabs at %ipx uses the %s tier with %s tabs', (screen, width, tier, density) => {
         const result = fit({ screen, width, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs });

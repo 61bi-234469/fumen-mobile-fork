@@ -148,6 +148,7 @@ export const EditorTools: Component<Props> = (
 
     return (
         <ToolbarLayout datatest="tools" className={`page-footer tools ${palette.baseClass}`} height={height}
-                       left={left} center={center} right={right} leftGap={0} centerGap={metrics.gap}/>
+                       left={left} center={center} right={right} leftGap={0} centerGap={metrics.gap}
+                       pivotKey="text-pages"/>
     );
 };

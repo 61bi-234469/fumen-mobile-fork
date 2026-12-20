@@ -86,29 +86,45 @@ const clusterWidth = (metrics: ToolbarMetrics, hideSettings = false) => (
     SEPARATOR_TOTAL + metrics.edgeWidth * (hideSettings ? 1 : 2)
 );
 
-// ページ表示を除いた、各画面の左右と中央の幅の合計（左右の余白を含む）。左端はタブだけ
-const fixedWidth = (
+// ページ表示の左側（タブと、ページ表示より前のボタン）と右側（ページ表示より後のボタンと右端の群）の幅。
+// ページ表示の前後の gap は含めない。List にはページ表示がないので、すべて左側に入れる
+const sideWidths = (
     screen: ToolbarScreen, metrics: ToolbarMetrics, tabsWidth: number,
     { hideTransfer = false, hideSettings = false }: FixedOptions = {},
-) => {
+): { start: number, end: number } => {
     const { edgeWidth, navigationWidth, addWidth, gap } = metrics;
-    const padding = TOOLBAR_SIDE_PADDING * 2;
     switch (screen) {
-    case 'editor': {
-        // undo・redo・前・ページ・次・＋ の6つ。ページの幅は呼び出し側で足す
-        const center = navigationWidth * 4 + addWidth + gap * 5;
-        return padding + tabsWidth + center + clusterWidth(metrics, hideSettings);
-    }
-    case 'reader': {
-        // 再生・前・ページ・次 の4つ
-        const center = edgeWidth + navigationWidth * 2 + gap * 3;
-        return padding + tabsWidth + center + clusterWidth(metrics);
-    }
+    case 'editor':
+        // undo・redo・前 ｜ページ｜ 次・＋
+        return {
+            start: tabsWidth + navigationWidth * 3 + gap * 2,
+            end: navigationWidth + addWidth + gap + clusterWidth(metrics, hideSettings),
+        };
+    case 'reader':
+        // 再生・前 ｜ページ｜ 次
+        return {
+            start: tabsWidth + edgeWidth + navigationWidth + gap,
+            end: navigationWidth + clusterWidth(metrics),
+        };
     case 'list': {
         const tools = sumRow(hideTransfer ? [edgeWidth] : [edgeWidth, edgeWidth, edgeWidth], gap);
-        return padding + tabsWidth + tools + clusterWidth(metrics);
+        return { start: tabsWidth + tools + clusterWidth(metrics), end: 0 };
     }
     }
+};
+
+// ページ表示を除いた幅の合計（左右の余白を含む）。centered ならページ表示をバーの中心に置ける幅
+const fixedWidth = (
+    screen: ToolbarScreen, metrics: ToolbarMetrics, tabsWidth: number,
+    options: FixedOptions = {}, centered = false,
+) => {
+    const padding = TOOLBAR_SIDE_PADDING * 2;
+    const { start, end } = sideWidths(screen, metrics, tabsWidth, options);
+    if (screen === 'list') {
+        return padding + start;
+    }
+    const pivotGaps = metrics.gap * 2;
+    return padding + pivotGaps + (centered ? Math.max(start, end) * 2 : start + end);
 };
 
 // 対応する最小の画面幅は320px。それより狭いと、最後の手段（List の取り込み・書き出しを隠す、
@@ -138,16 +154,19 @@ export const chooseToolbarTier = (
     });
     const narrowest = densities[densities.length - 1];
 
-    // 密度ごとに、段を normal → compact → narrow の順に試す
-    for (const density of densities) {
-        for (const tier of TIERS) {
-            const metrics = TOOLBAR_METRICS[tier];
-            const pageWidth = screen === 'list'
-                ? 0
-                : Math.max(metrics.pageMinWidth, measure(fullText, metrics.pageFontSize, PAGE_FONT_WEIGHT));
-            const requiredWidth = fixedWidth(screen, metrics, tabs(density)) + pageWidth;
-            if (requiredWidth <= width) {
-                return result(tier, requiredWidth, { tabsDensity: density });
+    // 密度ごとに、段を normal → compact → narrow の順に試す。まずページ表示をバーの中心に置ける組み合わせを探し、
+    // なければ中心からずれてもよい組み合わせを探す
+    for (const centered of screen === 'list' ? [false] : [true, false]) {
+        for (const density of densities) {
+            for (const tier of TIERS) {
+                const metrics = TOOLBAR_METRICS[tier];
+                const pageWidth = screen === 'list'
+                    ? 0
+                    : Math.max(metrics.pageMinWidth, measure(fullText, metrics.pageFontSize, PAGE_FONT_WEIGHT));
+                const requiredWidth = fixedWidth(screen, metrics, tabs(density), {}, centered) + pageWidth;
+                if (requiredWidth <= width) {
+                    return result(tier, requiredWidth, { tabsDensity: density });
+                }
             }
         }
     }
@@ -241,11 +260,23 @@ interface LayoutProps {
     right: VNode<any>[];
     leftGap: number;
     centerGap: number;
+    // 中央の群のうち、バーの中心に置く要素の key（ページ表示）
+    pivotKey?: string;
 }
 
-// 左右の区画は中身の幅のまま、中央の区画が残りを使う。左右の幅が違うと中央の群は少しずれるが、重ならないことを優先する
+const cellStyle = style({
+    display: 'flex',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minWidth: 0,
+});
+
+// 左右の区画は中身の幅のまま、中央の区画が残りを使う。
+// pivotKey があれば、その要素をバーの中心に置き、前後の要素を左右の区画の内側に寄せる。
+// 左右のどちらかが半分に収まらないときだけ中心からずらし、重ならないことを優先する
 export const ToolbarLayout: Component<LayoutProps> = (
-    { datatest, className, height, fixedToBottom = false, left, center, right, leftGap, centerGap },
+    { datatest, className, height, fixedToBottom = false, left, center, right, leftGap, centerGap, pivotKey },
 ) => {
     const navProperties = style({
         width: '100%',
@@ -255,23 +286,48 @@ export const ToolbarLayout: Component<LayoutProps> = (
         ...(fixedToBottom ? { position: 'fixed', bottom: 0, left: 0, zIndex: 100 } : {}),
     });
 
+    const pivotIndex = pivotKey === undefined ? -1 : center.findIndex(node => node.key === pivotKey);
+
     const gridProperties = style({
         width: '100%',
         height: px(height),
         margin: 0,
         padding: `0 ${px(TOOLBAR_SIDE_PADDING)}`,
         display: 'grid',
-        gridTemplateColumns: 'max-content minmax(0, 1fr) max-content',
+        gridTemplateColumns: pivotIndex < 0
+            ? 'max-content minmax(0, 1fr) max-content'
+            : 'minmax(max-content, 1fr) max-content minmax(max-content, 1fr)',
+        columnGap: pivotIndex < 0 ? undefined : px(centerGap),
         alignItems: 'center',
     });
 
     // Keyed so that Hyperapp keeps this element when a sibling above it (comment row, reserved space) is swapped.
+    if (pivotIndex < 0) {
+        return (
+            <nav key="toolbar" datatest={datatest} className={className} style={navProperties}>
+                <div className="nav-wrapper" style={gridProperties}>
+                    <ToolbarRow key="toolbar-left" gap={leftGap}>{left}</ToolbarRow>
+                    <ToolbarRow key="toolbar-center" gap={centerGap} justifyContent="center">{center}</ToolbarRow>
+                    <ToolbarRow key="toolbar-right" gap={0} justifyContent="flex-end">{right}</ToolbarRow>
+                </div>
+            </nav>
+        );
+    }
+
+    const before = center.slice(0, pivotIndex);
+    const after = center.slice(pivotIndex + 1);
     return (
         <nav key="toolbar" datatest={datatest} className={className} style={navProperties}>
             <div className="nav-wrapper" style={gridProperties}>
-                <ToolbarRow key="toolbar-left" gap={leftGap}>{left}</ToolbarRow>
-                <ToolbarRow key="toolbar-center" gap={centerGap} justifyContent="center">{center}</ToolbarRow>
-                <ToolbarRow key="toolbar-right" gap={0} justifyContent="flex-end">{right}</ToolbarRow>
+                <div key="toolbar-start" style={cellStyle}>
+                    <ToolbarRow key="toolbar-left" gap={leftGap}>{left}</ToolbarRow>
+                    <ToolbarRow key="toolbar-before" gap={centerGap}>{before}</ToolbarRow>
+                </div>
+                <div key="toolbar-pivot" style={cellStyle}>{center[pivotIndex]}</div>
+                <div key="toolbar-end" style={cellStyle}>
+                    <ToolbarRow key="toolbar-after" gap={centerGap}>{after}</ToolbarRow>
+                    <ToolbarRow key="toolbar-right" gap={0} justifyContent="flex-end">{right}</ToolbarRow>
+                </div>
             </div>
         </nav>
     );

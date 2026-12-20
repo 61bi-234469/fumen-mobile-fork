@@ -275,16 +275,24 @@ describe('Tree mode in list view', () => {
         cy.get('[datatest^="tree-node-"]').should('have.length', 1);
     });
 
-    it('turns the tabs into one button on narrow screens and keeps it unchanged when turned on', () => {
-        const expectFit = ({ single }) => {
-            if (single) {
-                // List / Tree 画面では盤面（Edit）へ戻るボタン
-                cy.get(datatest('btn-edit-view-list')).should('not.exist');
-                cy.get(datatest('edit-view-tabs-single')).should('contain.text', 'Field')
-                    .and('have.attr', 'data-view', 'field');
+    it('splits the tabs into a Field button and List / Tree tabs on narrow screens', () => {
+        const expectFit = ({ split }) => {
+            cy.get(datatest('btn-edit-view-list')).should('contain.text', 'List');
+            cy.get(datatest('btn-edit-view-tree')).should('contain.text', 'Tree');
+            cy.get(datatest('btn-edit-view-field')).should('contain.text', 'Field');
+            if (split) {
+                // 盤面（Edit）へ戻るボタンはタブではない。どのボタンも縦長にしない
+                cy.get(datatest('edit-view-tabs-single')).should('not.exist');
+                cy.get(datatest('btn-edit-view-field')).should('not.have.attr', 'role');
+                cy.get(datatest('edit-view-tabs')).find('button').should(($buttons) => {
+                    expect($buttons).to.have.length(3);
+                    $buttons.each((index, button) => {
+                        const rect = button.getBoundingClientRect();
+                        expect(rect.width, `button ${index} is not taller than wide`).to.be.at.least(rect.height);
+                    });
+                });
             } else {
-                cy.get(datatest('btn-edit-view-list')).should('contain.text', 'List');
-                cy.get(datatest('btn-edit-view-tree')).should('contain.text', 'Tree');
+                cy.get(datatest('btn-edit-view-field')).should('have.attr', 'role', 'radio');
             }
             cy.get(datatest('btn-list-view-import')).should('be.visible');
             cy.get(datatest('list-view-tools')).find('.nav-wrapper').should(($row) => {
@@ -301,16 +309,19 @@ describe('Tree mode in list view', () => {
         operations.editView.select('list');
 
         [
-            // タブの大きさは Edit と共通なので、Edit でラベルが入らない幅ではボタンひとつになる
-            { width: 320, single: true },
-            { width: 460, single: true },
-            { width: 800, single: false },
-        ].forEach(({ width, single }) => {
+            // タブの密度は Edit と共通なので、Edit でタブが入らない幅では分けて並べる。
+            // 狭い幅ではラベルをアイコンの下に置き、320px でも取り込み・書き出しを残す
+            { width: 320, split: true },
+            { width: 360, split: true },
+            { width: 460, split: true },
+            { width: 800, split: false },
+        ].forEach(({ width, split }) => {
             cy.viewport(width, 667);
 
-            expectFit({ single });
+            expectFit({ split });
             operations.tree.enable();
-            expectFit({ single });
+            expectFit({ split });
+            cy.get(datatest('btn-edit-view-tree')).should('have.attr', 'aria-checked', 'true');
 
             operations.tree.requestDisable();
             cy.get(datatest('btn-tree-disable-confirm')).click();

@@ -7,7 +7,7 @@ import { ColorPalette } from '../../lib/colors';
 import { EditShortcuts } from '../../states';
 import { displayShortcut } from '../../lib/shortcuts';
 import { chooseSharedTabsDensity, chooseToolbarTier, TabsWidthEstimator, ToolbarLayout } from './toolbar_layout';
-import { estimateEditViewTabsWidth } from '../edit_view_tabs';
+import { editViewTabsWidthEstimator } from '../edit_view_tabs';
 import { ViewTabsDensity } from '../view_tabs';
 import { AppActionCluster } from './app_action_cluster';
 import { i18n } from '../../locales/keys';
@@ -65,7 +65,7 @@ export const ReaderTools: Component<Props> = (
     // Edit / List と同じ 3 つのタブで見積もり、画面を移ってもタブの大きさが変わらないようにする
     const sharedDensity = chooseSharedTabsDensity({
         width, maxPage,
-        tabsWidth: density => estimateEditViewTabsWidth({ leafCount, pageCount: maxPage }, density),
+        tabsWidth: editViewTabsWidthEstimator({ leafCount, pageCount: maxPage }),
     });
     const fit = chooseToolbarTier({
         width, currentPage, maxPage, screen: 'reader', tabsDensity: sharedDensity,

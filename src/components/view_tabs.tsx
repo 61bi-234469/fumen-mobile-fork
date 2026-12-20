@@ -6,11 +6,18 @@ import { i18n } from '../locales/keys';
 // Reader と編集側（Edit / List / Tree）の Field / List / Tree 切替で共有するセグメント型のタブ
 
 // 'label-badge': アイコン + ラベル + 件数。'label': 件数を省く。
-// 'button': 狭い画面向けに、タブをやめてボタンひとつにする。アイコンだけのタブは横より縦が長く押しにくいため
-export type ViewTabsDensity = 'label-badge' | 'label' | 'button';
+// 'button': 狭い画面向けに、タブをやめてボタンひとつにする（ラベルはアイコンの横）。
+// アイコンだけのタブは横より縦が長く押しにくいため。
+// 'stacked': 'button' でも入らないとき、ラベルをアイコンの下に小さく置いて幅を詰める。中央のボタンを縮める前に使う。
+// どの形でも、ボタンの横幅は縦幅より狭くしない。
+// splitWhenAway なら 'button' / 'stacked' の List / Tree 表示中は、Field の戻るボタンと List / Tree のタブに分ける
+export type ViewTabsDensity = 'label-badge' | 'label' | 'button' | 'stacked';
 
 // 幅が足りないときに試す順
-export const VIEW_TABS_DENSITIES: ViewTabsDensity[] = ['label-badge', 'label', 'button'];
+export const VIEW_TABS_DENSITIES: ViewTabsDensity[] = ['label-badge', 'label', 'button', 'stacked'];
+
+// タブをやめてボタンにする密度
+const isButtonDensity = (density: ViewTabsDensity) => density === 'button' || density === 'stacked';
 
 export interface ViewTabSpec<T extends string> {
     value: T;
@@ -39,6 +46,9 @@ export interface ViewTabsSizing {
     tabHeight: number;
     tabPaddingX: number;
     tabMinWidth: number;
+    // 'button' / 'stacked' 密度で先頭（Field）以外を表示中なら、ボタンひとつにせず、先頭を戻るボタン、
+    // 残り（List / Tree）をタブにする。先頭以外を表示する画面（編集用 List）で使う
+    splitWhenAway?: boolean;
 }
 
 interface Props<T extends string> extends ViewTabsSizing {
@@ -60,6 +70,14 @@ const BADGE_FONT_SIZE = 11;
 const BADGE_PADDING_X = 6;
 const SHORTCUT_FONT_SIZE = 9;
 const LONG_PRESS_MS = 500;
+// ラベルをアイコンの下に置くときの寸法。最小幅はタブの高さ（34）より広い
+const STACKED_FONT_SIZE = 10;
+const STACKED_PADDING_X = 6;
+const STACKED_MIN_WIDTH = 40;
+const STACKED_GAP = 1;
+// 分けて並べるときの寸法。戻るボタンはどの密度でもラベルをアイコンの下に置く
+const SPLIT_TAB_PADDING_X = 8;
+const SPLIT_GROUP_GAP = 4;
 
 // ボタンひとつのときに出すタブと、押したとき・長押ししたときの切り替え先。
 // 先頭（Field）を表示中なら 2 番目（List）を出し、長押しで 3 番目（Tree）へ。
@@ -78,16 +96,29 @@ export const resolveSingleViewButton = <T extends string>(
 // ツールバーの幅計算に使う。描画と同じ寸法から見積もる
 export const estimateViewTabsWidth = (
     tabs: { label: string; badge?: number }[],
-    { density = 'label-badge', tabPaddingX, tabMinWidth }: Pick<ViewTabsSizing, 'density' | 'tabPaddingX' | 'tabMinWidth'>,
+    { density = 'label-badge', tabPaddingX, tabMinWidth, splitWhenAway = false }: Pick<ViewTabsSizing,
+        'density' | 'tabPaddingX' | 'tabMinWidth' | 'splitWhenAway'>,
     measure: MeasureText = measureTextWidth,
 ): number => {
-    const labelTabWidth = (tab: { label: string }) => Math.max(
+    const labelTabWidth = (tab: { label: string }, paddingX = tabPaddingX) => Math.max(
         tabMinWidth,
-        Math.ceil(TAB_ICON_SIZE + TAB_INNER_GAP + measure(tab.label, TAB_FONT_SIZE, 600) + tabPaddingX * 2),
+        Math.ceil(TAB_ICON_SIZE + TAB_INNER_GAP + measure(tab.label, TAB_FONT_SIZE, 600) + paddingX * 2),
     );
-    if (density === 'button') {
+    const stackedTabWidth = (tab: { label: string }) => Math.max(
+        STACKED_MIN_WIDTH,
+        Math.ceil(measure(tab.label, STACKED_FONT_SIZE, 600) + STACKED_PADDING_X * 2),
+    );
+    if (isButtonDensity(density) && splitWhenAway && 3 <= tabs.length) {
+        const rest = tabs.slice(1).map(tab => (density === 'stacked'
+            ? stackedTabWidth(tab)
+            : labelTabWidth(tab, SPLIT_TAB_PADDING_X)));
+        const restWidth = rest.reduce((total, width) => total + width, 0) + SEGMENT_GAP * (rest.length - 1);
+        return stackedTabWidth(tabs[0]) + SPLIT_GROUP_GAP + restWidth + SEGMENT_PADDING * 4;
+    }
+    if (isButtonDensity(density)) {
         // 出すのは先頭か 2 番目。画面をまたいで大きさが変わらないよう、広い方に合わせる
-        return Math.max(...tabs.slice(0, 2).map(labelTabWidth)) + SEGMENT_PADDING * 2;
+        const width = density === 'stacked' ? stackedTabWidth : (tab: { label: string }) => labelTabWidth(tab);
+        return Math.max(...tabs.slice(0, 2).map(width)) + SEGMENT_PADDING * 2;
     }
     const widths = tabs.map((tab) => {
         const badgeWidth = density === 'label-badge' && tab.badge !== undefined
@@ -116,7 +147,7 @@ const clearLongPressTimer = () => {
 export const ViewTabs = <T extends string>(props: Props<T>) => {
     const {
         key, datatest, ariaLabel, tabs, value, palette, onSelect,
-        density = 'label-badge', tabHeight, tabPaddingX, tabMinWidth,
+        density = 'label-badge', tabHeight, tabPaddingX, tabMinWidth, splitWhenAway = false,
     } = props;
 
     const segmentStyle = style({
@@ -130,22 +161,22 @@ export const ViewTabs = <T extends string>(props: Props<T>) => {
         flexShrink: 0,
     });
 
-    const buttonStyle = (checked: boolean, minWidth: number) => style({
+    const buttonStyle = (checked: boolean, minWidth: number, paddingX = tabPaddingX, stacked = false) => style({
         color: checked ? palette.selectedText : palette.text,
         position: 'relative',
         display: 'inline-flex',
-        flexDirection: 'row',
+        flexDirection: stacked ? 'column' : 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: px(TAB_INNER_GAP),
-        minWidth: px(minWidth),
+        gap: px(stacked ? STACKED_GAP : TAB_INNER_GAP),
+        minWidth: px(stacked ? Math.max(minWidth, STACKED_MIN_WIDTH, tabHeight) : minWidth),
         height: px(tabHeight),
-        padding: `0 ${px(tabPaddingX)}`,
+        padding: `0 ${px(stacked ? STACKED_PADDING_X : paddingX)}`,
         border: 'none',
         borderRadius: px(8),
         backgroundColor: checked ? '#fff' : 'transparent',
         boxShadow: checked ? palette.selectedShadow : 'none',
-        fontSize: px(TAB_FONT_SIZE),
+        fontSize: px(stacked ? STACKED_FONT_SIZE : TAB_FONT_SIZE),
         fontWeight: 600,
         lineHeight: '1',
         cursor: 'pointer',
@@ -161,12 +192,13 @@ export const ViewTabs = <T extends string>(props: Props<T>) => {
         lineHeight: px(TAB_ICON_SIZE),
     });
 
-    const shortcut = (tab: ViewTabSpec<T>, checked: boolean) => (tab.shortcutLabel !== undefined
+    // ラベルをアイコンの下に置くときは、ラベルと重ならないよう右上に出す
+    const shortcut = (tab: ViewTabSpec<T>, checked: boolean, stacked = false) => (tab.shortcutLabel !== undefined
         ? (
             <span key="shortcut" aria-hidden="true" style={style({
                 position: 'absolute',
                 right: px(2),
-                bottom: px(0),
+                ...(stacked ? { top: px(1) } : { bottom: px(0) }),
                 color: checked ? palette.selectedText : palette.text,
                 fontSize: px(SHORTCUT_FONT_SIZE),
                 lineHeight: '1',
@@ -176,15 +208,20 @@ export const ViewTabs = <T extends string>(props: Props<T>) => {
         )
         : undefined as any);
 
-    if (density === 'button') {
-        return SingleViewButton({ ...props, segmentStyle, buttonStyle, iconStyle, shortcut });
+    const stacked = density === 'stacked';
+    const split = isButtonDensity(density) && splitWhenAway && 3 <= tabs.length && value !== tabs[0].value;
+    if (isButtonDensity(density) && !split) {
+        return SingleViewButton({ ...props, stacked, segmentStyle, buttonStyle, iconStyle, shortcut });
     }
+    // 分けて並べるときは、タブにするのは先頭を除いた残り
+    const radioTabs = split ? tabs.slice(1) : tabs;
+    const radioPaddingX = split ? SPLIT_TAB_PADDING_X : tabPaddingX;
 
     // 切り替え先が別の画面（Edit → 編集用 List など）だとタブごと描き直されるので、
     // 描画が終わってから描き直し後のタブを探してフォーカスする。Hyperapp の描画も setTimeout で先に予約されている
     const moveSelection = (from: T, step: number) => {
-        const index = tabs.findIndex(tab => tab.value === from);
-        const next = tabs[(index + step + tabs.length) % tabs.length];
+        const index = radioTabs.findIndex(tab => tab.value === from);
+        const next = radioTabs[(index + step + radioTabs.length) % radioTabs.length];
         onSelect(next.value);
         setTimeout(() => {
             const button = document.querySelector(`[datatest="${next.datatest}"]`) as HTMLElement | null;
@@ -192,7 +229,7 @@ export const ViewTabs = <T extends string>(props: Props<T>) => {
         }, 0);
     };
 
-    const buttons = tabs.map((tab) => {
+    const buttons = radioTabs.map((tab) => {
         const checked = tab.value === value;
         const badgeStyle = style({
             fontSize: px(BADGE_FONT_SIZE),
@@ -207,7 +244,7 @@ export const ViewTabs = <T extends string>(props: Props<T>) => {
             <button key={tab.key} datatest={tab.datatest}
                     type="button" role="radio" aria-checked={checked ? 'true' : 'false'}
                     tabindex={checked ? '0' : '-1'} title={tab.title} aria-label={tab.title}
-                    style={buttonStyle(checked, tabMinWidth)}
+                    style={buttonStyle(checked, tabMinWidth, radioPaddingX, stacked)}
                     onclick={() => onSelect(tab.value)}
                     onkeydown={(e: KeyboardEvent) => {
                         // フォーカスがあるときだけ矢印で切り替える。ページ送りのショートカットへは渡さない。
@@ -225,30 +262,65 @@ export const ViewTabs = <T extends string>(props: Props<T>) => {
                 {density === 'label-badge' && tab.badge !== undefined
                     ? <span key="badge" aria-hidden="true" style={badgeStyle}>{tab.badge}</span>
                     : undefined as any}
-                {shortcut(tab, checked)}
+                {shortcut(tab, checked, stacked)}
             </button>
         );
     });
 
+    if (!split) {
+        return (
+            <div key={key} datatest={datatest} role="radiogroup" aria-label={ariaLabel} style={segmentStyle}>
+                {buttons}
+            </div>
+        );
+    }
+
+    // 先頭（Field）は表示を切り替えるタブではなく、盤面へ戻るボタンとして別の溝に置く。
+    // 幅を取らないよう、ラベルはどの密度でもアイコンの下に置く
+    const back = tabs[0];
     return (
-        <div key={key} datatest={datatest} role="radiogroup" aria-label={ariaLabel} style={segmentStyle}>
-            {buttons}
+        <div key={key} datatest={datatest} style={style({
+            display: 'inline-flex',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: px(SPLIT_GROUP_GAP),
+            flexShrink: 0,
+        })}>
+            <div key="back" style={segmentStyle}>
+                <button key={back.key} datatest={back.datatest}
+                        type="button" title={back.title} aria-label={back.title}
+                        style={buttonStyle(false, tabMinWidth, tabPaddingX, true)}
+                        onclick={() => onSelect(back.value)}
+                        onkeydown={(e: KeyboardEvent) => {
+                            if (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab') {
+                                e.stopPropagation();
+                            }
+                        }}>
+                    <i className="material-icons" aria-hidden="true" style={iconStyle}>{back.icon}</i>
+                    <span>{back.label}</span>
+                    {shortcut(back, false, true)}
+                </button>
+            </div>
+            <div key="tabs" role="radiogroup" aria-label={ariaLabel} style={segmentStyle}>
+                {buttons}
+            </div>
         </div>
     );
 };
 
 interface SingleViewButtonParts<T extends string> extends Props<T> {
+    stacked: boolean;
     segmentStyle: ReturnType<typeof style>;
-    buttonStyle: (checked: boolean, minWidth: number) => ReturnType<typeof style>;
+    buttonStyle: (checked: boolean, minWidth: number, paddingX?: number, stacked?: boolean) => ReturnType<typeof style>;
     iconStyle: ReturnType<typeof style>;
-    shortcut: (tab: ViewTabSpec<T>, checked: boolean) => any;
+    shortcut: (tab: ViewTabSpec<T>, checked: boolean, stacked?: boolean) => any;
 }
 
 // タブ化する前の方式。表示中でない方へ移るボタンをひとつだけ置き、長押しで残りの表示へ移る。
-// 見た目は選ばれていない List タブと同じ
+// 見た目は選ばれていない List タブと同じ。stacked ならラベルをアイコンの下に置く
 const SingleViewButton = <T extends string>(props: SingleViewButtonParts<T>) => {
     const {
-        key, datatest, tabs, value, onSelect, tabMinWidth,
+        key, datatest, tabs, value, onSelect, tabMinWidth, tabPaddingX, stacked,
         segmentStyle, buttonStyle, iconStyle, shortcut,
     } = props;
     const { shown, longPress } = resolveSingleViewButton(tabs, value);
@@ -271,7 +343,7 @@ const SingleViewButton = <T extends string>(props: SingleViewButtonParts<T>) => 
             <button key={`${key}-single`} datatest={`${datatest}-single`}
                     data-view={shown.value} data-current={value}
                     type="button" title={title} aria-label={title}
-                    style={buttonStyle(false, tabMinWidth)}
+                    style={buttonStyle(false, tabMinWidth, tabPaddingX, stacked)}
                     onpointerdown={() => {
                         clearLongPressTimer();
                         longPressState.triggered = false;
@@ -311,7 +383,7 @@ const SingleViewButton = <T extends string>(props: SingleViewButtonParts<T>) => 
                         ? <span key="sizer" aria-hidden="true" style={stackedStyle(true)}>{sizer.label}</span>
                         : undefined as any}
                 </span>
-                {shortcut(shown, false)}
+                {shortcut(shown, false, stacked)}
             </button>
         </div>
     );

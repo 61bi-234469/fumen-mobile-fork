@@ -6,9 +6,8 @@ import { ColorPalette } from '../../lib/colors';
 import { EditShortcuts } from '../../states';
 import { displayShortcut } from '../../lib/shortcuts';
 import { chooseSharedTabsDensity, chooseToolbarTier, getPageTextWidth, ToolbarLayout } from './toolbar_layout';
-import { EditView, EditViewTabs, estimateEditViewTabsWidth } from '../edit_view_tabs';
+import { EditView, EditViewTabs, editViewTabsWidthEstimator } from '../edit_view_tabs';
 import { AppActionCluster } from './app_action_cluster';
-import { ViewTabsDensity } from '../view_tabs';
 import { i18n } from '../../locales/keys';
 
 interface Props {
@@ -66,7 +65,7 @@ export const EditorTools: Component<Props> = (
     },
 ) => {
     const tabsProps = { leafCount, pageCount: maxPage };
-    const tabsWidth = (density: ViewTabsDensity) => estimateEditViewTabsWidth(tabsProps, density);
+    const tabsWidth = editViewTabsWidthEstimator(tabsProps);
     const fit = chooseToolbarTier({
         width, currentPage, maxPage, tabsWidth, screen: 'editor',
         tabsDensity: chooseSharedTabsDensity({ width, maxPage, tabsWidth }),

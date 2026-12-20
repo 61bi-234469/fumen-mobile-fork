@@ -2,6 +2,7 @@ import { Component } from '../lib/types';
 import { i18n } from '../locales/keys';
 import { measureTextWidth, MeasureText } from '../lib/text_measure';
 import { estimateViewTabsWidth, ViewTabs, ViewTabsDensity, ViewTabSpec, ViewTabsPalette } from './view_tabs';
+import { TabsWidthEstimator, ToolbarScreen } from './tools/toolbar_layout';
 
 // 編集側（Edit / List / Tree 画面）の Field / List / Tree タブ。Reader のタブと形・アイコンをそろえる。
 // Field は Edit 画面、List / Tree は編集用 List 画面の表示モードに対応する
@@ -85,16 +86,24 @@ const tabSpecs = (
     },
 ];
 
-// ツールバーの幅計算に使う。描画と同じ寸法から見積もる
+// ツールバーの幅計算に使う。描画と同じ寸法から見積もる。screen を省くと Edit 画面として見積もる
 export const estimateEditViewTabsWidth = (
-    props: Pick<Props, 'pageCount' | 'leafCount'>,
+    props: Pick<Props, 'pageCount' | 'leafCount'> & Partial<Pick<Props, 'screen'>>,
     density: ViewTabsDensity,
     measure: MeasureText = measureTextWidth,
 ): number => estimateViewTabsWidth(tabSpecs(props), {
     density,
     tabPaddingX: TAB_PADDING_X,
     tabMinWidth: 0,
+    splitWhenAway: props.screen === 'list',
 }, measure);
+
+// ツールバーの見積もりに渡す形。List 画面だけ List 画面のタブ、Edit と Reader はボタンひとつで見積もる
+export const editViewTabsWidthEstimator = (
+    props: Pick<Props, 'pageCount' | 'leafCount'>,
+): TabsWidthEstimator => (density: ViewTabsDensity, screen: ToolbarScreen) => estimateEditViewTabsWidth(
+    { ...props, screen: screen === 'list' ? 'list' : 'editor' }, density,
+);
 
 export const EditViewTabs: Component<Props> = (props) => {
     const { screen, value, density = 'label-badge', onSelect } = props;
@@ -109,6 +118,8 @@ export const EditViewTabs: Component<Props> = (props) => {
         tabHeight: TAB_HEIGHT,
         tabPaddingX: TAB_PADDING_X,
         tabMinWidth: 0,
+        // List / Tree 画面の狭い幅では、Field の戻るボタンと List / Tree のタブを並べる
+        splitWhenAway: screen === 'list',
         // 選択中のタブを押しても何もしない
         onSelect: next => (next !== value ? onSelect(next) : undefined),
     });

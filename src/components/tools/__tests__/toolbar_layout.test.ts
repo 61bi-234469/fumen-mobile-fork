@@ -18,8 +18,14 @@ const halfEm = (text: string, size: number) => text.length * size * .5;
 
 const fit = (input: Omit<ToolbarFitInput, 'measure'>, measure = halfEm) => chooseToolbarTier({ ...input, measure });
 
-// タブの幅をそのまま指定する見積もり。密度ごとの差だけを見たいテストで使う
-const fakeTabs: TabsWidthEstimator = density => ({ 'label-badge': 250, label: 200, button: 100 })[density];
+// タブの幅をそのまま指定する見積もり。密度ごとの差だけを見たいテストで使う。
+// stacked は button と同じ幅にして、段の選び方の表を button までで確かめる。stacked は stackedTabs で確かめる
+const fakeTabs: TabsWidthEstimator = density => (
+    { 'label-badge': 250, label: 200, button: 100, stacked: 100 }
+)[density];
+const stackedTabs: TabsWidthEstimator = density => (
+    { 'label-badge': 250, label: 200, button: 100, stacked: 46 }
+)[density];
 
 describe('chooseToolbarTier', () => {
     // まずページ表示をバーの中心に置ける段を探し（Edit 415 / 336 / 312、Reader 337 / 272 / 254）、
@@ -151,7 +157,7 @@ describe('chooseToolbarTier', () => {
         const hidden = fit({ screen: 'editor', width: 318, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs });
         expect(hidden.hideSettings).toBe(true);
         expect(hidden.pageText).toBe('1 / 5');
-        expect(hidden.tabsDensity).toBe('button');
+        expect(hidden.tabsDensity).toBe('stacked');
         expect(hidden.requiredWidth).toBeLessThanOrEqual(318);
     });
 
@@ -178,18 +184,51 @@ describe('chooseToolbarTier', () => {
         expect(result.requiredWidth).toBeLessThanOrEqual(width);
     });
 
-    test('list hides import/export only when even the single view button on the narrow tier do not fit', () => {
+    // 中央のボタンを縮める前に、ラベルをアイコンの下に置いたボタン（46px）にする。
+    // Edit は 415px、Reader は 339px まで normal の段とページ表示の中心を保つ
+    test.each([
+        ['editor', 515, 'normal', 'button'],
+        ['editor', 514, 'normal', 'stacked'],
+        ['editor', 415, 'normal', 'stacked'],
+        ['editor', 414, 'compact', 'stacked'],
+        ['reader', 447, 'normal', 'button'],
+        ['reader', 446, 'normal', 'stacked'],
+        ['reader', 339, 'normal', 'stacked'],
+        ['reader', 338, 'compact', 'stacked'],
+    ] as const)('%s at %ipx uses the %s tier with %s tabs before shrinking the center', (
+        screen, width, tier, density,
+    ) => {
+        const result = fit({ screen, width, currentPage: 1, maxPage: 5, tabsWidth: stackedTabs });
+        expect(result.tier).toBe(tier);
+        expect(result.tabsDensity).toBe(density);
+        // 段を保てるときは、ページ表示もバーの中心に置ける
+        expect(result.requiredWidth).toBeLessThanOrEqual(width);
+    });
+
+    test('estimates the tabs for the screen being laid out', () => {
+        const byScreen: TabsWidthEstimator = (density, screen) => (
+            density === 'button' && screen === 'list' ? 180 : 100
+        );
+        expect(fit({ screen: 'list', width: 1000, tabsWidth: byScreen, tabsDensity: 'button' }).requiredWidth)
+            .toBe(6 + 180 + 128 + 89);
+        expect(fit({ screen: 'list', width: 1000, tabsWidth: byScreen, tabsDensity: 'label' }).requiredWidth)
+            .toBe(6 + 100 + 128 + 89);
+    });
+
+    test('list hides import/export only when even the narrowest tabs on the narrow tier do not fit', () => {
         const result = fit({ screen: 'list', width: 276, tabsWidth: fakeTabs });
         expect(result.tier).toBe('narrow');
-        expect(result.tabsDensity).toBe('button');
+        expect(result.tabsDensity).toBe('stacked');
         expect(result.hideListTransfer).toBe(true);
         expect(result.requiredWidth).toBe(6 + 100 + 32 + 73);
     });
 });
 
 describe('chooseToolbarTier with the real tab estimates', () => {
-    const editTabs = (pageCount: number, leafCount = 0): TabsWidthEstimator => density => (
-        estimateEditViewTabsWidth({ pageCount, leafCount }, density, estimateTextWidth)
+    const editTabs = (pageCount: number, leafCount = 0): TabsWidthEstimator => (density, screen) => (
+        estimateEditViewTabsWidth(
+            { pageCount, leafCount, screen: screen === 'list' ? 'list' : 'editor' }, density, estimateTextWidth,
+        )
     );
     const readerTabs = (pageCount: number, leafCount = 0): TabsWidthEstimator => density => (
         estimateReaderViewTabsWidth({ pageCount, leafCount, treeVisible: true }, density, estimateTextWidth)
@@ -216,6 +255,16 @@ describe('chooseToolbarTier with the real tab estimates', () => {
             expect(result.hideSettings).toBe(false);
             expect(result.pageText).toBe('1 / 7');
         });
+    });
+
+    // スマホ幅では 3 画面ともラベルをアイコンの下に置き、List 画面は取り込み・書き出しも残す
+    test.each([320, 360, 375])('a %ipx phone stacks the labels and keeps List import/export', (width) => {
+        const tabsWidth = editTabs(7, 2);
+        const tabsDensity = chooseSharedTabsDensity({ width, tabsWidth, maxPage: 7, measure: estimateTextWidth });
+        expect(tabsDensity).toBe('stacked');
+        const result = real({ width, tabsWidth, tabsDensity, screen: 'list' });
+        expect(result.hideListTransfer).toBe(false);
+        expect(result.requiredWidth).toBeLessThanOrEqual(width);
     });
 });
 
@@ -256,15 +305,18 @@ describe('chooseToolbarTier at the 320px minimum width', () => {
     // 1文字の幅を多めに見積もる estimateTextWidth でも、最長の想定（1826ページ）が収まる
     test.each(['editor', 'reader', 'list'] as const)('%s fits', (screen) => {
         const counts = { pageCount: 1826, leafCount: 128 };
-        const tabsWidth: TabsWidthEstimator = density => (screen === 'reader'
+        const tabsWidth: TabsWidthEstimator = (density, laidOut) => (screen === 'reader'
             ? estimateReaderViewTabsWidth({ ...counts, treeVisible: true }, density, estimateTextWidth)
-            : estimateEditViewTabsWidth(counts, density, estimateTextWidth));
+            : estimateEditViewTabsWidth(
+                { ...counts, screen: laidOut === 'list' ? 'list' : 'editor' }, density, estimateTextWidth,
+            ));
         const result = chooseToolbarTier({
             screen, tabsWidth, width: 320, currentPage: 1826, maxPage: 1826, measure: estimateTextWidth,
         });
         // requiredWidth には、実際に表示するページ文字列をその文字サイズで測った幅が入る
         expect(result.requiredWidth).toBeLessThanOrEqual(320);
-        expect(result.tabsDensity).toBe('button');
+        expect(result.tabsDensity).toBe('stacked');
+        expect(result.hideListTransfer).toBe(false);
     });
 });
 

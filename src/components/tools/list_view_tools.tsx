@@ -2,11 +2,10 @@ import { Component } from '../../lib/types';
 import { h } from 'hyperapp';
 import { ToolButton } from './tool_button';
 import { ColorPalette } from '../../lib/colors';
-import { EditView, EditViewTabs, estimateEditViewTabsWidth } from '../edit_view_tabs';
+import { EditView, EditViewTabs, editViewTabsWidthEstimator } from '../edit_view_tabs';
 import { i18n } from '../../locales/keys';
 import { chooseSharedTabsDensity, chooseToolbarTier, ToolbarLayout, ToolbarRow } from './toolbar_layout';
 import { AppActionCluster } from './app_action_cluster';
-import { ViewTabsDensity } from '../view_tabs';
 
 interface Props {
     height: number;
@@ -36,7 +35,7 @@ export const ListViewTools: Component<Props> = (
     },
 ) => {
     const tabsProps = { pageCount, leafCount };
-    const tabsWidth = (density: ViewTabsDensity) => estimateEditViewTabsWidth(tabsProps, density);
+    const tabsWidth = editViewTabsWidthEstimator(tabsProps);
     const fit = chooseToolbarTier({
         width, tabsWidth, screen: 'list',
         tabsDensity: chooseSharedTabsDensity({ width, tabsWidth, maxPage: pageCount }),

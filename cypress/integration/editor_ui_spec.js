@@ -1498,8 +1498,9 @@ describe('Bottom bar', () => {
             assertBottomBar('tools', 'btn-editor-user-settings');
             operations.menu.lastPage();
             cy.get(datatest('text-pages')).should('contain.text', '1826');
-            // 320px では '1826' さえ入らないので、歯車を隠してページ表示を残す（設定は ⋮ のメニューから開ける）
-            assertBottomBar('tools', width === 320 ? null : 'btn-editor-user-settings');
+            // 左端のボタンはラベルをアイコンの下に置いて詰めるので、320px でも歯車を残したまま '1826' が入る。
+            // 歯車を隠す最後の手段は 'opens import and export from the more sheet when the bar hides them' で確かめる
+            assertBottomBar('tools', 'btn-editor-user-settings');
 
             visit({ reload: true, fumen: emptyPagesFumen(1826), sleepInMill: 1000 });
             operations.menu.lastPage();
@@ -1550,10 +1551,19 @@ describe('Bottom bar', () => {
 
             cy.then(() => {
                 // Reader は Tree データがないので Tree タブがない。あるタブだけを比べる
-                const [reader, ...editing] = rects;
-                editing.forEach(tabs => expect(tabs.slice(0, reader.length)).to.deep.equal(reader));
-                editing.forEach(tabs => expect(tabs).to.deep.equal(editing[0]));
+                const [reader, edit, list, tree] = rects;
+                expect(edit.slice(0, reader.length)).to.deep.equal(reader);
+                expect(tree).to.deep.equal(list);
+                if (width >= 1024) {
+                    expect(list).to.deep.equal(edit);
+                }
             });
+            if (width < 1024) {
+                // 狭い幅の List / Tree は、Field の戻るボタンを Edit のボタンひとつと同じ左端に置く
+                cy.get(datatest('list-view-tools')).find(datatest('btn-edit-view-field')).should(($back) => {
+                    expect(Math.round($back[0].getBoundingClientRect().left)).to.equal(rects[1][0][0]);
+                });
+            }
         });
     });
 
@@ -1596,7 +1606,7 @@ describe('Bottom bar', () => {
     });
 
     it('opens import and export from the more sheet when the bar hides them', () => {
-        // Edit が歯車を隠すのは 300px 未満、List が取り込み・書き出しを隠すのは 257px 未満だけ。
+        // Edit が歯車を隠すのも、List が取り込み・書き出しを隠すのも、最小対応幅より狭いときだけ。
         // 最小対応幅より狭い幅で最後の手段を確かめる
         cy.viewport(250, 568);
         visit({ reload: true, mode: 'edit' });

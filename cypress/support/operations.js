@@ -143,7 +143,8 @@ const openImportOptions = (selector) => {
 };
 
 // Field / List / Tree の切替。広い幅ではタブ、狭い幅ではボタンひとつ（押すと data-view の表示へ、
-// 長押しで残りの表示へ）。どちらの形でも同じ手順で切り替えられるようにする
+// 長押しで残りの表示へ）。編集用 List 画面の狭い幅は、Field の戻るボタンと List / Tree のタブ（どれもタブと同じ datatest）。
+// どの形でも同じ手順で切り替えられるようにする
 const selectView = (group, tabPrefix, view) => {
     cy.get(datatest(group)).then(($group) => {
         if ($group.find(datatest(`${tabPrefix}${view}`)).length > 0) {
@@ -1051,7 +1052,7 @@ export const operations = {
         },
     },
     // 編集側（Edit / List / Tree 画面）の Field / List / Tree 切替。Field は Edit 画面、List / Tree は List 画面。
-    // 狭い幅ではタブではなくボタンひとつ
+    // 狭い幅では Edit はボタンひとつ、List / Tree は Field の戻るボタンと List / Tree のタブ
     editView: {
         select: (view) => {
             selectView('edit-view-tabs', 'btn-edit-view-', view);
@@ -1064,8 +1065,14 @@ export const operations = {
             cy.get(datatest(`${group}-single`)).trigger('pointerdown');
             // 長押しは 500ms
             cy.wait(600);
-            // 長押しのあとの click は捨てられる。捨てたことで次の押下が普通に効く
-            cy.get(datatest(`${group}-single`)).trigger('pointerup').trigger('click');
+            // 長押しのあとの click は捨てられる。捨てたことで次の押下が普通に効く。
+            // 移った先の画面にボタンひとつがない（編集用 List は戻るボタンとタブ）ときは、離す先もない
+            cy.get('body').then(($body) => {
+                const $single = $body.find(datatest(`${group}-single`));
+                if ($single.length > 0) {
+                    cy.wrap($single).trigger('pointerup').trigger('click');
+                }
+            });
         },
     },
     pageStrip: {

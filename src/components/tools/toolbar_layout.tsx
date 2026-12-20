@@ -45,8 +45,9 @@ const PAGE_FONT_WEIGHT = 400;
 const MIN_PAGE_FONT_SIZE = 11;
 const PAGE_FONT_STEP = .5;
 
-// 左端の Field / List / Tree タブの幅を密度ごとに見積もる。タブを出さない画面では渡さない
-export type TabsWidthEstimator = (density: ViewTabsDensity) => number;
+// 左端の Field / List / Tree タブの幅を密度ごとに見積もる。タブを出さない画面では渡さない。
+// 'button' / 'stacked' 密度の幅は画面で変わる（List 画面は戻るボタンと List / Tree のタブ、それ以外はボタンひとつ）
+export type TabsWidthEstimator = (density: ViewTabsDensity, screen: ToolbarScreen) => number;
 
 export interface ToolbarFitInput {
     screen: ToolbarScreen;
@@ -141,7 +142,7 @@ export const chooseToolbarTier = (
     const densities: ViewTabsDensity[] = tabsWidth === undefined
         ? ['label-badge']
         : tabsDensity !== undefined ? [tabsDensity] : VIEW_TABS_DENSITIES;
-    const tabs = (density: ViewTabsDensity) => (tabsWidth !== undefined ? tabsWidth(density) : 0);
+    const tabs = (density: ViewTabsDensity) => (tabsWidth !== undefined ? tabsWidth(density, screen) : 0);
     const result = (
         tier: ToolbarTier, requiredWidth: number, overrides: Partial<ToolbarFit> = {},
     ): ToolbarFit => ({
@@ -158,7 +159,7 @@ export const chooseToolbarTier = (
     });
     const narrowest = densities[densities.length - 1];
 
-    // 段（中央のボタンの大きさ）ごとに、タブを label-badge → label → icon の順に縮めて試す。
+    // 段（中央のボタンの大きさ）ごとに、タブを label-badge → label → button → stacked の順に縮めて試す。
     // 中央の大きさを保ち、先にタブを縮める。まずページ表示をバーの中心に置ける組み合わせを探し、
     // なければ中心からずれてもよい組み合わせを探す
     for (const centered of screen === 'list' ? [false] : [true, false]) {

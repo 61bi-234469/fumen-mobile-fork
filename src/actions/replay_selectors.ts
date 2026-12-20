@@ -30,7 +30,7 @@ export const getOpponentPlayerRound = (state: State): PlayerRoundIR | undefined 
 };
 
 // 手番送りで止まっている側だけ、接地直前の地点を返す。基準でない側と自動再生中は undefined。
-export const preLockPointOf = (
+const preLockPointOf = (
     state: State, variant: 'self' | 'opponent',
 ): ReplayPreLockPoint | undefined => {
     if (state.replay.phase !== 'playing' || !state.replay.cursor.turnStop) {
@@ -39,14 +39,11 @@ export const preLockPointOf = (
     if (variant !== 'self') {
         return undefined;
     }
-    const player = variant === 'self' ? getSelfPlayerRound(state) : getOpponentPlayerRound(state);
+    const player = getSelfPlayerRound(state);
     if (player === undefined) {
         return undefined;
     }
-    const index = variant === 'self'
-        ? state.replay.cursor.selfIndex
-        : state.replay.cursor.opponentIndex;
-    return preLockPointAt(player, index);
+    return preLockPointAt(player, state.replay.cursor.selfIndex);
 };
 
 // 手番停止中は未確定の設置を数えない。切り出す盤面と INPUT の統計をそろえるために使う。

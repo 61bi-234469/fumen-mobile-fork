@@ -13,7 +13,6 @@ interface MenuProps {
     screen: Screens;
     isInputMode: boolean;
     replayLoaded: boolean;
-    maxPage: number;
     // Thumbnails を押せるか。Reader で List / Tree を出している間は押せない
     pageStripAvailable: boolean;
     treeEnabled: boolean;
@@ -42,7 +41,7 @@ interface MenuProps {
 
 export const MenuModal: Component<MenuProps> = (
     {
-        version, screen, isInputMode, replayLoaded, maxPage, pageStripAvailable, treeEnabled, treeViewMode, actions,
+        version, screen, isInputMode, replayLoaded, pageStripAvailable, treeEnabled, treeViewMode, actions,
     },
 ) => {
     const oncreate = (element: HTMLDivElement) => {

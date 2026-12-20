@@ -1,5 +1,3 @@
-import * as index from '../view';
-
 describe('index', () => {
     test('Array.from()', () => {
         const array = Array.from({ length: 10 }).map(() => 0);

@@ -209,7 +209,6 @@ export const normalizePageRotationLimit = (limit: number): number => {
 };
 import { TreeState, initialTreeState } from './lib/fumen/tree_types';
 import { HyperStage } from './lib/hyper';
-import { Box } from './components/box';
 import { PageEnv } from './env';
 import { Block } from './state_types';
 import { PrimitivePage } from './history_task';
@@ -879,7 +878,6 @@ export const resources = {
     },
     konva: createKonvaObjects(),
     comment: undefined as ({ text: string, pageIndex: number } | undefined),
-    focussedElement: undefined as (string | undefined),
 };
 
 interface Box {

@@ -230,8 +230,6 @@ export const mementoActions: Readonly<MementoActions> = {
             return disabledTreeState();
         })();
 
-        const treeStateWithLock = treeState;
-
         return sequence(state, [
             // 盤面が巻き戻る以上、SPAWNミノ⇄ペイントの対象選択待ちは無効にする。
             // 残したままだと次のフィールドタップが意図せず変換へ消費される。
@@ -239,7 +237,7 @@ export const mementoActions: Readonly<MementoActions> = {
             actions.setPages({ pages: cleanedPages, open: false }),
             actions.openPage({ index }),
             actions.setHistoryCount({ undoCount, redoCount }),
-            () => ({ tree: treeStateWithLock }),
+            () => ({ tree: treeState }),
             // A search result belongs to the document it was computed for
             newState => (documentReplaced ? resetPcFinderStateForNewDocument(newState) : undefined),
             newState => (documentReplaced ? resetCoverFinderStateForNewDocument(newState) : undefined),

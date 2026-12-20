@@ -25,7 +25,7 @@
     "allowUnreachableCode": false,  // 到達できないコード
     "allowUnusedLabels": false,  // 到達できないラベル
     "noImplicitReturns": true,  // すべてのケースで戻り値を返す
-    //        "noUnusedLocals": true, // 未使用変数
+    "noUnusedLocals": true,  // 未使用変数
     //        "noUnusedParameters": true,   // 未使用引数
     "pretty": true,  // エラーの表示を色付きにする
     "noEmitHelpers": true,  // ヘルパ関数のglobal化

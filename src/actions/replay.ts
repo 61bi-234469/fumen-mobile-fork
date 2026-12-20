@@ -37,7 +37,6 @@ import {
     getReplaySelfVisual,
     getSelectedRound,
     getSelfPlayerRound,
-    preLockPointOf,
 } from './replay_selectors';
 import {
     clearedReplayAnalysisState,
@@ -703,10 +702,6 @@ export const getReplayOpponentVisual = (state: State): ReplayVisualState | undef
     const player = getOpponentPlayerRound(state);
     if (player === undefined || state.replay.phase !== 'playing') {
         return undefined;
-    }
-    const preLock = preLockPointOf(state, 'opponent');
-    if (preLock !== undefined) {
-        return preLock.visual;
     }
     return visualAtFrame(player, Math.floor(state.replay.cursor.frame));
 };

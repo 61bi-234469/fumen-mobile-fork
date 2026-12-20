@@ -38,8 +38,6 @@ describe('editor layout', () => {
         width,
         height,
         sidePanelWidth: 0,
-        rightInspectorWidth: 0,
-        trayInBottom: true,
         commentVisible: false,
         reserveCommentHeight: true,
     });
@@ -50,8 +48,6 @@ describe('editor layout', () => {
             width: 674,
             height: 802,
             sidePanelWidth: 0,
-            rightInspectorWidth: 0,
-            trayInBottom: true,
         };
         const paintLayout = getLayout({
             ...common,
@@ -139,14 +135,14 @@ describe('editor layout', () => {
         [320, 568, 200.4],
     ])('uses the field width as the tray width at %ix%i', (width, height, trayWidth) => {
         const layout = getLayout({
-            width, height, topLeftY: 0, sidePanelWidth: 0, rightInspectorWidth: 0, trayInBottom: true,
+            width, height, topLeftY: 0, sidePanelWidth: 0,
         });
         expect(layout.field.size.width).toBeCloseTo(trayWidth, 1);
     });
 
     test('leaves room for an 11px-class rail label budget on a 375px phone', () => {
         const layout = getLayout({
-            topLeftY: 0, width: 375, height: 812, sidePanelWidth: 0, rightInspectorWidth: 0, trayInBottom: true,
+            topLeftY: 0, width: 375, height: 812, sidePanelWidth: 0,
         });
         expect(layout.buttons.size.width).toBeCloseTo(61.543, 3);
         expect(getRailLabelAvailableWidth(layout.buttons.size.width, 18)).toBeCloseTo(35.543, 3);
@@ -165,7 +161,7 @@ describe('editor layout', () => {
         test.each([[1280, 800], [1920, 1080], [2560, 1440], [3840, 2160]])(
             'keeps the board size in INPUT at %ix%i', (width, height) => {
                 const layoutOf = (input: boolean, gauge: boolean) => getLayout({
-                    width, height, topLeftY: 30, rightInspectorWidth: 0, trayInBottom: true,
+                    width, height, topLeftY: 30,
                     sidePanelWidth: panelWidth(width, height, input),
                     pieceModeVisible: input, pieceLayout: 'play', inputGarbageGaugeVisible: gauge,
                 });

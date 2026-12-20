@@ -147,6 +147,10 @@ const ALLOWLIST: ReadonlyArray<string> = [
     // tray; editor_ui_spec.js asserts .should('not.exist') to confirm pin controls stay
     // confined to the PIECE tray parts palette (src/views/editor/editor_rail.ts).
     'tray-select-part-pin',
+    // intentionally absent: legacy per-part buttons of the SELECT copy tray, removed along with
+    // their dead helpers in src/views/editor/context_tray.ts (parts now live in the paint slots);
+    // editor_ui_spec.js asserts .should('not.exist') on the `tray-part-` prefix.
+    'tray-part-',
     // generated at src/components/field.tsx: `const key = \`block-${xIndex}-${yIndex}\`;`
     // is a plain local variable, later passed through as `dataTest={key}` and then
     // `datatest={dataTest}` on the rendered <param> — never a `datatest: \`...\`` /

@@ -83,7 +83,7 @@ export const ReaderTools: Component<Props> = (
         return code ? displayShortcut(code) : undefined;
     };
 
-    // 編集ボタンは表示エリアの左下に浮かせる（views/reader.ts）
+    // 編集ボタンは表示エリアの右下に浮かせる（views/reader.ts）
     const left = tabs !== undefined ? [tabs(fit.tabsDensity)] : [];
 
     const center = [

@@ -50,11 +50,6 @@ export interface CoverGraph extends CoverStateGraph {
 // Existing callers pass a deadline check that ignores the units
 export type CoverPrepareCheck = (units: number) => void;
 
-export interface CoverMoveRules {
-    softdrop: boolean;
-    useHold: boolean;
-}
-
 const SPIN_NAMES: PcFinderSpin[] = ['none', 'mini', 'full'];
 
 // What a walked state still has to satisfy, as in the PC finder. A T-spin or Quad condition that is already met

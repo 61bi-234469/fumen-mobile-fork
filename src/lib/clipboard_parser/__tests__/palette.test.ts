@@ -1,4 +1,4 @@
-import { colorDistance, TETRIO_PALETTE, COLOR_TOLERANCE, isGrayColor, matchColorToPiece } from '../palette';
+import { colorDistance, TETRIO_PALETTE, isGrayColor, matchColorToPiece } from '../palette';
 import { Piece } from '../../enums';
 
 describe('palette', () => {

@@ -43,8 +43,6 @@ export const setImageImportResources = (imageData: ImageDataLike, objectUrl: str
 
 export const getImageImportImageData = (): ImageDataLike | null => currentImageData;
 
-export const getImageImportObjectUrl = (): string | null => currentObjectUrl;
-
 export const getImageImportSourceCanvas = (): HTMLCanvasElement | null => {
     if (currentImageData === null) {
         releaseSourceCanvas();

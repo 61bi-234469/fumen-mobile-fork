@@ -1,6 +1,6 @@
 jest.mock('../../../states', () => ({}));
-// エンジン名の表示だけを使う。実物は Worker 生成（import.meta）まで連れてくる
-jest.mock('../../modals/cold_clear_menu', () => ({ engineDisplayName: () => 'Cold Clear' }));
+// エンジン名は翻訳に依存させず固定値にする
+jest.mock('../../../lib/ai_engine_label', () => ({ aiEngineDisplayName: () => 'Cold Clear' }));
 
 import { ReplayMoveEval } from '../../../states';
 import { currentEvalBadge } from '../replay_analysis_panel';

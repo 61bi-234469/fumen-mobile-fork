@@ -1,7 +1,7 @@
 ﻿import { action, actions, main } from '../actions';
 import { closePageStripState, NextState, sequence } from './commons';
 import { AnimationState, Piece, TouchTypes } from '../lib/enums';
-import { Move, Page, PreCommand } from '../lib/fumen/types';
+import { Page, PreCommand } from '../lib/fumen/types';
 import { Block } from '../state_types';
 import { isQuizCommentResult, PageFieldOperation, Pages } from '../lib/pages';
 import {
@@ -23,7 +23,6 @@ import { liftableCellIndices } from '../lib/spawn_mino_convert';
 import { isReaderBrowsing } from '../lib/reader_browse';
 import {
     embedTreeInPages,
-    createTreeFromPages,
     findNode,
     findNodeByPageIndex,
     insertPageIntoTree,
@@ -47,37 +46,6 @@ import { warnIfTreeCommentOverLimit } from '../lib/tree_overflow_toast';
 import { rememberPageIndex } from '../lib/autosave_session';
 import { buildInputSharePage } from '../lib/input_snapshot';
 
-const safeDecodeClipboardFumen = (value: string): string => {
-    try {
-        return decodeURIComponent(value);
-    } catch {
-        return value;
-    }
-};
-
-const parseFumenFromClipboard = (text: string): string | null => {
-    const trimmed = text.trim();
-
-    // Try URL with hash/search params first (supports #?d=...)
-    try {
-        const url = new URL(trimmed);
-        const hash = url.hash.startsWith('#?') ? url.hash.slice(2) : url.hash.replace(/^#/, '');
-        const hashParams = new URLSearchParams(hash);
-        const searchParams = url.searchParams;
-        const getParam = (key: string) => hashParams.get(key) ?? searchParams.get(key);
-        const dParam = getParam('d');
-        if (dParam) {
-            return safeDecodeClipboardFumen(dParam);
-        }
-    } catch {
-        // Not a URL, fall through
-    }
-
-    const decodedText = safeDecodeClipboardFumen(trimmed);
-    const fumenMatch = decodedText.match(/[vdVDmM]115@[a-zA-Z0-9+/?]+/);
-    return fumenMatch ? fumenMatch[0] : null;
-};
-
 export interface PageActions {
     reopenCurrentPage: () => action;
     openPage: (data: { index: number }) => action;
@@ -94,11 +62,9 @@ export interface PageActions {
     duplicatePageToGray: (data: { index: number }) => action;
     duplicatePageOnly: (data: { index: number }) => action;
     removeUnsettledItems: () => action;
-    backLoopPage: () => action;
     nextLoopPage: () => action;
     backPage: (data: { loop: boolean }) => action;
     nextPage: (data: { loop: boolean }) => action;
-    nextPageOrNewPage: () => action;
     firstPage: () => action;
     lastPage: () => action;
     clearToEnd: () => action;
@@ -243,7 +209,7 @@ export const pageActions: Readonly<PageActions> = {
                 const field = pages.getField(index, PageFieldOperation.None);
 
                 const page = settledState.fumen.pages[index];
-                const blocks = parseToBlocks(field, page.piece, page.commands);
+                const blocks = parseToBlocks(field, page.commands);
 
                 // テト譜の仕様により、最初のページのフラグが全体に反映される
                 const globalFlags = settledState.fumen.pages[0]?.flags;
@@ -446,10 +412,6 @@ export const pageActions: Readonly<PageActions> = {
             actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
         ]);
     },
-    backLoopPage: () => (state): NextState => {
-        const index = (state.fumen.currentIndex - 1 + state.fumen.maxPage) % state.fumen.maxPage;
-        return pageActions.openPage({ index })(state);
-    },
     nextLoopPage: () => (state): NextState => {
         const index = (state.fumen.currentIndex + 1) % state.fumen.maxPage;
         return pageActions.openPage({ index })(state);
@@ -490,21 +452,6 @@ export const pageActions: Readonly<PageActions> = {
             actions.clearInferencePiece(),
             actions.commitCommentText(),
             pageActions.openPage({ index: nextPage }),
-        ]);
-    },
-    nextPageOrNewPage: () => (state): NextState => {
-        const fumen = state.fumen;
-        const nextPage = fumen.currentIndex + 1;
-
-        if (fumen.maxPage <= nextPage) {
-            return sequence(state, [
-                pageActions.insertPage({ index: nextPage }),
-                openInsertedPage,
-            ]);
-        }
-
-        return sequence(state, [
-            actions.nextPage({ loop: false }),
         ]);
     },
     firstPage: () => (state): NextState => {
@@ -937,7 +884,7 @@ export const pageActions: Readonly<PageActions> = {
     },
 };
 
-export const parseToBlocks = (field: Field, move?: Move, commands?: Page['commands']) => {
+export const parseToBlocks = (field: Field, commands?: Page['commands']) => {
     const parse = (piece: Piece) => ({ piece });
 
     const playField: Block[] = field.toPlayFieldPieces().map(parse);

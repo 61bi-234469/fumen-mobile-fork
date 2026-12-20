@@ -197,7 +197,7 @@
         Clear: 'Clear', Slide: 'Slide', Comment: 'Comment',
         KeyPage: 'Key page', ReferencePage: 'Reference page', Lock: 'Lock', Rise: 'Rise', MirrorFlag: 'Mirror flag',
         UpGray: 'Up + gray', Up: 'Up', Left: 'Left', Right: 'Right', Down: 'Down', Done: 'Done',
-        Blank: 'Blank', Inherit: 'Inherit', Parts: 'Parts',
+        Blank: 'Blank', Inherit: 'Inherit',
         Pin: 'Pin', Unpin: 'Unpin', Delete: 'Delete',
         Blocks: '{{count}} blocks',
     },
@@ -301,8 +301,6 @@
         OpenMenu: 'Open TETR.IO Replay (.ttrm)',
         ReturnToReplay: 'Return to TETR.IO Replay',
         InputOpenLabel: 'TETR.IO',
-        InputOpenSubFull: 'Open .ttrm',
-        InputOpenSubShort: '.ttrm',
         DefaultPlayer: 'Player {{number}}',
         Import: {
             Prompt: 'Select a TETR.IO multiplayer replay (.ttrm)',
@@ -385,7 +383,6 @@
         },
         Error: {
             Title: 'Failed to load the replay',
-            Retry: 'Select another file',
         },
     },
     ListView: {
@@ -442,8 +439,6 @@
             GifFrameDelay: 'GIF delay',
         },
         Buttons: {
-            Insert: 'Append',
-            Import: 'Replace',
             ImportClipboardReplace: 'Replace from clipboard',
             ImportClipboardAppend: 'Append from clipboard',
             ImportTextReplace: 'Replace from text',
@@ -610,8 +605,6 @@
         NotSaved: 'Some pages are too long to keep their INPUT state in the autosave',
     },
     ColdClear: {
-        MenuTitle: 'Cold Clear',
-        MenuButtonLabel: 'AI',
         SequenceSearchLabel: 'Sequence Search',
         SequenceSearchDescription: 'Search full sequence from current queue',
         SequenceSearchCrashWarning: 'May crash due to excessive search volume',
@@ -621,7 +614,6 @@
         NextLimitPrefix: 'Up to',
         NextLimitSuffix: 'NEXT pieces',
         SetupLockButton: 'Turn Lock on',
-        SettingsSectionTitle: 'Settings',
         HoldAllowedLabel: 'Hold usage',
         SpeculateLabel: 'Speculate',
         SpeculateNextLimitHint: 'With speculate ON + NEXT limit, search may still branch on unknown pieces.',
@@ -749,9 +741,7 @@
         InvalidPattern: 'Could not read the pattern',
     },
     PcFinder: {
-        Section: 'Search',
         Open: 'PC Finder',
-        Title: 'PC finder',
         Close: 'Close',
         Origin: {
             Page: 'Page {{page}}',
@@ -773,8 +763,6 @@
         HoldPiece: 'Initial HOLD',
         HoldNone: 'Empty',
         ResetHold: 'Use page HOLD',
-        Queue: 'Queue or pattern',
-        QueuePlaceholder: 'e.g. TIOSZ or *p7',
         QueueHelp: '*p7: all seven in any order. [IOT]p2: two of I, O, T. [^T]p3, *!, and commas to join.',
         QueueHelpToggle: 'Syntax help',
         QueueClear: 'Clear queue input',
@@ -801,7 +789,6 @@
         HardDropOnly: 'Hard drop only',
         SoftDrop: 'Soft drop',
         HardDrop: 'Hard drop only',
-        Drop: 'Drop',
         SolutionLimit: 'Solution limit',
         FindMinimal: 'Find minimal set',
         TimeLimit: 'Time limit',
@@ -831,7 +818,6 @@
         Progress: {
             Queues: '{{done}} / {{total}} queues',
             Counts: 'Success {{success}} · Fail {{fail}} · Undetermined {{pending}}',
-            Solutions: 'Solutions: {{count}}',
             Elapsed: '{{seconds}} s',
         },
         Result: {
@@ -895,8 +881,6 @@
             Title: 'Failing queues: {{count}}',
             More: 'and {{count}} more',
             Copy: 'Copy all',
-            Show: 'Show',
-            Hide: 'Hide',
             PcPossible: '{{count}} of them clear without the condition',
         },
         Solution: {

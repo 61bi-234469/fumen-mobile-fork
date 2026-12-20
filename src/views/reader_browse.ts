@@ -230,13 +230,6 @@ export const noteReaderBrowseSelection = (view: ReaderBrowseView, pageIndex: num
     }
 };
 
-export const resetReaderBrowseMemoryForTest = () => {
-    detach();
-    stopManualTracking();
-    delete memos.list;
-    delete memos.tree;
-};
-
 // ============================================================================
 // 描画
 // ============================================================================

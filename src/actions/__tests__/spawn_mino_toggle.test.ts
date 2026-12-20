@@ -98,7 +98,7 @@ describe('convertSpawnMinoToBlocks', () => {
         const page = createPage({ piece: { ...tSpawn } });
         const state = createState([page]);
 
-        const next = convertActions.convertSpawnMinoToBlocks()(state);
+        convertActions.convertSpawnMinoToBlocks()(state);
 
         expect(page.piece).toBeUndefined();
         expect(commandKeys(page)).toEqual(tCells.map(cell => `block-${cell}`).sort());

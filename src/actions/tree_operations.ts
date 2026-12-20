@@ -3,15 +3,13 @@
  */
 
 import { State } from '../states';
-import { action, actions, main } from '../actions';
+import { action, actions } from '../actions';
 import { NextState, sequence } from './commons';
 import {
-    AddMode,
     TreeViewMode,
     TreeNodeId,
     TreeNode,
     SerializedTree,
-    TreeDragMode,
     TreeDragState,
     TreeDropTarget,
     TreeOperationScope,
@@ -23,8 +21,6 @@ import {
     findNode,
     findNodeByPageIndex,
     flattenTreeToPageIndices,
-    getPathToNode,
-    getDescendants,
     addBranchNode,
     insertNode,
     addSiblingNodeAfter,
@@ -40,7 +36,6 @@ import {
     resolveLaneReorderUnit,
     canDeleteNode,
     canMoveScope,
-    canMoveNode,
     isDescendant,
     validateTree,
     embedTreeInPages,
@@ -281,7 +276,6 @@ const attachDetachedNodeToTarget = (
 export interface TreeOperationActions {
     // Mode toggles
     toggleTreeMode: () => action;
-    setAddMode: (data: { mode: AddMode }) => action;
     setTreeViewMode: (data: { mode: TreeViewMode }) => action;
     setTreeViewScale: (data: { scale: number }) => action;
     normalizeTreePageOrder: () => action;
@@ -300,8 +294,6 @@ export interface TreeOperationActions {
     removeCurrentTreeNode: (data?: { removeDescendants?: boolean }) => action;
     removeTreeNode: (data: { nodeId: TreeNodeId }) => action;
 
-    // Add page respecting tree mode
-    addPageInTreeMode: (data?: { parentNodeId?: TreeNodeId }) => action;
     addColdClearBranches: (data: {
         parentNodeId: TreeNodeId | null;
         pages: Page[];
@@ -309,13 +301,8 @@ export interface TreeOperationActions {
         addAsChildChain?: boolean;
     }) => action;
 
-    // Tree initialization and sync
-    initializeTreeFromPages: () => action;
-    syncTreeWithPages: () => action;
-
     // Drag operations
     startTreeDrag: (data: { sourceNodeId: TreeNodeId }) => action;
-    updateTreeDragTarget: (data: { targetNodeId: TreeNodeId | null }) => action;
     updateTreeDropSlot: (data: { slotIndex: number | null }) => action;
     updateTreeDragButtonTarget: (data: {
         parentNodeId: TreeNodeId | null;
@@ -1032,18 +1019,6 @@ export const treeOperationActions: Readonly<TreeOperationActions> = {
     },
 
     /**
-     * Set add mode (Branch or Insert)
-     */
-    setAddMode: ({ mode }) => (state): NextState => {
-        return {
-            tree: {
-                ...state.tree,
-                addMode: mode,
-            },
-        };
-    },
-
-    /**
      * Set view mode (List or Tree)
      */
     setTreeViewMode: ({ mode }) => (state): NextState => {
@@ -1471,58 +1446,6 @@ export const treeOperationActions: Readonly<TreeOperationActions> = {
     }),
 
     /**
-     * Add page respecting current tree mode and add mode setting
-     */
-    addPageInTreeMode: (data = {}) => (state): NextState => {
-        if (!state.tree.enabled) {
-            // If tree mode is not enabled, fall back to normal page add
-            return undefined;
-        }
-
-        if (state.tree.addMode === AddMode.Branch) {
-            return treeOperationActions.addBranchFromCurrentNode({ parentNodeId: data.parentNodeId })(state);
-        }
-        return treeOperationActions.insertNodeAfterCurrent({ parentNodeId: data.parentNodeId })(state);
-    },
-
-    /**
-     * Initialize tree structure from current pages
-     */
-    initializeTreeFromPages: () => (state): NextState => {
-        const tree = createTreeFromPages(state.fumen.pages);
-        const currentNode = findNodeByPageIndex(tree, state.fumen.currentIndex);
-
-        return {
-            tree: {
-                ...state.tree,
-                nodes: tree.nodes,
-                rootId: tree.rootId,
-                activeNodeId: currentNode?.id ?? null,
-            },
-        };
-    },
-
-    /**
-     * Sync tree with pages after external page modifications
-     */
-    syncTreeWithPages: () => (state): NextState => {
-        if (!state.tree.enabled) return undefined;
-
-        // Rebuild tree from pages
-        const tree = createTreeFromPages(state.fumen.pages);
-        const currentNode = findNodeByPageIndex(tree, state.fumen.currentIndex);
-
-        return {
-            tree: {
-                ...state.tree,
-                nodes: tree.nodes,
-                rootId: tree.rootId,
-                activeNodeId: currentNode?.id ?? null,
-            },
-        };
-    },
-
-    /**
      * Internal setter for tree state
      */
     setTreeState: data => (state): NextState => {
@@ -1573,7 +1496,6 @@ export const treeOperationActions: Readonly<TreeOperationActions> = {
                 dragState: {
                     ...current.tree.dragState,
                     sourceNodeId,
-                    targetNodeId: null,
                     dropSlotIndex: null,
                     operationScope: current.tree.operationScope,
                 },
@@ -1601,43 +1523,6 @@ export const treeOperationActions: Readonly<TreeOperationActions> = {
                 },
             }) : undefined,
         ]);
-    },
-
-    /**
-     * Update the drag target node (for Attach modes)
-     */
-    updateTreeDragTarget: ({ targetNodeId }) => (state): NextState => {
-        if (!state.tree.enabled) return undefined;
-        if (state.tree.dragState.sourceNodeId === null) return undefined;
-
-        // Validate that target is valid (not self, not descendant of source)
-        if (targetNodeId !== null) {
-            const tree = getOrCreateTree(state);
-            const canMove = canMoveNode(tree, state.tree.dragState.sourceNodeId, targetNodeId);
-            if (!canMove) {
-                return {
-                    tree: {
-                        ...state.tree,
-                        dragState: {
-                            ...state.tree.dragState,
-                            targetNodeId: null,
-                            // Don't reset dropSlotIndex here - it's set separately
-                        },
-                    },
-                };
-            }
-        }
-
-        return {
-            tree: {
-                ...state.tree,
-                dragState: {
-                    ...state.tree.dragState,
-                    targetNodeId,
-                    // Don't reset dropSlotIndex here - it's set separately
-                },
-            },
-        };
     },
 
     /**
@@ -1720,7 +1605,6 @@ export const treeOperationActions: Readonly<TreeOperationActions> = {
                 dragState: {
                     ...state.tree.dragState,
                     sourceNodeId: null,
-                    targetNodeId: null,
                     dropSlotIndex: null,
                     targetButtonParentId: null,
                     targetButtonType: null,

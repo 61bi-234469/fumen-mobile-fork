@@ -2,7 +2,6 @@ import { Piece } from './lib/enums';
 import { Pages } from './lib/pages';
 import { generateKey } from './lib/random';
 import { Move, Page, PreCommand } from './lib/fumen/types';
-import { decode } from './lib/fumen/fumen';
 import { Field, PlayField } from './lib/fumen/field';
 import { clonePageInternal } from './lib/page_internal';
 import type { TreeNode, TreeNodeId } from './lib/fumen/tree_types';

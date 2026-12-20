@@ -180,7 +180,6 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
         // Deduplicate palette and edit shortcuts; piece shortcuts are independent.
         const newPaletteShortcuts = { ...state.temporary.userSettings.paletteShortcuts };
         const newEditShortcuts = { ...state.temporary.userSettings.editShortcuts };
-        const newPieceShortcuts = { ...state.temporary.userSettings.pieceShortcuts };
 
         if (code) {
             // Clear from Palette (except current)
@@ -205,7 +204,6 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
                     ...state.temporary.userSettings,
                     paletteShortcuts: newPaletteShortcuts,
                     editShortcuts: newEditShortcuts,
-                    pieceShortcuts: newPieceShortcuts,
                 },
             },
         };
@@ -218,7 +216,6 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
         // Deduplicate palette and edit shortcuts; piece shortcuts are independent.
         const newPaletteShortcuts = { ...state.temporary.userSettings.paletteShortcuts };
         const newEditShortcuts = { ...state.temporary.userSettings.editShortcuts };
-        const newPieceShortcuts = { ...state.temporary.userSettings.pieceShortcuts };
 
         if (code) {
             // Clear from Palette
@@ -243,7 +240,6 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
                     ...state.temporary.userSettings,
                     paletteShortcuts: newPaletteShortcuts,
                     editShortcuts: newEditShortcuts,
-                    pieceShortcuts: newPieceShortcuts,
                 },
             },
         };

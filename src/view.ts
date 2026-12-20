@@ -88,7 +88,6 @@ export const view: View<State, Actions> = (state, actions) => {
                 && state.editorUi.primaryTool === 'piece'
                 && state.editorUi.pieceLayout === 'play',
             replayLoaded: state.replay.ir !== undefined,
-            maxPage: state.fumen.maxPage,
             pageStripAvailable: 1 < state.fumen.maxPage && !isReaderBrowsing(state),
             treeEnabled: state.tree.enabled,
             treeViewMode: state.tree.viewMode,

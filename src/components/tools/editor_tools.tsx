@@ -31,15 +31,12 @@ interface Props {
         openUserSettingsModal: () => void;
         openMenuModal: () => void;
         selectEditView: (view: EditView) => void;
-        startAnimation: () => void;
-        pauseAnimation: () => void;
         backPage: (data: { loop: boolean }) => void;
         nextPage: (data: { loop: boolean }) => void;
         firstPage: () => void;
         lastPage: () => void;
         togglePageStrip: () => void;
         duplicatePageOnly: (data: { index: number }) => void;
-        duplicatePageToGray: (data: { index: number }) => void;
         undo: () => void;
         redo: () => void;
     };
@@ -82,12 +79,6 @@ export const EditorTools: Component<Props> = (
         return code ? displayShortcut(code) : undefined;
     };
 
-    const colors = {
-        baseClass: palette.baseClass,
-        baseCode: palette.baseCode,
-        darkCode: palette.darkCode,
-    };
-
     const left = [
         <EditViewTabs {...tabsProps} screen="editor" value="field" density={fit.tabsDensity}
                       fieldShortcutLabel={getLabel('EditHome')}
@@ -98,18 +89,18 @@ export const EditorTools: Component<Props> = (
 
     const center = [
         <ToolButton iconName="undo" datatest="btn-undo" width={metrics.navigationWidth} height={buttonHeight}
-                    key="btn-undo" fontSize={metrics.iconSize} colors={colors}
+                    key="btn-undo" fontSize={metrics.iconSize} colors={palette}
                     shortcutLabel={getLabel('Undo')} shortcutLabelColor="#fff"
                     actions={{ onclick: () => actions.undo() }} enable={0 < undoCount || 0 < inferenceCount}/>,
 
         <ToolButton iconName="redo" datatest="btn-redo" width={metrics.navigationWidth} height={buttonHeight}
-                    key="btn-redo" fontSize={metrics.iconSize} colors={colors}
+                    key="btn-redo" fontSize={metrics.iconSize} colors={palette}
                     shortcutLabel={getLabel('Redo')} shortcutLabelColor="#fff"
                     actions={{ onclick: () => actions.redo() }} enable={0 < redoCount}/>,
 
         <ToolButton iconName="navigate_before" datatest="btn-back-page"
                     width={metrics.navigationWidth} height={buttonHeight}
-                    key="btn-back-page" fontSize={metrics.iconSize} colors={colors}
+                    key="btn-back-page" fontSize={metrics.iconSize} colors={palette}
                     shortcutLabel={getLabel('PrevPage')}
                     actions={{
                         onclick: () => actions.backPage({ loop }),
@@ -125,7 +116,7 @@ export const EditorTools: Component<Props> = (
 
         <ToolButton iconName="navigate_next" datatest="btn-next-page"
                     width={metrics.navigationWidth} height={buttonHeight}
-                    key="btn-next-page" fontSize={metrics.iconSize} colors={colors}
+                    key="btn-next-page" fontSize={metrics.iconSize} colors={palette}
                     shortcutLabel={getLabel('NextPage')}
                     actions={{
                         onclick: () => actions.nextPage({ loop }),
@@ -134,13 +125,13 @@ export const EditorTools: Component<Props> = (
                     enable={loop || currentPage < maxPage}/>,
 
         <ToolButton iconName="add" datatest="btn-insert-page" width={metrics.addWidth} height={buttonHeight}
-                    key="btn-insert-page" fontSize={metrics.edgeIconSize} colors={colors}
+                    key="btn-insert-page" fontSize={metrics.edgeIconSize} colors={palette}
                     shortcutLabel={getLabel('InsertPage')}
                     actions={{ onclick: () => actions.duplicatePageOnly({ index: currentPage }) }}/>,
     ];
 
     const right = [
-        <AppActionCluster buttonHeight={buttonHeight} metrics={metrics} colors={colors}
+        <AppActionCluster buttonHeight={buttonHeight} metrics={metrics} colors={palette}
                           settingsDatatest="btn-editor-user-settings"
                           menuShortcutLabel={getLabel('Menu')}
                           hideSettings={fit.hideSettings}

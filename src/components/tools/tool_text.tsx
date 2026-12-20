@@ -7,7 +7,6 @@ interface Props {
     height: number;
     minWidth: number;
     fontSize: number;
-    marginRight?: number;
     title?: string;
     // 指定すると押せるテキストになる。enable が false の間は従来どおりのただのテキスト
     onclick?: () => void;
@@ -18,7 +17,7 @@ interface Props {
 
 export const ToolText: ComponentWithText<Props> = (
     {
-        key, datatest, height, fontSize, minWidth, marginRight = 0, title, onclick, enable = true, expanded,
+        key, datatest, height, fontSize, minWidth, title, onclick, enable = true, expanded,
         buttonTitle,
     },
     children,
@@ -31,7 +30,7 @@ export const ToolText: ComponentWithText<Props> = (
         textAlign: 'center',
         whiteSpace: 'nowrap',
         flexShrink: 0,
-        marginRight: px(marginRight),
+        marginRight: px(0),
         ...(clickable ? { cursor: 'pointer', userSelect: 'none' } : {}),
     });
 

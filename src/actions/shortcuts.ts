@@ -1,6 +1,6 @@
 import { Piece, Screens } from '../lib/enums';
 import { isModifierKey, matchShortcut } from '../lib/shortcuts';
-import { EditShortcuts, PaletteShortcuts, PieceShortcuts, State } from '../states';
+import { EditShortcuts, PaletteShortcuts, State } from '../states';
 import { Actions } from '../actions';
 import { isHoldOnlyQueue, parseQueueStateComment } from '../lib/cold_clear/queueParser';
 import { extractClipboardImageBlob, looksImportableText } from '../lib/import_input';

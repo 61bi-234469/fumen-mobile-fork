@@ -6,7 +6,6 @@ export const PALETTE_HEADING_HEIGHT = 16;
 
 export const PIECE_RIGHT_COLUMN_GAP = 10;
 export const MIN_PIECE_RAIL_CELL_HEIGHT = 22;
-export const PIECE_RAIL_GROUP_GAP_DUAL = 4;
 // NEXT見出し・枠線・行区切り。∞7bagトグルは別枠で確保する
 export const NEXT_PANEL_CHROME_HEIGHT = 26;
 export const INFINITE_TOGGLE_HEIGHT = 32;

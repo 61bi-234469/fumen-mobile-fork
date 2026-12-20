@@ -77,9 +77,7 @@ export const resolvePcFinderNodeId = (tree: PcFinderTreeRef, pageIndex: number):
 
 // Why the chosen condition cannot run with these settings, or null. Saved options can conflict with a
 // later change of the rotation system, so the plan checks this rather than rewriting the option
-export const pcFinderConditionBlock = (
-    options: PcFinderOptions, rotationSystem: 'classic' | 'srs' | 'srsPlus',
-): PcFinderPlanError | null => {
+export const pcFinderConditionBlock = (options: PcFinderOptions): PcFinderPlanError | null => {
     // Hard drop only cannot end on a rotation inside the cleared rows (FR-MOVE-05a)
     if (options.condition === 'tspin' && options.dropMode === 'hard') {
         return { code: 'conditionNeedsSoftDrop' };
@@ -139,7 +137,7 @@ export const resolvePcFinderPlan = (input: PcFinderPlanInput): PcFinderPlan => {
     if (start.blockReason !== null) {
         return fail({ code: 'blocked', reason: start.blockReason });
     }
-    const conditionBlock = pcFinderConditionBlock(options, input.rotationSystem);
+    const conditionBlock = pcFinderConditionBlock(options);
     if (conditionBlock !== null) {
         return fail(conditionBlock);
     }

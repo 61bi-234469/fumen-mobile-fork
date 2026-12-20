@@ -353,7 +353,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
     const originError = isOriginError(plan.error) && plan.error !== null ? plan.error : null;
     const inputError = plan.error !== null && originError === null && !isConditionError(plan.error) ? plan.error : null;
     const blockOf = (kind: PcFinderConditionKind): PcFinderPlanError | null => (
-        pcFinderConditionBlock({ ...options, condition: kind }, props.rotationSystem)
+        pcFinderConditionBlock({ ...options, condition: kind })
     );
     const conditionError = blockOf(options.condition);
     const unavailable: PcFinderPlanError[] = [];

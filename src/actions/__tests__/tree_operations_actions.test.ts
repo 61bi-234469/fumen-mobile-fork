@@ -5,7 +5,6 @@ import { Piece, Screens } from '../../lib/enums';
 import { createSpawnMove } from '../../lib/piece';
 import { PageFieldOperation, Pages, resolvePageCommentText } from '../../lib/pages';
 import {
-    AddMode,
     SerializedTree,
     TreeOperationScope,
     TreeViewMode,
@@ -114,7 +113,6 @@ const createBaseState = () => {
             nodes: tree.nodes,
             rootId: tree.rootId,
             activeNodeId: p1Node!.id,
-            addMode: AddMode.Branch,
             viewMode: TreeViewMode.Tree,
             dragState: initialTreeDragState,
             operationScope: 'node',
@@ -155,7 +153,6 @@ const createQuizState = () => {
             nodes: tree.nodes,
             rootId: tree.rootId,
             activeNodeId: p1Node!.id,
-            addMode: AddMode.Branch,
             viewMode: TreeViewMode.Tree,
             dragState: initialTreeDragState,
             operationScope: 'node',
@@ -523,7 +520,6 @@ describe('removeCurrentTreeNode', () => {
                 nodes: tree.nodes,
                 rootId: tree.rootId,
                 activeNodeId: p1Node!.id,
-                addMode: AddMode.Branch,
                 viewMode: TreeViewMode.Tree,
                 dragState: initialTreeDragState,
                 operationScope: 'node',
@@ -566,7 +562,6 @@ const createThreeChainState = (operationScope: TreeOperationScope) => {
             nodes: tree.nodes,
             rootId: tree.rootId,
             activeNodeId: p1Node!.id,
-            addMode: AddMode.Branch,
             viewMode: TreeViewMode.Tree,
             dragState: initialTreeDragState,
             grayAfterLineClear: false,
@@ -657,7 +652,6 @@ const createTreeState = (
         enabled: true,
         nodes: tree.nodes,
         rootId: tree.rootId,
-        addMode: AddMode.Branch,
         viewMode: TreeViewMode.Tree,
         dragState: initialTreeDragState,
         grayAfterLineClear: false,
@@ -937,7 +931,6 @@ describe('removeTreeNode', () => {
                 nodes: tree.nodes,
                 rootId: tree.rootId,
                 activeNodeId: p1Node.id,
-                addMode: AddMode.Branch,
                 viewMode: TreeViewMode.Tree,
                 dragState: initialTreeDragState,
                 operationScope: 'node',
@@ -1041,7 +1034,6 @@ describe('executeTreeDrop onto own parent insert button', () => {
         state.tree.dragState = {
             ...initialTreeDragState,
             sourceNodeId: p2Node!.id,
-            targetNodeId: null,
             dropSlotIndex: null,
             targetButtonParentId: p1Node!.id,
             targetButtonType: 'insert',

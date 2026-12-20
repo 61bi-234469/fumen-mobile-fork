@@ -106,7 +106,7 @@ const formatQueue = (hold: Piece | null, text: string): string => (
 );
 
 export const resolveCoverSelection = (
-    pages: Page[], pageIndex: number, tree: PcFinderTreeRef, input: CoverFinderInput, options: CoverFinderOptions,
+    input: CoverFinderInput, options: CoverFinderOptions,
 ): { selection: CoverTargetSelection } => {
     // Without a choice the setups are read from the current page
     const source: CoverSource = input.source !== null ? input.source : 'colored';
@@ -128,9 +128,7 @@ const targetsOf = (
 
 export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
     const { options, pages, pageIndex, tree } = input;
-    const { selection } = resolveCoverSelection(
-        pages, pageIndex, tree, input.input, options,
-    );
+    const { selection } = resolveCoverSelection(input.input, options);
     const targets = targetsOf(pages, pageIndex, tree, selection);
     const queue = solverPlanQueueOf(input.input);
     const parsed: ParsedPcFinderInput = queue.queueFormat === 'fixed'

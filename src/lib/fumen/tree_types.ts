@@ -15,23 +15,10 @@ export const VIRTUAL_PAGE_INDEX = -1;
 export const LIST_VIEW_SCALE_RANGE = { min: 0.5, max: 3.0 } as const;
 export const TREE_VIEW_SCALE_RANGE = { min: 0.3, max: 3.0 } as const;
 
-/** Add mode for determining behavior when adding pages */
-export enum AddMode {
-    Branch = 'Branch',   // Create new branch from current node
-    Insert = 'Insert',   // Insert linearly after current node
-}
-
 /** View mode for list vs tree visualization */
 export enum TreeViewMode {
     List = 'List',       // Traditional linear list view
     Tree = 'Tree',       // Git-graph style tree view
-}
-
-/** Drag mode for tree view operations */
-export enum TreeDragMode {
-    Reorder = 'Reorder',           // Reorder nodes like list view
-    AttachSingle = 'AttachSingle', // Attach current page to target branch
-    AttachBranch = 'AttachBranch', // Attach current page and all right siblings to target branch
 }
 
 /** Tree node structure */
@@ -103,12 +90,8 @@ export interface LaneReorderUnit {
 
 /** Drag state for tree view drag operations */
 export interface TreeDragState {
-    /** Current drag mode */
-    mode: TreeDragMode;
     /** Node being dragged (null if not dragging) */
     sourceNodeId: TreeNodeId | null;
-    /** Target node to drop onto (null if no valid target) - used for Attach modes */
-    targetNodeId: TreeNodeId | null;
     /** Lane reorder slot: 0..children.length among the reordered fork's children */
     dropSlotIndex: number | null;
     /** Target button's parent node ID when dragging over an add button */
@@ -129,8 +112,6 @@ export interface TreeState {
     rootId: TreeNodeId | null;
     /** Currently active/selected node ID */
     activeNodeId: TreeNodeId | null;
-    /** Current add mode (Branch/Insert) */
-    addMode: AddMode;
     /** Current view mode (List/Tree) */
     viewMode: TreeViewMode;
     /** Drag state for tree operations */
@@ -149,9 +130,7 @@ export interface TreeState {
 
 /** Initial drag state */
 export const initialTreeDragState: TreeDragState = {
-    mode: TreeDragMode.Reorder,
     sourceNodeId: null,
-    targetNodeId: null,
     dropSlotIndex: null,
     targetButtonParentId: null,
     targetButtonType: null,
@@ -164,7 +143,6 @@ export const initialTreeState: TreeState = {
     nodes: [],
     rootId: null,
     activeNodeId: null,
-    addMode: AddMode.Branch,
     viewMode: TreeViewMode.List,
     dragState: initialTreeDragState,
     operationScope: 'node',

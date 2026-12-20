@@ -280,6 +280,7 @@
             List: 'Show pages in list view',
             Tree: 'Show pages in tree view',
             Group: 'View',
+            WithLongPress: '{{title}} (long press: {{label}})',
         },
         Intro: {
             Title: 'Tree management is off',

@@ -271,6 +271,7 @@ export const resources = {
             List: 'ページをList表示に切り替え',
             Tree: 'ページをTree表示に切り替え',
             Group: '表示切替',
+            WithLongPress: '{{title}}（長押しで{{label}}）',
         },
         Intro: {
             Title: 'ツリー管理はOFFです',

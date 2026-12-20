@@ -81,18 +81,19 @@ describe('TreeViewToggle', () => {
         await i18next.changeLanguage('en');
     });
 
-    test('icon density drops the labels but keeps the accessible names and shortcut hints', () => {
-        const { list, tree } = render({ density: 'icon', listShortcutLabel: 'Tab', treeShortcutLabel: 'T' });
-        expect(text(list)).toBe('view_moduleTab');
-        expect(text(tree)).toBe('account_treeT');
-        expect(list.attributes['aria-label']).toBe('Show pages in list view');
-        expect(list.attributes.style.width).toBe('32px');
-        // 表記はアイコンの下に並べ、重ねない
-        expect(list.attributes.style.flexDirection).toBe('column');
+    test('button density shows one button for the other view', () => {
+        const root = TreeViewToggle({
+            currentViewMode: TreeViewMode.List, height: 40, density: 'button',
+            actions: { onViewModeChange: jest.fn() },
+        }) as any;
+        const button = root.children[0].children[0];
+        expect(root.children[0].children).toHaveLength(1);
+        expect(text(button.children[1].children[0])).toBe('Tree');
+        expect(button.attributes['aria-label']).toBe('Show pages in tree view');
     });
 
     test('estimates the width of the tabs alone', () => {
         expect(estimateTreeViewToggleWidth({ density: 'label' }, halfEm)).toBe(156);
-        expect(estimateTreeViewToggleWidth({ density: 'icon' }, halfEm)).toBe(76);
+        expect(estimateTreeViewToggleWidth({ density: 'button' }, halfEm)).toBe(4 + 72 + 6);
     });
 });

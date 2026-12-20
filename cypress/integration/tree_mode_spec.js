@@ -176,11 +176,10 @@ describe('Tree mode in list view', () => {
 
         // OFF: ツールバーにはスイッチがなく、List / Tree のタブだけがある
         cy.get(datatest('list-view-tools')).find(datatest('switch-tree-management')).should('not.exist');
-        cy.get(datatest('btn-edit-view-list')).should('have.attr', 'aria-checked', 'true');
-        cy.get(datatest('btn-edit-view-tree')).should('have.attr', 'aria-checked', 'false');
+        operations.editView.expectSelected('list');
 
-        cy.get(datatest('btn-edit-view-list')).then(($list) => {
-            const left = $list[0].getBoundingClientRect().left;
+        cy.get(datatest('edit-view-tabs')).then(($tabs) => {
+            const left = $tabs[0].getBoundingClientRect().left;
 
             // Tree タブを押しても Tree は作らず、ダイアログも出さずに案内だけを出す
             operations.tree.showTree();
@@ -206,10 +205,10 @@ describe('Tree mode in list view', () => {
             operations.tree.enableFromIntro();
 
             // ON: その場で Tree を表示する。List の位置は動かない
-            cy.get(datatest('btn-edit-view-tree')).should('have.attr', 'aria-checked', 'true');
+            operations.editView.expectSelected('tree');
             cy.get('[datatest^="tree-node-"]').should('have.length', 1);
             operations.tree.expectEnabled(true);
-            cy.get(datatest('btn-edit-view-list')).should(($after) => {
+            cy.get(datatest('edit-view-tabs')).should(($after) => {
                 expect($after[0].getBoundingClientRect().left).to.equal(left);
             });
         });
@@ -228,7 +227,7 @@ describe('Tree mode in list view', () => {
         cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'true');
         cy.get('.modal.open').should('not.exist');
         operations.tree.closeViewSettings();
-        cy.get(datatest('btn-edit-view-list')).should('have.attr', 'aria-checked', 'true');
+        operations.editView.expectSelected('list');
         cy.get(datatest('list-view-item-0')).should('have.prop', 'draggable', false);
 
         operations.tree.showTree();
@@ -244,7 +243,7 @@ describe('Tree mode in list view', () => {
     it('opens the Tree tab intro from the Menu, the Edit Tree tab and the shortcut', () => {
         const expectIntroThenBack = () => {
             cy.get(datatest('list-view-tools')).should('be.visible');
-            cy.get(datatest('btn-edit-view-tree')).should('have.attr', 'aria-checked', 'true');
+            operations.editView.expectSelected('tree');
             cy.get(datatest('tree-management-intro')).should('be.visible');
             cy.get('[datatest^="tree-node-"]').should('not.exist');
             operations.editView.select('field');
@@ -258,8 +257,9 @@ describe('Tree mode in list view', () => {
         cy.get(datatest('btn-tree-screen')).click();
         expectIntroThenBack();
 
-        // Edit 画面のツールバーの Tree タブ
-        cy.get(datatest('tools')).find(datatest('btn-edit-view-tree')).click();
+        // Edit 画面のツールバーの Tree（スマホ幅では List ボタンの長押し）
+        cy.get(datatest('tools')).find(datatest('edit-view-tabs-single')).should('have.attr', 'data-view', 'list');
+        operations.editView.longPressSingle();
         expectIntroThenBack();
 
         cy.get('body').trigger('keydown', { code: 'KeyT', key: 't' }).trigger('keyup', { code: 'KeyT', key: 't' });
@@ -275,13 +275,16 @@ describe('Tree mode in list view', () => {
         cy.get('[datatest^="tree-node-"]').should('have.length', 1);
     });
 
-    it('compresses the tabs to icons on narrow screens and keeps them unchanged when turned on', () => {
-        const expectFit = ({ labels }) => {
-            if (labels !== undefined) {
-                cy.get(datatest('btn-edit-view-list'))
-                    .should(labels ? 'contain.text' : 'not.contain.text', 'List');
-                cy.get(datatest('btn-edit-view-tree'))
-                    .should(labels ? 'contain.text' : 'not.contain.text', 'Tree');
+    it('turns the tabs into one button on narrow screens and keeps it unchanged when turned on', () => {
+        const expectFit = ({ single }) => {
+            if (single) {
+                // List / Tree 画面では盤面（Edit）へ戻るボタン
+                cy.get(datatest('btn-edit-view-list')).should('not.exist');
+                cy.get(datatest('edit-view-tabs-single')).should('contain.text', 'Field')
+                    .and('have.attr', 'data-view', 'field');
+            } else {
+                cy.get(datatest('btn-edit-view-list')).should('contain.text', 'List');
+                cy.get(datatest('btn-edit-view-tree')).should('contain.text', 'Tree');
             }
             cy.get(datatest('btn-list-view-import')).should('be.visible');
             cy.get(datatest('list-view-tools')).find('.nav-wrapper').should(($row) => {
@@ -298,16 +301,16 @@ describe('Tree mode in list view', () => {
         operations.editView.select('list');
 
         [
-            // タブの大きさは Edit と共通なので、Edit でラベルが入らない幅ではアイコンだけになる
-            { width: 320, labels: false },
-            { width: 460, labels: false },
-            { width: 800, labels: true },
-        ].forEach(({ width, labels }) => {
+            // タブの大きさは Edit と共通なので、Edit でラベルが入らない幅ではボタンひとつになる
+            { width: 320, single: true },
+            { width: 460, single: true },
+            { width: 800, single: false },
+        ].forEach(({ width, single }) => {
             cy.viewport(width, 667);
 
-            expectFit({ labels });
+            expectFit({ single });
             operations.tree.enable();
-            expectFit({ labels });
+            expectFit({ single });
 
             operations.tree.requestDisable();
             cy.get(datatest('btn-tree-disable-confirm')).click();

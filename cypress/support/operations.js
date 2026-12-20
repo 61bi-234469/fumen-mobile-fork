@@ -142,6 +142,38 @@ const openImportOptions = (selector) => {
     cy.get(datatest(selector)).should('have.attr', 'aria-expanded', 'true');
 };
 
+// Field / List / Tree の切替。広い幅ではタブ、狭い幅ではボタンひとつ（押すと data-view の表示へ、
+// 長押しで残りの表示へ）。どちらの形でも同じ手順で切り替えられるようにする
+const selectView = (group, tabPrefix, view) => {
+    cy.get(datatest(group)).then(($group) => {
+        if ($group.find(datatest(`${tabPrefix}${view}`)).length > 0) {
+            cy.get(datatest(`${tabPrefix}${view}`)).click();
+            return;
+        }
+        const $single = $group.find(datatest(`${group}-single`));
+        if ($single.attr('data-current') === view) {
+            return;
+        }
+        if ($single.attr('data-view') === view) {
+            cy.get(datatest(`${group}-single`)).click();
+        } else {
+            operations.editView.longPressSingle(group);
+        }
+    });
+    expectViewSelected(group, tabPrefix, view);
+};
+
+const expectViewSelected = (group, tabPrefix, view) => {
+    cy.get(datatest(group)).should(($group) => {
+        const $tab = $group.find(datatest(`${tabPrefix}${view}`));
+        if ($tab.length > 0) {
+            expect($tab.attr('aria-checked')).to.equal('true');
+        } else {
+            expect($group.find(datatest(`${group}-single`)).attr('data-current')).to.equal(view);
+        }
+    });
+};
+
 export const operations = {
     screen: {
         writable: () => {
@@ -1005,28 +1037,35 @@ export const operations = {
         },
     },
     // ページ表示（text-pages）タップで開くサムネイルスライダー
-    // Reader の表示切替タブ（Field / List / Tree）。どの幅でもツールバーの左端
+    // Reader の表示切替（Field / List / Tree）。ツールバーの左端。狭い幅ではタブではなくボタンひとつ
     readerView: {
         select: (view) => {
-            cy.get(datatest(`btn-reader-view-${view}`)).click();
-            cy.get(datatest(`btn-reader-view-${view}`)).should('have.attr', 'aria-checked', 'true');
+            selectView('reader-view-tabs', 'btn-reader-view-', view);
         },
         expectSelected: (view) => {
-            cy.get(datatest(`btn-reader-view-${view}`)).should('have.attr', 'aria-checked', 'true');
+            expectViewSelected('reader-view-tabs', 'btn-reader-view-', view);
         },
         // 表示中のもの（盤面 / List / Tree）を編集する画面へ移る。表示エリアの左下に浮いているボタン
         edit: () => {
             cy.get(datatest('btn-writable-in-reader')).click();
         },
     },
-    // 編集側（Edit / List / Tree 画面）の Field / List / Tree タブ。Field は Edit 画面、List / Tree は List 画面
+    // 編集側（Edit / List / Tree 画面）の Field / List / Tree 切替。Field は Edit 画面、List / Tree は List 画面。
+    // 狭い幅ではタブではなくボタンひとつ
     editView: {
         select: (view) => {
-            cy.get(datatest(`btn-edit-view-${view}`)).click();
-            cy.get(datatest(`btn-edit-view-${view}`)).should('have.attr', 'aria-checked', 'true');
+            selectView('edit-view-tabs', 'btn-edit-view-', view);
         },
         expectSelected: (view) => {
-            cy.get(datatest(`btn-edit-view-${view}`)).should('have.attr', 'aria-checked', 'true');
+            expectViewSelected('edit-view-tabs', 'btn-edit-view-', view);
+        },
+        // 狭い幅でタブの代わりに出るボタンを長押しする
+        longPressSingle: (group = 'edit-view-tabs') => {
+            cy.get(datatest(`${group}-single`)).trigger('pointerdown');
+            // 長押しは 500ms
+            cy.wait(600);
+            // 長押しのあとの click は捨てられる。捨てたことで次の押下が普通に効く
+            cy.get(datatest(`${group}-single`)).trigger('pointerup').trigger('click');
         },
     },
     pageStrip: {

@@ -53,11 +53,79 @@ describe('EditViewTabs', () => {
         expect(text(render({ leafCount: 1 }).tabs[2])).toBe('account_treeTree');
     });
 
-    test('drops the counts first and then the labels', () => {
+    test('drops the counts first', () => {
         expect(render({ density: 'label' }).tabs.map(text)).toEqual([
             'crop_portraitField', 'view_moduleList', 'account_treeTree',
         ]);
-        expect(render({ density: 'icon' }).tabs.map(text)).toEqual(['crop_portrait', 'view_module', 'account_tree']);
+    });
+
+    describe('one button in place of the tabs', () => {
+        const single = (overrides = {}) => {
+            const result = render({ density: 'button', ...overrides });
+            return { ...result, button: result.tabs[0] };
+        };
+        const pointer = (button: any, holdMs: number) => {
+            button.attributes.onpointerdown();
+            jest.advanceTimersByTime(holdMs);
+            button.attributes.onpointerup();
+            button.attributes.onclick({ preventDefault: jest.fn() });
+        };
+
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => jest.useRealTimers());
+
+        test('Edit shows a List button that opens List and opens Tree on a long press', () => {
+            const { root, tabs, button, onSelect } = single();
+            expect(root.attributes.role).toBeUndefined();
+            expect(tabs).toHaveLength(1);
+            expect(button.attributes.datatest).toBe('edit-view-tabs-single');
+            expect(button.attributes['data-view']).toBe('list');
+            expect(button.attributes['data-current']).toBe('field');
+            expect(text(button.children[0])).toBe('view_module');
+            expect(text(button.children[1].children[0])).toBe('List');
+            expect(button.attributes.title).toBe('Show pages in list view (long press: Tree)');
+
+            pointer(button, 100);
+            pointer(button, 500);
+            expect(onSelect.mock.calls).toEqual([['list'], ['tree']]);
+        });
+
+        test('List and Tree show a Field button and swap List and Tree on a long press', () => {
+            const list = single({ screen: 'list', value: 'list' });
+            expect(list.button.attributes['data-view']).toBe('field');
+            expect(text(list.button.children[1].children[0])).toBe('Field');
+            pointer(list.button, 100);
+            pointer(list.button, 500);
+            expect(list.onSelect.mock.calls).toEqual([['field'], ['tree']]);
+
+            const tree = single({ screen: 'list', value: 'tree' });
+            pointer(tree.button, 500);
+            expect(tree.onSelect.mock.calls).toEqual([['list']]);
+        });
+
+        test('a long press that leaves the button does not swallow the next key press', () => {
+            const { button, onSelect } = single();
+            button.attributes.onpointerdown();
+            jest.advanceTimersByTime(500);
+            button.attributes.onpointerleave();
+            button.attributes.onkeydown({ key: 'Enter', stopPropagation: jest.fn() });
+            button.attributes.onclick({ preventDefault: jest.fn() });
+            expect(onSelect.mock.calls).toEqual([['tree'], ['list']]);
+        });
+
+        test('keeps the same width for Field and List by stacking the other label out of sight', () => {
+            const [shown, sizer] = single().button.children[1].children;
+            expect(text(shown)).toBe('List');
+            expect(text(sizer)).toBe('Field');
+            expect(sizer.attributes['aria-hidden']).toBe('true');
+            expect(sizer.attributes.style.visibility).toBe('hidden');
+            expect(shown.attributes.style.gridArea).toBe(sizer.attributes.style.gridArea);
+        });
+
+        test('is wider than tall', () => {
+            // 高さはタブ 34px + 余白 3 × 2
+            expect(estimateEditViewTabsWidth({ pageCount: 5, leafCount: 0 }, 'button', halfEm)).toBeGreaterThan(34 + 6);
+        });
     });
 
     test('selects another view and ignores the selected one', () => {
@@ -116,6 +184,7 @@ describe('EditViewTabs', () => {
         // Field 79 + List(件数 5) 94 + Tree 72 + 間 2 × 2 + 余白 3 × 2
         expect(estimateEditViewTabsWidth(props, 'label-badge', halfEm)).toBe(79 + 94 + 72 + 4 + 6);
         expect(estimateEditViewTabsWidth(props, 'label', halfEm)).toBe(79 + 72 + 72 + 4 + 6);
-        expect(estimateEditViewTabsWidth(props, 'icon', halfEm)).toBe(32 * 3 + 4 + 6);
+        // ボタンひとつは Field と List の広い方（Field 79）+ 余白 3 × 2
+        expect(estimateEditViewTabsWidth(props, 'button', halfEm)).toBe(79 + 6);
     });
 });

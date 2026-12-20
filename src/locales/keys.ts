@@ -303,6 +303,10 @@ export const i18n = {
             List: () => t('TreeView.ViewModeTooltip.List'),
             Tree: () => t('TreeView.ViewModeTooltip.Tree'),
             Group: () => t('TreeView.ViewModeTooltip.Group'),
+            // 狭い画面でタブの代わりに出すボタンの説明。title は押したときの説明、label は長押しで移る表示
+            WithLongPress: (title: string, label: string) => t('TreeView.ViewModeTooltip.WithLongPress', {
+                title, label, interpolation: { escapeValue: false },
+            }),
         },
         Intro: {
             Title: () => t('TreeView.Intro.Title'),

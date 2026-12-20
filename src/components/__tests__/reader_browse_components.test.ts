@@ -189,14 +189,33 @@ describe('ReaderViewTabs', () => {
         await i18next.changeLanguage('en');
     });
 
-    test('drops the counts first and then the labels when the toolbar is narrow', () => {
+    test('drops the counts first and then turns into one button when the toolbar is narrow', () => {
         const label = tabs(render({ density: 'label' }));
         expect(text(label[1])).toBe(`view_module${i18next.t('ReaderView.List')}`);
         expect(text(label[2])).toBe(`account_tree${i18next.t('ReaderView.Tree')}`);
-        const icon = tabs(render({ density: 'icon' }));
-        expect(icon.map((tab: any) => text(tab))).toEqual(['crop_portrait', 'view_module', 'account_tree']);
-        // アイコンだけでもツールチップと読み上げ名に件数が残る
-        expect(icon[1].attributes['aria-label']).toContain('12');
+
+        // Field 表示中は List へ移るボタン。読み上げ名に件数が残る
+        const onField = render({ value: 'field', density: 'button' });
+        const listButton = onField.children[0];
+        expect(listButton.attributes.datatest).toBe('reader-view-tabs-single');
+        expect(listButton.attributes['data-view']).toBe('list');
+        expect(listButton.attributes['aria-label']).toContain('12');
+        // List 表示中は盤面へ戻るボタン
+        expect(render({ density: 'button' }).children[0].attributes['data-view']).toBe('field');
+        // Tree がなければ長押しでは何もしない。長押しのあとの click でも List へ移らない
+        jest.useFakeTimers();
+        try {
+            const onSelect = jest.fn();
+            const noTree = render({ onSelect, value: 'field', density: 'button', treeVisible: false }).children[0];
+            expect(noTree.attributes.title).toBe(i18next.t('ReaderView.ListTitle', { count: 12 }));
+            noTree.attributes.onpointerdown();
+            jest.advanceTimersByTime(500);
+            noTree.attributes.onpointerup();
+            noTree.attributes.onclick({ preventDefault: jest.fn() });
+            expect(onSelect).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     test('arrow keys move the selection and do not reach the page shortcuts', () => {

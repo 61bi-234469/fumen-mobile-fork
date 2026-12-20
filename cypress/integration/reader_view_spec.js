@@ -25,11 +25,28 @@ describe('Reader list and tree views', () => {
     it('puts the Field / List / Tree tabs at the left of the toolbar and floats the pencil', () => {
         visitTreeInReader();
 
-        // スマホ幅ではアイコンだけのタブがツールバーの左端に入る
+        // スマホ幅ではタブではなく、List へ移るボタンひとつがツールバーの左端に入る。横長で読み上げ名に件数が残る
         cy.get(datatest('tools')).find(datatest('reader-view-tabs')).should('be.visible');
+        cy.get(datatest('btn-reader-view-list')).should('not.exist');
         operations.readerView.expectSelected('field');
-        cy.get(datatest('btn-reader-view-list')).should('not.contain.text', 'List')
-            .and('have.attr', 'aria-label').and('contain', '7');
+        cy.get(datatest('reader-view-tabs-single')).should('contain.text', 'List')
+            .and('have.attr', 'data-view', 'list');
+        cy.get(datatest('reader-view-tabs-single')).should('have.attr', 'aria-label').and('contain', '7');
+        cy.get(datatest('reader-view-tabs-single')).should(($button) => {
+            const rect = $button[0].getBoundingClientRect();
+            expect(rect.width).to.be.greaterThan(rect.height);
+        });
+
+        // 押すと Reader の List、List 表示中は盤面へ戻るボタンになる。長押しで Tree
+        cy.get(datatest('reader-view-tabs-single')).click();
+        operations.readerView.expectSelected('list');
+        cy.get(datatest('reader-browse-list')).should('be.visible');
+        cy.get(datatest('reader-view-tabs-single')).should('contain.text', 'Field');
+        operations.editView.longPressSingle('reader-view-tabs');
+        operations.readerView.expectSelected('tree');
+        cy.get(datatest('reader-browse-tree')).should('be.visible');
+        cy.get(datatest('reader-view-tabs-single')).click();
+        operations.readerView.expectSelected('field');
         // 再生ボタンは中央の先頭、編集ボタンはツールバーではなく表示エリアの左下
         cy.get(datatest('tools')).find(datatest('btn-play-anime')).should('be.visible');
         cy.get(datatest('tools')).find(datatest('btn-writable-in-reader')).should('not.exist');
@@ -117,8 +134,15 @@ describe('Reader list and tree views', () => {
     it('has no Tree tab without tree data and never creates a tree from a shortcut', () => {
         visit({ fumen: emptyPagesFumen(3) });
 
+        // スマホ幅のボタンひとつは、長押ししても Tree へ移らない
+        cy.get(datatest('reader-view-tabs-single')).should('have.attr', 'data-view', 'list');
+        operations.editView.longPressSingle('reader-view-tabs');
+        operations.readerView.expectSelected('field');
+
+        cy.viewport(1280, 800);
         cy.get(datatest('btn-reader-view-list')).should('be.visible');
         cy.get(datatest('btn-reader-view-tree')).should('not.exist');
+        cy.viewport(375, 667);
 
         pressKey('KeyT', 't');
         cy.get('.toast').should('contain.text', 'no Tree data');

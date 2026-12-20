@@ -355,8 +355,8 @@ describe('Editor UI final concept', () => {
             });
             cy.get(datatest('btn-editor-import')).find('.material-icons').should('contain.text', 'file_download');
             cy.get(datatest('btn-editor-export')).find('.material-icons').should('contain.text', 'file_upload');
-            // 320px では左端のタブとページ表示を残すため歯車を隠す（設定は ⋮ のメニューから開ける）
-            assertBottomBar('tools', width === 320 ? null : 'btn-editor-user-settings');
+            // 左端はボタンひとつになるので、320px でも歯車が入る
+            assertBottomBar('tools', 'btn-editor-user-settings');
             ['i', 'l', 'o', 'z', 't', 'j', 's', 'empty', 'gray', 'inference'].forEach(piece => {
                 cy.get(datatest(`btn-piece-${piece}`)).should('be.visible');
             });
@@ -411,7 +411,7 @@ describe('Editor UI final concept', () => {
                 'btn-piece-empty', 'btn-piece-gray'].forEach(selector => {
                 cy.get(datatest(selector)).should('not.exist');
             });
-            cy.get(datatest('btn-editor-user-settings')).should(width === 320 ? 'not.exist' : 'be.visible');
+            cy.get(datatest('btn-editor-user-settings')).should('be.visible');
             cy.get([
                 datatest('piece-queue-hold'),
                 datatest('piece-queue-next'),
@@ -1470,7 +1470,7 @@ describe('Bottom bar', () => {
             assertBottomBar('tools', 'btn-reader-user-settings');
 
             visit({ reload: true, mode: 'edit' });
-            assertBottomBar('tools', width === 320 ? null : 'btn-editor-user-settings');
+            assertBottomBar('tools', 'btn-editor-user-settings');
 
             openListScreen({ tree: false });
             assertBottomBar('list-view-tools', 'btn-list-view-user-settings');
@@ -1493,13 +1493,13 @@ describe('Bottom bar', () => {
             cy.get(datatest('text-pages')).should('have.text', '1 / 150');
             assertBottomBar('tools', 'btn-reader-user-settings');
 
-            const editorSettings = width === 320 ? null : 'btn-editor-user-settings';
             visit({ reload: true, mode: 'edit', fumen: emptyPagesFumen(1826), sleepInMill: 1000 });
             cy.get(datatest('text-pages')).should('contain.text', '1');
-            assertBottomBar('tools', editorSettings);
+            assertBottomBar('tools', 'btn-editor-user-settings');
             operations.menu.lastPage();
             cy.get(datatest('text-pages')).should('contain.text', '1826');
-            assertBottomBar('tools', editorSettings);
+            // 320px では '1826' さえ入らないので、歯車を隠してページ表示を残す（設定は ⋮ のメニューから開ける）
+            assertBottomBar('tools', width === 320 ? null : 'btn-editor-user-settings');
 
             visit({ reload: true, fumen: emptyPagesFumen(1826), sleepInMill: 1000 });
             operations.menu.lastPage();
@@ -1528,8 +1528,9 @@ describe('Bottom bar', () => {
     [[1024, 768], [571, 865], [375, 667]].forEach(([width, height]) => {
         it(`keeps the same tab size and position on Reader, Edit, List and Tree at ${width}x${height}`, () => {
             const rects = [];
+            // 狭い幅ではタブの代わりにボタンひとつ（data-view を持つ）になる。その大きさと位置も画面をまたいでそろう
             const recordTabs = (toolsSelector, groupSelector) => {
-                cy.get(datatest(toolsSelector)).find(datatest(groupSelector)).find('[role="radio"]').then(($tabs) => {
+                cy.get(datatest(toolsSelector)).find(datatest(groupSelector)).find('[role="radio"], [data-view]').then(($tabs) => {
                     rects.push(Array.from($tabs).map((tab) => {
                         const rect = tab.getBoundingClientRect();
                         return [Math.round(rect.left), Math.round(rect.width)];
@@ -1595,9 +1596,11 @@ describe('Bottom bar', () => {
     });
 
     it('opens import and export from the more sheet when the bar hides them', () => {
-        // 取り込み・書き出しを隠すのは 283px 未満だけ。最小対応幅より狭い幅で最後の手段を確かめる
-        cy.viewport(280, 568);
+        // Edit が歯車を隠すのは 300px 未満、List が取り込み・書き出しを隠すのは 257px 未満だけ。
+        // 最小対応幅より狭い幅で最後の手段を確かめる
+        cy.viewport(250, 568);
         visit({ reload: true, mode: 'edit' });
+        cy.get(datatest('tools')).find(datatest('btn-editor-user-settings')).should('not.exist');
         openListScreen({ tree: true });
         cy.get(datatest('btn-list-view-import')).should('not.exist');
 

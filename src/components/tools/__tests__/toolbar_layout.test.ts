@@ -19,7 +19,7 @@ const halfEm = (text: string, size: number) => text.length * size * .5;
 const fit = (input: Omit<ToolbarFitInput, 'measure'>, measure = halfEm) => chooseToolbarTier({ ...input, measure });
 
 // タブの幅をそのまま指定する見積もり。密度ごとの差だけを見たいテストで使う
-const fakeTabs: TabsWidthEstimator = density => ({ 'label-badge': 250, label: 200, icon: 100 })[density];
+const fakeTabs: TabsWidthEstimator = density => ({ 'label-badge': 250, label: 200, button: 100 })[density];
 
 describe('chooseToolbarTier', () => {
     // まずページ表示をバーの中心に置ける段を探し（Edit 415 / 336 / 312、Reader 337 / 272 / 254）、
@@ -99,34 +99,34 @@ describe('chooseToolbarTier', () => {
     });
 
     // ページ表示を中心に置くことを最優先にし、次に中央のボタンの大きさを保つ。タブを先に縮め、
-    // icon でも入らないときだけ段を下げる
+    // ボタンひとつでも入らないときだけ段を下げる
     test.each([
         ['editor', 815, 'normal', 'label-badge'],
         ['editor', 814, 'normal', 'label'],
         ['editor', 715, 'normal', 'label'],
-        ['editor', 714, 'normal', 'icon'],
-        ['editor', 515, 'normal', 'icon'],
-        ['editor', 514, 'compact', 'icon'],
-        ['editor', 438, 'compact', 'icon'],
-        ['editor', 437, 'narrow', 'icon'],
-        ['editor', 416, 'narrow', 'icon'],
-        ['editor', 415, 'compact', 'icon'],
-        ['editor', 387, 'compact', 'icon'],
-        ['editor', 386, 'narrow', 'icon'],
-        ['editor', 364, 'narrow', 'icon'],
+        ['editor', 714, 'normal', 'button'],
+        ['editor', 515, 'normal', 'button'],
+        ['editor', 514, 'compact', 'button'],
+        ['editor', 438, 'compact', 'button'],
+        ['editor', 437, 'narrow', 'button'],
+        ['editor', 416, 'narrow', 'button'],
+        ['editor', 415, 'compact', 'button'],
+        ['editor', 387, 'compact', 'button'],
+        ['editor', 386, 'narrow', 'button'],
+        ['editor', 364, 'narrow', 'button'],
         ['reader', 747, 'normal', 'label-badge'],
         ['reader', 746, 'normal', 'label'],
         ['reader', 647, 'normal', 'label'],
-        ['reader', 646, 'normal', 'icon'],
-        ['reader', 447, 'normal', 'icon'],
-        ['reader', 446, 'compact', 'icon'],
-        ['reader', 390, 'compact', 'icon'],
-        ['reader', 389, 'narrow', 'icon'],
-        ['reader', 374, 'narrow', 'icon'],
-        ['reader', 373, 'compact', 'icon'],
-        ['reader', 331, 'compact', 'icon'],
-        ['reader', 330, 'narrow', 'icon'],
-        ['reader', 314, 'narrow', 'icon'],
+        ['reader', 646, 'normal', 'button'],
+        ['reader', 447, 'normal', 'button'],
+        ['reader', 446, 'compact', 'button'],
+        ['reader', 390, 'compact', 'button'],
+        ['reader', 389, 'narrow', 'button'],
+        ['reader', 374, 'narrow', 'button'],
+        ['reader', 373, 'compact', 'button'],
+        ['reader', 331, 'compact', 'button'],
+        ['reader', 330, 'narrow', 'button'],
+        ['reader', 314, 'narrow', 'button'],
     ] as const)('%s with tabs at %ipx uses the %s tier with %s tabs', (screen, width, tier, density) => {
         const result = fit({ screen, width, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs });
         expect(result.tier).toBe(tier);
@@ -151,7 +151,7 @@ describe('chooseToolbarTier', () => {
         const hidden = fit({ screen: 'editor', width: 318, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs });
         expect(hidden.hideSettings).toBe(true);
         expect(hidden.pageText).toBe('1 / 5');
-        expect(hidden.tabsDensity).toBe('icon');
+        expect(hidden.tabsDensity).toBe('button');
         expect(hidden.requiredWidth).toBeLessThanOrEqual(318);
     });
 
@@ -164,12 +164,12 @@ describe('chooseToolbarTier', () => {
         [473, 'normal', 'label-badge'],
         [472, 'normal', 'label'],
         [423, 'normal', 'label'],
-        [422, 'normal', 'icon'],
-        [323, 'normal', 'icon'],
-        [322, 'compact', 'icon'],
-        [289, 'compact', 'icon'],
-        [288, 'narrow', 'icon'],
-        [277, 'narrow', 'icon'],
+        [422, 'normal', 'button'],
+        [323, 'normal', 'button'],
+        [322, 'compact', 'button'],
+        [289, 'compact', 'button'],
+        [288, 'narrow', 'button'],
+        [277, 'narrow', 'button'],
     ] as const)('list at %ipx uses the %s tier with %s tabs and keeps import/export', (width, tier, density) => {
         const result = fit({ width, screen: 'list', tabsWidth: fakeTabs });
         expect(result.tier).toBe(tier);
@@ -178,10 +178,10 @@ describe('chooseToolbarTier', () => {
         expect(result.requiredWidth).toBeLessThanOrEqual(width);
     });
 
-    test('list hides import/export only when even the icon tabs on the narrow tier do not fit', () => {
+    test('list hides import/export only when even the single view button on the narrow tier do not fit', () => {
         const result = fit({ screen: 'list', width: 276, tabsWidth: fakeTabs });
         expect(result.tier).toBe('narrow');
-        expect(result.tabsDensity).toBe('icon');
+        expect(result.tabsDensity).toBe('button');
         expect(result.hideListTransfer).toBe(true);
         expect(result.requiredWidth).toBe(6 + 100 + 32 + 73);
     });
@@ -220,13 +220,14 @@ describe('chooseToolbarTier with the real tab estimates', () => {
 });
 
 describe('chooseSharedTabsDensity', () => {
-    // fakeTabs で、各画面が単独で選ぶ密度: 700px は Edit が icon・Reader と List が label
+    // fakeTabs で、各画面が単独で選ぶ密度: 700px は Edit がボタンひとつ・Reader と List が label
     test('takes the smallest density among Reader, Edit and List', () => {
         expect(fit({ screen: 'editor', width: 700, currentPage: 5, maxPage: 5, tabsWidth: fakeTabs }).tabsDensity)
-            .toBe('icon');
+            .toBe('button');
         expect(fit({ screen: 'reader', width: 700, currentPage: 5, maxPage: 5, tabsWidth: fakeTabs }).tabsDensity)
             .toBe('label');
-        expect(chooseSharedTabsDensity({ width: 700, maxPage: 5, tabsWidth: fakeTabs, measure: halfEm })).toBe('icon');
+        expect(chooseSharedTabsDensity({ width: 700, maxPage: 5, tabsWidth: fakeTabs, measure: halfEm }))
+            .toBe('button');
         expect(chooseSharedTabsDensity({ width: 900, maxPage: 5, tabsWidth: fakeTabs, measure: halfEm }))
             .toBe('label-badge');
     });
@@ -240,13 +241,13 @@ describe('chooseSharedTabsDensity', () => {
             width, maxPage: 1000, tabsWidth: fakeTabs, measure: halfEm,
         });
         expect(shared(739)).toBe('label');
-        expect(shared(738)).toBe('icon');
+        expect(shared(738)).toBe('button');
     });
 
     test('a fixed density keeps every screen on it', () => {
         (['editor', 'reader', 'list'] as const).forEach((screen) => {
-            expect(fit({ screen, width: 1000, maxPage: 5, tabsWidth: fakeTabs, tabsDensity: 'icon' }).tabsDensity)
-                .toBe('icon');
+            expect(fit({ screen, width: 1000, maxPage: 5, tabsWidth: fakeTabs, tabsDensity: 'button' }).tabsDensity)
+                .toBe('button');
         });
     });
 });
@@ -263,7 +264,7 @@ describe('chooseToolbarTier at the 320px minimum width', () => {
         });
         // requiredWidth には、実際に表示するページ文字列をその文字サイズで測った幅が入る
         expect(result.requiredWidth).toBeLessThanOrEqual(320);
-        expect(result.tabsDensity).toBe('icon');
+        expect(result.tabsDensity).toBe('button');
     });
 });
 

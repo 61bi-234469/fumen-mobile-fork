@@ -1,4 +1,6 @@
-import { chooseToolbarTier, TabsWidthEstimator, TOOLBAR_METRICS, ToolbarFitInput } from '../toolbar_layout';
+import {
+    chooseSharedTabsDensity, chooseToolbarTier, TabsWidthEstimator, TOOLBAR_METRICS, ToolbarFitInput,
+} from '../toolbar_layout';
 import { estimateTextWidth } from '../../../lib/text_measure';
 import { AppActionCluster } from '../app_action_cluster';
 import { estimateReaderViewTabsWidth } from '../../reader_view_tabs';
@@ -95,24 +97,34 @@ describe('chooseToolbarTier', () => {
         expect(result.requiredWidth).toBeLessThanOrEqual(195);
     });
 
-    // ページ表示を中心に置くことを、タブのラベルやボタンの大きさより優先する
+    // ページ表示を中心に置くことを最優先にし、次に中央のボタンの大きさを保つ。タブを先に縮め、
+    // icon でも入らないときだけ段を下げる
     test.each([
         ['editor', 815, 'normal', 'label-badge'],
-        ['editor', 814, 'compact', 'label-badge'],
-        ['editor', 716, 'narrow', 'label-badge'],
+        ['editor', 814, 'normal', 'label'],
         ['editor', 715, 'normal', 'label'],
-        ['editor', 616, 'narrow', 'label'],
-        ['editor', 615, 'normal', 'icon'],
+        ['editor', 714, 'normal', 'icon'],
+        ['editor', 515, 'normal', 'icon'],
+        ['editor', 514, 'compact', 'icon'],
+        ['editor', 438, 'compact', 'icon'],
+        ['editor', 437, 'narrow', 'icon'],
         ['editor', 416, 'narrow', 'icon'],
         ['editor', 415, 'compact', 'icon'],
+        ['editor', 387, 'compact', 'icon'],
+        ['editor', 386, 'narrow', 'icon'],
         ['editor', 364, 'narrow', 'icon'],
         ['reader', 747, 'normal', 'label-badge'],
-        ['reader', 674, 'narrow', 'label-badge'],
-        ['reader', 673, 'normal', 'label'],
-        ['reader', 574, 'narrow', 'label'],
-        ['reader', 573, 'normal', 'icon'],
+        ['reader', 746, 'normal', 'label'],
+        ['reader', 647, 'normal', 'label'],
+        ['reader', 646, 'normal', 'icon'],
+        ['reader', 447, 'normal', 'icon'],
+        ['reader', 446, 'compact', 'icon'],
+        ['reader', 390, 'compact', 'icon'],
+        ['reader', 389, 'narrow', 'icon'],
         ['reader', 374, 'narrow', 'icon'],
         ['reader', 373, 'compact', 'icon'],
+        ['reader', 331, 'compact', 'icon'],
+        ['reader', 330, 'narrow', 'icon'],
         ['reader', 314, 'narrow', 'icon'],
     ] as const)('%s with tabs at %ipx uses the %s tier with %s tabs', (screen, width, tier, density) => {
         const result = fit({ screen, width, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs });
@@ -149,12 +161,13 @@ describe('chooseToolbarTier', () => {
 
     test.each([
         [473, 'normal', 'label-badge'],
-        [472, 'compact', 'label-badge'],
-        [427, 'narrow', 'label-badge'],
-        [426, 'normal', 'label'],
-        [377, 'narrow', 'label'],
-        [376, 'normal', 'icon'],
+        [472, 'normal', 'label'],
+        [423, 'normal', 'label'],
+        [422, 'normal', 'icon'],
+        [323, 'normal', 'icon'],
+        [322, 'compact', 'icon'],
         [289, 'compact', 'icon'],
+        [288, 'narrow', 'icon'],
         [277, 'narrow', 'icon'],
     ] as const)('list at %ipx uses the %s tier with %s tabs and keeps import/export', (width, tier, density) => {
         const result = fit({ width, screen: 'list', tabsWidth: fakeTabs });
@@ -201,6 +214,38 @@ describe('chooseToolbarTier with the real tab estimates', () => {
             expect(result.requiredWidth).toBeLessThanOrEqual(375);
             expect(result.hideSettings).toBe(false);
             expect(result.pageText).toBe('1 / 7');
+        });
+    });
+});
+
+describe('chooseSharedTabsDensity', () => {
+    // fakeTabs で、各画面が単独で選ぶ密度: 700px は Edit が icon・Reader と List が label
+    test('takes the smallest density among Reader, Edit and List', () => {
+        expect(fit({ screen: 'editor', width: 700, currentPage: 5, maxPage: 5, tabsWidth: fakeTabs }).tabsDensity)
+            .toBe('icon');
+        expect(fit({ screen: 'reader', width: 700, currentPage: 5, maxPage: 5, tabsWidth: fakeTabs }).tabsDensity)
+            .toBe('label');
+        expect(chooseSharedTabsDensity({ width: 700, maxPage: 5, tabsWidth: fakeTabs, measure: halfEm })).toBe('icon');
+        expect(chooseSharedTabsDensity({ width: 900, maxPage: 5, tabsWidth: fakeTabs, measure: halfEm }))
+            .toBe('label-badge');
+    });
+
+    test('measures the longest page text so that paging does not change the tabs', () => {
+        // '1 / 1000' は最小幅 75px に収まるが、'1000 / 1000' は 99px。Edit の normal・label で中心に置くには
+        // 715 - 75 + 99 = 739px
+        const page1 = fit({ screen: 'editor', width: 738, currentPage: 1, maxPage: 1000, tabsWidth: fakeTabs });
+        expect(page1.tabsDensity).toBe('label');
+        const shared = (width: number) => chooseSharedTabsDensity({
+            width, maxPage: 1000, tabsWidth: fakeTabs, measure: halfEm,
+        });
+        expect(shared(739)).toBe('label');
+        expect(shared(738)).toBe('icon');
+    });
+
+    test('a fixed density keeps every screen on it', () => {
+        (['editor', 'reader', 'list'] as const).forEach((screen) => {
+            expect(fit({ screen, width: 1000, maxPage: 5, tabsWidth: fakeTabs, tabsDensity: 'icon' }).tabsDensity)
+                .toBe('icon');
         });
     });
 });

@@ -5,9 +5,10 @@ import { ToolText } from './tool_text';
 import { ColorPalette } from '../../lib/colors';
 import { EditShortcuts } from '../../states';
 import { displayShortcut } from '../../lib/shortcuts';
-import { chooseToolbarTier, ToolbarLayout } from './toolbar_layout';
+import { chooseSharedTabsDensity, chooseToolbarTier, ToolbarLayout } from './toolbar_layout';
 import { EditView, EditViewTabs, estimateEditViewTabsWidth } from '../edit_view_tabs';
 import { AppActionCluster } from './app_action_cluster';
+import { ViewTabsDensity } from '../view_tabs';
 import { i18n } from '../../locales/keys';
 
 interface Props {
@@ -62,9 +63,10 @@ export const EditorTools: Component<Props> = (
     },
 ) => {
     const tabsProps = { leafCount, pageCount: maxPage };
+    const tabsWidth = (density: ViewTabsDensity) => estimateEditViewTabsWidth(tabsProps, density);
     const fit = chooseToolbarTier({
-        width, currentPage, maxPage, screen: 'editor',
-        tabsWidth: density => estimateEditViewTabsWidth(tabsProps, density),
+        width, currentPage, maxPage, tabsWidth, screen: 'editor',
+        tabsDensity: chooseSharedTabsDensity({ width, maxPage, tabsWidth }),
     });
     const metrics = fit.metrics;
     const buttonHeight = height - metrics.buttonInset;

@@ -188,6 +188,7 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
         pageStripEnabled: 1 < state.fumen.maxPage && resolveReaderView(state) === 'field',
         tabs: tabs?.vnode,
         tabsWidth: tabs?.width,
+        leafCount: state.tree.enabled ? countTreeLeaves(state.tree.nodes) : 0,
         actions: {
             openMenuModal: actions.openMenuModal,
             openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'general' }),

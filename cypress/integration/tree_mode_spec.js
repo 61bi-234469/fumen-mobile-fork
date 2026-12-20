@@ -298,9 +298,10 @@ describe('Tree mode in list view', () => {
         operations.editView.select('list');
 
         [
+            // タブの大きさは Edit と共通なので、Edit でラベルが入らない幅ではアイコンだけになる
             { width: 320, labels: false },
-            { width: 375, labels: undefined },
-            { width: 460, labels: true },
+            { width: 460, labels: false },
+            { width: 800, labels: true },
         ].forEach(({ width, labels }) => {
             cy.viewport(width, 667);
 

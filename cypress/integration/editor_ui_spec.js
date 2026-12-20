@@ -1525,6 +1525,37 @@ describe('Bottom bar', () => {
         expectCentered();
     });
 
+    [[1024, 768], [571, 865], [375, 667]].forEach(([width, height]) => {
+        it(`keeps the same tab size and position on Reader, Edit, List and Tree at ${width}x${height}`, () => {
+            const rects = [];
+            const recordTabs = (toolsSelector, groupSelector) => {
+                cy.get(datatest(toolsSelector)).find(datatest(groupSelector)).find('[role="radio"]').then(($tabs) => {
+                    rects.push(Array.from($tabs).map((tab) => {
+                        const rect = tab.getBoundingClientRect();
+                        return [Math.round(rect.left), Math.round(rect.width)];
+                    }));
+                });
+            };
+            cy.viewport(width, height);
+
+            visit({ reload: true, fumen: emptyPagesFumen(8) });
+            recordTabs('tools', 'reader-view-tabs');
+            operations.readerView.edit();
+            recordTabs('tools', 'edit-view-tabs');
+            operations.editView.select('list');
+            recordTabs('list-view-tools', 'edit-view-tabs');
+            operations.editView.select('tree');
+            recordTabs('list-view-tools', 'edit-view-tabs');
+
+            cy.then(() => {
+                // Reader は Tree データがないので Tree タブがない。あるタブだけを比べる
+                const [reader, ...editing] = rects;
+                editing.forEach(tabs => expect(tabs.slice(0, reader.length)).to.deep.equal(reader));
+                editing.forEach(tabs => expect(tabs).to.deep.equal(editing[0]));
+            });
+        });
+    });
+
     it('keeps the bottom bar apart with shortcut labels', () => {
         cy.viewport(420, 800);
         visit({ reload: true, mode: 'edit' });

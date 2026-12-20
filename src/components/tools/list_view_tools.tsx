@@ -4,8 +4,9 @@ import { ToolButton } from './tool_button';
 import { ColorPalette } from '../../lib/colors';
 import { EditView, EditViewTabs, estimateEditViewTabsWidth } from '../edit_view_tabs';
 import { i18n } from '../../locales/keys';
-import { chooseToolbarTier, ToolbarLayout, ToolbarRow } from './toolbar_layout';
+import { chooseSharedTabsDensity, chooseToolbarTier, ToolbarLayout, ToolbarRow } from './toolbar_layout';
 import { AppActionCluster } from './app_action_cluster';
+import { ViewTabsDensity } from '../view_tabs';
 
 interface Props {
     height: number;
@@ -35,9 +36,10 @@ export const ListViewTools: Component<Props> = (
     },
 ) => {
     const tabsProps = { pageCount, leafCount };
+    const tabsWidth = (density: ViewTabsDensity) => estimateEditViewTabsWidth(tabsProps, density);
     const fit = chooseToolbarTier({
-        width, screen: 'list',
-        tabsWidth: density => estimateEditViewTabsWidth(tabsProps, density),
+        width, tabsWidth, screen: 'list',
+        tabsDensity: chooseSharedTabsDensity({ width, tabsWidth, maxPage: pageCount }),
     });
     const metrics = fit.metrics;
     const buttonHeight = height - metrics.buttonInset;

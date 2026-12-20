@@ -54,6 +54,8 @@ export interface ToolbarFitInput {
     currentPage?: number;
     maxPage?: number;
     tabsWidth?: TabsWidthEstimator;
+    // タブの密度を固定する（画面をまたいでそろえるとき。chooseSharedTabsDensity で決める）
+    tabsDensity?: ViewTabsDensity;
     measure?: MeasureText;
 }
 
@@ -131,12 +133,14 @@ const fixedWidth = (
 // Edit の歯車を隠す、ページ表示を11pxや今のページ番号だけにする）でも収まらない場合がある
 export const chooseToolbarTier = (
     {
-        screen, width, currentPage = 1, maxPage = 1, tabsWidth,
+        screen, width, currentPage = 1, maxPage = 1, tabsWidth, tabsDensity,
         measure = measureTextWidth,
     }: ToolbarFitInput,
 ): ToolbarFit => {
     const fullText = `${currentPage} / ${maxPage}`;
-    const densities: ViewTabsDensity[] = tabsWidth !== undefined ? VIEW_TABS_DENSITIES : ['label-badge'];
+    const densities: ViewTabsDensity[] = tabsWidth === undefined
+        ? ['label-badge']
+        : tabsDensity !== undefined ? [tabsDensity] : VIEW_TABS_DENSITIES;
     const tabs = (density: ViewTabsDensity) => (tabsWidth !== undefined ? tabsWidth(density) : 0);
     const result = (
         tier: ToolbarTier, requiredWidth: number, overrides: Partial<ToolbarFit> = {},
@@ -154,12 +158,13 @@ export const chooseToolbarTier = (
     });
     const narrowest = densities[densities.length - 1];
 
-    // 密度ごとに、段を normal → compact → narrow の順に試す。まずページ表示をバーの中心に置ける組み合わせを探し、
+    // 段（中央のボタンの大きさ）ごとに、タブを label-badge → label → icon の順に縮めて試す。
+    // 中央の大きさを保ち、先にタブを縮める。まずページ表示をバーの中心に置ける組み合わせを探し、
     // なければ中心からずれてもよい組み合わせを探す
     for (const centered of screen === 'list' ? [false] : [true, false]) {
-        for (const density of densities) {
-            for (const tier of TIERS) {
-                const metrics = TOOLBAR_METRICS[tier];
+        for (const tier of TIERS) {
+            const metrics = TOOLBAR_METRICS[tier];
+            for (const density of densities) {
                 const pageWidth = screen === 'list'
                     ? 0
                     : Math.max(metrics.pageMinWidth, measure(fullText, metrics.pageFontSize, PAGE_FONT_WEIGHT));
@@ -213,6 +218,20 @@ export const chooseToolbarTier = (
         pageTitle: fullSize !== undefined ? undefined : fullText,
     });
 };
+
+const SHARED_SCREENS: ToolbarScreen[] = ['editor', 'reader', 'list'];
+
+// Reader・Edit・List で同じ大きさのタブを出すための密度。3 画面それぞれに収まる密度のうち、最も小さいものを取る。
+// tabsWidth には 3 つのタブがそろった見積もりを渡す。ページ送りで変わらないよう、ページ表示は最も長い表記で測る
+export const chooseSharedTabsDensity = (
+    { width, maxPage = 1, tabsWidth, measure }: Pick<ToolbarFitInput, 'width' | 'maxPage' | 'measure'> & {
+        tabsWidth: TabsWidthEstimator,
+    },
+): ViewTabsDensity => SHARED_SCREENS
+    .map(screen => chooseToolbarTier({ screen, width, maxPage, tabsWidth, measure, currentPage: maxPage }).tabsDensity)
+    .reduce((smallest, density) => (
+        VIEW_TABS_DENSITIES.indexOf(density) > VIEW_TABS_DENSITIES.indexOf(smallest) ? density : smallest
+    ));
 
 interface SeparatorProps {
     key: string;

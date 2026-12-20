@@ -6,7 +6,8 @@ import { AnimationState } from '../../lib/enums';
 import { ColorPalette } from '../../lib/colors';
 import { EditShortcuts } from '../../states';
 import { displayShortcut } from '../../lib/shortcuts';
-import { chooseToolbarTier, TabsWidthEstimator, ToolbarLayout } from './toolbar_layout';
+import { chooseSharedTabsDensity, chooseToolbarTier, TabsWidthEstimator, ToolbarLayout } from './toolbar_layout';
+import { estimateEditViewTabsWidth } from '../edit_view_tabs';
 import { ViewTabsDensity } from '../view_tabs';
 import { AppActionCluster } from './app_action_cluster';
 import { i18n } from '../../locales/keys';
@@ -27,6 +28,8 @@ interface Props {
     // 左端の表示切替タブ（2 ページ以上のときだけ）。密度は幅から決める
     tabs?: (density: ViewTabsDensity) => VNode<any>;
     tabsWidth?: TabsWidthEstimator;
+    // Tree タブの件数（ツリー管理が OFF なら 0）。Edit / List とタブの大きさをそろえる見積もりに使う
+    leafCount: number;
     actions: {
         openMenuModal: () => void;
         openUserSettingsModal: () => void;
@@ -55,11 +58,18 @@ export const ReaderTools: Component<Props> = (
         pageStripEnabled,
         tabs,
         tabsWidth,
+        leafCount,
         actions,
     },
 ) => {
+    // Edit / List と同じ 3 つのタブで見積もり、画面を移ってもタブの大きさが変わらないようにする
+    const sharedDensity = chooseSharedTabsDensity({
+        width, maxPage,
+        tabsWidth: density => estimateEditViewTabsWidth({ leafCount, pageCount: maxPage }, density),
+    });
     const fit = chooseToolbarTier({
-        width, currentPage, maxPage, screen: 'reader', tabsWidth: tabs !== undefined ? tabsWidth : undefined,
+        width, currentPage, maxPage, screen: 'reader', tabsDensity: sharedDensity,
+        tabsWidth: tabs !== undefined ? tabsWidth : undefined,
     });
     const metrics = fit.metrics;
     const buttonHeight = height - metrics.buttonInset;

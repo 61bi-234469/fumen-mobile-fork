@@ -11,7 +11,7 @@ import { TreeNode } from '../../lib/fumen/tree_types';
 import { ListViewGrid } from '../list_view/list_view_grid';
 import { FumenGraph } from '../tree/fumen_graph';
 import { ReaderViewTabs } from '../reader_view_tabs';
-import { estimateFloatingEditButtonWidth, FloatingEditButton } from '../tools/floating_edit_button';
+import { FLOATING_EDIT_BUTTON_SIZE, FloatingEditButton } from '../tools/floating_edit_button';
 
 const findAll = (vnode: any, predicate: (node: any) => boolean, found: any[] = []): any[] => {
     if (vnode === null || typeof vnode !== 'object') {
@@ -217,7 +217,6 @@ describe('FloatingEditButton', () => {
     const render = (overrides = {}) => FloatingEditButton({
         left: 8,
         bottom: 93,
-        labeled: true,
         onClick: jest.fn(),
         ...overrides,
     }) as any;
@@ -226,22 +225,21 @@ describe('FloatingEditButton', () => {
         const onClick = jest.fn();
         const root = render({ onClick });
         expect(root.attributes.style).toMatchObject({ position: 'fixed', left: '8px', bottom: '93px' });
-        const button = byDatatestPrefix(root, 'btn-writable-in-reader')[0];
-        expect(button.attributes['aria-label']).toBe(i18next.t('ReaderView.EditTitle'));
-        button.attributes.onclick();
+        expect(root.attributes.datatest).toBe('btn-writable-in-reader');
+        expect(root.attributes['aria-label']).toBe(i18next.t('ReaderView.EditTitle'));
+        root.attributes.onclick();
         expect(onClick).toHaveBeenCalledTimes(1);
     });
 
-    test('shows the English Edit label only when labeled', async () => {
-        await i18next.changeLanguage('ja');
-        expect(text(render())).toBe('mode_editEdit');
-        expect(text(render({ labeled: false }))).toBe('mode_edit');
-        await i18next.changeLanguage('en');
-    });
-
-    test('the labeled button is wider than the icon-only one', () => {
-        const halfEm = (value: string, size: number) => value.length * size * .5;
-        expect(estimateFloatingEditButtonWidth(false, halfEm)).toBe(54);
-        expect(estimateFloatingEditButtonWidth(true, halfEm)).toBe(12 * 2 + 24 + 6 + 28 + 10);
+    test('is a filled round button with only the pencil icon', () => {
+        const root = render();
+        expect(root.attributes.style).toMatchObject({
+            width: `${FLOATING_EDIT_BUTTON_SIZE}px`,
+            height: `${FLOATING_EDIT_BUTTON_SIZE}px`,
+            borderRadius: '50%',
+            color: '#fff',
+        });
+        expect(root.attributes.className).not.toContain('corner-glass');
+        expect(text(root)).toBe('mode_edit');
     });
 });

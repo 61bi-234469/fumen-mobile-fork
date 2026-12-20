@@ -536,7 +536,6 @@
         TreeRegion: 'Page tree',
         OpenPage: 'Open page {{page}}',
         NoTreeData: 'This fumen has no Tree data. You can create it with Tree in the Menu.',
-        Edit: 'Edit',
         EditTitle: 'Edit what is shown',
     },
     PageStrip: {

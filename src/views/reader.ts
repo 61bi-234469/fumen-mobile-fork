@@ -29,8 +29,6 @@ import {
     resolveReaderView,
 } from '../lib/reader_browse';
 import {
-    estimateFloatingEditButtonWidth,
-    FLOATING_EDIT_BUTTON_HEIGHT,
     FloatingEditButton,
 } from '../components/tools/floating_edit_button';
 
@@ -154,22 +152,13 @@ const readerTabs = (state: State, actions: Actions) => {
 const FLOATING_OFFSET = 8;
 
 // 表示エリア（盤面 / 一覧）の左下に浮かせる編集ボタン。盤面にかかる幅ではアイコンだけにする
-const floatingEditButton = (state: State, actions: Actions, layout: ReaderLayout, fieldOnly: boolean) => {
+const floatingEditButton = (state: State, actions: Actions, layout: ReaderLayout) => {
     const modalOpen = Object.values(state.modal).some(flag => flag);
     if (modalOpen || state.pageStrip.open) {
         return undefined;
     }
     const bottom = layout.tools.size.height + layout.comment.size.height + FLOATING_OFFSET;
-    const fitsBesideField = (labeled: boolean) => {
-        const right = FLOATING_OFFSET + estimateFloatingEditButtonWidth(labeled);
-        const top = layout.canvas.size.height - FLOATING_OFFSET - FLOATING_EDIT_BUTTON_HEIGHT;
-        const field = layout.field;
-        return right <= field.topLeft.x || field.topLeft.y + field.size.height <= top;
-    };
-    // 一覧の上ではラベル付き。盤面だけのときは左の余白に入るときだけラベルを付ける
-    const labeled = !fieldOnly || fitsBesideField(true);
     return FloatingEditButton({
-        labeled,
         bottom,
         left: FLOATING_OFFSET,
         shortcutLabel: shortcutLabel(state, 'EditHome'),
@@ -308,7 +297,7 @@ export const view: View<State, Actions> = (state, actions) => {
 
             ...pageThumbnailStrip(state, actions, stripBottom),
 
-            floatingEditButton(state, actions, layout, !browsing) ?? undefined as any,
+            floatingEditButton(state, actions, layout) ?? undefined as any,
         ]),
     ]);
 };

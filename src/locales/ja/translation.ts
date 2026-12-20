@@ -529,7 +529,6 @@ export const resources = {
         TreeRegion: 'ページのTree',
         OpenPage: '{{page}}ページを開く',
         NoTreeData: 'この譜面にはTreeデータがありません。MenuのTreeから作成できます',
-        Edit: 'Edit',
         EditTitle: '表示中のものを編集',
     },
     PageStrip: {

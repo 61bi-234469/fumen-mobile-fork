@@ -45,7 +45,13 @@ describe('Reader list and tree views', () => {
         cy.viewport(1280, 800);
         cy.get(datatest('btn-reader-view-list')).should('contain.text', 'List').and('contain.text', '7');
         cy.get(datatest('btn-reader-view-tree')).should('contain.text', 'Tree').and('contain.text', '2');
-        cy.get(datatest('btn-writable-in-reader')).should('contain.text', 'Edit');
+        // 編集ボタンはどの幅でも文字のない丸いボタン（List / Tree の横長の Undo / Redo と見分ける）
+        cy.get(datatest('btn-writable-in-reader')).should(($edit) => {
+            const rect = $edit[0].getBoundingClientRect();
+            expect(rect.width).to.equal(rect.height);
+            expect(getComputedStyle($edit[0]).borderRadius).to.equal('50%');
+            expect($edit.text().trim()).to.equal('mode_edit');
+        });
     });
 
     it('List is read-only and a card returns to the field on that page', () => {

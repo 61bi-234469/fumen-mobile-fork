@@ -564,7 +564,6 @@ export const i18n = {
         TreeRegion: () => t('ReaderView.TreeRegion'),
         OpenPage: (page: number) => t('ReaderView.OpenPage', { page }),
         NoTreeData: () => t('ReaderView.NoTreeData'),
-        Edit: () => t('ReaderView.Edit'),
         EditTitle: () => t('ReaderView.EditTitle'),
     },
     PageStrip: {

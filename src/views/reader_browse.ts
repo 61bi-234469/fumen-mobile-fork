@@ -360,7 +360,7 @@ const renderList = (state: State, actions: Actions, size: PanelSize, switchToFie
         currentIndex: pageIndex,
         datatest: 'reader-browse-list',
         readonly: true,
-        // 左下に浮かぶ編集ボタンに最後の行が隠れないようにする（split でも一覧が左にある）
+        // 右下に浮かぶ編集ボタンに最後の行が隠れないようにする
         bottomPadding: FLOATING_EDIT_BUTTON_CLEARANCE,
         actions: {
             onSelect: (index: number) => {

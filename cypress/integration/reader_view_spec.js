@@ -47,14 +47,14 @@ describe('Reader list and tree views', () => {
         cy.get(datatest('reader-browse-tree')).should('be.visible');
         cy.get(datatest('reader-view-tabs-single')).click();
         operations.readerView.expectSelected('field');
-        // 再生ボタンは中央の先頭、編集ボタンはツールバーではなく表示エリアの左下
+        // 再生ボタンは中央の先頭、編集ボタンはツールバーではなく表示エリアの右下
         cy.get(datatest('tools')).find(datatest('btn-play-anime')).should('be.visible');
         cy.get(datatest('tools')).find(datatest('btn-writable-in-reader')).should('not.exist');
         cy.get(datatest('btn-writable-in-reader')).should('be.visible').then(($edit) => {
             cy.get(datatest('text-comment')).then(($comment) => {
                 const edit = $edit[0].getBoundingClientRect();
                 expect(edit.bottom).to.be.at.most($comment[0].getBoundingClientRect().top);
-                expect(edit.left).to.be.lessThan(20);
+                expect(edit.right).to.be.greaterThan($edit[0].ownerDocument.documentElement.clientWidth - 20);
             });
         });
 
@@ -83,7 +83,7 @@ describe('Reader list and tree views', () => {
         cy.get(datatest('btn-list-view-export')).should('not.exist');
         // 一覧を出している間はページ表示から帯を開けない
         cy.get(datatest('text-pages')).should('not.have.attr', 'role');
-        // 最後の行は左下に浮かぶ編集ボタンの上までスクロールできる
+        // 最後の行は右下に浮かぶ編集ボタンの上までスクロールできる
         cy.get(datatest('reader-browse-list')).scrollTo('bottom', { ensureScrollable: false });
         cy.get(datatest('list-view-item-6')).then(($last) => {
             cy.get(datatest('btn-writable-in-reader')).should(($edit) => {

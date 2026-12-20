@@ -2,25 +2,25 @@ import { h } from 'hyperapp';
 import { Component, px, style } from '../../lib/types';
 import { i18n } from '../../locales/keys';
 
-// Reader の表示エリア左下に浮かせる編集ボタン。編集用 List / Tree の Undo / Redo ピル（白いガラスの横長）と
-// 同じ位置に来るが役割がまったく違うので、塗りつぶした丸いボタンにして見分けられるようにする
+// Reader の表示エリア右下に浮かせる編集ボタン。編集用 List / Tree の Undo / Redo ピル（白いガラスの横長）とは
+// 役割がまったく違うので、塗りつぶした丸いボタンにして見分けられるようにする
 
 interface Props {
-    left: number;
+    right: number;
     bottom: number;
     shortcutLabel?: string;
     onClick: () => void;
 }
 
 export const FLOATING_EDIT_BUTTON_SIZE = 52;
-// 表示エリアの左端・下端からの距離
+// 表示エリアの右端・下端からの距離
 export const FLOATING_EDIT_BUTTON_OFFSET = 8;
 // 表示エリアの下端に置いた一覧が、最後の行をボタンの上までスクロールできるように取る余白
 export const FLOATING_EDIT_BUTTON_CLEARANCE = FLOATING_EDIT_BUTTON_OFFSET * 2 + FLOATING_EDIT_BUTTON_SIZE;
 const ICON_SIZE = 26;
 const COLOR = '#00796b';
 
-export const FloatingEditButton: Component<Props> = ({ left, bottom, shortcutLabel, onClick }) => {
+export const FloatingEditButton: Component<Props> = ({ right, bottom, shortcutLabel, onClick }) => {
     const title = i18n.ReaderView.EditTitle();
     return h('button', {
         title,
@@ -31,7 +31,7 @@ export const FloatingEditButton: Component<Props> = ({ left, bottom, shortcutLab
         className: 'reader-edit-fab',
         style: style({
             position: 'fixed',
-            left: px(left),
+            right: px(right),
             bottom: px(bottom),
             zIndex: 100,
             display: 'flex',

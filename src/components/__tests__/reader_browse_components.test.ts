@@ -234,16 +234,16 @@ describe('ReaderViewTabs', () => {
 
 describe('FloatingEditButton', () => {
     const render = (overrides = {}) => FloatingEditButton({
-        left: 8,
+        right: 8,
         bottom: 93,
         onClick: jest.fn(),
         ...overrides,
     }) as any;
 
-    test('floats at the given bottom-left corner and edits on click', () => {
+    test('floats at the given bottom-right corner and edits on click', () => {
         const onClick = jest.fn();
         const root = render({ onClick });
-        expect(root.attributes.style).toMatchObject({ position: 'fixed', left: '8px', bottom: '93px' });
+        expect(root.attributes.style).toMatchObject({ position: 'fixed', right: '8px', bottom: '93px' });
         expect(root.attributes.datatest).toBe('btn-writable-in-reader');
         expect(root.attributes['aria-label']).toBe(i18next.t('ReaderView.EditTitle'));
         root.attributes.onclick();

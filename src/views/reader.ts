@@ -150,7 +150,7 @@ const readerTabs = (state: State, actions: Actions) => {
     };
 };
 
-// 表示エリア（盤面 / 一覧）の左下に浮かせる編集ボタン。盤面にかかる幅ではアイコンだけにする
+// 表示エリア（盤面 / 一覧）の右下に浮かせる編集ボタン
 const floatingEditButton = (state: State, actions: Actions, layout: ReaderLayout) => {
     const modalOpen = Object.values(state.modal).some(flag => flag);
     if (modalOpen || state.pageStrip.open) {
@@ -159,7 +159,7 @@ const floatingEditButton = (state: State, actions: Actions, layout: ReaderLayout
     const bottom = layout.tools.size.height + layout.comment.size.height + FLOATING_EDIT_BUTTON_OFFSET;
     return FloatingEditButton({
         bottom,
-        left: FLOATING_EDIT_BUTTON_OFFSET,
+        right: FLOATING_EDIT_BUTTON_OFFSET,
         shortcutLabel: shortcutLabel(state, 'EditHome'),
         onClick: () => actions.editCurrentReaderView(),
     });

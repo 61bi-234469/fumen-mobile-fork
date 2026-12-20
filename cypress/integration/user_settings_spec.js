@@ -281,7 +281,7 @@ describe('User settings', () => {
         cy.get(datatest('mdl-list-view-menu')).should('not.exist');
 
         // リストビューの右上から開く(List/Tree の表示設定は右下のポップオーバーにあるので全般タブが初期表示)
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('btn-list-view-user-settings')).click();
         cy.get(datatest('mdl-user-settings')).should('be.visible');
         cy.get(datatest('panel-user-settings-general')).should('have.css', 'display', 'block');
@@ -539,7 +539,7 @@ describe('User settings layout', () => {
         cy.get(datatest('btn-cancel')).click();
 
         // The popover keeps the List/Tree settings and no longer links to the modal
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('btn-view-settings')).click();
         cy.get(datatest('range-view-zoom')).should('be.visible');
         cy.get(datatest('view-settings-popover')).should('contain', 'Trim top blank')

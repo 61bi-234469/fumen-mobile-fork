@@ -1,8 +1,7 @@
 import { h, VNode } from 'hyperapp';
 import { Component, px, style } from '../../lib/types';
 import { measureTextWidth, MeasureText } from '../../lib/text_measure';
-import { estimateTreeViewToggleWidth } from '../tree/tree_view_toggle';
-import { ViewTabsDensity } from '../view_tabs';
+import { ViewTabsDensity, VIEW_TABS_DENSITIES } from '../view_tabs';
 
 export type ToolbarTier = 'normal' | 'compact' | 'narrow';
 export type ToolbarScreen = 'editor' | 'reader' | 'list';
@@ -37,8 +36,6 @@ export const TOOLBAR_METRICS: { [tier in ToolbarTier]: ToolbarMetrics } = {
 };
 
 const TIERS: ToolbarTier[] = ['normal', 'compact', 'narrow'];
-// ラベル付きを先に試し、入らなければアイコンだけにする
-const TREE_TABS_DENSITIES: ViewTabsDensity[] = ['label', 'icon'];
 
 export const TOOLBAR_SIDE_PADDING = 3;
 export const SEPARATOR_WIDTH = 1;
@@ -48,13 +45,15 @@ const PAGE_FONT_WEIGHT = 400;
 const MIN_PAGE_FONT_SIZE = 11;
 const PAGE_FONT_STEP = .5;
 
+// 左端の Field / List / Tree タブの幅を密度ごとに見積もる。タブを出さない画面では渡さない
+export type TabsWidthEstimator = (density: ViewTabsDensity) => number;
+
 export interface ToolbarFitInput {
     screen: ToolbarScreen;
     width: number;
     currentPage?: number;
     maxPage?: number;
-    // Reader の左端に置く表示切替タブの幅（広い画面のみ）
-    readerTabsWidth?: number;
+    tabsWidth?: TabsWidthEstimator;
     measure?: MeasureText;
 }
 
@@ -67,8 +66,15 @@ export interface ToolbarFit {
     pageFontSize: number;
     pageMinWidth: number;
     hideListTransfer: boolean;
-    // List 画面の List / Tree タブ。狭い画面ではアイコンだけにする
-    treeTabsDensity: ViewTabsDensity;
+    // Edit の最も狭い幅だけ、歯車を隠す（設定は ⋮ のメニューから開ける）
+    hideSettings: boolean;
+    // 左端のタブ。幅が足りなければ件数、ラベルの順に省く
+    tabsDensity: ViewTabsDensity;
+}
+
+interface FixedOptions {
+    hideTransfer?: boolean;
+    hideSettings?: boolean;
 }
 
 const sumRow = (widths: number[], gap: number) => widths.length === 0
@@ -76,45 +82,46 @@ const sumRow = (widths: number[], gap: number) => widths.length === 0
     : widths.reduce((sum, value) => sum + value, 0) + gap * (widths.length - 1);
 
 // 右端の［区切り｜歯車｜⋮］。中は gap なし
-const clusterWidth = (metrics: ToolbarMetrics) => SEPARATOR_TOTAL + metrics.edgeWidth * 2;
+const clusterWidth = (metrics: ToolbarMetrics, hideSettings = false) => (
+    SEPARATOR_TOTAL + metrics.edgeWidth * (hideSettings ? 1 : 2)
+);
 
-// ページ表示を除いた、各画面の左右と中央の幅の合計（左右の余白を含む）
+// ページ表示を除いた、各画面の左右と中央の幅の合計（左右の余白を含む）。左端はタブだけ
 const fixedWidth = (
-    screen: ToolbarScreen, metrics: ToolbarMetrics, treeToggleWidth: number, hideTransfer: boolean, readerTabsWidth = 0,
+    screen: ToolbarScreen, metrics: ToolbarMetrics, tabsWidth: number,
+    { hideTransfer = false, hideSettings = false }: FixedOptions = {},
 ) => {
     const { edgeWidth, navigationWidth, addWidth, gap } = metrics;
     const padding = TOOLBAR_SIDE_PADDING * 2;
     switch (screen) {
     case 'editor': {
-        const left = edgeWidth + SEPARATOR_TOTAL;
         // undo・redo・前・ページ・次・＋ の6つ。ページの幅は呼び出し側で足す
         const center = navigationWidth * 4 + addWidth + gap * 5;
-        return padding + left + center + clusterWidth(metrics);
+        return padding + tabsWidth + center + clusterWidth(metrics, hideSettings);
     }
     case 'reader': {
-        // ［表示切替タブ（広い画面のみ）｜再生］
-        const left = sumRow(readerTabsWidth > 0 ? [readerTabsWidth, edgeWidth] : [edgeWidth], gap);
-        // 前・ページ・次・編集 の4つ
-        const center = navigationWidth * 2 + edgeWidth + gap * 3;
-        return padding + left + center + clusterWidth(metrics);
+        // 再生・前・ページ・次 の4つ
+        const center = edgeWidth + navigationWidth * 2 + gap * 3;
+        return padding + tabsWidth + center + clusterWidth(metrics);
     }
     case 'list': {
-        const left = sumRow([edgeWidth, treeToggleWidth], gap);
         const tools = sumRow(hideTransfer ? [edgeWidth] : [edgeWidth, edgeWidth, edgeWidth], gap);
-        return padding + left + tools + clusterWidth(metrics);
+        return padding + tabsWidth + tools + clusterWidth(metrics);
     }
     }
 };
 
 // 対応する最小の画面幅は320px。それより狭いと、最後の手段（List の取り込み・書き出しを隠す、
-// ページ表示を11pxや今のページ番号だけにする）でも収まらない場合がある
+// Edit の歯車を隠す、ページ表示を11pxや今のページ番号だけにする）でも収まらない場合がある
 export const chooseToolbarTier = (
     {
-        screen, width, currentPage = 1, maxPage = 1, readerTabsWidth = 0,
+        screen, width, currentPage = 1, maxPage = 1, tabsWidth,
         measure = measureTextWidth,
     }: ToolbarFitInput,
 ): ToolbarFit => {
     const fullText = `${currentPage} / ${maxPage}`;
+    const densities: ViewTabsDensity[] = tabsWidth !== undefined ? VIEW_TABS_DENSITIES : ['label-badge'];
+    const tabs = (density: ViewTabsDensity) => (tabsWidth !== undefined ? tabsWidth(density) : 0);
     const result = (
         tier: ToolbarTier, requiredWidth: number, overrides: Partial<ToolbarFit> = {},
     ): ToolbarFit => ({
@@ -125,51 +132,56 @@ export const chooseToolbarTier = (
         pageFontSize: TOOLBAR_METRICS[tier].pageFontSize,
         pageMinWidth: TOOLBAR_METRICS[tier].pageMinWidth,
         hideListTransfer: false,
-        treeTabsDensity: 'label',
+        hideSettings: false,
+        tabsDensity: densities[0],
         ...overrides,
     });
+    const narrowest = densities[densities.length - 1];
 
-    if (screen === 'list') {
-        const toggleWidth = (density: ViewTabsDensity) => estimateTreeViewToggleWidth({ density }, measure);
-        for (const density of TREE_TABS_DENSITIES) {
-            for (const tier of TIERS) {
-                const requiredWidth = fixedWidth(screen, TOOLBAR_METRICS[tier], toggleWidth(density), false);
-                if (requiredWidth <= width) {
-                    return result(tier, requiredWidth, { treeTabsDensity: density });
-                }
+    // 密度ごとに、段を normal → compact → narrow の順に試す
+    for (const density of densities) {
+        for (const tier of TIERS) {
+            const metrics = TOOLBAR_METRICS[tier];
+            const pageWidth = screen === 'list'
+                ? 0
+                : Math.max(metrics.pageMinWidth, measure(fullText, metrics.pageFontSize, PAGE_FONT_WEIGHT));
+            const requiredWidth = fixedWidth(screen, metrics, tabs(density)) + pageWidth;
+            if (requiredWidth <= width) {
+                return result(tier, requiredWidth, { tabsDensity: density });
             }
         }
-        // アイコンだけでも入らないときは、取り込み・書き出しを ⋮ のシートに任せる
-        return result('narrow', fixedWidth(screen, TOOLBAR_METRICS.narrow, toggleWidth('icon'), true), {
-            hideListTransfer: true,
-            treeTabsDensity: 'icon',
-        });
     }
 
-    for (const tier of TIERS) {
-        const metrics = TOOLBAR_METRICS[tier];
-        const pageWidth = Math.max(metrics.pageMinWidth, measure(fullText, metrics.pageFontSize, PAGE_FONT_WEIGHT));
-        const requiredWidth = fixedWidth(screen, metrics, 0, false, readerTabsWidth) + pageWidth;
-        if (requiredWidth <= width) {
-            return result(tier, requiredWidth);
-        }
+    if (screen === 'list') {
+        // アイコンだけでも入らないときは、取り込み・書き出しを ⋮ のシートに任せる
+        return result('narrow', fixedWidth(screen, TOOLBAR_METRICS.narrow, tabs(narrowest), { hideTransfer: true }), {
+            hideListTransfer: true,
+            tabsDensity: narrowest,
+        });
     }
 
     // narrow でも入らないときは、ページ表示だけを縮める。全体の表記が入らなければ今のページ番号だけにする
     const metrics = TOOLBAR_METRICS.narrow;
-    const fixed = fixedWidth(screen, metrics, 0, false, readerTabsWidth);
-    const available = Math.max(0, width - fixed);
-    const pageMinWidth = Math.min(metrics.pageMinWidth, available);
-    const fitText = (text: string): number | undefined => {
-        for (let size = metrics.pageFontSize; size >= MIN_PAGE_FONT_SIZE; size -= PAGE_FONT_STEP) {
-            if (measure(text, size, PAGE_FONT_WEIGHT) <= available) {
-                return size;
+    const shrinkPage = (hideSettings: boolean) => {
+        const fixed = fixedWidth(screen, metrics, tabs(narrowest), { hideSettings });
+        const available = Math.max(0, width - fixed);
+        const fitText = (text: string): number | undefined => {
+            for (let size = metrics.pageFontSize; size >= MIN_PAGE_FONT_SIZE; size -= PAGE_FONT_STEP) {
+                if (measure(text, size, PAGE_FONT_WEIGHT) <= available) {
+                    return size;
+                }
             }
-        }
-        return undefined;
+            return undefined;
+        };
+        return { fixed, available, fitText, fullSize: fitText(fullText) };
     };
 
-    const fullSize = fitText(fullText);
+    // Edit は今のページ番号さえ入らないときだけ、歯車を隠してページ表示を残す
+    const withSettings = shrinkPage(false);
+    const hideSettings = screen === 'editor' && withSettings.fullSize === undefined
+        && withSettings.fitText(`${currentPage}`) === undefined;
+    const { fixed, available, fullSize, fitText } = hideSettings ? shrinkPage(true) : withSettings;
+    const pageMinWidth = Math.min(metrics.pageMinWidth, available);
     const pageText = fullSize !== undefined ? fullText : `${currentPage}`;
     const pageFontSize = fullSize ?? fitText(pageText) ?? MIN_PAGE_FONT_SIZE;
     const pageWidth = Math.max(pageMinWidth, measure(pageText, pageFontSize, PAGE_FONT_WEIGHT));
@@ -177,6 +189,8 @@ export const chooseToolbarTier = (
         pageText,
         pageFontSize,
         pageMinWidth,
+        hideSettings,
+        tabsDensity: narrowest,
         pageTitle: fullSize !== undefined ? undefined : fullText,
     });
 };

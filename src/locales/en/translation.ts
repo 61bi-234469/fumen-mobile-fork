@@ -276,6 +276,7 @@
         },
         ManagementSwitch: 'Tree management',
         ViewModeTooltip: {
+            Field: 'Edit the field',
             List: 'Show pages in list view',
             Tree: 'Show pages in tree view',
             Group: 'View',
@@ -535,6 +536,8 @@
         TreeRegion: 'Page tree',
         OpenPage: 'Open page {{page}}',
         NoTreeData: 'This fumen has no Tree data. You can create it with Tree in the Menu.',
+        Edit: 'Edit',
+        EditTitle: 'Edit what is shown',
     },
     PageStrip: {
         Open: 'Show page thumbnails',

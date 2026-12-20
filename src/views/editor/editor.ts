@@ -35,6 +35,7 @@ import { InputAiGuideOverlay } from '../../components/input_ai_guide_overlay';
 import { PageThumbnailStrip } from '../../components/page_thumbnail_strip';
 import { availableAiEngines, resolveAiEngine } from '../../lib/ai_engine';
 import { i18n } from '../../locales/keys';
+import { countTreeLeaves } from '../../lib/reader_browse';
 
 interface FieldLayout {
     topLeft: Coordinate;
@@ -589,9 +590,7 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
         actions: {
             openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'edit' }),
             openMenuModal: actions.openMenuModal,
-            changeToListViewScreen: actions.changeToListViewScreen,
-            // Tree がなければ確認を出す
-            requestTreeScreen: () => actions.openTreeView(),
+            selectEditView: view => actions.selectEditView({ view }),
             startAnimation: actions.startAnimation,
             pauseAnimation: actions.pauseAnimation,
             backPage: actions.backPage,
@@ -613,6 +612,7 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
         undoCount: state.history.undoCount,
         redoCount: state.history.redoCount,
         inferenceCount: state.events.inferences.length,
+        leafCount: state.tree.enabled ? countTreeLeaves(state.tree.nodes) : 0,
     });
 };
 

@@ -355,17 +355,8 @@ describe('Editor UI final concept', () => {
             });
             cy.get(datatest('btn-editor-import')).find('.material-icons').should('contain.text', 'file_download');
             cy.get(datatest('btn-editor-export')).find('.material-icons').should('contain.text', 'file_upload');
-            cy.get([
-                datatest('tools'),
-                datatest('btn-editor-user-settings'),
-                datatest('btn-open-menu'),
-            ].join(',')).then(elements => {
-                const tools = elements.filter(datatest('tools'))[0].getBoundingClientRect();
-                const settings = elements.filter(datatest('btn-editor-user-settings'))[0].getBoundingClientRect();
-                const menu = elements.filter(datatest('btn-open-menu'))[0].getBoundingClientRect();
-                expect(settings.right).to.be.closeTo(menu.left, 1);
-                expect(menu.right).to.be.closeTo(tools.right - 3, 1);
-            });
+            // 320px では左端のタブとページ表示を残すため歯車を隠す（設定は ⋮ のメニューから開ける）
+            assertBottomBar('tools', width === 320 ? null : 'btn-editor-user-settings');
             ['i', 'l', 'o', 'z', 't', 'j', 's', 'empty', 'gray', 'inference'].forEach(piece => {
                 cy.get(datatest(`btn-piece-${piece}`)).should('be.visible');
             });
@@ -420,7 +411,7 @@ describe('Editor UI final concept', () => {
                 'btn-piece-empty', 'btn-piece-gray'].forEach(selector => {
                 cy.get(datatest(selector)).should('not.exist');
             });
-            cy.get(datatest('btn-editor-user-settings')).should('be.visible');
+            cy.get(datatest('btn-editor-user-settings')).should(width === 320 ? 'not.exist' : 'be.visible');
             cy.get([
                 datatest('piece-queue-hold'),
                 datatest('piece-queue-next'),
@@ -1434,19 +1425,25 @@ const assertBottomBar = (toolsSelector, settingsSelector) => {
         }));
 
         const rectOf = name => tools.querySelector(`[datatest="${name}"]`).getBoundingClientRect();
-        const settings = rectOf(settingsSelector);
         const menu = rectOf('btn-open-menu');
         const separator = rectOf('tools-cluster-separator');
-        expect(settings.right).to.be.closeTo(menu.left, 1);
         expect(menu.right).to.be.closeTo(bar.right - 3, 1);
-        expect(separator.right).to.be.at.most(settings.left + .5);
+        if (settingsSelector === null) {
+            // Edit の最も狭い幅では歯車を出さない
+            expect(tools.querySelector('[datatest$="-user-settings"]')).to.equal(null);
+            expect(separator.right).to.be.at.most(menu.left + .5);
+        } else {
+            const settings = rectOf(settingsSelector);
+            expect(settings.right).to.be.closeTo(menu.left, 1);
+            expect(separator.right).to.be.at.most(settings.left + .5);
+        }
         expect(tools.querySelector('[datatest="btn-open-menu"] i').textContent).to.equal('more_vert');
     });
 };
 
 // 同じテストの中で hash だけ違う URL を開いても再読み込みされないため、visit は reload: true で呼ぶ
 const openListScreen = ({ tree }) => {
-    cy.get(datatest('btn-list-view')).click();
+    operations.editView.select('list');
     cy.get(datatest('list-view-tools')).should('be.visible');
     if (tree) {
         operations.tree.enableInList();
@@ -1473,7 +1470,7 @@ describe('Bottom bar', () => {
             assertBottomBar('tools', 'btn-reader-user-settings');
 
             visit({ reload: true, mode: 'edit' });
-            assertBottomBar('tools', 'btn-editor-user-settings');
+            assertBottomBar('tools', width === 320 ? null : 'btn-editor-user-settings');
 
             openListScreen({ tree: false });
             assertBottomBar('list-view-tools', 'btn-list-view-user-settings');
@@ -1496,12 +1493,13 @@ describe('Bottom bar', () => {
             cy.get(datatest('text-pages')).should('have.text', '1 / 150');
             assertBottomBar('tools', 'btn-reader-user-settings');
 
+            const editorSettings = width === 320 ? null : 'btn-editor-user-settings';
             visit({ reload: true, mode: 'edit', fumen: emptyPagesFumen(1826), sleepInMill: 1000 });
             cy.get(datatest('text-pages')).should('contain.text', '1');
-            assertBottomBar('tools', 'btn-editor-user-settings');
+            assertBottomBar('tools', editorSettings);
             operations.menu.lastPage();
             cy.get(datatest('text-pages')).should('contain.text', '1826');
-            assertBottomBar('tools', 'btn-editor-user-settings');
+            assertBottomBar('tools', editorSettings);
 
             visit({ reload: true, fumen: emptyPagesFumen(1826), sleepInMill: 1000 });
             operations.menu.lastPage();
@@ -1520,14 +1518,14 @@ describe('Bottom bar', () => {
         cy.get(datatest('mdl-user-settings')).should('not.exist');
         assertBottomBar('tools', 'btn-editor-user-settings');
 
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('list-view-tools')).should('be.visible');
         assertBottomBar('list-view-tools', 'btn-list-view-user-settings');
     });
 
     it('opens import and export from the more sheet when the bar hides them', () => {
-        // 取り込み・書き出しを隠すのは 294px 未満だけ。最小対応幅より狭い幅で最後の手段を確かめる
-        cy.viewport(290, 568);
+        // 取り込み・書き出しを隠すのは 283px 未満だけ。最小対応幅より狭い幅で最後の手段を確かめる
+        cy.viewport(280, 568);
         visit({ reload: true, mode: 'edit' });
         openListScreen({ tree: true });
         cy.get(datatest('btn-list-view-import')).should('not.exist');

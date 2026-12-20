@@ -4,8 +4,7 @@ import {
     countTreeLeaves,
     getReaderSidePanelWidth,
     hasBrowsableTree,
-    isReaderTabsBandVisible,
-    isReaderTabsInToolbar,
+    readerViewFromEditing,
     resetReaderState,
     resolveReaderBrowseLayout,
     resolveReaderView,
@@ -14,7 +13,7 @@ import { Platforms, Screens } from '../enums';
 import { State } from '../../states';
 import { getBoardSpan, getLayout } from '../../views/reader_layout';
 import { getNavigatorHeight } from '../../views/commons';
-import { TreeNode } from '../fumen/tree_types';
+import { TreeNode, TreeViewMode } from '../fumen/tree_types';
 
 const nodes: TreeNode[] = [
     { id: 'v', parentId: null, pageIndex: -1, childrenIds: ['a'] },
@@ -79,13 +78,12 @@ describe('resolveReaderBrowseLayout', () => {
         // 並置は止めてあるので、広い画面でも List / Tree が盤面を置き換える
         expect(resolveReaderBrowseLayout(state)).toBe('switch');
         expect(resolveReaderBrowseLayout(state, true)).toBe(wide ? 'split' : 'switch');
-        expect(isReaderTabsInToolbar(state)).toBe(wide);
-        expect(isReaderTabsBandVisible(state)).toBe(!wide);
     });
 
-    test('no tabs anywhere on a single-page fumen', () => {
-        expect(isReaderTabsBandVisible(createState({ pages: 1 }))).toBe(false);
-        expect(isReaderTabsInToolbar(createState({ pages: 1, platform: Platforms.PC, width: 1280 }))).toBe(false);
+    test('no tabs on a single-page fumen at any width', () => {
+        expect(canShowReaderTabs(createState({ pages: 1 }))).toBe(false);
+        expect(canShowReaderTabs(createState({ pages: 1, platform: Platforms.PC, width: 1280 }))).toBe(false);
+        expect(canShowReaderTabs(createState({ pages: 2 }))).toBe(true);
     });
 });
 
@@ -108,6 +106,34 @@ describe('clampReaderScale and resetReaderState', () => {
         expect(resetReaderState(createState({ view: 'tree' }))).toEqual({
             view: 'field', listScale: 0.5, treeScale: 3, session: 3,
         });
+        expect(resetReaderState(createState(), 'list').view).toBe('list');
+    });
+});
+
+describe('readerViewFromEditing', () => {
+    const fromList = (viewMode: TreeViewMode, options: Options = {}) => {
+        const state = createState(options) as any;
+        state.mode = { screen: Screens.ListView };
+        state.tree = { ...state.tree, viewMode };
+        return readerViewFromEditing(state);
+    };
+
+    test('keeps List or Tree when entering Reader from the editing List screen', () => {
+        expect(fromList(TreeViewMode.List)).toBe('list');
+        expect(fromList(TreeViewMode.Tree)).toBe('tree');
+    });
+
+    test('falls back to Field when Reader cannot show that view', () => {
+        // ツリー管理が OFF（案内を表示中）、1 ページだけの譜面
+        expect(fromList(TreeViewMode.Tree, { tree: false })).toBe('field');
+        expect(fromList(TreeViewMode.List, { pages: 1 })).toBe('field');
+    });
+
+    test('the field editor and other screens enter Reader on Field', () => {
+        const state = createState() as any;
+        state.mode = { screen: Screens.Editor };
+        state.tree = { ...state.tree, viewMode: TreeViewMode.List };
+        expect(readerViewFromEditing(state)).toBe('field');
     });
 });
 

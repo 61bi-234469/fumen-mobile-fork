@@ -160,7 +160,7 @@ describe('Unified import/export menu', () => {
         cy.get(datatest('btn-export-image')).should('be.visible');
         cy.get(datatest('btn-cancel')).click();
 
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         operations.listView.openImport();
         cy.get(datatest('mdl-list-view-menu')).should('have.attr', 'data-menu', 'import');
         cy.get(datatest('btn-import')).should('be.visible');
@@ -309,7 +309,7 @@ describe('Unified import/export menu', () => {
 
     it('shows accurate page counts for the tree export scope', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         operations.tree.enable();
 
         cy.get('svg circle[fill="#10B981"]').last().click({ force: true });
@@ -348,7 +348,7 @@ describe('Unified import/export menu', () => {
 
     it('shows the tree notes on the tetgram buttons only while tree mode is enabled', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         operations.tree.enable();
 
         operations.listView.openExport();
@@ -432,7 +432,7 @@ describe('Unified import/export menu', () => {
 
         operations.mode.block.Gray();
         operations.mode.block.click(0, 0);
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('btn-list-view-export')).should('be.visible');
     });
 
@@ -629,7 +629,7 @@ describe('Unified import/export menu', () => {
 
     it('switches Tree/List layout and scope live inside the image preview when tree mode is enabled', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         operations.tree.enable();
 
         cy.get('svg circle[fill="#10B981"]').last().click({ force: true });
@@ -830,7 +830,7 @@ describe('Menu sheet', () => {
         assertMenuSheet({ thumbnails: true, thumbnailsDisabled: false });
 
         visit({ reload: true, mode: 'edit', fumen: 'v115@vhAAgH' });
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('list-view-tools')).should('be.visible');
         assertMenuSheet({ thumbnails: false });
     });

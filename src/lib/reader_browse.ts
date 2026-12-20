@@ -1,13 +1,10 @@
 import { ReaderState, ReaderView, State } from '../states';
 import { Screens } from './enums';
-import { LIST_VIEW_SCALE_RANGE, TREE_VIEW_SCALE_RANGE, TreeNode } from './fumen/tree_types';
+import { LIST_VIEW_SCALE_RANGE, TREE_VIEW_SCALE_RANGE, TreeNode, TreeViewMode } from './fumen/tree_types';
 import { isVirtualNode } from './fumen/tree_utils';
 import { canShowSidePanel, SIDE_PANEL_MIN_WIDTH } from '../views/editor/side_panel_layout';
 import { getNavigatorHeight } from '../views/commons';
 import { getBoardSpan, getLayout } from '../views/reader_layout';
-
-// 狭い画面でコメント帯の上に出す表示切替タブの高さ
-export const READER_TABS_HEIGHT = 40;
 
 // 並置したときの盤面の左右の余白
 const READER_BOARD_MARGIN = 16;
@@ -51,14 +48,16 @@ export const resolveReaderBrowseLayout = (
     splitEnabled && canShowSidePanel(state) ? 'split' : 'switch'
 );
 
-// タブの位置は並置の有無と関係なく画面幅で決める。広い画面はツールバーの左端、狭い画面はコメント帯の上
-export const isReaderTabsBandVisible = (state: Readonly<State>): boolean => (
-    canShowReaderTabs(state) && !canShowSidePanel(state)
-);
-
-export const isReaderTabsInToolbar = (state: Readonly<State>): boolean => (
-    canShowReaderTabs(state) && canShowSidePanel(state)
-);
+// 編集用 List / Tree 画面から Reader に入るときの表示。出せない表示は Field にする
+export const readerViewFromEditing = (state: Readonly<State>): ReaderView => {
+    if (state.mode.screen !== Screens.ListView || !canShowReaderTabs(state)) {
+        return 'field';
+    }
+    if (state.tree.viewMode === TreeViewMode.Tree) {
+        return hasBrowsableTree(state.tree) ? 'tree' : 'field';
+    }
+    return 'list';
+};
 
 // 末端ノードの数 = 手順の本数。仮想ルートは数えない
 export const countTreeLeaves = (nodes: readonly TreeNode[]): number => (
@@ -72,9 +71,10 @@ export const clampReaderScale = (view: Exclude<ReaderView, 'field'>, scale: numb
     return clamp(Number.isFinite(scale) ? scale : 1, range.min, range.max);
 };
 
-// Reader に入る・出る・新しい譜面を読むたびに、表示は Field、倍率は編集用の値に戻す
-export const resetReaderState = (state: Readonly<State>): ReaderState => ({
-    view: 'field',
+// Reader に入る・出る・新しい譜面を読むたびに、表示は Field（編集用 List / Tree から入るときはその表示）、
+// 倍率は編集用の値に戻す
+export const resetReaderState = (state: Readonly<State>, view: ReaderView = 'field'): ReaderState => ({
+    view,
     listScale: clampReaderScale('list', state.listView?.scale ?? 1),
     treeScale: clampReaderScale('tree', state.tree?.scale ?? 1),
     session: (state.reader?.session ?? 0) + 1,

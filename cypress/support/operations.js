@@ -1005,7 +1005,7 @@ export const operations = {
         },
     },
     // ページ表示（text-pages）タップで開くサムネイルスライダー
-    // Reader の表示切替タブ（Field / List / Tree）。狭い画面はコメント帯の上、広い画面はツールバーの左端
+    // Reader の表示切替タブ（Field / List / Tree）。どの幅でもツールバーの左端
     readerView: {
         select: (view) => {
             cy.get(datatest(`btn-reader-view-${view}`)).click();
@@ -1014,9 +1014,19 @@ export const operations = {
         expectSelected: (view) => {
             cy.get(datatest(`btn-reader-view-${view}`)).should('have.attr', 'aria-checked', 'true');
         },
-        // 表示中のもの（盤面 / List / Tree）を編集する画面へ移る
+        // 表示中のもの（盤面 / List / Tree）を編集する画面へ移る。表示エリアの左下に浮いているボタン
         edit: () => {
             cy.get(datatest('btn-writable-in-reader')).click();
+        },
+    },
+    // 編集側（Edit / List / Tree 画面）の Field / List / Tree タブ。Field は Edit 画面、List / Tree は List 画面
+    editView: {
+        select: (view) => {
+            cy.get(datatest(`btn-edit-view-${view}`)).click();
+            cy.get(datatest(`btn-edit-view-${view}`)).should('have.attr', 'aria-checked', 'true');
+        },
+        expectSelected: (view) => {
+            cy.get(datatest(`btn-edit-view-${view}`)).should('have.attr', 'aria-checked', 'true');
         },
     },
     pageStrip: {
@@ -1056,12 +1066,10 @@ export const operations = {
             operations.tree.showList();
         },
         showTree: () => {
-            cy.get(datatest('btn-list-view-tab-tree')).click();
-            cy.get(datatest('btn-list-view-tab-tree')).should('have.attr', 'aria-checked', 'true');
+            operations.editView.select('tree');
         },
         showList: () => {
-            cy.get(datatest('btn-list-view-tab-list')).click();
-            cy.get(datatest('btn-list-view-tab-list')).should('have.attr', 'aria-checked', 'true');
+            operations.editView.select('list');
         },
         // 表示設定（右下の tune ボタン）を開く。ツリー管理のスイッチはここにある
         openViewSettings: () => {

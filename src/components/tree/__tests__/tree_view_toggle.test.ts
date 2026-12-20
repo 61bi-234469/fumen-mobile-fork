@@ -86,13 +86,13 @@ describe('TreeViewToggle', () => {
         expect(text(list)).toBe('view_moduleTab');
         expect(text(tree)).toBe('account_treeT');
         expect(list.attributes['aria-label']).toBe('Show pages in list view');
-        expect(list.attributes.style.width).toBe('36px');
+        expect(list.attributes.style.width).toBe('32px');
         // 表記はアイコンの下に並べ、重ねない
         expect(list.attributes.style.flexDirection).toBe('column');
     });
 
     test('estimates the width of the tabs alone', () => {
         expect(estimateTreeViewToggleWidth({ density: 'label' }, halfEm)).toBe(156);
-        expect(estimateTreeViewToggleWidth({ density: 'icon' }, halfEm)).toBe(84);
+        expect(estimateTreeViewToggleWidth({ density: 'icon' }, halfEm)).toBe(76);
     });
 });

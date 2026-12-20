@@ -5,7 +5,8 @@ import { ToolText } from './tool_text';
 import { ColorPalette } from '../../lib/colors';
 import { EditShortcuts } from '../../states';
 import { displayShortcut } from '../../lib/shortcuts';
-import { chooseToolbarTier, ToolbarLayout, ToolbarSeparator } from './toolbar_layout';
+import { chooseToolbarTier, ToolbarLayout } from './toolbar_layout';
+import { EditView, EditViewTabs, estimateEditViewTabsWidth } from '../edit_view_tabs';
 import { AppActionCluster } from './app_action_cluster';
 import { i18n } from '../../locales/keys';
 
@@ -18,6 +19,8 @@ interface Props {
     undoCount: number;
     redoCount: number;
     inferenceCount: number;
+    // Tree タブの件数。ツリー管理が OFF なら 0
+    leafCount: number;
     editShortcuts: EditShortcuts;
     shortcutLabelVisible: boolean;
     loop: boolean;
@@ -25,8 +28,7 @@ interface Props {
     actions: {
         openUserSettingsModal: () => void;
         openMenuModal: () => void;
-        changeToListViewScreen: () => void;
-        requestTreeScreen: () => void;
+        selectEditView: (view: EditView) => void;
         startAnimation: () => void;
         pauseAnimation: () => void;
         backPage: (data: { loop: boolean }) => void;
@@ -51,6 +53,7 @@ export const EditorTools: Component<Props> = (
         undoCount,
         redoCount,
         inferenceCount,
+        leafCount,
         editShortcuts,
         shortcutLabelVisible,
         loop,
@@ -58,7 +61,11 @@ export const EditorTools: Component<Props> = (
         actions,
     },
 ) => {
-    const fit = chooseToolbarTier({ width, currentPage, maxPage, screen: 'editor' });
+    const tabsProps = { leafCount, pageCount: maxPage };
+    const fit = chooseToolbarTier({
+        width, currentPage, maxPage, screen: 'editor',
+        tabsWidth: density => estimateEditViewTabsWidth(tabsProps, density),
+    });
     const metrics = fit.metrics;
     const buttonHeight = height - metrics.buttonInset;
 
@@ -78,15 +85,11 @@ export const EditorTools: Component<Props> = (
     };
 
     const left = [
-        <ToolButton iconName="view_list" datatest="btn-list-view"
-                    width={metrics.edgeWidth} height={buttonHeight}
-                    key="btn-list-view" fontSize={metrics.edgeIconSize} colors={colors}
-                    shortcutLabel={getLabel('ListView')}
-                    actions={{
-                        onclick: () => actions.changeToListViewScreen(),
-                        onlongpress: () => actions.requestTreeScreen(),
-                    }}/>,
-        <ToolbarSeparator key="tools-left-separator"/>,
+        <EditViewTabs {...tabsProps} screen="editor" value="field" density={fit.tabsDensity}
+                      fieldShortcutLabel={getLabel('EditHome')}
+                      listShortcutLabel={getLabel('ListView')}
+                      treeShortcutLabel={getLabel('TreeView')}
+                      onSelect={actions.selectEditView}/>,
     ];
 
     const center = [
@@ -136,6 +139,7 @@ export const EditorTools: Component<Props> = (
         <AppActionCluster buttonHeight={buttonHeight} metrics={metrics} colors={colors}
                           settingsDatatest="btn-editor-user-settings"
                           menuShortcutLabel={getLabel('Menu')}
+                          hideSettings={fit.hideSettings}
                           actions={{
                               openUserSettingsModal: actions.openUserSettingsModal,
                               openMenuModal: actions.openMenuModal,

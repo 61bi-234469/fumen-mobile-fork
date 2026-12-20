@@ -433,7 +433,7 @@ describe('List grid', () => {
         cy.viewport(375, 667);
         cy.clearLocalStorage();
         visit({ mode: 'edit', fumen: emptyPagesFumen(21) });
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('list-view-item-20')).should('exist');
 
         assertCardsInside({ centered: true });

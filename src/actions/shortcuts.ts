@@ -6,7 +6,6 @@ import { isHoldOnlyQueue, parseQueueStateComment } from '../lib/cold_clear/queue
 import { extractClipboardImageBlob, looksImportableText } from '../lib/import_input';
 import { hasAnyQueuePiece, parseExplicitQuizQueueInput } from '../lib/piece_queue';
 import { resolvePageCommentText } from '../lib/pages';
-import { TreeViewMode } from '../lib/fumen/tree_types';
 import { hasPendingComp } from '../lib/comp_commit_guard';
 import { isReaderBrowsing } from '../lib/reader_browse';
 import {
@@ -209,14 +208,12 @@ const executeEditShortPress = (
         actions.openMenuModal();
         break;
     case 'ListView':
-        if (screen === Screens.ListView) {
-            // ListView画面ではListモードに切り替え
-            actions.setTreeViewMode({ mode: TreeViewMode.List });
-        } else if (screen === Screens.Reader) {
+        if (screen === Screens.Reader) {
             // Reader では編集画面へ移らず、Reader 内の List を出す
             actions.selectReaderViewFromShortcut({ view: 'list' });
         } else {
-            actions.changeToListViewScreen();
+            // 編集側は List タブと同じ。直前の Tree 表示を引き継がない
+            actions.selectEditView({ view: 'list' });
         }
         break;
     case 'TreeView':

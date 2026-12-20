@@ -59,7 +59,7 @@ describe('Page thumbnail strip', () => {
         cy.get(datatest('text-pages')).focus().type('{enter}');
         strip().should('be.visible');
         cy.get(datatest('text-pages')).trigger('keydown', { key: 'Tab', code: 'Tab' });
-        cy.get(datatest('btn-back-to-editor')).should('not.exist');
+        cy.get(datatest('list-view-tools')).should('not.exist');
 
         // Space on the close button closes the strip without inserting a page (InsertPage = Space)
         cy.get(datatest('btn-page-thumbnail-strip-close')).focus().type(' ');
@@ -81,9 +81,9 @@ describe('Page thumbnail strip', () => {
         visit({ fumen: emptyPagesFumen(3), mode: 'edit' });
 
         operations.pageStrip.open();
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         strip().should('not.exist');
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
         cy.get(datatest('text-pages')).should('have.attr', 'aria-expanded', 'false');
         strip().should('not.exist');
     });

@@ -111,7 +111,7 @@ describe('URL behavior', () => {
             modalDatatest: 'mdl-user-settings',
         });
 
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.wait(300);
 
         closeModalAndAssertUrlStable({
@@ -147,7 +147,7 @@ describe('URL behavior', () => {
             cy.stub(win, 'open').as('windowOpen');
         });
 
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.wait(400);
 
         operations.tree.enable();

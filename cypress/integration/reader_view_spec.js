@@ -22,22 +22,30 @@ const pressKey = (code, key) => {
 };
 
 describe('Reader list and tree views', () => {
-    it('shows labeled Field / List / Tree tabs above the comment band with counts', () => {
+    it('puts the Field / List / Tree tabs at the left of the toolbar and floats the pencil', () => {
         visitTreeInReader();
 
-        cy.get(datatest('reader-view-tabs-band')).should('be.visible');
+        // スマホ幅ではアイコンだけのタブがツールバーの左端に入る
+        cy.get(datatest('tools')).find(datatest('reader-view-tabs')).should('be.visible');
         operations.readerView.expectSelected('field');
-        cy.get(datatest('btn-reader-view-list')).should('contain.text', 'List').and('contain.text', '7');
-        cy.get(datatest('btn-reader-view-tree')).should('contain.text', 'Tree').and('contain.text', '2');
-        // List ボタンはタブに置き換えた
-        cy.get(datatest('tools')).find(datatest('btn-list-view')).should('not.exist');
-
-        // タブ帯はコメント帯のすぐ上にある
-        cy.get(datatest('reader-view-tabs-band')).then(($band) => {
+        cy.get(datatest('btn-reader-view-list')).should('not.contain.text', 'List')
+            .and('have.attr', 'aria-label').and('contain', '7');
+        // 再生ボタンは中央の先頭、編集ボタンはツールバーではなく表示エリアの左下
+        cy.get(datatest('tools')).find(datatest('btn-play-anime')).should('be.visible');
+        cy.get(datatest('tools')).find(datatest('btn-writable-in-reader')).should('not.exist');
+        cy.get(datatest('btn-writable-in-reader')).should('be.visible').then(($edit) => {
             cy.get(datatest('text-comment')).then(($comment) => {
-                expect($band[0].getBoundingClientRect().bottom).to.be.closeTo($comment[0].getBoundingClientRect().top, 1);
+                const edit = $edit[0].getBoundingClientRect();
+                expect(edit.bottom).to.be.at.most($comment[0].getBoundingClientRect().top);
+                expect(edit.left).to.be.lessThan(20);
             });
         });
+
+        // 広い画面ではラベルと件数が付く
+        cy.viewport(1280, 800);
+        cy.get(datatest('btn-reader-view-list')).should('contain.text', 'List').and('contain.text', '7');
+        cy.get(datatest('btn-reader-view-tree')).should('contain.text', 'Tree').and('contain.text', '2');
+        cy.get(datatest('btn-writable-in-reader')).should('contain.text', 'Edit');
     });
 
     it('List is read-only and a card returns to the field on that page', () => {
@@ -78,9 +86,7 @@ describe('Reader list and tree views', () => {
         cy.viewport(1280, 800);
         visitTreeInReader({ mobile: false });
 
-        cy.get(datatest('reader-view-tabs-band')).should('not.exist');
         cy.get(datatest('tools')).find(datatest('reader-view-tabs')).should('be.visible');
-        cy.get(datatest('tools')).find(datatest('btn-list-view')).should('not.exist');
 
         // 盤面とは並べず、Tree が画面の幅いっぱいに出る
         operations.readerView.select('tree');
@@ -122,6 +128,13 @@ describe('Reader list and tree views', () => {
 
         cy.get(datatest('list-view-tools')).should('be.visible');
         cy.get(datatest('list-view-item-0')).find('textarea').should('exist');
+        operations.editView.expectSelected('list');
+
+        // ⋮ の Reader で戻ると、List のまま開く
+        operations.menu.open();
+        cy.get(datatest('btn-readonly')).click();
+        operations.readerView.expectSelected('list');
+        cy.get(datatest('reader-browse-list')).should('be.visible');
     });
 
     it('follows playback and page shortcuts, and Escape returns to the field', () => {

@@ -6,7 +6,8 @@ import { AnimationState } from '../../lib/enums';
 import { ColorPalette } from '../../lib/colors';
 import { EditShortcuts } from '../../states';
 import { displayShortcut } from '../../lib/shortcuts';
-import { chooseToolbarTier, ToolbarLayout } from './toolbar_layout';
+import { chooseToolbarTier, TabsWidthEstimator, ToolbarLayout } from './toolbar_layout';
+import { ViewTabsDensity } from '../view_tabs';
 import { AppActionCluster } from './app_action_cluster';
 import { i18n } from '../../locales/keys';
 
@@ -23,11 +24,10 @@ interface Props {
     shortcutLabelVisible: boolean;
     // ページ表示のタップでサムネイル帯を開けるか（Reader の Field 表示で2ページ以上）
     pageStripEnabled: boolean;
-    // 広い画面ではツールバーの左端に表示切替タブを置く
-    tabs?: VNode<any>;
-    tabsWidth?: number;
+    // 左端の表示切替タブ（2 ページ以上のときだけ）。密度は幅から決める
+    tabs?: (density: ViewTabsDensity) => VNode<any>;
+    tabsWidth?: TabsWidthEstimator;
     actions: {
-        editCurrentReaderView: () => void;
         openMenuModal: () => void;
         openUserSettingsModal: () => void;
         startAnimation: () => void;
@@ -59,7 +59,7 @@ export const ReaderTools: Component<Props> = (
     },
 ) => {
     const fit = chooseToolbarTier({
-        width, currentPage, maxPage, screen: 'reader', readerTabsWidth: tabs !== undefined ? tabsWidth : 0,
+        width, currentPage, maxPage, screen: 'reader', tabsWidth: tabs !== undefined ? tabsWidth : undefined,
     });
     const metrics = fit.metrics;
     const buttonHeight = height - metrics.buttonInset;
@@ -73,10 +73,10 @@ export const ReaderTools: Component<Props> = (
         return code ? displayShortcut(code) : undefined;
     };
 
-    // List ボタンは表示切替タブに置き換えた。狭い画面のタブはコメント帯の上にある
-    const left = [
-        ...(tabs !== undefined ? [tabs] : []),
+    // 編集ボタンは表示エリアの左下に浮かせる（views/reader.ts）
+    const left = tabs !== undefined ? [tabs(fit.tabsDensity)] : [];
 
+    const center = [
         <ToolButton iconName={animationState !== 'pause' ? 'pause' : 'play_arrow'} datatest="btn-play-anime"
                     key="btn-play-anime" width={metrics.edgeWidth} height={buttonHeight}
                     fontSize={metrics.playIconSize} colors={palette}
@@ -92,9 +92,7 @@ export const ReaderTools: Component<Props> = (
                             }
                         },
                     }}/>,
-    ];
 
-    const center = [
         <ToolButton iconName="navigate_before" datatest="btn-back-page"
                     width={metrics.navigationWidth} height={buttonHeight}
                     key="btn-back-page" fontSize={metrics.iconSize} colors={palette}
@@ -119,15 +117,6 @@ export const ReaderTools: Component<Props> = (
                     actions={{
                         onclick: () => actions.nextPage({ loop }),
                         onlongpress: () => actions.lastPage(),
-                    }}/>,
-
-        <ToolButton iconName="mode_edit" datatest="btn-writable-in-reader"
-                    width={metrics.edgeWidth} height={buttonHeight}
-                    key="btn-writable-in-reader" fontSize={metrics.iconSize} colors={palette}
-                    shortcutLabel={getLabel('EditHome')}
-                    actions={{
-                        // 表示中のもの（盤面 / List / Tree）を編集する画面へ移る
-                        onclick: () => actions.editCurrentReaderView(),
                     }}/>,
     ];
 

@@ -299,6 +299,7 @@ export const i18n = {
         },
         ManagementSwitch: () => t('TreeView.ManagementSwitch'),
         ViewModeTooltip: {
+            Field: () => t('TreeView.ViewModeTooltip.Field'),
             List: () => t('TreeView.ViewModeTooltip.List'),
             Tree: () => t('TreeView.ViewModeTooltip.Tree'),
             Group: () => t('TreeView.ViewModeTooltip.Group'),
@@ -563,6 +564,8 @@ export const i18n = {
         TreeRegion: () => t('ReaderView.TreeRegion'),
         OpenPage: (page: number) => t('ReaderView.OpenPage', { page }),
         NoTreeData: () => t('ReaderView.NoTreeData'),
+        Edit: () => t('ReaderView.Edit'),
+        EditTitle: () => t('ReaderView.EditTitle'),
     },
     PageStrip: {
         Open: () => t('PageStrip.Open'),

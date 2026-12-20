@@ -1,7 +1,8 @@
-import { chooseToolbarTier, TOOLBAR_METRICS, ToolbarFitInput } from '../toolbar_layout';
+import { chooseToolbarTier, TabsWidthEstimator, TOOLBAR_METRICS, ToolbarFitInput } from '../toolbar_layout';
 import { estimateTextWidth } from '../../../lib/text_measure';
 import { AppActionCluster } from '../app_action_cluster';
 import { estimateReaderViewTabsWidth } from '../../reader_view_tabs';
+import { estimateEditViewTabsWidth } from '../../edit_view_tabs';
 import { default as i18next } from 'i18next';
 import { resources as resourcesEn } from '../../../locales/en/translation';
 
@@ -14,123 +15,189 @@ const halfEm = (text: string, size: number) => text.length * size * .5;
 
 const fit = (input: Omit<ToolbarFitInput, 'measure'>, measure = halfEm) => chooseToolbarTier({ ...input, measure });
 
+// タブの幅をそのまま指定する見積もり。密度ごとの差だけを見たいテストで使う
+const fakeTabs: TabsWidthEstimator = density => ({ 'label-badge': 250, label: 200, icon: 100 })[density];
+
 describe('chooseToolbarTier', () => {
     test.each([
-        ['editor', 414, 'normal'],
-        ['editor', 413, 'compact'],
-        ['editor', 330, 'compact'],
-        ['editor', 329, 'narrow'],
-        ['editor', 320, 'narrow'],
-        ['reader', 332, 'normal'],
-        ['reader', 331, 'compact'],
-        ['reader', 265, 'compact'],
-        ['reader', 264, 'narrow'],
-    ] as const)('%s at %ipx uses the %s tier', (screen, width, tier) => {
+        ['editor', 365, 'normal'],
+        ['editor', 364, 'compact'],
+        ['editor', 287, 'compact'],
+        ['editor', 286, 'narrow'],
+        ['editor', 264, 'narrow'],
+        ['reader', 292, 'normal'],
+        ['reader', 291, 'compact'],
+        ['reader', 231, 'compact'],
+        ['reader', 230, 'narrow'],
+    ] as const)('%s without tabs at %ipx uses the %s tier', (screen, width, tier) => {
         const result = fit({ screen, width, currentPage: 1, maxPage: 5 });
         expect(result.tier).toBe(tier);
         expect(result.requiredWidth).toBeLessThanOrEqual(width);
         expect(result.pageText).toBe('1 / 5');
         expect(result.pageTitle).toBeUndefined();
+        expect(result.hideSettings).toBe(false);
     });
 
     test('required widths match the design table when the page text fits the minimum width', () => {
-        expect(fit({ screen: 'editor', width: 1000 }).requiredWidth).toBe(6 + 49 + 270 + 89);
-        expect(fit({ screen: 'editor', width: 413 }).requiredWidth).toBe(6 + 43 + 204 + 77);
-        expect(fit({ screen: 'editor', width: 329 }).requiredWidth).toBe(6 + 41 + 185 + 73);
-        // Reader の左端は再生ボタンだけ（List ボタンは表示切替タブに置き換えた）
-        expect(fit({ screen: 'reader', width: 1000 }).requiredWidth).toBe(6 + 40 + 197 + 89);
-        expect(fit({ screen: 'reader', width: 331 }).requiredWidth).toBe(6 + 34 + 148 + 77);
-        expect(fit({ screen: 'reader', width: 264 }).requiredWidth).toBe(6 + 32 + 135 + 73);
+        // 左端はタブだけ。Edit の区切り線と Reader の左の再生ボタンはない
+        expect(fit({ screen: 'editor', width: 1000 }).requiredWidth).toBe(6 + 195 + 75 + 89);
+        expect(fit({ screen: 'editor', width: 364 }).requiredWidth).toBe(6 + 152 + 52 + 77);
+        expect(fit({ screen: 'editor', width: 286 }).requiredWidth).toBe(6 + 137 + 48 + 73);
+        // Reader の中央は 再生・前・ページ・次
+        expect(fit({ screen: 'reader', width: 1000 }).requiredWidth).toBe(6 + 122 + 75 + 89);
+        expect(fit({ screen: 'reader', width: 291 }).requiredWidth).toBe(6 + 96 + 52 + 77);
+        expect(fit({ screen: 'reader', width: 230 }).requiredWidth).toBe(6 + 87 + 48 + 73);
+        expect(fit({ screen: 'reader', width: 1000, tabsWidth: fakeTabs }).requiredWidth).toBe(6 + 250 + 122 + 75 + 89);
     });
 
     test('measures the actual page text and drops a tier when it exceeds the minimum width', () => {
         // '1826 / 1826' は 11文字。通常の 18px で 99px となり、最小幅 75px を 24px 超える
         const long = { screen: 'editor' as const, currentPage: 1826, maxPage: 1826 };
-        expect(fit({ ...long, width: 414 }).tier).toBe('compact');
-        expect(fit({ ...long, width: 414 + 24 }).tier).toBe('normal');
-        expect(fit({ ...long, width: 414 + 24 }).requiredWidth).toBe(414 + 24);
+        expect(fit({ ...long, width: 365 }).tier).toBe('compact');
+        expect(fit({ ...long, width: 365 + 24 }).tier).toBe('normal');
+        expect(fit({ ...long, width: 365 + 24 }).requiredWidth).toBe(365 + 24);
     });
 
     test('shrinks the page font when even the narrow tier does not fit', () => {
-        // narrow のページ以外は 305 - 48 = 257px。325px では 68px が残り、15px の 82.5px は入らない
-        const result = fit({ screen: 'editor', width: 325, currentPage: 1826, maxPage: 1826 });
+        // narrow のページ以外は 264 - 48 = 216px。284px では 68px が残り、15px の 82.5px は入らない
+        const result = fit({ screen: 'editor', width: 284, currentPage: 1826, maxPage: 1826 });
         expect(result.tier).toBe('narrow');
         expect(result.pageText).toBe('1826 / 1826');
         expect(result.pageTitle).toBeUndefined();
         expect(result.pageFontSize).toBe(12);
         expect(result.pageMinWidth).toBe(TOOLBAR_METRICS.narrow.pageMinWidth);
-        expect(result.requiredWidth).toBeLessThanOrEqual(325);
+        expect(result.hideSettings).toBe(false);
+        expect(result.requiredWidth).toBeLessThanOrEqual(284);
     });
 
     test('shows only the current page when the shrunk text still does not fit', () => {
-        // Reader の narrow のページ以外は 246 - 48 = 198px。227px では 29px しか残らない
-        const result = fit({ screen: 'reader', width: 227, currentPage: 1826, maxPage: 1826 });
+        // Reader の narrow のページ以外は 214 - 48 = 166px。195px では 29px しか残らない
+        const result = fit({ screen: 'reader', width: 195, currentPage: 1826, maxPage: 1826 });
         expect(result.tier).toBe('narrow');
         expect(result.pageText).toBe('1826');
         expect(result.pageTitle).toBe('1826 / 1826');
         expect(result.pageFontSize).toBe(14.5);
         expect(result.pageMinWidth).toBe(29);
-        expect(result.requiredWidth).toBeLessThanOrEqual(227);
+        expect(result.hideSettings).toBe(false);
+        expect(result.requiredWidth).toBeLessThanOrEqual(195);
     });
 
-    test('adds the Reader view tabs on the left when they sit in the toolbar', () => {
-        const withoutTabs = fit({ screen: 'reader', width: 1000 }).requiredWidth;
-        expect(fit({ screen: 'reader', width: 1000, readerTabsWidth: 250 }).requiredWidth)
-            .toBe(withoutTabs + 250 + TOOLBAR_METRICS.normal.gap);
-    });
-
-    test('the widest Reader tabs (List 999 / Tree 128) still fit the normal tier at 1024px', () => {
-        const readerTabsWidth = estimateReaderViewTabsWidth({
-            variant: 'toolbar', treeVisible: true, pageCount: 999, leafCount: 128,
-        }, estimateTextWidth);
-        const result = chooseToolbarTier({
-            readerTabsWidth,
-            screen: 'reader', width: 1024, currentPage: 999, maxPage: 999, measure: estimateTextWidth,
-        });
-        expect(result.tier).toBe('normal');
-        expect(result.requiredWidth).toBeLessThanOrEqual(1024);
-    });
-
-    // halfEm では List / Tree タブが ラベル付き 156px・アイコンのみ 84px。ツリー管理の ON / OFF で幅は変わらない
     test.each([
-        [423, 'normal', 'label'],
-        [422, 'compact', 'label'],
-        [381, 'compact', 'label'],
-        [380, 'narrow', 'label'],
-        [366, 'narrow', 'label'],
-        [365, 'normal', 'icon'],
-        [351, 'normal', 'icon'],
-        [350, 'compact', 'icon'],
-        [309, 'compact', 'icon'],
-        [308, 'narrow', 'icon'],
-        [294, 'narrow', 'icon'],
-    ] as const)('list at %ipx uses the %s tier with %s tabs and keeps import/export', (width, tier, density) => {
-        const result = fit({ width, screen: 'list' });
+        ['editor', 615, 'normal', 'label-badge'],
+        ['editor', 614, 'compact', 'label-badge'],
+        ['editor', 514, 'narrow', 'label-badge'],
+        ['editor', 513, 'compact', 'label'],
+        ['editor', 464, 'narrow', 'label'],
+        ['editor', 463, 'compact', 'icon'],
+        ['editor', 364, 'narrow', 'icon'],
+        ['reader', 542, 'normal', 'label-badge'],
+        ['reader', 464, 'narrow', 'label-badge'],
+        ['reader', 463, 'compact', 'label'],
+        ['reader', 314, 'narrow', 'icon'],
+    ] as const)('%s with tabs at %ipx uses the %s tier with %s tabs', (screen, width, tier, density) => {
+        const result = fit({ screen, width, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs });
         expect(result.tier).toBe(tier);
-        expect(result.treeTabsDensity).toBe(density);
+        expect(result.tabsDensity).toBe(density);
+        expect(result.requiredWidth).toBeLessThanOrEqual(width);
+        expect(result.pageText).toBe('1 / 5');
+    });
+
+    test('Edit hides the settings button only when even the current page number does not fit', () => {
+        // narrow・アイコンのタブで、ページ以外は 364 - 48 = 316px
+        const shrunk = fit({ screen: 'editor', width: 363, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs });
+        expect(shrunk.hideSettings).toBe(false);
+        expect(shrunk.pageText).toBe('1 / 5');
+
+        // 330px では 11px の '1 / 5'（27.5px）は入らないが、'1' は入るので歯車を残す
+        const current = fit({ screen: 'editor', width: 330, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs });
+        expect(current.hideSettings).toBe(false);
+        expect(current.pageText).toBe('1');
+        expect(current.pageTitle).toBe('1 / 5');
+
+        // 318px では '1' も入らないので、歯車（32px）を隠して全体の表記を出す
+        const hidden = fit({ screen: 'editor', width: 318, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs });
+        expect(hidden.hideSettings).toBe(true);
+        expect(hidden.pageText).toBe('1 / 5');
+        expect(hidden.tabsDensity).toBe('icon');
+        expect(hidden.requiredWidth).toBeLessThanOrEqual(318);
+    });
+
+    test('Reader never hides the settings button', () => {
+        expect(fit({ screen: 'reader', width: 250, currentPage: 1, maxPage: 5, tabsWidth: fakeTabs }).hideSettings)
+            .toBe(false);
+    });
+
+    test.each([
+        [473, 'normal', 'label-badge'],
+        [472, 'compact', 'label-badge'],
+        [427, 'narrow', 'label-badge'],
+        [426, 'normal', 'label'],
+        [377, 'narrow', 'label'],
+        [376, 'normal', 'icon'],
+        [289, 'compact', 'icon'],
+        [277, 'narrow', 'icon'],
+    ] as const)('list at %ipx uses the %s tier with %s tabs and keeps import/export', (width, tier, density) => {
+        const result = fit({ width, screen: 'list', tabsWidth: fakeTabs });
+        expect(result.tier).toBe(tier);
+        expect(result.tabsDensity).toBe(density);
         expect(result.hideListTransfer).toBe(false);
         expect(result.requiredWidth).toBeLessThanOrEqual(width);
     });
 
     test('list hides import/export only when even the icon tabs on the narrow tier do not fit', () => {
-        const result = fit({ screen: 'list', width: 293 });
+        const result = fit({ screen: 'list', width: 276, tabsWidth: fakeTabs });
         expect(result.tier).toBe('narrow');
-        expect(result.treeTabsDensity).toBe('icon');
+        expect(result.tabsDensity).toBe('icon');
         expect(result.hideListTransfer).toBe(true);
-        expect(result.requiredWidth).toBe(6 + 32 + 1 + 84 + 32 + 73);
+        expect(result.requiredWidth).toBe(6 + 100 + 32 + 73);
+    });
+});
 
-        expect(fit({ screen: 'list', width: 320 }).hideListTransfer).toBe(false);
+describe('chooseToolbarTier with the real tab estimates', () => {
+    const editTabs = (pageCount: number, leafCount = 0): TabsWidthEstimator => density => (
+        estimateEditViewTabsWidth({ pageCount, leafCount }, density, estimateTextWidth)
+    );
+    const readerTabs = (pageCount: number, leafCount = 0): TabsWidthEstimator => density => (
+        estimateReaderViewTabsWidth({ pageCount, leafCount, treeVisible: true }, density, estimateTextWidth)
+    );
+    const real = (input: Omit<ToolbarFitInput, 'measure'>) => chooseToolbarTier({
+        ...input, measure: estimateTextWidth,
+    });
+
+    test('the widest tabs (999 pages / 128 lines) still fit with counts at 1024px', () => {
+        const widest = { width: 1024, currentPage: 999, maxPage: 999 };
+        const reader = real({ ...widest, screen: 'reader', tabsWidth: readerTabs(999, 128) });
+        expect(reader.tier).toBe('normal');
+        expect(reader.tabsDensity).toBe('label-badge');
+        const editor = real({ ...widest, screen: 'editor', tabsWidth: editTabs(999, 128) });
+        expect(editor.tier).toBe('normal');
+        expect(editor.tabsDensity).toBe('label-badge');
+    });
+
+    test('a 375px phone keeps every toolbar on one row with the settings button', () => {
+        (['editor', 'reader', 'list'] as const).forEach((screen) => {
+            const tabsWidth = screen === 'reader' ? readerTabs(7, 2) : editTabs(7, 2);
+            const result = real({ screen, tabsWidth, width: 375, currentPage: 1, maxPage: 7 });
+            expect(result.requiredWidth).toBeLessThanOrEqual(375);
+            expect(result.hideSettings).toBe(false);
+            expect(result.pageText).toBe('1 / 7');
+        });
     });
 });
 
 describe('chooseToolbarTier at the 320px minimum width', () => {
     // 1文字の幅を多めに見積もる estimateTextWidth でも、最長の想定（1826ページ）が収まる
     test.each(['editor', 'reader', 'list'] as const)('%s fits', (screen) => {
+        const counts = { pageCount: 1826, leafCount: 128 };
+        const tabsWidth: TabsWidthEstimator = density => (screen === 'reader'
+            ? estimateReaderViewTabsWidth({ ...counts, treeVisible: true }, density, estimateTextWidth)
+            : estimateEditViewTabsWidth(counts, density, estimateTextWidth));
         const result = chooseToolbarTier({
-            screen, width: 320, currentPage: 1826, maxPage: 1826, measure: estimateTextWidth,
+            screen, tabsWidth, width: 320, currentPage: 1826, maxPage: 1826, measure: estimateTextWidth,
         });
         // requiredWidth には、実際に表示するページ文字列をその文字サイズで測った幅が入る
         expect(result.requiredWidth).toBeLessThanOrEqual(320);
+        expect(result.tabsDensity).toBe('icon');
     });
 });
 
@@ -156,5 +223,21 @@ describe('AppActionCluster', () => {
         expect(more.attributes.onpointerdown).toBeUndefined();
         expect(more.attributes.onclick).toBeInstanceOf(Function);
         expect(more.children[0].children).toEqual(['more_vert']);
+    });
+});
+
+describe('AppActionCluster without the settings button', () => {
+    test('keeps the separator and the more button', () => {
+        const root = AppActionCluster({
+            buttonHeight: 46,
+            metrics: TOOLBAR_METRICS.narrow,
+            settingsDatatest: 'btn-editor-user-settings',
+            hideSettings: true,
+            colors: { baseClass: 'red', baseCode: '#f00', darkCode: '#800' },
+            actions: { openUserSettingsModal: jest.fn(), openMenuModal: jest.fn() },
+        }) as any;
+        expect(root.children.filter(Boolean).map((child: any) => child.attributes.datatest)).toEqual([
+            'tools-cluster-separator', 'btn-open-menu',
+        ]);
     });
 });

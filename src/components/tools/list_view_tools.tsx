@@ -2,8 +2,7 @@ import { Component } from '../../lib/types';
 import { h } from 'hyperapp';
 import { ToolButton } from './tool_button';
 import { ColorPalette } from '../../lib/colors';
-import { TreeViewToggle } from '../tree/tree_view_toggle';
-import { TreeViewMode } from '../../lib/fumen/tree_types';
+import { EditView, EditViewTabs, estimateEditViewTabsWidth } from '../edit_view_tabs';
 import { i18n } from '../../locales/keys';
 import { chooseToolbarTier, ToolbarLayout, ToolbarRow } from './toolbar_layout';
 import { AppActionCluster } from './app_action_cluster';
@@ -12,58 +11,43 @@ interface Props {
     height: number;
     width: number;
     palette: ColorPalette;
-    treeViewMode: TreeViewMode;
+    view: Exclude<EditView, 'field'>;
+    pageCount: number;
+    // Tree タブの件数。ツリー管理が OFF なら 0
+    leafCount: number;
     listShortcutLabel?: string;
     treeShortcutLabel?: string;
     homeShortcutLabel?: string;
     menuShortcutLabel?: string;
     actions: {
-        changeToEditorFromListView: () => void;
+        selectEditView: (view: EditView) => void;
         toggleUtils: () => void;
         openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) => void;
         openUserSettingsModal: () => void;
-        setTreeViewMode: (mode: TreeViewMode) => void;
         openMenuModal: () => void;
     };
 }
 
 export const ListViewTools: Component<Props> = (
     {
-        height, width, palette, treeViewMode,
+        height, width, palette, view, pageCount, leafCount,
         listShortcutLabel, treeShortcutLabel, homeShortcutLabel, menuShortcutLabel, actions,
     },
 ) => {
-    const fit = chooseToolbarTier({ width, screen: 'list' });
+    const tabsProps = { pageCount, leafCount };
+    const fit = chooseToolbarTier({
+        width, screen: 'list',
+        tabsWidth: density => estimateEditViewTabsWidth(tabsProps, density),
+    });
     const metrics = fit.metrics;
     const buttonHeight = height - metrics.buttonInset;
 
     const left = [
-        <ToolButton
-            iconName="mode_edit"
-            datatest="btn-back-to-editor"
-            width={metrics.edgeWidth}
-            height={buttonHeight}
-            key="btn-back-to-editor"
-            fontSize={metrics.edgeIconSize}
-            colors={palette}
-            shortcutLabel={homeShortcutLabel}
-            actions={{
-                onclick: () => actions.changeToEditorFromListView(),
-            }}
-        />,
-
-        <div key="tree-view-toggle" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-            <TreeViewToggle
-                currentViewMode={treeViewMode}
-                height={buttonHeight}
-                density={fit.treeTabsDensity}
-                listShortcutLabel={listShortcutLabel}
-                treeShortcutLabel={treeShortcutLabel}
-                actions={{
-                    onViewModeChange: actions.setTreeViewMode,
-                }}
-            />
-        </div>,
+        <EditViewTabs {...tabsProps} screen="list" value={view} density={fit.tabsDensity}
+                      fieldShortcutLabel={homeShortcutLabel}
+                      listShortcutLabel={listShortcutLabel}
+                      treeShortcutLabel={treeShortcutLabel}
+                      onSelect={actions.selectEditView}/>,
     ];
 
     const transferButtons = fit.hideListTransfer ? [] : [

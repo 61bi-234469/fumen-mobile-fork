@@ -267,6 +267,7 @@ export const resources = {
         },
         ManagementSwitch: 'ツリー管理',
         ViewModeTooltip: {
+            Field: '盤面の編集に切り替え',
             List: 'ページをList表示に切り替え',
             Tree: 'ページをTree表示に切り替え',
             Group: '表示切替',
@@ -528,6 +529,8 @@ export const resources = {
         TreeRegion: 'ページのTree',
         OpenPage: '{{page}}ページを開く',
         NoTreeData: 'この譜面にはTreeデータがありません。MenuのTreeから作成できます',
+        Edit: 'Edit',
+        EditTitle: '表示中のものを編集',
     },
     PageStrip: {
         Open: 'ページ一覧を表示',

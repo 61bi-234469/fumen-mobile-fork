@@ -11,6 +11,7 @@ import { TreeNode } from '../../lib/fumen/tree_types';
 import { ListViewGrid } from '../list_view/list_view_grid';
 import { FumenGraph } from '../tree/fumen_graph';
 import { ReaderViewTabs } from '../reader_view_tabs';
+import { estimateFloatingEditButtonWidth, FloatingEditButton } from '../tools/floating_edit_button';
 
 const findAll = (vnode: any, predicate: (node: any) => boolean, found: any[] = []): any[] => {
     if (vnode === null || typeof vnode !== 'object') {
@@ -153,7 +154,6 @@ describe('FumenGraph (read-only)', () => {
 
 describe('ReaderViewTabs', () => {
     const render = (overrides = {}) => ReaderViewTabs({
-        variant: 'band',
         value: 'list',
         treeVisible: true,
         pageCount: 12,
@@ -166,7 +166,8 @@ describe('ReaderViewTabs', () => {
 
     test('shows Field, List and Tree as a radio group with counts', () => {
         const root = render();
-        expect(byDatatestPrefix(root, 'reader-view-tabs')[1].attributes.role).toBe('radiogroup');
+        expect(root.attributes.datatest).toBe('reader-view-tabs');
+        expect(root.attributes.role).toBe('radiogroup');
         expect(tabs(root).map((tab: any) => tab.attributes.datatest)).toEqual([
             'btn-reader-view-field', 'btn-reader-view-list', 'btn-reader-view-tree',
         ]);
@@ -188,9 +189,14 @@ describe('ReaderViewTabs', () => {
         await i18next.changeLanguage('en');
     });
 
-    test('the toolbar variant is the bare segment', () => {
-        expect(render({ variant: 'toolbar' }).attributes.datatest).toBe('reader-view-tabs');
-        expect(render().attributes.datatest).toBe('reader-view-tabs-band');
+    test('drops the counts first and then the labels when the toolbar is narrow', () => {
+        const label = tabs(render({ density: 'label' }));
+        expect(text(label[1])).toBe(`view_module${i18next.t('ReaderView.List')}`);
+        expect(text(label[2])).toBe(`account_tree${i18next.t('ReaderView.Tree')}`);
+        const icon = tabs(render({ density: 'icon' }));
+        expect(icon.map((tab: any) => text(tab))).toEqual(['crop_portrait', 'view_module', 'account_tree']);
+        // アイコンだけでもツールチップと読み上げ名に件数が残る
+        expect(icon[1].attributes['aria-label']).toContain('12');
     });
 
     test('arrow keys move the selection and do not reach the page shortcuts', () => {
@@ -204,5 +210,38 @@ describe('ReaderViewTabs', () => {
         tabs(root)[0].attributes.onkeydown(event('ArrowRight'));
         expect(onSelect.mock.calls).toEqual([['tree'], ['list']]);
         expect(left.stopPropagation).toHaveBeenCalled();
+    });
+});
+
+describe('FloatingEditButton', () => {
+    const render = (overrides = {}) => FloatingEditButton({
+        left: 8,
+        bottom: 93,
+        labeled: true,
+        onClick: jest.fn(),
+        ...overrides,
+    }) as any;
+
+    test('floats at the given bottom-left corner and edits on click', () => {
+        const onClick = jest.fn();
+        const root = render({ onClick });
+        expect(root.attributes.style).toMatchObject({ position: 'fixed', left: '8px', bottom: '93px' });
+        const button = byDatatestPrefix(root, 'btn-writable-in-reader')[0];
+        expect(button.attributes['aria-label']).toBe(i18next.t('ReaderView.EditTitle'));
+        button.attributes.onclick();
+        expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    test('shows the English Edit label only when labeled', async () => {
+        await i18next.changeLanguage('ja');
+        expect(text(render())).toBe('mode_editEdit');
+        expect(text(render({ labeled: false }))).toBe('mode_edit');
+        await i18next.changeLanguage('en');
+    });
+
+    test('the labeled button is wider than the icon-only one', () => {
+        const halfEm = (value: string, size: number) => value.length * size * .5;
+        expect(estimateFloatingEditButtonWidth(false, halfEm)).toBe(54);
+        expect(estimateFloatingEditButtonWidth(true, halfEm)).toBe(12 * 2 + 24 + 6 + 28 + 10);
     });
 });

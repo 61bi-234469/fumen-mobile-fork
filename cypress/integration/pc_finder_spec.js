@@ -23,18 +23,18 @@ const readFumen = (store) => {
 };
 
 const enableTreeMode = () => {
-    cy.get(datatest('btn-list-view')).click();
+    operations.editView.select('list');
     operations.tree.enableInList();
-    cy.get(datatest('btn-back-to-editor')).click();
+    operations.editView.select('field');
 };
 
 const countTreeNodes = (store) => {
-    cy.get(datatest('btn-list-view')).click();
+    operations.editView.select('list');
     operations.tree.showTree();
     cy.get('[datatest^="tree-node-"]').then(($nodes) => {
         store.value = $nodes.length;
     });
-    cy.get(datatest('btn-back-to-editor')).click();
+    operations.editView.select('field');
 };
 
 describe('PC finder', () => {
@@ -224,7 +224,7 @@ describe('PC finder', () => {
         cy.get(datatest('text-comment')).should('have.value', 'PC 33.33%');
 
         // All 3 nodes (origin + 2 solutions) must share the same Y lane with strictly increasing X
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         operations.tree.showTree();
         cy.get('[datatest^="tree-node-"]').should('have.length', 3).then(($nodes) => {
             const coords = Array.from($nodes).map((el) => {
@@ -236,7 +236,7 @@ describe('PC finder', () => {
             expect(coords[0].x).to.be.lessThan(coords[1].x);
             expect(coords[1].x).to.be.lessThan(coords[2].x);
         });
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
 
         operations.mode.tools.undo();
         expectPages('1 / 1');

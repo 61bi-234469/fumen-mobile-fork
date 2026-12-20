@@ -426,6 +426,7 @@ describe('clipboard insert shortcut', () => {
         let openTreeView: jest.Mock;
         let changeToDrawerScreen: jest.Mock;
         let closePageStrip: jest.Mock;
+        let selectEditView: jest.Mock;
 
         const press = (code: string, holdMs = 0) => {
             window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
@@ -448,10 +449,11 @@ describe('clipboard insert shortcut', () => {
             openTreeView = jest.fn();
             changeToDrawerScreen = jest.fn();
             closePageStrip = jest.fn();
+            selectEditView = jest.fn();
             Object.assign(actions, {
                 selectReaderViewFromShortcut, setReaderView, editCurrentReaderView,
                 changeToListViewScreen, changeToTreeViewScreen, changeToDrawerScreen, closePageStrip,
-                openTreeView,
+                openTreeView, selectEditView,
             });
             state.mode.screen = Screens.Reader;
             (state as any).pageStrip = { open: false };
@@ -499,11 +501,12 @@ describe('clipboard insert shortcut', () => {
             expect(setReaderView).not.toHaveBeenCalled();
         });
 
-        test('the editing screens open List directly and show Tree without creating one', () => {
+        test('the editing screens choose the List tab and show Tree without creating one', () => {
             state.mode.screen = Screens.Editor;
             press('Tab');
             press('KeyT');
-            expect(changeToListViewScreen).toHaveBeenCalledTimes(1);
+            // List タブと同じ。直前の Tree 表示を引き継がず List を開く
+            expect(selectEditView).toHaveBeenCalledWith({ view: 'list' });
             // Tree がなければ作らずに案内を出すので、changeToTreeViewScreen を直接は呼ばない
             expect(openTreeView).toHaveBeenCalledTimes(1);
             expect(changeToTreeViewScreen).not.toHaveBeenCalled();

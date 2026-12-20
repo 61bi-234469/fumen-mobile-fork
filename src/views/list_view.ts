@@ -44,6 +44,7 @@ import {
 import { handleTreeNodeDelete } from './tree_node_delete';
 import { editorOverlay } from './editor/editor_overlay';
 import { SOLVER_ICON } from './editor/editor_control_style';
+import { countTreeLeaves } from '../lib/reader_browse';
 
 const TOOLS_HEIGHT = 50;
 
@@ -664,7 +665,9 @@ export const view: View<State, Actions> = (state, actions) => {
         ListViewTools({
             palette,
             width: state.display.width,
-            treeViewMode: state.tree.viewMode,
+            view: state.tree.viewMode === TreeViewMode.Tree ? 'tree' : 'list',
+            pageCount: state.fumen.pages.length,
+            leafCount: state.tree.enabled ? countTreeLeaves(state.tree.nodes) : 0,
             listShortcutLabel: showShortcutLabel && state.mode.editShortcuts.ListView
                 ? displayShortcut(state.mode.editShortcuts.ListView)
                 : undefined,
@@ -678,14 +681,13 @@ export const view: View<State, Actions> = (state, actions) => {
                 ? displayShortcut(state.mode.editShortcuts.Menu)
                 : undefined,
             actions: {
-                changeToEditorFromListView: () => actions.changeToEditorFromListView(),
+                selectEditView: view => actions.selectEditView({ view }),
                 toggleUtils: () => state.editorUi.inspector === 'utils'
                     ? actions.closeEditorInspector()
                     : actions.openEditorInspector({ inspector: 'utils' }),
                 openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) =>
                     actions.openListViewMenuModal(data),
                 openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'general' }),
-                setTreeViewMode: (mode: TreeViewMode) => actions.setTreeViewMode({ mode }),
                 openMenuModal: () => actions.openMenuModal(),
             },
             height: TOOLS_HEIGHT,

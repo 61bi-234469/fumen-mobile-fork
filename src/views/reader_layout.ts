@@ -39,14 +39,12 @@ interface LayoutInput {
     topLeftY: number;
     width: number;
     height: number;
-    // 盤面とコメント帯の間に挟む表示切替タブの高さ
-    bandHeight?: number;
     // 左に一覧パネルを並べるときの盤面の幅。省略時は画面の全幅
     canvasWidth?: number;
 }
 
 export const getLayout = (
-    { topLeftY, width, height, bandHeight = 0, canvasWidth = width }: LayoutInput,
+    { topLeftY, width, height, canvasWidth = width }: LayoutInput,
 ): ReaderLayout => {
     const commentHeight = READER_COMMENT_HEIGHT;
     const toolsHeight = READER_TOOLS_HEIGHT;
@@ -55,7 +53,7 @@ export const getLayout = (
     // キャンバスの大きさ
     const canvasSize = {
         width: canvasWidth,
-        height: height - (toolsHeight + commentHeight + bandHeight + topLeftY),
+        height: height - (toolsHeight + commentHeight + topLeftY),
     };
 
     // フィールドのブロックサイズ

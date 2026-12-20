@@ -2,10 +2,13 @@ import { h } from 'hyperapp';
 import { px, style } from '../lib/types';
 import { measureTextWidth, MeasureText } from '../lib/text_measure';
 
-// Reader の表示切替と、編集用 List / Tree の切替で共有するセグメント型のタブ
+// Reader と編集側（Edit / List / Tree）の Field / List / Tree 切替で共有するセグメント型のタブ
 
-// 'label': アイコン + ラベル。'icon': 狭い画面向けにアイコンだけ
-export type ViewTabsDensity = 'label' | 'icon';
+// 'label-badge': アイコン + ラベル + 件数。'label': 件数を省く。'icon': 狭い画面向けにアイコンだけ
+export type ViewTabsDensity = 'label-badge' | 'label' | 'icon';
+
+// 幅が足りないときに試す順
+export const VIEW_TABS_DENSITIES: ViewTabsDensity[] = ['label-badge', 'label', 'icon'];
 
 export interface ViewTabSpec<T extends string> {
     value: T;
@@ -54,19 +57,19 @@ const TAB_FONT_SIZE = 13;
 const BADGE_FONT_SIZE = 11;
 const BADGE_PADDING_X = 6;
 const SHORTCUT_FONT_SIZE = 9;
-const ICON_TAB_WIDTH = 36;
+const ICON_TAB_WIDTH = 32;
 
 // ツールバーの幅計算に使う。描画と同じ寸法から見積もる
 export const estimateViewTabsWidth = (
     tabs: { label: string; badge?: number }[],
-    { density = 'label', tabPaddingX, tabMinWidth }: Pick<ViewTabsSizing, 'density' | 'tabPaddingX' | 'tabMinWidth'>,
+    { density = 'label-badge', tabPaddingX, tabMinWidth }: Pick<ViewTabsSizing, 'density' | 'tabPaddingX' | 'tabMinWidth'>,
     measure: MeasureText = measureTextWidth,
 ): number => {
     const widths = tabs.map((tab) => {
         if (density === 'icon') {
             return ICON_TAB_WIDTH;
         }
-        const badgeWidth = tab.badge !== undefined
+        const badgeWidth = density === 'label-badge' && tab.badge !== undefined
             ? TAB_INNER_GAP + measure(`${tab.badge}`, BADGE_FONT_SIZE, 700) + BADGE_PADDING_X * 2
             : 0;
         const content = TAB_ICON_SIZE + TAB_INNER_GAP + measure(tab.label, TAB_FONT_SIZE, 600) + badgeWidth;
@@ -79,7 +82,7 @@ export const estimateViewTabsWidth = (
 export const ViewTabs = <T extends string>(props: Props<T>) => {
     const {
         key, datatest, ariaLabel, tabs, value, palette, onSelect,
-        density = 'label', tabHeight, tabPaddingX, tabMinWidth,
+        density = 'label-badge', tabHeight, tabPaddingX, tabMinWidth,
     } = props;
     const iconOnly = density === 'icon';
 
@@ -174,7 +177,7 @@ export const ViewTabs = <T extends string>(props: Props<T>) => {
                 {!iconOnly
                     ? <span>{tab.label}</span>
                     : undefined as any}
-                {!iconOnly && tab.badge !== undefined
+                {density === 'label-badge' && tab.badge !== undefined
                     ? <span key="badge" aria-hidden="true" style={badgeStyle}>{tab.badge}</span>
                     : undefined as any}
                 {tab.shortcutLabel !== undefined

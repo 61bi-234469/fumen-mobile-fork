@@ -2,7 +2,7 @@ import { datatest, visit } from '../support/common';
 import { operations } from '../support/operations';
 
 const enterTreeGraphView = () => {
-    cy.get(datatest('btn-list-view')).click();
+    operations.editView.select('list');
     operations.tree.enable();
 };
 
@@ -107,7 +107,7 @@ describe('Tree mode in list view', () => {
             cy.viewport(1280, 800);
             cy.clearLocalStorage();
             visit({ mode: 'edit', mobile: false, fumen: 'v115@vhF0MJ9NJXDJ2OJzEJi/I', lng: 'en' });
-            cy.get(datatest('btn-list-view')).click();
+            operations.editView.select('list');
         };
         const selectThenJump = () => {
             cy.get('[datatest^="list-view-item-"]').then(($items) => {
@@ -140,7 +140,7 @@ describe('Tree mode in list view', () => {
     it('disables list reordering and confirms before deleting the tree structure', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         operations.tree.enableInList();
 
         cy.get(datatest('list-view-item-0')).should('have.prop', 'draggable', false);
@@ -159,7 +159,7 @@ describe('Tree mode in list view', () => {
     it('keeps Tree mode on after a reload with no edit since enabling it', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         operations.tree.enableInList();
         operations.tree.expectEnabled(true);
 
@@ -172,14 +172,14 @@ describe('Tree mode in list view', () => {
     it('shows an intro on the Tree tab and creates the tree only from its button', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
 
         // OFF: ツールバーにはスイッチがなく、List / Tree のタブだけがある
         cy.get(datatest('list-view-tools')).find(datatest('switch-tree-management')).should('not.exist');
-        cy.get(datatest('btn-list-view-tab-list')).should('have.attr', 'aria-checked', 'true');
-        cy.get(datatest('btn-list-view-tab-tree')).should('have.attr', 'aria-checked', 'false');
+        cy.get(datatest('btn-edit-view-list')).should('have.attr', 'aria-checked', 'true');
+        cy.get(datatest('btn-edit-view-tree')).should('have.attr', 'aria-checked', 'false');
 
-        cy.get(datatest('btn-list-view-tab-list')).then(($list) => {
+        cy.get(datatest('btn-edit-view-list')).then(($list) => {
             const left = $list[0].getBoundingClientRect().left;
 
             // Tree タブを押しても Tree は作らず、ダイアログも出さずに案内だけを出す
@@ -206,10 +206,10 @@ describe('Tree mode in list view', () => {
             operations.tree.enableFromIntro();
 
             // ON: その場で Tree を表示する。List の位置は動かない
-            cy.get(datatest('btn-list-view-tab-tree')).should('have.attr', 'aria-checked', 'true');
+            cy.get(datatest('btn-edit-view-tree')).should('have.attr', 'aria-checked', 'true');
             cy.get('[datatest^="tree-node-"]').should('have.length', 1);
             operations.tree.expectEnabled(true);
-            cy.get(datatest('btn-list-view-tab-list')).should(($after) => {
+            cy.get(datatest('btn-edit-view-list')).should(($after) => {
                 expect($after[0].getBoundingClientRect().left).to.equal(left);
             });
         });
@@ -218,7 +218,7 @@ describe('Tree mode in list view', () => {
     it('turns tree management on and off from the view settings switch', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
 
         // List 表示のまま ON にできる。確認は出さない
         operations.tree.openViewSettings();
@@ -228,7 +228,7 @@ describe('Tree mode in list view', () => {
         cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'true');
         cy.get('.modal.open').should('not.exist');
         operations.tree.closeViewSettings();
-        cy.get(datatest('btn-list-view-tab-list')).should('have.attr', 'aria-checked', 'true');
+        cy.get(datatest('btn-edit-view-list')).should('have.attr', 'aria-checked', 'true');
         cy.get(datatest('list-view-item-0')).should('have.prop', 'draggable', false);
 
         operations.tree.showTree();
@@ -241,14 +241,14 @@ describe('Tree mode in list view', () => {
         operations.tree.expectEnabled(false);
     });
 
-    it('opens the Tree tab intro from the Menu, the List button long press and the shortcut', () => {
+    it('opens the Tree tab intro from the Menu, the Edit Tree tab and the shortcut', () => {
         const expectIntroThenBack = () => {
             cy.get(datatest('list-view-tools')).should('be.visible');
-            cy.get(datatest('btn-list-view-tab-tree')).should('have.attr', 'aria-checked', 'true');
+            cy.get(datatest('btn-edit-view-tree')).should('have.attr', 'aria-checked', 'true');
             cy.get(datatest('tree-management-intro')).should('be.visible');
             cy.get('[datatest^="tree-node-"]').should('not.exist');
-            cy.get(datatest('btn-back-to-editor')).click();
-            cy.get(datatest('btn-list-view')).should('be.visible');
+            operations.editView.select('field');
+            cy.get(datatest('tools')).should('be.visible');
         };
 
         cy.clearLocalStorage();
@@ -258,8 +258,8 @@ describe('Tree mode in list view', () => {
         cy.get(datatest('btn-tree-screen')).click();
         expectIntroThenBack();
 
-        // 長押しが成立した時点で List 画面へ移るので、pointerup は送らない
-        cy.get(datatest('btn-list-view')).trigger('pointerdown', { pointerId: 1, button: 0 });
+        // Edit 画面のツールバーの Tree タブ
+        cy.get(datatest('tools')).find(datatest('btn-edit-view-tree')).click();
         expectIntroThenBack();
 
         cy.get('body').trigger('keydown', { code: 'KeyT', key: 't' }).trigger('keyup', { code: 'KeyT', key: 't' });
@@ -278,9 +278,9 @@ describe('Tree mode in list view', () => {
     it('compresses the tabs to icons on narrow screens and keeps them unchanged when turned on', () => {
         const expectFit = ({ labels }) => {
             if (labels !== undefined) {
-                cy.get(datatest('btn-list-view-tab-list'))
+                cy.get(datatest('btn-edit-view-list'))
                     .should(labels ? 'contain.text' : 'not.contain.text', 'List');
-                cy.get(datatest('btn-list-view-tab-tree'))
+                cy.get(datatest('btn-edit-view-tree'))
                     .should(labels ? 'contain.text' : 'not.contain.text', 'Tree');
             }
             cy.get(datatest('btn-list-view-import')).should('be.visible');
@@ -295,7 +295,7 @@ describe('Tree mode in list view', () => {
 
         cy.clearLocalStorage();
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
 
         [
             { width: 320, labels: false },
@@ -485,7 +485,7 @@ describe('Tree mode in list view', () => {
             expect(Array.from($inputs).map(input => input.value)).to.include('edited tree comment');
         });
 
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
         cy.get(datatest('editor-field-frame')).should('be.visible');
     });
 
@@ -1093,16 +1093,16 @@ describe('Tree mode in list view', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
         cy.get(datatest('tools')).should('exist');
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('list-view-tools')).should('exist');
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
         cy.get(datatest('tools')).should('exist');
     });
 
     it('opens UTIL without leaving list or tree view', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('list-view-tools')).find(datatest('btn-utils-mode')).click();
         cy.get(datatest('list-view-tools')).should('exist');
         cy.get(datatest('overlay-utils')).should('be.visible')
@@ -1131,9 +1131,9 @@ describe('Tree mode in list view', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
         cy.get(datatest('btn-insert-page')).click();
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('btn-undo')).click();
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / 1');
     });
 });

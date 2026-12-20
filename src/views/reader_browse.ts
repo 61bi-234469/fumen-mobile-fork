@@ -6,6 +6,7 @@ import { i18n } from '../locales/keys';
 import { px, style } from '../lib/types';
 import { ListViewGrid } from '../components/list_view/list_view_grid';
 import { FumenGraph } from '../components/tree/fumen_graph';
+import { FLOATING_EDIT_BUTTON_CLEARANCE } from '../components/tools/floating_edit_button';
 import { LIST_VIEW_SCALE_RANGE, TREE_VIEW_SCALE_RANGE } from '../lib/fumen/tree_types';
 import { findNodeByPageIndex } from '../lib/fumen/tree_utils';
 
@@ -359,6 +360,8 @@ const renderList = (state: State, actions: Actions, size: PanelSize, switchToFie
         currentIndex: pageIndex,
         datatest: 'reader-browse-list',
         readonly: true,
+        // 左下に浮かぶ編集ボタンに最後の行が隠れないようにする（split でも一覧が左にある）
+        bottomPadding: FLOATING_EDIT_BUTTON_CLEARANCE,
         actions: {
             onSelect: (index: number) => {
                 if (switchToField) {

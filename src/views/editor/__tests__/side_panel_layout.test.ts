@@ -111,9 +111,9 @@ describe('getSidePanelWidth', () => {
         const input = { primaryTool: 'piece' as const, pieceLayout: 'play' as const };
 
         test('leaves room for the HOLD and NEXT columns beside the board', () => {
-            // 盤面 10.5 マス + レール 90 の代わりに、盤面 10 マス + HOLD/NEXT 列 2 本 + 列間の gap を取る
-            expect(getSidePanelWidth(createState({ width: 1300, ...input }))).toBe(761);
-            expect(getSidePanelWidth(createState({ width: 1300, panelWidth: 1200, ...input }))).toBe(761);
+            // レール 90 の代わりに HOLD/NEXT 列 2 本 + 列間の gap を取る。盤面は INPUT の幅計算と同じ 10.5 マス
+            expect(getSidePanelWidth(createState({ width: 1300, ...input }))).toBe(748);
+            expect(getSidePanelWidth(createState({ width: 1300, panelWidth: 1200, ...input }))).toBe(748);
         });
 
         test('keeps the PAINT bound in the PIECE select layout', () => {

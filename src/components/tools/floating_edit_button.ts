@@ -13,6 +13,10 @@ interface Props {
 }
 
 export const FLOATING_EDIT_BUTTON_SIZE = 52;
+// 表示エリアの左端・下端からの距離
+export const FLOATING_EDIT_BUTTON_OFFSET = 8;
+// 表示エリアの下端に置いた一覧が、最後の行をボタンの上までスクロールできるように取る余白
+export const FLOATING_EDIT_BUTTON_CLEARANCE = FLOATING_EDIT_BUTTON_OFFSET * 2 + FLOATING_EDIT_BUTTON_SIZE;
 const ICON_SIZE = 26;
 const COLOR = '#00796b';
 

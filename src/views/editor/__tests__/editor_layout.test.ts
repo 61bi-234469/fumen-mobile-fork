@@ -1,5 +1,7 @@
 import { getRailLabelAvailableWidth, shouldUseCompactEditorRail } from '../responsive_layout';
 import { getLayout, getSidePanelFieldCenterX } from '../editor';
+import { getSidePanelWidth } from '../side_panel_layout';
+import { Platforms, Screens } from '../../../lib/enums';
 
 jest.mock('../../../env', () => ({
     PageEnv: {
@@ -148,6 +150,33 @@ describe('editor layout', () => {
         });
         expect(layout.buttons.size.width).toBeCloseTo(61.543, 3);
         expect(getRailLabelAvailableWidth(layout.buttons.size.width, 18)).toBeCloseTo(35.543, 3);
+    });
+
+    describe('with the side panel at its automatic width', () => {
+        const panelWidth = (width: number, height: number, input: boolean) => getSidePanelWidth({
+            editorPanel: { enabled: true, tab: 'list', width: null },
+            platform: Platforms.PC,
+            mode: { screen: Screens.Editor, utilsMenuPinned: false },
+            editorUi: { inspector: 'none', primaryTool: input ? 'piece' : 'paint', pieceLayout: 'play' },
+            display: { width, height },
+        } as any);
+
+        // HOLD/NEXT 列が上限幅で止まる高い画面も含め、INPUT に切り替えても盤面は PAINT と同じ大きさのまま
+        test.each([[1280, 800], [1920, 1080], [2560, 1440], [3840, 2160]])(
+            'keeps the board size in INPUT at %ix%i', (width, height) => {
+                const layoutOf = (input: boolean, gauge: boolean) => getLayout({
+                    width, height, topLeftY: 30, rightInspectorWidth: 0, trayInBottom: true,
+                    sidePanelWidth: panelWidth(width, height, input),
+                    pieceModeVisible: input, pieceLayout: 'play', inputGarbageGaugeVisible: gauge,
+                });
+                const paint = layoutOf(false, false);
+                [false, true].forEach((gauge) => {
+                    const input = layoutOf(true, gauge);
+                    expect(input.field.size.width).toBeCloseTo(paint.field.size.width, 6);
+                    expect(input.pieceQueue.width * 2 + input.pieceQueue.gap + input.field.size.width)
+                        .toBeLessThanOrEqual(width - panelWidth(width, height, true));
+                });
+            });
     });
 
     describe('getSidePanelFieldCenterX', () => {

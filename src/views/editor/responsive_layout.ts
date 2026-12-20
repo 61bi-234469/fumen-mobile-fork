@@ -61,10 +61,15 @@ export const getEditorRailConfig = (canvasHeight: number) => {
     };
 };
 
-// 幅律速時の1マス寸法。canvasWidth = 盤面10.5マス + キュー2列(各3.4マス) + 列間gap を解いたもの
-export const getPlayPieceUnitBound = (canvasWidth: number, gap: number): number => (
-    (canvasWidth - gap - PIECE_RIGHT_COLUMN_GAP) / (10.5 + 2 * PIECE_QUEUE_COLUMN_UNITS)
-);
+// 幅律速時の1マス寸法。canvasWidth = 盤面10.5マス + キュー2列(各3.4マス) + 列間gap を解いたもの。
+// 列が上限幅で止まる大きさでは、止まった列幅を引いた残りを盤面に回す
+export const getPlayPieceUnitBound = (canvasWidth: number, gap: number): number => {
+    const free = canvasWidth - gap - PIECE_RIGHT_COLUMN_GAP;
+    const unit = free / (10.5 + 2 * PIECE_QUEUE_COLUMN_UNITS);
+    return unit * PIECE_QUEUE_COLUMN_UNITS <= MAX_PIECE_QUEUE_WIDTH
+        ? unit
+        : (free - 2 * MAX_PIECE_QUEUE_WIDTH) / 10.5;
+};
 
 export const getPlayPieceQueueWidth = (unit: number): number => Math.min(
     MAX_PIECE_QUEUE_WIDTH,

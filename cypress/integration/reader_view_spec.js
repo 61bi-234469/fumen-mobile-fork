@@ -66,6 +66,14 @@ describe('Reader list and tree views', () => {
         cy.get(datatest('btn-list-view-export')).should('not.exist');
         // 一覧を出している間はページ表示から帯を開けない
         cy.get(datatest('text-pages')).should('not.have.attr', 'role');
+        // 最後の行は左下に浮かぶ編集ボタンの上までスクロールできる
+        cy.get(datatest('reader-browse-list')).scrollTo('bottom', { ensureScrollable: false });
+        cy.get(datatest('list-view-item-6')).then(($last) => {
+            cy.get(datatest('btn-writable-in-reader')).should(($edit) => {
+                expect($last[0].getBoundingClientRect().bottom)
+                    .to.be.at.most($edit[0].getBoundingClientRect().top);
+            });
+        });
 
         cy.get(datatest('list-view-item-4')).click();
         operations.readerView.expectSelected('field');

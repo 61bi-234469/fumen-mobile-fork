@@ -203,7 +203,7 @@ describe('ReaderViewTabs', () => {
         const onSelect = jest.fn();
         const root = render({ onSelect, value: 'field' });
         const event = (key: string) => ({
-            key, preventDefault: jest.fn(), stopPropagation: jest.fn(), currentTarget: { parentElement: null },
+            key, preventDefault: jest.fn(), stopPropagation: jest.fn(),
         });
         const left = event('ArrowLeft');
         tabs(root)[0].attributes.onkeydown(left);

@@ -1571,6 +1571,29 @@ describe('Bottom bar', () => {
         assertBottomBar('list-view-tools', 'btn-list-view-user-settings');
     });
 
+    it('keeps the keyboard focus on the Field / List / Tree tabs across the editing screens', () => {
+        cy.viewport(1024, 768);
+        visit({ reload: true, mode: 'edit' });
+        const arrow = (key, view) => {
+            cy.focused().trigger('keydown', { key, code: key });
+            cy.get(datatest(`btn-edit-view-${view}`)).should('have.attr', 'aria-checked', 'true');
+            cy.focused().should('have.attr', 'datatest', `btn-edit-view-${view}`);
+        };
+
+        // Tab はフォーカス移動に使い、既定で Tab に割り当てた List のショートカットを動かさない
+        cy.get(datatest('btn-edit-view-field')).focus().trigger('keydown', { key: 'Tab', code: 'Tab' });
+        cy.get(datatest('tools')).should('be.visible');
+        cy.get(datatest('list-view-tools')).should('not.exist');
+
+        // 画面が変わってタブが描き直されても、選んだタブにフォーカスが残る
+        arrow('ArrowRight', 'list');
+        cy.get(datatest('list-view-tools')).should('be.visible');
+        arrow('ArrowRight', 'tree');
+        arrow('ArrowLeft', 'list');
+        arrow('ArrowLeft', 'field');
+        cy.get(datatest('tools')).should('be.visible');
+    });
+
     it('opens import and export from the more sheet when the bar hides them', () => {
         // 取り込み・書き出しを隠すのは 283px 未満だけ。最小対応幅より狭い幅で最後の手段を確かめる
         cy.viewport(280, 568);

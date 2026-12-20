@@ -29,6 +29,7 @@ import {
     resolveReaderView,
 } from '../lib/reader_browse';
 import {
+    FLOATING_EDIT_BUTTON_OFFSET,
     FloatingEditButton,
 } from '../components/tools/floating_edit_button';
 
@@ -149,18 +150,16 @@ const readerTabs = (state: State, actions: Actions) => {
     };
 };
 
-const FLOATING_OFFSET = 8;
-
 // 表示エリア（盤面 / 一覧）の左下に浮かせる編集ボタン。盤面にかかる幅ではアイコンだけにする
 const floatingEditButton = (state: State, actions: Actions, layout: ReaderLayout) => {
     const modalOpen = Object.values(state.modal).some(flag => flag);
     if (modalOpen || state.pageStrip.open) {
         return undefined;
     }
-    const bottom = layout.tools.size.height + layout.comment.size.height + FLOATING_OFFSET;
+    const bottom = layout.tools.size.height + layout.comment.size.height + FLOATING_EDIT_BUTTON_OFFSET;
     return FloatingEditButton({
         bottom,
-        left: FLOATING_OFFSET,
+        left: FLOATING_EDIT_BUTTON_OFFSET,
         shortcutLabel: shortcutLabel(state, 'EditHome'),
         onClick: () => actions.editCurrentReaderView(),
     });

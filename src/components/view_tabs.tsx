@@ -86,12 +86,16 @@ export const ViewTabs = <T extends string>(props: Props<T>) => {
     } = props;
     const iconOnly = density === 'icon';
 
-    const moveSelection = (from: T, step: number, group: HTMLElement | null) => {
+    // 切り替え先が別の画面（Edit → 編集用 List など）だとタブごと描き直されるので、
+    // 描画が終わってから描き直し後のタブを探してフォーカスする。Hyperapp の描画も setTimeout で先に予約されている
+    const moveSelection = (from: T, step: number) => {
         const index = tabs.findIndex(tab => tab.value === from);
         const next = tabs[(index + step + tabs.length) % tabs.length];
         onSelect(next.value);
-        const button = group?.querySelector(`[datatest="${next.datatest}"]`) as HTMLElement | null;
-        button?.focus();
+        setTimeout(() => {
+            const button = document.querySelector(`[datatest="${next.datatest}"]`) as HTMLElement | null;
+            button?.focus();
+        }, 0);
     };
 
     const segmentStyle = style({
@@ -163,13 +167,13 @@ export const ViewTabs = <T extends string>(props: Props<T>) => {
                     style={buttonStyle}
                     onclick={() => onSelect(tab.value)}
                     onkeydown={(e: KeyboardEvent) => {
-                        // フォーカスがあるときだけ矢印で切り替える。ページ送りのショートカットへは渡さない
+                        // フォーカスがあるときだけ矢印で切り替える。ページ送りのショートカットへは渡さない。
+                        // Tab はフォーカス移動に使い、既定で Tab に割り当てた List のショートカットへ渡さない
                         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
                             e.preventDefault();
                             e.stopPropagation();
-                            const group = (e.currentTarget as HTMLElement).parentElement;
-                            moveSelection(tab.value, e.key === 'ArrowLeft' ? -1 : 1, group);
-                        } else if (e.key === 'Enter' || e.key === ' ') {
+                            moveSelection(tab.value, e.key === 'ArrowLeft' ? -1 : 1);
+                        } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab') {
                             e.stopPropagation();
                         }
                     }}>

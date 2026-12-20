@@ -91,6 +91,14 @@ describe('editor responsive layout', () => {
         expect(unit * 10.5 + 2 * (unit * 3.4) + 6 + 10).toBeCloseTo(674, 6);
     });
 
+    test('gives the board the width the queue columns leave above their maximum', () => {
+        // 列が 132px で止まる幅では、残りを盤面 10.5 マスに回す
+        const unit = getPlayPieceUnitBound(1000, 6);
+        expect(unit).toBeCloseTo((1000 - 6 - 10 - 2 * MAX_PIECE_QUEUE_WIDTH) / 10.5, 6);
+        expect(getPlayPieceQueueWidth(unit)).toBe(MAX_PIECE_QUEUE_WIDTH);
+        expect(unit * 10.5 + 2 * MAX_PIECE_QUEUE_WIDTH + 6 + 10).toBeCloseTo(1000, 6);
+    });
+
     test('keeps usable NEXT and rail sizes after adding the AI row', () => {
         [
             getPlayPieceRailMetrics(600.68, 97, 32, 41.11),

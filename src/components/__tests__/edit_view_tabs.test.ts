@@ -68,6 +68,36 @@ describe('EditViewTabs', () => {
         expect(onSelect.mock.calls).toEqual([['field'], ['tree']]);
     });
 
+    test('the arrow keys focus the tab drawn on the next screen', () => {
+        jest.useFakeTimers();
+        try {
+            const { tabs, onSelect } = render();
+            const event = { key: 'ArrowRight', preventDefault: jest.fn(), stopPropagation: jest.fn() };
+            tabs[0].attributes.onkeydown(event);
+            expect(onSelect.mock.calls).toEqual([['list']]);
+            expect(event.stopPropagation).toHaveBeenCalled();
+
+            // Edit から編集用 List へ移るとタブは描き直される。描画のあとに出てきた List タブへフォーカスする
+            const redrawn = document.createElement('button');
+            redrawn.setAttribute('datatest', 'btn-edit-view-list');
+            document.body.appendChild(redrawn);
+            jest.runAllTimers();
+            expect(document.activeElement).toBe(redrawn);
+            redrawn.remove();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('Tab moves the focus instead of reaching the List shortcut', () => {
+        const { tabs, onSelect } = render();
+        const event = { key: 'Tab', preventDefault: jest.fn(), stopPropagation: jest.fn() };
+        tabs[0].attributes.onkeydown(event);
+        expect(event.stopPropagation).toHaveBeenCalled();
+        expect(event.preventDefault).not.toHaveBeenCalled();
+        expect(onSelect).not.toHaveBeenCalled();
+    });
+
     test('shows shortcut labels for each tab', () => {
         const { tabs } = render({ fieldShortcutLabel: 'H', listShortcutLabel: 'Tab', treeShortcutLabel: 'T' });
         expect(tabs.map(tab => text(tab.children[tab.children.length - 1]))).toEqual(['H', 'Tab', 'T']);

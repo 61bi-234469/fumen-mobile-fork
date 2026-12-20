@@ -43,7 +43,8 @@ const isPlayLayoutVisible = (state: Readonly<State>): boolean => (
 // 盤面エリアが必要とする canvas 幅。blockSize は高さ制約
 // (canvasHeight - border - 2) / 24 で決まるため、幅制約 (canvasWidth - 90) / 10.5 が
 // それを下回らない最小幅 + 余白を確保すれば、残りの横幅は盤面に使われない。
-// INPUT では盤面 + HOLD/NEXT 列 2 本 + 列間の gap が入る幅を確保する。
+// INPUT では盤面 + HOLD/NEXT 列 2 本 + 列間の gap が入る幅を確保する。盤面は editor.ts の
+// getPlayPieceUnitBound と同じく 10.5 マスで見積もり、幅で盤面が縮まないようにする。
 const getRequiredCanvasWidth = (
     displayHeight: number, topLeftY: number, { utilsColumn, playLayout }: { utilsColumn: boolean, playLayout: boolean },
 ): number => {
@@ -55,7 +56,7 @@ const getRequiredCanvasWidth = (
         ? getEditorOverlayPanelWidth(unit * 10 + 1) + EDITOR_OVERLAY_GAP + EDITOR_OVERLAY_EDGE_PADDING
         : 0;
     const boardWidth = playLayout
-        ? unit * 10 + 1 + getPlayPieceQueueWidth(unit) * 2
+        ? unit * 10.5 + getPlayPieceQueueWidth(unit) * 2
             + PLAY_QUEUE_MAX_GAP + gaugeColumnWidth('full') + 2 + PIECE_RIGHT_COLUMN_GAP
         : unit * 10.5 + rail.reserve;
     return boardWidth + BOARD_AREA_SLACK + utilsColumnWidth;

@@ -152,6 +152,26 @@ describe('Editor side panel', () => {
         cy.get(datatest('overlay-utils')).should('not.exist');
     });
 
+    it('narrows the panel so the INPUT layout keeps its NEXT column on screen', () => {
+        cy.viewport(1024, 768);
+        cy.clearLocalStorage();
+        visit({ mode: 'edit', mobile: false, lng: 'en' });
+        operations.editorPanel.enable();
+
+        cy.get(datatest('editor-field-frame')).then(($paintField) => {
+            const paintFieldWidth = $paintField[0].getBoundingClientRect().width;
+            operations.mode.piece.openWithQueues();
+
+            cy.get(datatest('piece-queue-next')).should(($next) => {
+                expect($next[0].getBoundingClientRect().right).to.be.at.most(1024);
+            });
+            // 列の分だけパネルが縮み、盤面の大きさは PAINT と変わらない
+            cy.get(datatest('editor-field-frame')).should(($field) => {
+                expect($field[0].getBoundingClientRect().width).to.be.closeTo(paintFieldWidth, 1);
+            });
+        });
+    });
+
     it('hides the top control on mobile', () => {
         cy.viewport(1280, 800);
         cy.clearLocalStorage();

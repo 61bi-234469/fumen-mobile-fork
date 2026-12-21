@@ -1,5 +1,7 @@
 import { getRailLabelAvailableWidth, shouldUseCompactEditorRail } from '../responsive_layout';
-import { getLayout } from '../editor';
+import { getLayout, getSidePanelFieldCenterX } from '../editor';
+import { getSidePanelWidth } from '../side_panel_layout';
+import { Platforms, Screens } from '../../../lib/enums';
 
 jest.mock('../../../env', () => ({
     PageEnv: {
@@ -36,8 +38,6 @@ describe('editor layout', () => {
         width,
         height,
         sidePanelWidth: 0,
-        rightInspectorWidth: 0,
-        trayInBottom: true,
         commentVisible: false,
         reserveCommentHeight: true,
     });
@@ -48,8 +48,6 @@ describe('editor layout', () => {
             width: 674,
             height: 802,
             sidePanelWidth: 0,
-            rightInspectorWidth: 0,
-            trayInBottom: true,
         };
         const paintLayout = getLayout({
             ...common,
@@ -137,16 +135,67 @@ describe('editor layout', () => {
         [320, 568, 200.4],
     ])('uses the field width as the tray width at %ix%i', (width, height, trayWidth) => {
         const layout = getLayout({
-            width, height, topLeftY: 0, sidePanelWidth: 0, rightInspectorWidth: 0, trayInBottom: true,
+            width, height, topLeftY: 0, sidePanelWidth: 0,
         });
         expect(layout.field.size.width).toBeCloseTo(trayWidth, 1);
     });
 
     test('leaves room for an 11px-class rail label budget on a 375px phone', () => {
         const layout = getLayout({
-            topLeftY: 0, width: 375, height: 812, sidePanelWidth: 0, rightInspectorWidth: 0, trayInBottom: true,
+            topLeftY: 0, width: 375, height: 812, sidePanelWidth: 0,
         });
         expect(layout.buttons.size.width).toBeCloseTo(61.543, 3);
         expect(getRailLabelAvailableWidth(layout.buttons.size.width, 18)).toBeCloseTo(35.543, 3);
+    });
+
+    describe('with the side panel at its automatic width', () => {
+        const panelWidth = (width: number, height: number, input: boolean) => getSidePanelWidth({
+            editorPanel: { enabled: true, tab: 'list', width: null },
+            platform: Platforms.PC,
+            mode: { screen: Screens.Editor, utilsMenuPinned: false },
+            editorUi: { inspector: 'none', primaryTool: input ? 'piece' : 'paint', pieceLayout: 'play' },
+            display: { width, height },
+        } as any);
+
+        // HOLD/NEXT 列が上限幅で止まる高い画面も含め、INPUT に切り替えても盤面は PAINT と同じ大きさのまま
+        test.each([[1280, 800], [1920, 1080], [2560, 1440], [3840, 2160]])(
+            'keeps the board size in INPUT at %ix%i', (width, height) => {
+                const layoutOf = (input: boolean, gauge: boolean) => getLayout({
+                    width, height, topLeftY: 30,
+                    sidePanelWidth: panelWidth(width, height, input),
+                    pieceModeVisible: input, pieceLayout: 'play', inputGarbageGaugeVisible: gauge,
+                });
+                const paint = layoutOf(false, false);
+                [false, true].forEach((gauge) => {
+                    const input = layoutOf(true, gauge);
+                    expect(input.field.size.width).toBeCloseTo(paint.field.size.width, 6);
+                    expect(input.pieceQueue.width * 2 + input.pieceQueue.gap + input.field.size.width)
+                        .toBeLessThanOrEqual(width - panelWidth(width, height, true));
+                });
+            });
+    });
+
+    describe('getSidePanelFieldCenterX', () => {
+        const layoutWith = (pieceModeVisible: boolean) => getLayout({
+            pieceModeVisible,
+            ...pieceCommon(1440, 900, 30),
+            sidePanelWidth: 700,
+            pieceLayout: 'play',
+        });
+
+        test('is undefined while the side panel is hidden', () => {
+            expect(getSidePanelFieldCenterX(0, layoutWith(false))).toBeUndefined();
+        });
+
+        test('puts the center after the panel, its gap and half the field', () => {
+            const layout = layoutWith(false);
+            expect(getSidePanelFieldCenterX(700, layout)).toBeCloseTo(700 + 16 + layout.field.size.width / 2, 6);
+        });
+
+        test('adds the HOLD column in the INPUT layout', () => {
+            const layout = layoutWith(true);
+            expect(getSidePanelFieldCenterX(700, layout)).toBeCloseTo(
+                700 + 16 + layout.pieceQueue.width + layout.pieceQueue.gap + layout.field.size.width / 2, 6);
+        });
     });
 });

@@ -188,6 +188,24 @@
             }
         }
 
+        /* Reader の編集ボタン（塗りの丸）。List / Tree の白いピルと見分けるため、押した感触も別にする */
+        .reader-edit-fab {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .reader-edit-fab:active {
+            transform: scale(0.92);
+            filter: brightness(0.9);
+        }
+
+        @media (hover: hover) {
+            .reader-edit-fab:hover {
+                filter: brightness(1.1);
+            }
+        }
+
         .corner-press {
             -webkit-tap-highlight-color: transparent;
             user-select: none;

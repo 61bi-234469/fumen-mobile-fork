@@ -13,7 +13,8 @@ interface MenuProps {
     screen: Screens;
     isInputMode: boolean;
     replayLoaded: boolean;
-    maxPage: number;
+    // Thumbnails を押せるか。Reader で List / Tree を出している間は押せない
+    pageStripAvailable: boolean;
     treeEnabled: boolean;
     treeViewMode: TreeViewMode;
     actions: {
@@ -22,7 +23,7 @@ interface MenuProps {
         changeToDrawerScreen: (data: { refresh?: boolean }) => void;
         changeToInputScreen: () => void;
         changeToListViewScreen: () => void;
-        changeToTreeViewScreen: () => void;
+        openTreeView: () => void;
         openReplayScreen: () => void;
         setTreeViewMode: (data: { mode: TreeViewMode }) => void;
         removeUnsettledItems: () => void;
@@ -40,7 +41,7 @@ interface MenuProps {
 
 export const MenuModal: Component<MenuProps> = (
     {
-        version, screen, isInputMode, replayLoaded, maxPage, treeEnabled, treeViewMode, actions,
+        version, screen, isInputMode, replayLoaded, pageStripAvailable, treeEnabled, treeViewMode, actions,
     },
 ) => {
     const oncreate = (element: HTMLDivElement) => {
@@ -63,10 +64,11 @@ export const MenuModal: Component<MenuProps> = (
         resources.modals.menu = undefined;
     };
 
-    const isTreeScreen = screen === Screens.ListView && treeEnabled && treeViewMode === TreeViewMode.Tree;
+    // ツリー管理が OFF でも Tree タブ（案内）を開いていれば Tree 画面として扱う
+    const isTreeScreen = screen === Screens.ListView && treeViewMode === TreeViewMode.Tree;
     const isListScreen = screen === Screens.ListView && !isTreeScreen;
     // Only Edit (including INPUT) and Tree host the solvers; elsewhere switch to Edit first.
-    const solverReady = screen === Screens.Editor || isTreeScreen;
+    const solverReady = screen === Screens.Editor || (isTreeScreen && treeEnabled);
 
     const modeButtons = [
         screen !== Screens.Reader ?
@@ -92,7 +94,7 @@ export const MenuModal: Component<MenuProps> = (
                            icons={[{ name: 'list', size: 31.25 }]}
                            onclick={() => {
                                actions.removeUnsettledItems();
-                               if (treeEnabled && treeViewMode === TreeViewMode.Tree) {
+                               if (treeViewMode === TreeViewMode.Tree) {
                                    actions.setTreeViewMode({ mode: TreeViewMode.List });
                                }
                                actions.changeToListViewScreen();
@@ -105,7 +107,7 @@ export const MenuModal: Component<MenuProps> = (
                            icons={[{ name: 'account_tree', size: 30 }]}
                            onclick={() => {
                                actions.removeUnsettledItems();
-                               actions.changeToTreeViewScreen();
+                               actions.openTreeView();
                                actions.closeMenuModal();
                            }}>{i18n.Menu.Buttons.Tree()}</SettingButton>
             : undefined,
@@ -249,9 +251,9 @@ export const MenuModal: Component<MenuProps> = (
             <SettingButton key="btn-page-strip" href="#"
                            datatest="btn-page-strip"
                            icons={[{ name: 'view_carousel', size: 30 }]}
-                           enable={1 < maxPage}
+                           enable={pageStripAvailable}
                            onclick={() => {
-                               if (maxPage < 2) {
+                               if (!pageStripAvailable) {
                                    return;
                                }
                                actions.closeMenuModal();

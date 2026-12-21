@@ -883,7 +883,7 @@ describe('TETR.IO Replay', () => {
 
         cy.get(datatest('navigator-side-panel-toggle')).click();
         operations.editorPanel.selectTab('tree');
-        cy.get(datatest('editor-panel-enable-tree')).click();
+        operations.tree.enableFromIntro();
         cy.get('[datatest^="tree-node-"]').should('have.length', 2);
         cy.get('[datatest^="btn-tree-copy-"]').last().click({ force: true });
         cy.get('[datatest^="tree-node-"]').should('have.length', 3);

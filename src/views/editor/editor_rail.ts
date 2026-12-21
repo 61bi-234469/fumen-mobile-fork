@@ -14,7 +14,7 @@ import { i18n } from '../../locales/keys';
 import { EditorLayout } from './editor';
 import {
     fitsRailPairedLabels, getRailLabelFontSize, getResponsiveRailCellHeight, PALETTE_HEADING_HEIGHT,
-    PIECE_RAIL_GROUP_GAP_DUAL, PLAY_RAIL_BACK_GAP, PLAY_RAIL_GROUP_GAP,
+    PLAY_RAIL_BACK_GAP, PLAY_RAIL_GROUP_GAP,
     RAIL_LABEL_GAP, RAIL_LABEL_ICON_MAX_SIZE, shouldUseCompactEditorRail,
 } from './responsive_layout';
 import {
@@ -495,12 +495,6 @@ const paletteContent = (
                 })]),
             ]);
         }
-        if (state.editorUi.primaryTool === 'piece') {
-            return span({
-                key: 'infinite-bag-label',
-                style: style({ fontSize: px(Math.max(16, height * 0.7)), fontWeight: '700' }),
-            }, '∞');
-        }
         const compact = height < 24;
         return div({
             'data-palette-swatch': 'comp',
@@ -540,7 +534,6 @@ const paletteCellLabel = (state: State, selection: PaletteSelection): string => 
     if (state.editorUi.primaryTool === 'piece') {
         if (selection === Piece.Empty) return i18n.EditorUi.Delete();
         if (selection === Piece.Gray) return i18n.EditorUi.ResetPiece();
-        if (selection === 'comp') return i18n.EditorUi.InfiniteBag();
     }
     if (selection === 'comp') return 'COMP';
     return parsePieceName(selection) ?? '';
@@ -551,8 +544,7 @@ const isPaletteCellSelected = (
 ): boolean => {
     const tool = state.editorUi.primaryTool;
     if (selection === 'comp') {
-        return tool === 'piece' && state.editorUi.infinitePieceQueue
-            || tool === 'select' && state.parts.blackTransparent
+        return tool === 'select' && state.parts.blackTransparent
             || tool === 'paint' && state.editorUi.paletteSelection === selection;
     }
     if (tool === 'select' && part !== undefined) {
@@ -581,8 +573,6 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     const compactPairedCell = playLayout
         ? pairedCellInnerWidth < MIN_PAIRED_LABEL_WIDTH
         : compact;
-    // Playのパレット行は盤面リセットの全幅セルだけなので、ショートカット表記は出さない。
-    const compactPaletteCell = playLayout ? true : compact;
     const iconSize = Math.max(14, Math.min(21, cellHeight - 7));
     const editShortcut = (key: keyof State['mode']['editShortcuts']) => {
         if (compact || !state.mode.shortcutLabelVisible) {
@@ -827,9 +817,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
     const visibleSelections = playLayout
         ? [] as PaletteSelection[]
         : pieceModeVisible ? selections.filter(selection => selection !== 'comp') : selections;
-    const paletteCellWidth = playLayout
-        ? layout.buttons.size.width
-        : layout.buttons.size.width / (twoColumns ? 2 : 1);
+    const paletteCellWidth = layout.buttons.size.width / (twoColumns ? 2 : 1);
     const paletteCells: VNode<{}>[] = visibleSelections.map((selection) => {
         const name = selection === 'comp' ? 'inference' : (parsePieceName(selection) ?? '').toLowerCase();
         const part = selection === 'comp' ? undefined : state.parts.items.find(item => item.slot === selection);
@@ -843,16 +831,9 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
             height: cellHeight,
             key: `btn-piece-${name}`,
             datatest: `btn-piece-${name}`,
-            // ∞7bagは表示切替と同じ扱い。押してもキーボードのピース操作を止めない。
-            preserveFieldFocus: state.editorUi.primaryTool === 'piece' && selection === 'comp',
             selected: isPaletteCellSelected(state, selection, part),
             selectionKind: 'palette',
             onpress: () => {
-                if (state.editorUi.primaryTool === 'piece' && selection === 'comp') {
-                    actions.commitCommentText();
-                    actions.toggleInfinitePieceQueue();
-                    return;
-                }
                 if (state.editorUi.primaryTool === 'select' && selection === 'comp') {
                     actions.toggleBlackTransparentPaste();
                     return;
@@ -860,7 +841,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
                 actions.selectEditorPalette({ selection });
             },
             children: withShortcut(paletteContent(selection, state, cellHeight, actions, paletteCellWidth),
-                compactPaletteCell ? undefined : getPaletteShortcut(state, selection)),
+                compact ? undefined : getPaletteShortcut(state, selection)),
         });
     });
     const hasSavedInputState = state.editorUi.inputSavedState !== null
@@ -976,7 +957,7 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         display: 'flex',
         flex: '1 1 auto',
         flexDirection: 'column',
-        gap: px(twoColumns ? PIECE_RAIL_GROUP_GAP_DUAL : PLAY_RAIL_GROUP_GAP),
+        gap: px(PLAY_RAIL_GROUP_GAP),
         justifyContent: 'flex-end',
         minHeight: '0',
         overflow: 'hidden',

@@ -158,7 +158,7 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
             actions.setTreeState({
                 grayAfterLineClear: state.temporary.userSettings.grayAfterLineClear,
             }),
-            saveToLocalStorage,
+            saveUserSettingsFromState,
             actions.reopenCurrentPage(),
         ]);
     },
@@ -180,7 +180,6 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
         // Deduplicate palette and edit shortcuts; piece shortcuts are independent.
         const newPaletteShortcuts = { ...state.temporary.userSettings.paletteShortcuts };
         const newEditShortcuts = { ...state.temporary.userSettings.editShortcuts };
-        const newPieceShortcuts = { ...state.temporary.userSettings.pieceShortcuts };
 
         if (code) {
             // Clear from Palette (except current)
@@ -205,7 +204,6 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
                     ...state.temporary.userSettings,
                     paletteShortcuts: newPaletteShortcuts,
                     editShortcuts: newEditShortcuts,
-                    pieceShortcuts: newPieceShortcuts,
                 },
             },
         };
@@ -218,7 +216,6 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
         // Deduplicate palette and edit shortcuts; piece shortcuts are independent.
         const newPaletteShortcuts = { ...state.temporary.userSettings.paletteShortcuts };
         const newEditShortcuts = { ...state.temporary.userSettings.editShortcuts };
-        const newPieceShortcuts = { ...state.temporary.userSettings.pieceShortcuts };
 
         if (code) {
             // Clear from Palette
@@ -243,7 +240,6 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
                     ...state.temporary.userSettings,
                     paletteShortcuts: newPaletteShortcuts,
                     editShortcuts: newEditShortcuts,
-                    pieceShortcuts: newPieceShortcuts,
                 },
             },
         };
@@ -284,16 +280,16 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
     keepPieceSpawnRotation: ({ mode }) => keepTemporary({ pieceSpawnRotation: mode }),
     setGifFrameDelay: ({ delayMs }) => (state): NextState => sequence(state, [
         actions.changeGifFrameDelay({ delayMs: normalizeGifFrameDelayMs(delayMs) }),
-        saveToLocalStorage,
+        saveUserSettingsFromState,
     ]),
     setSevenBagGrayEnabled: ({ enable }) => (state): NextState => sequence(state, [
         actions.changeSevenBagGrayEnabled({ enable }),
-        saveToLocalStorage,
+        saveUserSettingsFromState,
     ]),
     // UTILSの窓のピンから切り替え、設定モーダルを経ずにすぐ保存する
     setUtilsMenuPinned: ({ enable }) => (state): NextState => sequence(state, [
         actions.changeUtilsMenuPinned({ enable }),
-        saveToLocalStorage,
+        saveUserSettingsFromState,
     ]),
     keepRotationSystem: ({ rotationSystem }) => keepTemporary({ rotationSystem }),
     keepGrayAfterLineClear: ({ enable }) => keepTemporary({ grayAfterLineClear: enable }),
@@ -313,7 +309,8 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
     },
 };
 
-const saveToLocalStorage = (state: Readonly<State>): NextState => {
+// 保存は設定オブジェクト全体を置き換える
+const saveUserSettingsFromState = (state: Readonly<State>): NextState => {
     localStorageWrapper.saveUserSettings({
         ghostVisible: state.mode.ghostVisible,
         deleteSpawnMinoOnPaintDrag: state.mode.deleteSpawnMinoOnPaintDrag,

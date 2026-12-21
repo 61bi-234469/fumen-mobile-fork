@@ -1,6 +1,5 @@
 import { h } from 'hyperapp';
 import { ColdClearMenuQueueState } from '../../actions/cold_clear';
-import { Piece } from '../../lib/enums';
 import {
     formatQuizQueueText,
     parsePieceHoldText,

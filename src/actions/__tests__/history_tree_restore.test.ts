@@ -208,6 +208,25 @@ describe('loading a fumen discards a PC finder result of the old document', () =
     });
 });
 
+describe('loading a fumen resets the Reader view', () => {
+    test.each([
+        ['staying in Reader', undefined],
+        ['with screen=reader', Screens.Reader],
+    ])('%s: the view returns to field and the zoom to the editing values', async (_, screenParam) => {
+        const state = createState();
+        state.mode = { ...state.mode, screen: Screens.Reader };
+        state.listView = { ...state.listView, scale: 1.6 };
+        state.reader = { view: 'tree', listScale: 2, treeScale: 2, session: 7 };
+        const pages = [keyPage(0, 'n0'), keyPage(1, 'n1')];
+        const loadedFumen = `v115@${await encode(pages)}`;
+
+        const loaded = merge(state, utilsActions.loadPages({ pages, loadedFumen, screenParam })(state));
+
+        expect(loaded.mode.screen).toBe(Screens.Reader);
+        expect(loaded.reader).toEqual({ view: 'field', listScale: 1.6, treeScale: 1, session: 8 });
+    });
+});
+
 describe('undo and redo of loading a fumen restore Tree mode on both sides', () => {
     const loadFrom = async (state: any, treeEnabledParam?: boolean) => {
         const pages = [keyPage(0, 'n0'), keyPage(1, 'n1')];

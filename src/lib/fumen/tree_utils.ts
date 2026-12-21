@@ -863,7 +863,7 @@ export const canDeleteNode = (
  * - Target is a descendant of source (would create cycle)
  *   (root is exempt because move handlers re-root safely)
  */
-export const canMoveNode = (
+const canMoveNode = (
     tree: SerializedTree,
     sourceId: TreeNodeId,
     targetId: TreeNodeId,

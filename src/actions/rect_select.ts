@@ -34,7 +34,6 @@ export interface RectSelectActions {
     deleteRectSelection(): action;
     deleteSelectionUnderEraser(): action;
     mirrorRectSelection(): action;
-    beginMoveRectSelection(): action;
     beginWholeFieldMove(): action;
     copyRectSelection(): action;
     cutRectSelection(): action;
@@ -461,21 +460,6 @@ export const rectSelectActions: Readonly<RectSelectActions> = {
                     minY: rect.minY,
                     maxY: rect.maxY,
                 },
-            },
-        };
-    },
-    beginMoveRectSelection: () => (state): NextState => {
-        const rect = state.rectSelect.rect;
-        if (state.rectSelect.status !== 'selected' || rect === null) {
-            return undefined;
-        }
-        return {
-            rectSelect: {
-                status: 'floating',
-                rect,
-                anchorIndex: null,
-                floating: floatingFromSelection(state, rect),
-                reselectOnNextTouch: false,
             },
         };
     },

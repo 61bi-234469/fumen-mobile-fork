@@ -1,6 +1,6 @@
 import { NextState, sequence } from './commons';
 import { action, actions, main } from '../actions';
-import { gradientPatternFrom, ModeTypes, Piece, Screens, TouchTypes } from '../lib/enums';
+import { gradientPatternFrom, ModeTypes, Screens, TouchTypes } from '../lib/enums';
 import { TreeViewMode } from '../lib/fumen/tree_types';
 import { createTreeFromPages, findNodeByPageIndex } from '../lib/fumen/tree_utils';
 import {
@@ -14,6 +14,7 @@ import { guideLineColorFromRotationSystem, synchronizeFirstPageColorize } from '
 import { inspectorAfterToolChange } from '../lib/editor_interaction';
 import { Page } from '../lib/fumen/types';
 import type { SpawnRotationMode } from '../lib/spawn_rotation';
+import { readerViewFromEditing, resetReaderState } from '../lib/reader_browse';
 
 const focusCommentInput = () => {
     if (typeof document === 'undefined') {
@@ -47,7 +48,6 @@ export interface ScreenActions {
     changeToDrawingToolMode: () => action;
     changeToShiftMode: () => action;
     changeToCommentMode: () => action;
-    changeToMovePieceMode: () => action;
     changeScreen: (data: { screen: Screens }) => action;
     changeGhostVisible: (data: { visible: boolean }) => action;
     changeDeleteSpawnMinoOnPaintDrag: (data: { enable: boolean }) => action;
@@ -223,9 +223,6 @@ export const modeActions: Readonly<ScreenActions> = {
             }),
         ]);
     },
-    changeToMovePieceMode: () => (state): NextState => {
-        return actions.changePieceAction({ pieceAction: 'drag' })(state);
-    },
     changeScreen: ({ screen }) => (state): NextState => {
         if (screen === state.mode.screen) {
             return {
@@ -243,6 +240,13 @@ export const modeActions: Readonly<ScreenActions> = {
             actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
             actions.cancelSpawnMinoPick(),
             actions.closePageStrip(),
+            // Reader の表示切替と一覧の倍率は、Reader に入るたび・出るたびに初期化する。
+            // 編集用 List / Tree から入るときは、その表示のまま開く
+            state.mode.screen === Screens.Reader || screen === Screens.Reader
+                ? newState => ({
+                    reader: resetReaderState(newState, screen === Screens.Reader ? readerViewFromEditing(state) : 'field'),
+                })
+                : undefined,
             newState => ({
                 mode: {
                     ...newState.mode,
@@ -255,16 +259,12 @@ export const modeActions: Readonly<ScreenActions> = {
         if (state.mode.ghostVisible === visible) {
             return undefined;
         }
-        return sequence(state, [
-            (state) => {
-                return {
-                    mode: {
-                        ...state.mode,
-                        ghostVisible: visible,
-                    },
-                };
+        return {
+            mode: {
+                ...state.mode,
+                ghostVisible: visible,
             },
-        ]);
+        };
     },
     changeDeleteSpawnMinoOnPaintDrag: ({ enable }) => (state): NextState => {
         if (state.mode.deleteSpawnMinoOnPaintDrag === enable) {
@@ -338,16 +338,12 @@ export const modeActions: Readonly<ScreenActions> = {
         if (state.mode.loop === enable) {
             return undefined;
         }
-        return sequence(state, [
-            (state) => {
-                return {
-                    mode: {
-                        ...state.mode,
-                        loop: enable,
-                    },
-                };
+        return {
+            mode: {
+                ...state.mode,
+                loop: enable,
             },
-        ]);
+        };
     },
     changeShortcutLabelVisible: ({ visible }) => (state): NextState => {
         if (state.mode.shortcutLabelVisible === visible) {
@@ -368,16 +364,12 @@ export const modeActions: Readonly<ScreenActions> = {
             str = str.substring(1);
         }
 
-        return sequence(state, [
-            (state) => {
-                return {
-                    mode: {
-                        ...state.mode,
-                        gradient: gradientObj,
-                    },
-                };
+        return {
+            mode: {
+                ...state.mode,
+                gradient: gradientObj,
             },
-        ]);
+        };
     },
     changeRotationSystem: ({ rotationSystem }) => (state): NextState => {
         const guideLineColor = guideLineColorFromRotationSystem(rotationSystem);

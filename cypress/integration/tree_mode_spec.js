@@ -2,9 +2,8 @@ import { datatest, visit } from '../support/common';
 import { operations } from '../support/operations';
 
 const enterTreeGraphView = () => {
-    cy.get(datatest('btn-list-view')).click();
-    cy.get('[title="Enable tree mode"]').click();
-    cy.get('[title="Show pages in tree view"]').click();
+    operations.editView.select('list');
+    operations.tree.enable();
 };
 
 const buildThreeNodeChain = () => {
@@ -108,7 +107,7 @@ describe('Tree mode in list view', () => {
             cy.viewport(1280, 800);
             cy.clearLocalStorage();
             visit({ mode: 'edit', mobile: false, fumen: 'v115@vhF0MJ9NJXDJ2OJzEJi/I', lng: 'en' });
-            cy.get(datatest('btn-list-view')).click();
+            operations.editView.select('list');
         };
         const selectThenJump = () => {
             cy.get('[datatest^="list-view-item-"]').then(($items) => {
@@ -134,40 +133,200 @@ describe('Tree mode in list view', () => {
         selectThenJump();
 
         openList();
-        cy.get('[title="Enable tree mode"]').click();
+        operations.tree.enableInList();
         selectThenJump();
     });
 
     it('disables list reordering and confirms before deleting the tree structure', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
-        cy.get(datatest('btn-list-view')).click();
-        cy.get('[title="Enable tree mode"]').click();
+        operations.editView.select('list');
+        operations.tree.enableInList();
 
         cy.get(datatest('list-view-item-0')).should('have.prop', 'draggable', false);
 
-        cy.get('[title="Disable tree mode"]').click();
+        operations.tree.requestDisable();
         cy.get(datatest('mdl-tree-disable-confirm')).should('be.visible');
         cy.get(datatest('btn-tree-disable-cancel')).click();
         cy.get(datatest('mdl-tree-disable-confirm')).should('not.exist');
-        cy.get('[title="Disable tree mode"]').should('be.visible');
+        operations.tree.expectEnabled(true);
 
-        cy.get('[title="Disable tree mode"]').click();
+        operations.tree.requestDisable();
         cy.get(datatest('btn-tree-disable-confirm')).click();
-        cy.get('[title="Enable tree mode"]').should('be.visible');
+        operations.tree.expectEnabled(false);
     });
 
     it('keeps Tree mode on after a reload with no edit since enabling it', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
-        cy.get(datatest('btn-list-view')).click();
-        cy.get('[title="Enable tree mode"]').click();
-        cy.get('[title="Disable tree mode"]').should('be.visible');
+        operations.editView.select('list');
+        operations.tree.enableInList();
+        operations.tree.expectEnabled(true);
 
         // The restored session reopens the Tree screen by itself.
         cy.reload();
-        cy.get('[title="Disable tree mode"]').should('be.visible');
+        operations.tree.expectEnabled(true);
         cy.get('[datatest^="tree-node-"]').should('have.length', 1);
+    });
+
+    it('shows an intro on the Tree tab and creates the tree only from its button', () => {
+        cy.clearLocalStorage();
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'ja' });
+        operations.editView.select('list');
+
+        // OFF: ツールバーにはスイッチがなく、List / Tree のタブだけがある
+        cy.get(datatest('list-view-tools')).find(datatest('switch-tree-management')).should('not.exist');
+        operations.editView.expectSelected('list');
+
+        cy.get(datatest('edit-view-tabs')).then(($tabs) => {
+            const left = $tabs[0].getBoundingClientRect().left;
+
+            // Tree タブを押しても Tree は作らず、ダイアログも出さずに案内だけを出す
+            operations.tree.showTree();
+            cy.get(datatest('tree-management-intro')).should('be.visible')
+                .and('contain.text', 'ツリー管理はOFFです')
+                .and('contain.text', '他のFumenツールでも読み込めますが、ツリー構造は再現されません。');
+            cy.get('.modal.open').should('not.exist');
+            cy.get('[datatest^="tree-node-"]').should('not.exist');
+
+            // 案内のあいだは表示設定にツリー管理のスイッチだけを出す
+            operations.tree.openViewSettings();
+            cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'false');
+            cy.get(datatest('range-view-zoom')).should('not.exist');
+            operations.tree.closeViewSettings();
+
+            // List に戻ると何も変わっていない
+            operations.tree.showList();
+            cy.get(datatest('tree-management-intro')).should('not.exist');
+            cy.get(datatest('list-view-item-0')).should('have.prop', 'draggable', true);
+
+            operations.tree.showTree();
+            cy.get(datatest('btn-enable-tree-management')).should('have.text', 'ツリー管理をONにする');
+            operations.tree.enableFromIntro();
+
+            // ON: その場で Tree を表示する。List の位置は動かない
+            operations.editView.expectSelected('tree');
+            cy.get('[datatest^="tree-node-"]').should('have.length', 1);
+            operations.tree.expectEnabled(true);
+            cy.get(datatest('edit-view-tabs')).should(($after) => {
+                expect($after[0].getBoundingClientRect().left).to.equal(left);
+            });
+        });
+    });
+
+    it('turns tree management on and off from the view settings switch', () => {
+        cy.clearLocalStorage();
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
+        operations.editView.select('list');
+
+        // List 表示のまま ON にできる。確認は出さない
+        operations.tree.openViewSettings();
+        cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'false')
+            .and('contain.text', 'Tree management')
+            .click();
+        cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'true');
+        cy.get('.modal.open').should('not.exist');
+        operations.tree.closeViewSettings();
+        operations.editView.expectSelected('list');
+        cy.get(datatest('list-view-item-0')).should('have.prop', 'draggable', false);
+
+        operations.tree.showTree();
+        cy.get('[datatest^="tree-node-"]').should('have.length', 1);
+
+        // OFF はツリー構造が消えるので確認する。OFF にすると Tree タブには案内が戻る
+        operations.tree.requestDisable();
+        cy.get(datatest('btn-tree-disable-confirm')).click();
+        cy.get(datatest('tree-management-intro')).should('be.visible');
+        operations.tree.expectEnabled(false);
+    });
+
+    it('opens the Tree tab intro from the Menu, the Edit Tree tab and the shortcut', () => {
+        const expectIntroThenBack = () => {
+            cy.get(datatest('list-view-tools')).should('be.visible');
+            operations.editView.expectSelected('tree');
+            cy.get(datatest('tree-management-intro')).should('be.visible');
+            cy.get('[datatest^="tree-node-"]').should('not.exist');
+            operations.editView.select('field');
+            cy.get(datatest('tools')).should('be.visible');
+        };
+
+        cy.clearLocalStorage();
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
+
+        operations.menu.open();
+        cy.get(datatest('btn-tree-screen')).click();
+        expectIntroThenBack();
+
+        // Edit 画面のツールバーの Tree（スマホ幅では List ボタンの長押し）
+        cy.get(datatest('tools')).find(datatest('edit-view-tabs-single')).should('have.attr', 'data-view', 'list');
+        operations.editView.longPressSingle();
+        expectIntroThenBack();
+
+        cy.get('body').trigger('keydown', { code: 'KeyT', key: 't' }).trigger('keyup', { code: 'KeyT', key: 't' });
+        cy.get(datatest('tree-management-intro')).should('be.visible');
+        operations.tree.enableFromIntro();
+        cy.get('[datatest^="tree-node-"]').should('have.length', 1);
+
+        // URL で Tree を指定した場合は、そのまま Tree を表示する
+        cy.clearLocalStorage();
+        cy.visit('fumen-mobile-fork/#?screen=list&tree=1&treeView=tree&lng=en&mobile=1');
+        cy.get(datatest('list-view-tools')).should('be.visible');
+        cy.get(datatest('tree-management-intro')).should('not.exist');
+        cy.get('[datatest^="tree-node-"]').should('have.length', 1);
+    });
+
+    it('splits the tabs into a Field button and List / Tree tabs on narrow screens', () => {
+        const expectFit = ({ split }) => {
+            cy.get(datatest('btn-edit-view-list')).should('contain.text', 'List');
+            cy.get(datatest('btn-edit-view-tree')).should('contain.text', 'Tree');
+            cy.get(datatest('btn-edit-view-field')).should('contain.text', 'Field');
+            if (split) {
+                // 盤面（Edit）へ戻るボタンはタブではない。どのボタンも縦長にしない
+                cy.get(datatest('edit-view-tabs-single')).should('not.exist');
+                cy.get(datatest('btn-edit-view-field')).should('not.have.attr', 'role');
+                cy.get(datatest('edit-view-tabs')).find('button').should(($buttons) => {
+                    expect($buttons).to.have.length(3);
+                    $buttons.each((index, button) => {
+                        const rect = button.getBoundingClientRect();
+                        expect(rect.width, `button ${index} is not taller than wide`).to.be.at.least(rect.height);
+                    });
+                });
+            } else {
+                cy.get(datatest('btn-edit-view-field')).should('have.attr', 'role', 'radio');
+            }
+            cy.get(datatest('btn-list-view-import')).should('be.visible');
+            cy.get(datatest('list-view-tools')).find('.nav-wrapper').should(($row) => {
+                expect($row[0].scrollWidth, 'toolbar does not overflow').to.be.at.most($row[0].clientWidth);
+            });
+            cy.get(datatest('btn-open-menu')).should(($menu) => {
+                const rect = $menu[0].getBoundingClientRect();
+                expect(rect.right, 'menu button stays on screen').to.be.at.most($menu[0].ownerDocument.defaultView.innerWidth);
+            });
+        };
+
+        cy.clearLocalStorage();
+        visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
+        operations.editView.select('list');
+
+        [
+            // タブの密度は Edit と共通なので、Edit でタブが入らない幅では分けて並べる。
+            // 狭い幅ではラベルをアイコンの下に置き、320px でも取り込み・書き出しを残す
+            { width: 320, split: true },
+            { width: 360, split: true },
+            { width: 460, split: true },
+            { width: 800, split: false },
+        ].forEach(({ width, split }) => {
+            cy.viewport(width, 667);
+
+            expectFit({ split });
+            operations.tree.enable();
+            expectFit({ split });
+            cy.get(datatest('btn-edit-view-tree')).should('have.attr', 'aria-checked', 'true');
+
+            operations.tree.requestDisable();
+            cy.get(datatest('btn-tree-disable-confirm')).click();
+            operations.tree.expectEnabled(false);
+        });
     });
 
     it('deletes nodes with the permanent delete button and restores via the undo toast', () => {
@@ -341,7 +500,7 @@ describe('Tree mode in list view', () => {
             expect(Array.from($inputs).map(input => input.value)).to.include('edited tree comment');
         });
 
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
         cy.get(datatest('editor-field-frame')).should('be.visible');
     });
 
@@ -949,16 +1108,16 @@ describe('Tree mode in list view', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
         cy.get(datatest('tools')).should('exist');
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('list-view-tools')).should('exist');
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
         cy.get(datatest('tools')).should('exist');
     });
 
     it('opens UTIL without leaving list or tree view', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('list-view-tools')).find(datatest('btn-utils-mode')).click();
         cy.get(datatest('list-view-tools')).should('exist');
         cy.get(datatest('overlay-utils')).should('be.visible')
@@ -968,8 +1127,7 @@ describe('Tree mode in list view', () => {
             .find(datatest('btn-inspector-close')).click();
         cy.get(datatest('overlay-utils')).should('not.exist');
 
-        cy.get('[title="Enable tree mode"]').click();
-        cy.get('[title="Show pages in tree view"]').click();
+        operations.tree.enable();
         cy.get(datatest('list-view-tools')).find(datatest('btn-utils-mode')).should('be.visible').click();
         cy.get(datatest('list-view-tools')).should('exist');
         cy.get(datatest('fumen-graph-container')).should('exist');
@@ -988,9 +1146,9 @@ describe('Tree mode in list view', () => {
         visit({ mode: 'edit', fumen: 'v115@vhAAgH', lng: 'en' });
 
         cy.get(datatest('btn-insert-page')).click();
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('btn-undo')).click();
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
         cy.get(datatest('tools')).find(datatest('text-pages')).should('have.text', '1 / 1');
     });
 });

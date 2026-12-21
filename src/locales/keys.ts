@@ -161,8 +161,6 @@ export const i18n = {
     EditorPanel: {
         ListTab: () => t('EditorPanel.ListTab'),
         TreeTab: () => t('EditorPanel.TreeTab'),
-        EnableTreeMode: () => t('EditorPanel.EnableTreeMode'),
-        TreeModeDisabled: () => t('EditorPanel.TreeModeDisabled'),
     },
     EditorUi: {
         Rotate180: () => t('EditorUi.Rotate180'), Hold: () => t('EditorUi.Hold'),
@@ -224,7 +222,6 @@ export const i18n = {
         UpGray: () => t('EditorUi.UpGray'), Up: () => t('EditorUi.Up'), Left: () => t('EditorUi.Left'),
         Right: () => t('EditorUi.Right'), Down: () => t('EditorUi.Down'), Done: () => t('EditorUi.Done'),
         Blank: () => t('EditorUi.Blank'), Inherit: () => t('EditorUi.Inherit'),
-        Parts: () => t('EditorUi.Parts'),
         Pin: () => t('EditorUi.Pin'),
         Unpin: () => t('EditorUi.Unpin'), Delete: () => t('EditorUi.Delete'),
         Blocks: (count: number) => t('EditorUi.Blocks', { count }),
@@ -299,13 +296,22 @@ export const i18n = {
             DragGhostPages: (count: number) => t('TreeView.DeleteToast.DragGhostPages', { count }),
             Undo: () => t('TreeView.DeleteToast.Undo'),
         },
-        ToggleTooltip: {
-            Disable: () => t('TreeView.ToggleTooltip.Disable'),
-            Enable: () => t('TreeView.ToggleTooltip.Enable'),
-        },
+        ManagementSwitch: () => t('TreeView.ManagementSwitch'),
         ViewModeTooltip: {
+            Field: () => t('TreeView.ViewModeTooltip.Field'),
             List: () => t('TreeView.ViewModeTooltip.List'),
             Tree: () => t('TreeView.ViewModeTooltip.Tree'),
+            Group: () => t('TreeView.ViewModeTooltip.Group'),
+            // 狭い画面でタブの代わりに出すボタンの説明。title は押したときの説明、label は長押しで移る表示
+            WithLongPress: (title: string, label: string) => t('TreeView.ViewModeTooltip.WithLongPress', {
+                title, label, interpolation: { escapeValue: false },
+            }),
+        },
+        Intro: {
+            Title: () => t('TreeView.Intro.Title'),
+            Message: () => t('TreeView.Intro.Message'),
+            Compatibility: () => t('TreeView.Intro.Compatibility'),
+            Enable: () => t('TreeView.Intro.Enable'),
         },
         DisableConfirm: {
             Title: () => t('TreeView.DisableConfirm.Title'),
@@ -320,8 +326,6 @@ export const i18n = {
         OpenMenu: () => t('Replay.OpenMenu'),
         ReturnToReplay: () => t('Replay.ReturnToReplay'),
         InputOpenLabel: () => t('Replay.InputOpenLabel'),
-        InputOpenSubFull: () => t('Replay.InputOpenSubFull'),
-        InputOpenSubShort: () => t('Replay.InputOpenSubShort'),
         DefaultPlayer: (number: number) => t('Replay.DefaultPlayer', { number }),
         Import: {
             Prompt: () => t('Replay.Import.Prompt'),
@@ -409,7 +413,6 @@ export const i18n = {
         },
         Error: {
             Title: () => t('Replay.Error.Title'),
-            Retry: () => t('Replay.Error.Retry'),
         },
     },
     ListView: {
@@ -466,8 +469,6 @@ export const i18n = {
             GifFrameDelay: () => t('ListViewMenu.ImageOptions.GifFrameDelay'),
         },
         Buttons: {
-            Insert: () => t('ListViewMenu.Buttons.Insert'),
-            Import: () => t('ListViewMenu.Buttons.Import'),
             ImportClipboardReplace: () => t('ListViewMenu.Buttons.ImportClipboardReplace'),
             ImportClipboardAppend: () => t('ListViewMenu.Buttons.ImportClipboardAppend'),
             ImportTextReplace: () => t('ListViewMenu.Buttons.ImportTextReplace'),
@@ -544,6 +545,25 @@ export const i18n = {
         ShowSidePanel: () => t('Navigator.ShowSidePanel'),
         HideSidePanel: () => t('Navigator.HideSidePanel'),
     },
+    ReaderView: {
+        TabsLabel: () => t('ReaderView.TabsLabel'),
+        Field: () => t('ReaderView.Field'),
+        List: () => t('ReaderView.List'),
+        Tree: () => t('ReaderView.Tree'),
+        FieldTitle: () => t('ReaderView.FieldTitle'),
+        ListTitle: (count: number) => t('ReaderView.ListTitle', { count }),
+        TreeTitle: () => t('ReaderView.TreeTitle'),
+        TreeTitleLines: (count: number) => t('ReaderView.TreeTitleLines', { count }),
+        ReadOnly: () => t('ReaderView.ReadOnly'),
+        ReadOnlyTitle: () => t('ReaderView.ReadOnlyTitle'),
+        ZoomOut: () => t('ReaderView.ZoomOut'),
+        ZoomIn: () => t('ReaderView.ZoomIn'),
+        ListRegion: () => t('ReaderView.ListRegion'),
+        TreeRegion: () => t('ReaderView.TreeRegion'),
+        OpenPage: (page: number) => t('ReaderView.OpenPage', { page }),
+        NoTreeData: () => t('ReaderView.NoTreeData'),
+        EditTitle: () => t('ReaderView.EditTitle'),
+    },
     PageStrip: {
         Open: () => t('PageStrip.Open'),
         Label: () => t('PageStrip.Label'),
@@ -614,8 +634,6 @@ export const i18n = {
         NotSaved: () => t('InputState.NotSaved'),
     },
     ColdClear: {
-        MenuTitle: () => t('ColdClear.MenuTitle'),
-        MenuButtonLabel: () => t('ColdClear.MenuButtonLabel'),
         SequenceSearchLabel: () => t('ColdClear.SequenceSearchLabel'),
         SequenceSearchDescription: () => t('ColdClear.SequenceSearchDescription'),
         SequenceSearchCrashWarning: () => t('ColdClear.SequenceSearchCrashWarning'),
@@ -625,7 +643,6 @@ export const i18n = {
         NextLimitPrefix: () => t('ColdClear.NextLimitPrefix'),
         NextLimitSuffix: () => t('ColdClear.NextLimitSuffix'),
         SetupLockButton: () => t('ColdClear.SetupLockButton'),
-        SettingsSectionTitle: () => t('ColdClear.SettingsSectionTitle'),
         HoldAllowedLabel: () => t('ColdClear.HoldAllowedLabel'),
         SpeculateLabel: () => t('ColdClear.SpeculateLabel'),
         SpeculateNextLimitHint: () => t('ColdClear.SpeculateNextLimitHint'),
@@ -755,9 +772,7 @@ export const i18n = {
         InvalidPattern: () => t('SolverQueue.InvalidPattern'),
     },
     PcFinder: {
-        Section: () => t('PcFinder.Section'),
         Open: () => t('PcFinder.Open'),
-        Title: () => t('PcFinder.Title'),
         Close: () => t('PcFinder.Close'),
         Origin: {
             Page: (page: number) => t('PcFinder.Origin.Page', { page }),
@@ -779,8 +794,6 @@ export const i18n = {
         HoldPiece: () => t('PcFinder.HoldPiece'),
         HoldNone: () => t('PcFinder.HoldNone'),
         ResetHold: () => t('PcFinder.ResetHold'),
-        Queue: () => t('PcFinder.Queue'),
-        QueuePlaceholder: () => t('PcFinder.QueuePlaceholder'),
         QueueHelp: () => t('PcFinder.QueueHelp'),
         QueueHelpToggle: () => t('PcFinder.QueueHelpToggle'),
         QueueClear: () => t('PcFinder.QueueClear'),
@@ -807,7 +820,6 @@ export const i18n = {
         HardDropOnly: () => t('PcFinder.HardDropOnly'),
         SoftDrop: () => t('PcFinder.SoftDrop'),
         HardDrop: () => t('PcFinder.HardDrop'),
-        Drop: () => t('PcFinder.Drop'),
         SolutionLimit: () => t('PcFinder.SolutionLimit'),
         FindMinimal: () => t('PcFinder.FindMinimal'),
         TimeLimit: () => t('PcFinder.TimeLimit'),
@@ -839,7 +851,6 @@ export const i18n = {
             Queues: (done: string, total: string) => t('PcFinder.Progress.Queues', { done, total }),
             Counts: (success: string, fail: string, pending: string) =>
                 t('PcFinder.Progress.Counts', { success, fail, pending }),
-            Solutions: (count: string) => t('PcFinder.Progress.Solutions', { count }),
             // Truncated to hundredths so the shown time never runs ahead of the clock
             Elapsed: (ms: number) =>
                 t('PcFinder.Progress.Elapsed', { seconds: (Math.floor(ms / 10) / 100).toFixed(2) }),
@@ -908,8 +919,6 @@ export const i18n = {
             Title: (count: string) => t('PcFinder.Fails.Title', { count }),
             More: (count: string) => t('PcFinder.Fails.More', { count }),
             Copy: () => t('PcFinder.Fails.Copy'),
-            Show: () => t('PcFinder.Fails.Show'),
-            Hide: () => t('PcFinder.Fails.Hide'),
             PcPossible: (count: string) => t('PcFinder.Fails.PcPossible', { count }),
         },
         Solution: {

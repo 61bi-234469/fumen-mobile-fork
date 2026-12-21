@@ -35,15 +35,9 @@ import { InputAiGuideOverlay } from '../../components/input_ai_guide_overlay';
 import { PageThumbnailStrip } from '../../components/page_thumbnail_strip';
 import { availableAiEngines, resolveAiEngine } from '../../lib/ai_engine';
 import { i18n } from '../../locales/keys';
-
-interface FieldLayout {
-    topLeft: Coordinate;
-    size: Size;
-}
+import { countTreeLeaves } from '../../lib/reader_browse';
 
 export interface EditorLayout {
-    // トレイを盤面下部の枠（せり上がり部と排他）に置けるか（右インスペクタ表示中などは不可）
-    trayInBottom: boolean;
     canvas: {
         topLeft: Coordinate;
         size: Size;
@@ -79,48 +73,11 @@ export interface EditorLayout {
     };
 }
 
-export const getFieldLayout = (
-    { topLeftY, width, height, sidePanelWidth }: {
-        topLeftY: number, width: number, height: number, sidePanelWidth: number,
-    },
-): FieldLayout => {
-    const { commentHeight, toolsHeight } = getEditorBottomMetrics(height);
-    const borderWidthBottomField = 2.4;
-
-    const canvasSize = {
-        width: width - sidePanelWidth,
-        height: height - (toolsHeight + commentHeight + topLeftY),
-    };
-
-    const blockSize = Math.min(
-        (canvasSize.height - borderWidthBottomField - 2) / 24,
-        (canvasSize.width - 90) / 10.5,
-    ) - 1;
-
-    const fieldSize = {
-        width: (blockSize + 1) * 10 + 1,
-        height: (blockSize + 1) * 23.5 + 1 + borderWidthBottomField,
-    };
-
-    return {
-        topLeft: {
-            x: 0,
-            y: (canvasSize.height - fieldSize.height) / 2.0,
-        },
-        size: {
-            width: fieldSize.width,
-            height: fieldSize.height,
-        },
-    };
-};
-
 interface LayoutParams {
     topLeftY: number;
     width: number;
     height: number;
     sidePanelWidth: number;
-    rightInspectorWidth: number;
-    trayInBottom: boolean;
     // PIECE状態かどうかと、その表示レイアウト
     pieceModeVisible?: boolean;
     pieceLayout?: PieceLayoutMode;
@@ -135,8 +92,6 @@ export const getLayout = (
         width,
         height,
         sidePanelWidth,
-        rightInspectorWidth,
-        trayInBottom,
         pieceModeVisible = false,
         pieceLayout = 'select',
         commentVisible = true,
@@ -155,7 +110,7 @@ export const getLayout = (
     // 盤面サイズは develop 時点の計算式と完全に一致させる（トレイは盤面下部に
     // 「せり上がり部と同じ枠」を重ねて表示するだけで、盤面の大きさには影響しない）。
     const canvasSize = {
-        width: width - sidePanelWidth - rightInspectorWidth,
+        width: width - sidePanelWidth,
         height: height - (toolsHeight + reservedCommentHeight + topLeftY),
     };
 
@@ -211,7 +166,6 @@ export const getLayout = (
     };
 
     return {
-        trayInBottom,
         canvas: {
             topLeft: {
                 x: 0,
@@ -272,6 +226,16 @@ export const getLayout = (
     };
 };
 
+// サイドパネル表示中の盤面の中心（画面左端からの x 座標）。ScreenField の並び
+// （パネル → 余白 → HOLD 列 → 盤面）に合わせる。パネル非表示なら undefined
+export const getSidePanelFieldCenterX = (sidePanelWidth: number, layout: EditorLayout): number | undefined => {
+    if (sidePanelWidth <= 0) {
+        return undefined;
+    }
+    const holdColumnWidth = layout.pieceQueue.visible ? layout.pieceQueue.width + layout.pieceQueue.gap : 0;
+    return sidePanelWidth + EDITOR_CONTENT_START_GAP + holdColumnWidth + layout.field.size.width / 2;
+};
+
 // B2B and COMBO rows plus the panel margin.
 const INPUT_CHAIN_PANEL_MIN_HEIGHT = 42;
 
@@ -297,7 +261,7 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
 
     // せり上がり部と同じ「枠」にトレイを重ねる（盤面(develop と同じサイズ)はズレない）。
     // 枠の位置・高さは、Field コンポーネントがせり上がり行を描く座標と厳密に一致させる。
-    const bottomTrayVisible = layout.trayInBottom && state.editorUi.bottomSlot === 'tray';
+    const bottomTrayVisible = state.editorUi.bottomSlot === 'tray';
     const sentLineVisible = !bottomTrayVisible;
     const bandTop = layout.field.topLeft.y + (layout.field.blockSize + 1) * 22.5 + 1
         + layout.field.bottomBorderWidth;
@@ -578,10 +542,13 @@ const Events = (state: State, actions: Actions) => {
     });
 };
 
-const Tools = (state: State, actions: Actions, height: number, palette: ColorPalette) => {
+const Tools = (
+    state: State, actions: Actions, height: number, palette: ColorPalette, centerGroupX: number | undefined,
+) => {
     return EditorTools({
         height,
         palette,
+        centerGroupX,
         width: state.display.width,
         editShortcuts: state.mode.editShortcuts,
         shortcutLabelVisible: state.mode.shortcutLabelVisible,
@@ -589,10 +556,7 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
         actions: {
             openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'edit' }),
             openMenuModal: actions.openMenuModal,
-            changeToListViewScreen: actions.changeToListViewScreen,
-            changeToTreeViewScreen: actions.changeToTreeViewScreen,
-            startAnimation: actions.startAnimation,
-            pauseAnimation: actions.pauseAnimation,
+            selectEditView: view => actions.selectEditView({ view }),
             backPage: actions.backPage,
             nextPage: actions.nextPage,
             firstPage: actions.firstPage,
@@ -602,7 +566,6 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
                 && state.editorUi.pieceLayout === 'select'
                 ? actions.duplicatePageToGray
                 : actions.duplicatePageOnly,
-            duplicatePageToGray: actions.duplicatePageToGray,
             undo: actions.undo,
             redo: actions.redo,
         },
@@ -612,6 +575,7 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
         undoCount: state.history.undoCount,
         redoCount: state.history.redoCount,
         inferenceCount: state.events.inferences.length,
+        leafCount: state.tree.enabled ? countTreeLeaves(state.tree.nodes) : 0,
     });
 };
 
@@ -659,10 +623,6 @@ export const getComment = (state: State, actions: Actions, layout: EditorLayout)
 export const view: View<State, Actions> = (state, actions) => {
     const navigatorHeight = getNavigatorHeight(state.platform);
     const sidePanelWidth = getSidePanelWidth(state);
-    // Keep the context tray in the bottom slot on every platform.
-    const rightInspectorWidth = 0;
-
-    const trayInBottom = true;
     const contextTrayVisible = state.editorUi.bottomSlot === 'tray';
     const paintOrSelect = state.editorUi.primaryTool === 'paint'
         || state.editorUi.primaryTool === 'select';
@@ -675,9 +635,7 @@ export const view: View<State, Actions> = (state, actions) => {
     const reserveCommentHeight = commentVisible || state.editorUi.primaryTool === 'piece';
 
     const layout = getLayout({
-        rightInspectorWidth,
         sidePanelWidth,
-        trayInBottom,
         commentVisible,
         reserveCommentHeight,
         pieceModeVisible: state.editorUi.primaryTool === 'piece',
@@ -738,7 +696,8 @@ export const view: View<State, Actions> = (state, actions) => {
                     style: style({ height: px(layout.comment.reservedHeight) }),
                 }) : undefined as any,
 
-            Tools(state, actions, layout.tools.size.height, palette),
+            Tools(state, actions, layout.tools.size.height, palette,
+                getSidePanelFieldCenterX(sidePanelWidth, layout)),
 
             ...pageThumbnailStrip(state, actions, layout.tools.size.height),
         ]),

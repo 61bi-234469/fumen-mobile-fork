@@ -6,7 +6,6 @@ export const PALETTE_HEADING_HEIGHT = 16;
 
 export const PIECE_RIGHT_COLUMN_GAP = 10;
 export const MIN_PIECE_RAIL_CELL_HEIGHT = 22;
-export const PIECE_RAIL_GROUP_GAP_DUAL = 4;
 // NEXT見出し・枠線・行区切り。∞7bagトグルは別枠で確保する
 export const NEXT_PANEL_CHROME_HEIGHT = 26;
 export const INFINITE_TOGGLE_HEIGHT = 32;
@@ -61,10 +60,15 @@ export const getEditorRailConfig = (canvasHeight: number) => {
     };
 };
 
-// 幅律速時の1マス寸法。canvasWidth = 盤面10.5マス + キュー2列(各3.4マス) + 列間gap を解いたもの
-export const getPlayPieceUnitBound = (canvasWidth: number, gap: number): number => (
-    (canvasWidth - gap - PIECE_RIGHT_COLUMN_GAP) / (10.5 + 2 * PIECE_QUEUE_COLUMN_UNITS)
-);
+// 幅律速時の1マス寸法。canvasWidth = 盤面10.5マス + キュー2列(各3.4マス) + 列間gap を解いたもの。
+// 列が上限幅で止まる大きさでは、止まった列幅を引いた残りを盤面に回す
+export const getPlayPieceUnitBound = (canvasWidth: number, gap: number): number => {
+    const free = canvasWidth - gap - PIECE_RIGHT_COLUMN_GAP;
+    const unit = free / (10.5 + 2 * PIECE_QUEUE_COLUMN_UNITS);
+    return unit * PIECE_QUEUE_COLUMN_UNITS <= MAX_PIECE_QUEUE_WIDTH
+        ? unit
+        : (free - 2 * MAX_PIECE_QUEUE_WIDTH) / 10.5;
+};
 
 export const getPlayPieceQueueWidth = (unit: number): number => Math.min(
     MAX_PIECE_QUEUE_WIDTH,

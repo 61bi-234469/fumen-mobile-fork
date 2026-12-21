@@ -9,6 +9,8 @@ const createState = (override: {
     panelWidth?: number | null;
     inspector?: 'none' | 'utils' | 'flags';
     utilsMenuPinned?: boolean;
+    primaryTool?: 'paint' | 'select' | 'piece';
+    pieceLayout?: 'select' | 'play';
 } = {}) => ({
     editorPanel: {
         enabled: override.enabled ?? true,
@@ -22,6 +24,8 @@ const createState = (override: {
     },
     editorUi: {
         inspector: override.inspector ?? 'none',
+        primaryTool: override.primaryTool ?? 'paint',
+        pieceLayout: override.pieceLayout ?? 'select',
     },
     display: {
         width: override.width ?? 1280,
@@ -100,6 +104,20 @@ describe('getSidePanelWidth', () => {
             expect(getSidePanelWidth(createState({ width: 1300, inspector: 'utils' }))).toBe(882);
             expect(getSidePanelWidth(createState({ width: 1300, utilsMenuPinned: true, inspector: 'flags' })))
                 .toBe(882);
+        });
+    });
+
+    describe('with the PIECE INPUT layout', () => {
+        const input = { primaryTool: 'piece' as const, pieceLayout: 'play' as const };
+
+        test('leaves room for the HOLD and NEXT columns beside the board', () => {
+            // レール 90 の代わりに HOLD/NEXT 列 2 本 + 列間の gap を取る。盤面は INPUT の幅計算と同じ 10.5 マス
+            expect(getSidePanelWidth(createState({ width: 1300, ...input }))).toBe(748);
+            expect(getSidePanelWidth(createState({ width: 1300, panelWidth: 1200, ...input }))).toBe(748);
+        });
+
+        test('keeps the PAINT bound in the PIECE select layout', () => {
+            expect(getSidePanelWidth(createState({ width: 1300, primaryTool: 'piece' }))).toBe(882);
         });
     });
 });

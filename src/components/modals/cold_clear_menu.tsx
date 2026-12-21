@@ -143,8 +143,6 @@ const COLD_CLEAR_SLOT_FLASH_SELECTORS = [
 ];
 const COLD_CLEAR_QUIZ_FLASH_SELECTORS = ['[datatest="pane-cold-clear-quiz"]'];
 
-export const engineDisplayName = aiEngineDisplayName;
-
 // Largest b2b=N the queue comment parser accepts
 const B2B_LEVEL_MAX = 999999;
 
@@ -596,7 +594,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                 color: '#444', fontSize: px(12), overflow: 'hidden', textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
                             })}>
-                                {`${active.title} · ${engineDisplayName(engine)} · ${
+                                {`${active.title} · ${aiEngineDisplayName(engine)} · ${
                                     i18n.PcFinder.Origin.Page(result.pageIndex + 1)}`}
                             </span>
                             <a href="#" key="toggle" datatest="btn-ai-toggle-setup"
@@ -1192,7 +1190,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         <details key="advanced" style={style({ marginTop: px(10) })}>
                             <summary datatest="btn-ai-advanced-toggle" style={sectionTitleStyle}>
                                 {[
-                                    i18n.PcFinder.AdvancedOptions(), engineDisplayName(engine),
+                                    i18n.PcFinder.AdvancedOptions(), aiEngineDisplayName(engine),
                                     capabilities.holdToggle && !holdAllowed ? i18n.Solver.HoldOff() : '',
                                     nextLimit !== null ? `${i18n.PieceQueue.NextLabel()} ${nextLimit}` : '',
                                     currentQueueState?.b2b
@@ -1209,7 +1207,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                             engine: (event.target as HTMLSelectElement).value,
                                         })}>
                                     {engines.map(id => <option key={id} value={id} selected={engine === id}>
-                                        {engineDisplayName(id)}
+                                        {aiEngineDisplayName(id)}
                                     </option>)}
                                 </select>
                             </label>
@@ -1405,7 +1403,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         </details>
                     </div>
                 </div>) : undefined}
-                    {result ? <ColdClearViewer result={result} engineName={engineDisplayName(engine)}
+                    {result ? <ColdClearViewer result={result} engineName={aiEngineDisplayName(engine)}
                                                embedded={narrowResult}
                                                guideLineColor={guideLineColor} actions={actions}/> : undefined}
                     </div>

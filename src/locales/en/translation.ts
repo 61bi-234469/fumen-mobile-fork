@@ -157,8 +157,6 @@
     EditorPanel: {
         ListTab: 'List',
         TreeTab: 'Tree',
-        EnableTreeMode: 'Enable tree mode',
-        TreeModeDisabled: 'Tree mode is disabled.',
     },
     EditorUi: {
         Rotate180: 'Rotate 180°', Hold: 'Hold', SoftDrop: 'Soft drop', HardDrop: 'Hard drop',
@@ -199,7 +197,7 @@
         Clear: 'Clear', Slide: 'Slide', Comment: 'Comment',
         KeyPage: 'Key page', ReferencePage: 'Reference page', Lock: 'Lock', Rise: 'Rise', MirrorFlag: 'Mirror flag',
         UpGray: 'Up + gray', Up: 'Up', Left: 'Left', Right: 'Right', Down: 'Down', Done: 'Done',
-        Blank: 'Blank', Inherit: 'Inherit', Parts: 'Parts',
+        Blank: 'Blank', Inherit: 'Inherit',
         Pin: 'Pin', Unpin: 'Unpin', Delete: 'Delete',
         Blocks: '{{count}} blocks',
     },
@@ -276,19 +274,25 @@
             DragGhostPages: '{{count}} pages',
             Undo: 'Undo',
         },
-        ToggleTooltip: {
-            Disable: 'Disable tree mode',
-            Enable: 'Enable tree mode',
-        },
+        ManagementSwitch: 'Tree management',
         ViewModeTooltip: {
+            Field: 'Edit the field',
             List: 'Show pages in list view',
             Tree: 'Show pages in tree view',
+            Group: 'View',
+            WithLongPress: '{{title}} (long press: {{label}})',
+        },
+        Intro: {
+            Title: 'Tree management is off',
+            Message: 'Turn it on to organize pages as a tree with branches. The tree is saved in this app\'s own format.',
+            Compatibility: 'Other Fumen tools can still load the data, but without the tree structure.',
+            Enable: 'Turn on tree management',
         },
         DisableConfirm: {
-            Title: 'Disable Tree mode?',
+            Title: 'Turn off tree management?',
             Message: 'The tree structure will be deleted.',
             Cancel: 'Cancel',
-            Confirm: 'Disable',
+            Confirm: 'Turn off',
         },
     },
     Replay: {
@@ -297,8 +301,6 @@
         OpenMenu: 'Open TETR.IO Replay (.ttrm)',
         ReturnToReplay: 'Return to TETR.IO Replay',
         InputOpenLabel: 'TETR.IO',
-        InputOpenSubFull: 'Open .ttrm',
-        InputOpenSubShort: '.ttrm',
         DefaultPlayer: 'Player {{number}}',
         Import: {
             Prompt: 'Select a TETR.IO multiplayer replay (.ttrm)',
@@ -381,7 +383,6 @@
         },
         Error: {
             Title: 'Failed to load the replay',
-            Retry: 'Select another file',
         },
     },
     ListView: {
@@ -438,8 +439,6 @@
             GifFrameDelay: 'GIF delay',
         },
         Buttons: {
-            Insert: 'Append',
-            Import: 'Replace',
             ImportClipboardReplace: 'Replace from clipboard',
             ImportClipboardAppend: 'Append from clipboard',
             ImportTextReplace: 'Replace from text',
@@ -516,6 +515,25 @@
         ShowSidePanel: 'Show side panel',
         HideSidePanel: 'Hide side panel',
     },
+    ReaderView: {
+        TabsLabel: 'View',
+        Field: 'Field',
+        List: 'List',
+        Tree: 'Tree',
+        FieldTitle: 'Show the field',
+        ListTitle: 'Show all {{count}} pages',
+        TreeTitle: 'Show the Tree',
+        TreeTitleLines: 'Show the Tree ({{count}} lines)',
+        ReadOnly: 'Read-only',
+        ReadOnlyTitle: 'View only. Use the pencil button to edit.',
+        ZoomOut: 'Zoom out',
+        ZoomIn: 'Zoom in',
+        ListRegion: 'Page list',
+        TreeRegion: 'Page tree',
+        OpenPage: 'Open page {{page}}',
+        NoTreeData: 'This fumen has no Tree data. You can create it with Tree in the Menu.',
+        EditTitle: 'Edit what is shown',
+    },
     PageStrip: {
         Open: 'Show page thumbnails',
         Label: 'Page thumbnails',
@@ -587,8 +605,6 @@
         NotSaved: 'Some pages are too long to keep their INPUT state in the autosave',
     },
     ColdClear: {
-        MenuTitle: 'Cold Clear',
-        MenuButtonLabel: 'AI',
         SequenceSearchLabel: 'Sequence Search',
         SequenceSearchDescription: 'Search full sequence from current queue',
         SequenceSearchCrashWarning: 'May crash due to excessive search volume',
@@ -598,7 +614,6 @@
         NextLimitPrefix: 'Up to',
         NextLimitSuffix: 'NEXT pieces',
         SetupLockButton: 'Turn Lock on',
-        SettingsSectionTitle: 'Settings',
         HoldAllowedLabel: 'Hold usage',
         SpeculateLabel: 'Speculate',
         SpeculateNextLimitHint: 'With speculate ON + NEXT limit, search may still branch on unknown pieces.',
@@ -726,9 +741,7 @@
         InvalidPattern: 'Could not read the pattern',
     },
     PcFinder: {
-        Section: 'Search',
         Open: 'PC Finder',
-        Title: 'PC finder',
         Close: 'Close',
         Origin: {
             Page: 'Page {{page}}',
@@ -750,8 +763,6 @@
         HoldPiece: 'Initial HOLD',
         HoldNone: 'Empty',
         ResetHold: 'Use page HOLD',
-        Queue: 'Queue or pattern',
-        QueuePlaceholder: 'e.g. TIOSZ or *p7',
         QueueHelp: '*p7: all seven in any order. [IOT]p2: two of I, O, T. [^T]p3, *!, and commas to join.',
         QueueHelpToggle: 'Syntax help',
         QueueClear: 'Clear queue input',
@@ -778,7 +789,6 @@
         HardDropOnly: 'Hard drop only',
         SoftDrop: 'Soft drop',
         HardDrop: 'Hard drop only',
-        Drop: 'Drop',
         SolutionLimit: 'Solution limit',
         FindMinimal: 'Find minimal set',
         TimeLimit: 'Time limit',
@@ -808,7 +818,6 @@
         Progress: {
             Queues: '{{done}} / {{total}} queues',
             Counts: 'Success {{success}} · Fail {{fail}} · Undetermined {{pending}}',
-            Solutions: 'Solutions: {{count}}',
             Elapsed: '{{seconds}} s',
         },
         Result: {
@@ -872,8 +881,6 @@
             Title: 'Failing queues: {{count}}',
             More: 'and {{count}} more',
             Copy: 'Copy all',
-            Show: 'Show',
-            Hide: 'Hide',
             PcPossible: '{{count}} of them clear without the condition',
         },
         Solution: {

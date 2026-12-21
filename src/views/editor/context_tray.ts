@@ -3,12 +3,10 @@ import { VNode } from 'hyperapp';
 import { Actions } from '../../actions';
 import { ModeTypes, Piece, Rotation } from '../../lib/enums';
 import { px, style } from '../../lib/types';
-import { EditorPart, State } from '../../states';
+import { State } from '../../states';
 import { BlockIcon } from '../../components/atomics/icons';
 import { i18n } from '../../locales/keys';
 import { rectHeight, rectWidth } from '../../lib/rect_selection';
-import { decidePieceColor } from '../../lib/colors';
-import { HighlightType } from '../../state_types';
 import { canSwapCurrentPieceWithHoldQueue, isHoldOnlyQueue } from '../../actions/cold_clear';
 import {
     endPieceShortcut,
@@ -239,49 +237,6 @@ const pieceActionButton = ({
         },
     });
 };
-
-const partThumbnail = (part: EditorPart, guideLineColor: boolean) => div({
-    style: style({
-        display: 'grid',
-        gap: '1px',
-        gridTemplateColumns: `repeat(${part.width}, 4px)`,
-        gridTemplateRows: `repeat(${part.height}, 4px)`,
-    }),
-}, part.cells.map((piece, index) => div({
-    key: `${part.id}-cell-${index}`,
-    style: style({
-        background: piece === Piece.Empty ? '#111' : decidePieceColor(piece, HighlightType.Normal, guideLineColor),
-        height: px(4),
-        width: px(4),
-    }),
-})));
-
-const partTrayButton = (part: EditorPart, active: boolean, actions: Actions, guideLineColor: boolean) => button({
-    key: `tray-part-${part.id}`,
-    datatest: `tray-part-${part.id}`,
-    type: 'button',
-    'aria-label': `${i18n.EditorUi.Parts()} ${part.width}×${part.height}`,
-    'aria-pressed': active ? 'true' : 'false',
-    onclick: () => actions.selectPart({ id: part.id }),
-    style: style({
-        alignItems: 'center',
-        background: active ? '#ffebee' : '#fff',
-        border: '0',
-        borderLeft: '1px solid #ddd',
-        boxShadow: active ? 'inset 0 0 0 2px #f44336' : 'none',
-        display: 'flex',
-        flex: '0 0 56px',
-        flexDirection: 'column',
-        fontSize: px(8),
-        gap: px(2),
-        justifyContent: 'center',
-        minWidth: px(56),
-        padding: '2px',
-    }),
-}, [
-    partThumbnail(part, guideLineColor),
-    span({ key: 'size' }, `${part.width}×${part.height}${part.pinned ? ' •' : ''}`),
-]);
 
 const selectionSummary = (state: State): TrayEntry[] => {
     const rect = state.rectSelect.rect;

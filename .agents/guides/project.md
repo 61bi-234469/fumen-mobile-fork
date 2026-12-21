@@ -49,10 +49,11 @@ Paths are relative to the project root. [Repository rules](../../AGENTS.md) appl
 - Development build: `yarn webpack`. Production build: `yarn webpack-prod`. Both clean `dest/` first.
 - Precache budget check (run after a production build): `yarn check-build-performance`.
 - Sold Slear is included by default in production, preview, and development builds. `SOLD_SLEAR_ENABLED=false` explicitly opts out. `yarn check-sold-slear-exclusion --present` verifies its assets and credits in `dest/`; omit `--present` when verifying an opt-out build.
+- `SKIP_TYPE_CHECK=true yarn webpack-prod` builds without ts-loader's type check: the emitted files are the same and the build takes less than half the time. Use it only for builds that feed Cypress (the e2e shards set it); never for a release build or as a substitute for `yarn typecheck`.
 - Lint: `yarn lint`. Type check: `yarn typecheck`.
 - Unit tests: `yarn test`; target a file/pattern with `yarn test <pattern>`. Coverage is opt-in with `yarn test --coverage`.
 - Cypress: `yarn cy-run --spec <specs>` (see the e2e skill); `yarn cy-open` for the interactive runner.
 - CI uses Node.js 24. Local Node may be newer; if a failure only reproduces on one version, say which.
-- `.github/workflows/dev-workflow.yaml` runs on non-`main` pushes and manual dispatch. The unit job runs lint, type check, and Jest. Five e2e shards each run a production build, `check-build-performance`, `check-sold-slear-exclusion --present`, and their share of Cypress specs.
+- `.github/workflows/dev-workflow.yaml` runs on non-`main` pushes and manual dispatch. The unit job runs lint, type check, and Jest. Five e2e shards each run a production build (with `SKIP_TYPE_CHECK=true`), `check-build-performance`, `check-sold-slear-exclusion --present`, and their share of Cypress specs.
 - `.github/workflows/deploy.yml` runs on pushes to either `main` or `develop`. It checks out both branch heads on every run, runs Jest for `main`, builds both, and publishes `main` at the Pages site root and `develop` at `/preview/` (with `noindex`). A failed `develop` build therefore also blocks republishing production.
 - Before running `gh` commands, apply any `gh` environment notes from `AGENTS.local.md` if present.

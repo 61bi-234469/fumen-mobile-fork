@@ -38,6 +38,7 @@ import {
 import { aiEngineRotationMismatch, availableAiEngines, resolveAiEngine } from './lib/ai_engine';
 import { SOLVER_DEFAULT_PATTERN } from './lib/solver_queue';
 import { getCurrentPageThumbnailPages } from './lib/thumbnail';
+import { isReaderBrowsing } from './lib/reader_browse';
 
 export const view: View<State, Actions> = (state, actions) => {
     const pageCount = state.fumen.pages.length;
@@ -87,7 +88,7 @@ export const view: View<State, Actions> = (state, actions) => {
                 && state.editorUi.primaryTool === 'piece'
                 && state.editorUi.pieceLayout === 'play',
             replayLoaded: state.replay.ir !== undefined,
-            maxPage: state.fumen.maxPage,
+            pageStripAvailable: 1 < state.fumen.maxPage && !isReaderBrowsing(state),
             treeEnabled: state.tree.enabled,
             treeViewMode: state.tree.viewMode,
         }) : undefined as any,

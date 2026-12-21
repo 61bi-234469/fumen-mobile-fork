@@ -26,13 +26,17 @@ const baseModal = {
     coldClearMenu: false, inputWindow: false, imagePreview: false,
 };
 
-const createState = ({ open = false, maxPage = 3, screen = Screens.Editor } = {}): State => ({
+const createState = (
+    { open = false, maxPage = 3, screen = Screens.Editor, readerView = 'field' as 'field' | 'list' | 'tree' } = {},
+): State => ({
     pageStrip: { open },
-    fumen: { maxPage, currentIndex: 0 },
+    fumen: { maxPage, currentIndex: 0, pages: Array.from({ length: maxPage }, (_, index) => ({ index })) },
+    reader: { view: readerView, listScale: 1, treeScale: 1, session: 4 },
+    tree: { enabled: true, rootId: 'v', nodes: [{ id: 'v' }], scale: 1.2 },
     modal: { ...baseModal },
     mode: { screen },
     temporary: { userSettingsTab: 'edit' },
-    listView: { menuTab: 'export' },
+    listView: { menuTab: 'export', scale: 0.7 },
     coldClear: { isRunning: false },
 } as unknown as State);
 
@@ -91,6 +95,36 @@ describe('page strip actions', () => {
     test('closing a modal leaves the strip state alone', () => {
         const state = createState();
         expect(modalActions.closeMenuModal()(state)).not.toHaveProperty('pageStrip');
+    });
+
+    test.each([
+        ['list'],
+        ['tree'],
+    ] as const)('Reader with %s shown neither opens nor toggles the strip', (readerView) => {
+        const state = createState({ readerView, screen: Screens.Reader });
+        expect(pageActions.openPageStrip()(state)).toBeUndefined();
+        expect(pageActions.togglePageStrip()(state)).toBeUndefined();
+    });
+
+    test('the Editor still opens the strip whatever the stored Reader view is', () => {
+        const state = createState({ readerView: 'list', screen: Screens.Editor });
+        expect(apply(state, pageActions.openPageStrip()(state)).pageStrip.open).toBe(true);
+        expect(apply(state, pageActions.togglePageStrip()(state)).pageStrip.open).toBe(true);
+    });
+
+    test.each([
+        ['entering', Screens.Editor, Screens.Reader],
+        ['leaving', Screens.Reader, Screens.ListView],
+    ])('%s Reader resets the Reader view and takes the editing zoom', (_, from, to) => {
+        const state = createState({ screen: from, readerView: 'tree' });
+        const next = apply(state, modeActions.changeScreen({ screen: to })(state));
+        expect(next.reader).toEqual({ view: 'field', listScale: 0.7, treeScale: 1.2, session: 5 });
+    });
+
+    test('a screen change that does not involve Reader leaves the Reader state alone', () => {
+        const state = createState({ screen: Screens.Editor, readerView: 'list' });
+        const next = apply(state, modeActions.changeScreen({ screen: Screens.ListView })(state));
+        expect(next.reader).toBe(state.reader);
     });
 
     test('changing the screen closes the strip', () => {

@@ -1,6 +1,5 @@
 import { Component } from '../../lib/types';
 import { h } from 'hyperapp';
-import { main } from '../../actions';
 import konva from 'konva';
 
 interface Props {
@@ -25,13 +24,6 @@ interface Props {
         onrightEnd(): void;
     };
 }
-
-const bodyClickListner = function (e: any) {
-    if (!e.target || (e.target as HTMLElement).nodeName !== 'DIV') {
-        return;
-    }
-    main.fixInferencePiece();
-};
 
 // Windows fires `contextmenu` after `mouseup`, possibly in a later task (e.g. Firefox WM_CONTEXTMENU).
 // Suppress a single contextmenu within this window after a right-drag ends, then clear on next input or blur.

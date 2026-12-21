@@ -82,7 +82,11 @@ module.exports = (_env, argv = {}) => {
 
     // Development builds skip ts-loader's type check (two TypeScript programs, one per instance,
     // re-checked on every rebuild); `yarn typecheck` and CI still check types.
-    const tsLoader = (options = {}) => ({ loader: 'ts-loader', options: { ...options, transpileOnly: isDevelopment } });
+    // SKIP_TYPE_CHECK=true does the same for a production build. The dev-workflow e2e shards set it:
+    // the check is more than half of their build time, while the unit job and deploy.yml's full
+    // builds already check the same commit. Release builds must leave it unset.
+    const skipTypeCheck = isDevelopment || process.env.SKIP_TYPE_CHECK === 'true';
+    const tsLoader = (options = {}) => ({ loader: 'ts-loader', options: { ...options, transpileOnly: skipTypeCheck } });
     const workerTsLoader = tsLoader({ instance: 'worker', configFile: 'tsconfig.worker.json' });
 
     return {

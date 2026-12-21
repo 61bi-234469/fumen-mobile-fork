@@ -8,6 +8,7 @@ import { i18n } from '../locales/keys';
 import { ListViewTools } from '../components/tools/list_view_tools';
 import { ListViewGrid } from '../components/list_view/list_view_grid';
 import { FumenGraph } from '../components/tree/fumen_graph';
+import { TreeManagementIntro } from '../components/tree/tree_management_intro';
 import { TreeOperationScopeSelector } from '../components/tree/tree_operation_scope_selector';
 import { UndoRedoPill } from '../components/tools/undo_redo_pill';
 import { ViewSettingsPopover } from '../components/view_settings_popover';
@@ -43,6 +44,7 @@ import {
 import { handleTreeNodeDelete } from './tree_node_delete';
 import { editorOverlay } from './editor/editor_overlay';
 import { SOLVER_ICON } from './editor/editor_control_style';
+import { countTreeLeaves } from '../lib/reader_browse';
 
 const TOOLS_HEIGHT = 50;
 
@@ -197,6 +199,8 @@ export const view: View<State, Actions> = (state, actions) => {
     });
 
     const isTreeView = state.tree.enabled && state.tree.viewMode === TreeViewMode.Tree;
+    // ツリー管理が OFF のまま Tree タブを選ぶと、Tree を作らずに案内だけを出す
+    const showTreeIntro = !state.tree.enabled && state.tree.viewMode === TreeViewMode.Tree;
     const grayAfterLineClear = state.tree.grayAfterLineClear;
     const trimTopBlank = state.listView.trimTopBlank;
     const gridContainerHeight = state.display.height - TOOLS_HEIGHT;
@@ -661,8 +665,9 @@ export const view: View<State, Actions> = (state, actions) => {
         ListViewTools({
             palette,
             width: state.display.width,
-            treeEnabled: state.tree.enabled,
-            treeViewMode: state.tree.viewMode,
+            view: state.tree.viewMode === TreeViewMode.Tree ? 'tree' : 'list',
+            pageCount: state.fumen.pages.length,
+            leafCount: state.tree.enabled ? countTreeLeaves(state.tree.nodes) : 0,
             listShortcutLabel: showShortcutLabel && state.mode.editShortcuts.ListView
                 ? displayShortcut(state.mode.editShortcuts.ListView)
                 : undefined,
@@ -676,17 +681,13 @@ export const view: View<State, Actions> = (state, actions) => {
                 ? displayShortcut(state.mode.editShortcuts.Menu)
                 : undefined,
             actions: {
-                changeToEditorFromListView: () => actions.changeToEditorFromListView(),
+                selectEditView: view => actions.selectEditView({ view }),
                 toggleUtils: () => state.editorUi.inspector === 'utils'
                     ? actions.closeEditorInspector()
                     : actions.openEditorInspector({ inspector: 'utils' }),
                 openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) =>
                     actions.openListViewMenuModal(data),
                 openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'general' }),
-                toggleTreeMode: () => state.tree.enabled
-                    ? actions.openTreeDisableConfirmModal()
-                    : actions.toggleTreeMode(),
-                setTreeViewMode: (mode: TreeViewMode) => actions.setTreeViewMode({ mode }),
                 openMenuModal: () => actions.openMenuModal(),
             },
             height: TOOLS_HEIGHT,
@@ -701,7 +702,7 @@ export const view: View<State, Actions> = (state, actions) => {
                 flex: 1,
             }),
             onwheel: (e: WheelEvent) => {
-                if (!e.ctrlKey) return;
+                if (!e.ctrlKey || showTreeIntro) return;
                 e.preventDefault();
                 const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
                 if (isTreeView) {
@@ -921,6 +922,11 @@ export const view: View<State, Actions> = (state, actions) => {
                         },
                     },
                 })
+                : showTreeIntro ? TreeManagementIntro({
+                    actions: {
+                        onEnable: () => actions.enableTreeManagement(),
+                    },
+                })
                 : ListViewGrid({
                     trimTopBlank,
                     pages: state.fumen.pages,
@@ -1069,6 +1075,19 @@ export const view: View<State, Actions> = (state, actions) => {
                 isTreeView,
                 trimTopBlank,
                 grayAfterLineClear,
+                treeIntro: showTreeIntro,
+                treeManagement: {
+                    enabled: state.tree.enabled,
+                    onToggle: () => {
+                        if (state.tree.enabled) {
+                            // OFF はツリー構造を消すので確認する。確認の前にポップオーバーを閉じる
+                            actions.setListViewSettingsOpened({ opened: false });
+                            actions.openTreeDisableConfirmModal();
+                        } else {
+                            actions.enableTreeManagement();
+                        }
+                    },
+                },
                 positioning: {
                     type: 'fixed',
                     right: floatingRightOffset,

@@ -1,5 +1,4 @@
 import { Component, ComponentWithText, px, style } from '../../lib/types';
-import { i } from '@hyperapp/html';
 import { h } from 'hyperapp';
 
 interface SettingButtonProps {

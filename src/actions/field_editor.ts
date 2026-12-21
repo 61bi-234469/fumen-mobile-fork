@@ -86,12 +86,6 @@ export interface FieldEditorActions {
 
     onrightMoveSentLine(data: { index: number }): action;
 
-    selectPieceColor(data: { piece: Piece }): action;
-
-    selectFillPieceColor(data: { piece: Piece }): action;
-
-    selectInferencePieceColor(): action;
-
     // historyBoundaryをfalseにすると、INPUT + NEXTキューのキュー単位Undoの巻き戻し先にならない。
     // HOLD入れ替えのように、同じキュー単位の中でカレントを差し替えるだけの操作で使う。
     // spawnRotationApplies はゲームの流れで次のミノが出現するときだけ true にする（出現時の先行回転）。
@@ -846,41 +840,6 @@ export const fieldEditorActions: Readonly<FieldEditorActions> = {
             setRightStroke('erase'),
             newState => runWithOverride(newState, (patchedState) => {
                 return fieldEditorActions.ontouchMoveSentLine({ index })(patchedState);
-            }),
-        ]);
-    },
-    selectPieceColor: ({ piece }) => (state): NextState => {
-        return sequence(state, [
-            actions.removeUnsettledItems(),
-            newState => ({
-                mode: {
-                    ...newState.mode,
-                    piece,
-                    touch: TouchTypes.Drawing,
-                },
-            }),
-        ]);
-    },
-    selectFillPieceColor: ({ piece }) => (state): NextState => {
-        return sequence(state, [
-            actions.removeUnsettledItems(),
-            newState => ({
-                mode: {
-                    ...newState.mode,
-                    piece,
-                },
-            }),
-        ]);
-    },
-    selectInferencePieceColor: () => (state): NextState => {
-        return sequence(state, [
-            actions.removeUnsettledItems(),
-            newState => ({
-                mode: {
-                    ...newState.mode,
-                    piece: undefined,
-                    touch: TouchTypes.Drawing,
-                },
             }),
         ]);
     },

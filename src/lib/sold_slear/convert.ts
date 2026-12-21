@@ -60,16 +60,6 @@ const LETTER_TO_PIECE: Record<string, Piece> = {
     Z: Piece.Z,
 };
 
-export const PIECE_TO_LETTER: Record<number, PieceLetter> = {
-    [Piece.I]: 'I',
-    [Piece.J]: 'J',
-    [Piece.L]: 'L',
-    [Piece.O]: 'O',
-    [Piece.S]: 'S',
-    [Piece.T]: 'T',
-    [Piece.Z]: 'Z',
-};
-
 // アプリ Field の高さ（23 行）。これより上にかかる手はアプリの盤面へ置けない。
 const APP_FIELD_HEIGHT = 23;
 // CC2 の各ミノのセル（North 向き、location からの相対）。data.rs の Piece::cells と同一

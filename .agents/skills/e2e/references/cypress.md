@@ -22,6 +22,9 @@ yarn cy-run --spec "cypress/integration/a_spec.js,cypress/integration/b_spec.js"
 
 - The block above is bash. In Windows PowerShell 5.1 follow `AGENTS.local.md` (if present):
   use `yarn.cmd`, and start the server with `Start-Process` or a separate terminal instead of `&`.
+- For repeated local rebuilds, `SKIP_TYPE_CHECK=true SOLD_SLEAR_ENABLED=true yarn webpack-prod`
+  emits the same files in less than half the time (the CI e2e shards build this way). It no longer
+  stops on type errors, so run `yarn typecheck` before delivery.
 - CI runs `yarn check-build-performance` right after `yarn webpack-prod` in every e2e shard, so a
   precache-budget overrun shows up as a failed e2e job before any spec runs. Run it locally
   after the build when a change adds assets or grows a bundle.
@@ -43,8 +46,9 @@ yarn cy-run --spec "cypress/integration/a_spec.js,cypress/integration/b_spec.js"
   "local Cypress cannot run" without date, permission level, and error type — and
   re-verify any such note by actually running once before citing it.
 - Failure screenshots: `cypress/screenshots/<spec>/`.
-- `open_spec.js` and the three `history_*_spec.js` files are the heaviest specs (~1.5-2 min each;
-  see `cypress/spec-timings.json`); full suite ~15 min. The history specs share `play()` from
+- `editor_ui_spec.js`, `put_piece_spec.js`, `piece_queue_spec.js` and the three
+  `history_*_spec.js` files are the heaviest specs (~1.2-1.5 min each; see
+  `cypress/spec-timings.json`); full suite ~20 min in one process. The history specs share `play()` from
   `cypress/support/history_play.js`, so a change there hits all three.
 - Adding or removing a spec: add its measured seconds to `cypress/spec-timings.json` and a row to
   `cypress/SPEC_MAP.md` in the same change. `src/__tests__/spec_timings_contract.test.ts` fails

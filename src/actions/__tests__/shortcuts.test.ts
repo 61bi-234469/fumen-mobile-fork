@@ -417,6 +417,103 @@ describe('clipboard insert shortcut', () => {
         });
     });
 
+    describe('Reader list and tree views', () => {
+        let selectReaderViewFromShortcut: jest.Mock;
+        let setReaderView: jest.Mock;
+        let editCurrentReaderView: jest.Mock;
+        let changeToListViewScreen: jest.Mock;
+        let changeToTreeViewScreen: jest.Mock;
+        let openTreeView: jest.Mock;
+        let changeToDrawerScreen: jest.Mock;
+        let closePageStrip: jest.Mock;
+        let selectEditView: jest.Mock;
+
+        const press = (code: string, holdMs = 0) => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+            if (holdMs > 0) {
+                jest.advanceTimersByTime(holdMs);
+            }
+            window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
+        };
+        const pressEscape = () => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+            window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', code: 'Escape', bubbles: true }));
+        };
+
+        beforeEach(() => {
+            selectReaderViewFromShortcut = jest.fn();
+            setReaderView = jest.fn();
+            editCurrentReaderView = jest.fn();
+            changeToListViewScreen = jest.fn();
+            changeToTreeViewScreen = jest.fn();
+            openTreeView = jest.fn();
+            changeToDrawerScreen = jest.fn();
+            closePageStrip = jest.fn();
+            selectEditView = jest.fn();
+            Object.assign(actions, {
+                selectReaderViewFromShortcut, setReaderView, editCurrentReaderView,
+                changeToListViewScreen, changeToTreeViewScreen, changeToDrawerScreen, closePageStrip,
+                openTreeView, selectEditView,
+            });
+            state.mode.screen = Screens.Reader;
+            (state as any).pageStrip = { open: false };
+            (state as any).fumen = { currentIndex: 0, pages: [{ piece: {} }, { piece: {} }] };
+            (state as any).tree = { enabled: false, rootId: null, nodes: [] };
+            (state as any).reader = { view: 'list', listScale: 1, treeScale: 1, session: 1 };
+            (state as any).rectSelect = { status: 'idle' };
+        });
+
+        test('ListView and TreeView stay in Reader instead of opening the editing screens', () => {
+            press('Tab');
+            press('KeyT');
+            expect(selectReaderViewFromShortcut.mock.calls).toEqual([[{ view: 'list' }], [{ view: 'tree' }]]);
+            expect(changeToListViewScreen).not.toHaveBeenCalled();
+            expect(changeToTreeViewScreen).not.toHaveBeenCalled();
+        });
+
+        test('a long press on ListView asks for the Reader tree and never creates one', () => {
+            press('Tab', 600);
+            expect(selectReaderViewFromShortcut).toHaveBeenCalledWith({ view: 'tree' });
+            expect(changeToTreeViewScreen).not.toHaveBeenCalled();
+        });
+
+        test('EditHome edits what Reader shows', () => {
+            press('KeyH');
+            expect(editCurrentReaderView).toHaveBeenCalledTimes(1);
+            expect(changeToDrawerScreen).not.toHaveBeenCalled();
+        });
+
+        test('Escape returns from List to Field', () => {
+            pressEscape();
+            expect(setReaderView).toHaveBeenCalledWith({ view: 'field' });
+        });
+
+        test('Escape closes an open strip first', () => {
+            (state as any).pageStrip = { open: true };
+            pressEscape();
+            expect(closePageStrip).toHaveBeenCalledTimes(1);
+            expect(setReaderView).not.toHaveBeenCalled();
+        });
+
+        test('Escape does nothing extra while the field is shown', () => {
+            (state as any).reader.view = 'field';
+            pressEscape();
+            expect(setReaderView).not.toHaveBeenCalled();
+        });
+
+        test('the editing screens choose the List tab and show Tree without creating one', () => {
+            state.mode.screen = Screens.Editor;
+            press('Tab');
+            press('KeyT');
+            // List タブと同じ。直前の Tree 表示を引き継がず List を開く
+            expect(selectEditView).toHaveBeenCalledWith({ view: 'list' });
+            // Tree がなければ作らずに案内を出すので、changeToTreeViewScreen を直接は呼ばない
+            expect(openTreeView).toHaveBeenCalledTimes(1);
+            expect(changeToTreeViewScreen).not.toHaveBeenCalled();
+            expect(selectReaderViewFromShortcut).not.toHaveBeenCalled();
+        });
+    });
+
     describe('Replay fixed shortcuts', () => {
         beforeEach(() => {
             state.mode.screen = Screens.Replay;

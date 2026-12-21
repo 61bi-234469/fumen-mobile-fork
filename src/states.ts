@@ -63,6 +63,17 @@ export type { InitialScreenSetting } from './lib/initial_screen';
 
 export type EditorSidePanelTab = 'list' | 'tree';
 
+// Reader 内の表示切替。保存しない
+export type ReaderView = 'field' | 'list' | 'tree';
+
+export interface ReaderState {
+    view: ReaderView;
+    listScale: number;
+    treeScale: number;
+    // 入退場や読み込みで初期化するたびに進める。一覧のスクロール位置の破棄に使う
+    session: number;
+}
+
 export type PrimaryTool = 'paint' | 'piece' | 'select';
 export type InputGuideUnavailableReason =
     'preview' | 'unsupportedPage' | 'noQueue' | 'pieceMismatch' | 'shortQueue' | 'lineClear' | 'noMove'
@@ -198,7 +209,6 @@ export const normalizePageRotationLimit = (limit: number): number => {
 };
 import { TreeState, initialTreeState } from './lib/fumen/tree_types';
 import { HyperStage } from './lib/hyper';
-import { Box } from './components/box';
 import { PageEnv } from './env';
 import { Block } from './state_types';
 import { PrimitivePage } from './history_task';
@@ -552,6 +562,7 @@ export interface State {
     pageStrip: {
         open: boolean;
     };
+    reader: ReaderState;
     editorUi: {
         primaryTool: PrimaryTool;
         previousPrimaryTool?: Exclude<PrimaryTool, 'piece'>;
@@ -791,6 +802,12 @@ export const initState: Readonly<State> = {
     pageStrip: {
         open: false,
     },
+    reader: {
+        view: 'field',
+        listScale: 1.0,
+        treeScale: 1.0,
+        session: 0,
+    },
     editorUi: {
         primaryTool: 'paint',
         previousPrimaryTool: undefined,
@@ -861,7 +878,6 @@ export const resources = {
     },
     konva: createKonvaObjects(),
     comment: undefined as ({ text: string, pageIndex: number } | undefined),
-    focussedElement: undefined as (string | undefined),
 };
 
 interface Box {

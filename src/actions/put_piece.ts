@@ -36,18 +36,16 @@ export const putPieceActions: Readonly<PutPieceActions> = {
         return commitInferencePiece(inferencePiece.pages, task)(state);
     },
     clearInferencePiece: () => (state): NextState => {
-        return sequence(state, [
-            () => ({
-                events: {
-                    ...state.events,
-                    inferences: [],
-                },
-                cache: {
-                    ...state.cache,
-                    taskKey: undefined,
-                },
-            }),
-        ]);
+        return {
+            events: {
+                ...state.events,
+                inferences: [],
+            },
+            cache: {
+                ...state.cache,
+                taskKey: undefined,
+            },
+        };
     },
     resetInferencePiece: () => (state): NextState => {
         return sequence(state, [
@@ -248,9 +246,6 @@ const endDrawingField = (state: State): NextState => {
             piece: undefined,
             prevPage: undefined,
             updated: false,
-        },
-        cache: {
-            ...state.cache,
         },
     };
 };

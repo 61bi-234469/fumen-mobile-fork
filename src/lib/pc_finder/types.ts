@@ -102,7 +102,6 @@ export type PcFinderResponse =
     | ({ type: 'stopped'; runId: number; reason: 'time' | 'memory' } & PcFinderDelta)
     | { type: 'error'; runId: number; message: string };
 
-export const PC_FINDER_WIDTH = 10;
 export const PC_FINDER_MAX_LINES = 10;
 export const PC_FINDER_QUEUE_WARNING = 5040;
 export const PC_FINDER_QUEUE_LIMIT = 50000;

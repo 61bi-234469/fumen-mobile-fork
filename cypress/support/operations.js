@@ -142,6 +142,39 @@ const openImportOptions = (selector) => {
     cy.get(datatest(selector)).should('have.attr', 'aria-expanded', 'true');
 };
 
+// Field / List / Tree の切替。広い幅ではタブ、狭い幅ではボタンひとつ（押すと data-view の表示へ、
+// 長押しで残りの表示へ）。編集用 List 画面の狭い幅は、Field の戻るボタンと List / Tree のタブ（どれもタブと同じ datatest）。
+// どの形でも同じ手順で切り替えられるようにする
+const selectView = (group, tabPrefix, view) => {
+    cy.get(datatest(group)).then(($group) => {
+        if ($group.find(datatest(`${tabPrefix}${view}`)).length > 0) {
+            cy.get(datatest(`${tabPrefix}${view}`)).click();
+            return;
+        }
+        const $single = $group.find(datatest(`${group}-single`));
+        if ($single.attr('data-current') === view) {
+            return;
+        }
+        if ($single.attr('data-view') === view) {
+            cy.get(datatest(`${group}-single`)).click();
+        } else {
+            operations.editView.longPressSingle(group);
+        }
+    });
+    expectViewSelected(group, tabPrefix, view);
+};
+
+const expectViewSelected = (group, tabPrefix, view) => {
+    cy.get(datatest(group)).should(($group) => {
+        const $tab = $group.find(datatest(`${tabPrefix}${view}`));
+        if ($tab.length > 0) {
+            expect($tab.attr('aria-checked')).to.equal('true');
+        } else {
+            expect($group.find(datatest(`${group}-single`)).attr('data-current')).to.equal(view);
+        }
+    });
+};
+
 export const operations = {
     screen: {
         writable: () => {
@@ -830,6 +863,12 @@ export const operations = {
         open: () => {
             cy.get(datatest('btn-open-menu')).click();
         },
+        // 編集用の List 画面へ。Reader のツールバーには List ボタンがないので Menu から開く
+        listScreen: () => {
+            operations.menu.open();
+            cy.get(datatest('btn-list-screen')).click();
+            cy.get(datatest('list-view-tools')).should('be.visible');
+        },
         newPage: () => {
             operations.menu.open();
             cy.get(datatest('btn-new-fumen')).click();
@@ -999,6 +1038,43 @@ export const operations = {
         },
     },
     // ページ表示（text-pages）タップで開くサムネイルスライダー
+    // Reader の表示切替（Field / List / Tree）。ツールバーの左端。狭い幅ではタブではなくボタンひとつ
+    readerView: {
+        select: (view) => {
+            selectView('reader-view-tabs', 'btn-reader-view-', view);
+        },
+        expectSelected: (view) => {
+            expectViewSelected('reader-view-tabs', 'btn-reader-view-', view);
+        },
+        // 表示中のもの（盤面 / List / Tree）を編集する画面へ移る。表示エリアの左下に浮いているボタン
+        edit: () => {
+            cy.get(datatest('btn-writable-in-reader')).click();
+        },
+    },
+    // 編集側（Edit / List / Tree 画面）の Field / List / Tree 切替。Field は Edit 画面、List / Tree は List 画面。
+    // 狭い幅では Edit はボタンひとつ、List / Tree は Field の戻るボタンと List / Tree のタブ
+    editView: {
+        select: (view) => {
+            selectView('edit-view-tabs', 'btn-edit-view-', view);
+        },
+        expectSelected: (view) => {
+            expectViewSelected('edit-view-tabs', 'btn-edit-view-', view);
+        },
+        // 狭い幅でタブの代わりに出るボタンを長押しする
+        longPressSingle: (group = 'edit-view-tabs') => {
+            cy.get(datatest(`${group}-single`)).trigger('pointerdown');
+            // 長押しは 500ms
+            cy.wait(600);
+            // 長押しのあとの click は捨てられる。捨てたことで次の押下が普通に効く。
+            // 移った先の画面にボタンひとつがない（編集用 List は戻るボタンとタブ）ときは、離す先もない
+            cy.get('body').then(($body) => {
+                const $single = $body.find(datatest(`${group}-single`));
+                if ($single.length > 0) {
+                    cy.wrap($single).trigger('pointerup').trigger('click');
+                }
+            });
+        },
+    },
     pageStrip: {
         open: () => {
             cy.get(datatest('text-pages')).click();
@@ -1017,6 +1093,49 @@ export const operations = {
         setScope: (scope) => {
             cy.get(datatest('btn-tree-scope-chip')).click();
             cy.get(datatest(`tree-scope-option-${scope}`)).click();
+        },
+        // OFF のときの Tree 表示（List 画面・サイドパネル）に出る案内のボタンで ON にする
+        enableFromIntro: () => {
+            cy.get(datatest('tree-management-intro')).should('be.visible');
+            cy.get(datatest('btn-enable-tree-management')).click();
+            cy.get(datatest('tree-management-intro')).should('not.exist');
+        },
+        // List 画面で、OFF から ON にして Tree 表示を開く
+        enable: () => {
+            operations.tree.showTree();
+            operations.tree.enableFromIntro();
+            cy.get('[datatest^="tree-node-"]').should('exist');
+        },
+        // ON にしたあと List 表示に戻す（Tree が ON の List を確かめるとき）
+        enableInList: () => {
+            operations.tree.enable();
+            operations.tree.showList();
+        },
+        showTree: () => {
+            operations.editView.select('tree');
+        },
+        showList: () => {
+            operations.editView.select('list');
+        },
+        // 表示設定（右下の tune ボタン）を開く。ツリー管理のスイッチはここにある
+        openViewSettings: () => {
+            cy.get(datatest('btn-view-settings')).click();
+            cy.get(datatest('view-settings-popover')).should('be.visible');
+        },
+        closeViewSettings: () => {
+            cy.get(datatest('btn-view-settings')).click();
+            cy.get(datatest('view-settings-popover')).should('not.exist');
+        },
+        // 表示設定のスイッチを押す。ON のときは OFF 確認ダイアログが出る
+        requestDisable: () => {
+            operations.tree.openViewSettings();
+            cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', 'true').click();
+            cy.get(datatest('view-settings-popover')).should('not.exist');
+        },
+        expectEnabled: (enabled) => {
+            operations.tree.openViewSettings();
+            cy.get(datatest('switch-tree-management')).should('have.attr', 'aria-checked', `${enabled}`);
+            operations.tree.closeViewSettings();
         },
     },
     // AI モーダル。見出しのエンジン名をタップすると Cold Clear / Sold Slear を切り替える

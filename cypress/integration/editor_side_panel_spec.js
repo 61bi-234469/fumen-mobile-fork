@@ -126,6 +126,17 @@ describe('Editor side panel', () => {
                 expect($field[0].getBoundingClientRect().left - panelRight).to.be.closeTo(16, 2);
             });
         });
+        // 下部の undo〜＋ の群は盤面の中心の下にそろう
+        cy.get(datatest('editor-field-frame')).then(($field) => {
+            const field = $field[0].getBoundingClientRect();
+            cy.get(datatest('btn-undo')).then(($undo) => {
+                cy.get(datatest('btn-insert-page')).should(($add) => {
+                    const groupCenter = ($undo[0].getBoundingClientRect().left
+                        + $add[0].getBoundingClientRect().right) / 2;
+                    expect(groupCenter).to.be.closeTo(field.left + field.width / 2, 1);
+                });
+            });
+        });
         cy.get(datatest('editor-rail')).then(($rail) => {
             const railRight = $rail[0].getBoundingClientRect().right;
             cy.get(datatest('overlay-utils')).should(($overlay) => {
@@ -139,6 +150,26 @@ describe('Editor side panel', () => {
         cy.get(datatest('btn-utils-pin')).click();
         cy.get(datatest('btn-inspector-close')).click({ force: true });
         cy.get(datatest('overlay-utils')).should('not.exist');
+    });
+
+    it('narrows the panel so the INPUT layout keeps its NEXT column on screen', () => {
+        cy.viewport(1024, 768);
+        cy.clearLocalStorage();
+        visit({ mode: 'edit', mobile: false, lng: 'en' });
+        operations.editorPanel.enable();
+
+        cy.get(datatest('editor-field-frame')).then(($paintField) => {
+            const paintFieldWidth = $paintField[0].getBoundingClientRect().width;
+            operations.mode.piece.openWithQueues();
+
+            cy.get(datatest('piece-queue-next')).should(($next) => {
+                expect($next[0].getBoundingClientRect().right).to.be.at.most(1024);
+            });
+            // 列の分だけパネルが縮み、盤面の大きさは PAINT と変わらない
+            cy.get(datatest('editor-field-frame')).should(($field) => {
+                expect($field[0].getBoundingClientRect().width).to.be.closeTo(paintFieldWidth, 1);
+            });
+        });
     });
 
     it('hides the top control on mobile', () => {
@@ -255,9 +286,11 @@ describe('Editor side panel', () => {
         operations.editorPanel.enable();
         operations.editorPanel.selectTab('tree');
 
-        // ツリーモード無効時は有効化ボタンが表示される
-        cy.get(datatest('editor-panel-enable-tree')).click();
+        // ツリー管理が OFF のときは案内と ON ボタンが表示される
+        operations.tree.enableFromIntro();
         cy.get('[datatest^="tree-node-"]').should('have.length', 1);
+        // サイドパネルの表示設定にもツリー管理のスイッチがある
+        operations.tree.expectEnabled(true);
 
         cy.get(datatest('btn-tree-scope-chip'))
             .should('have.text', 'Node only ▼')
@@ -318,7 +351,7 @@ describe('Editor side panel', () => {
 
         operations.editorPanel.enable();
         operations.editorPanel.selectTab('tree');
-        cy.get(datatest('editor-panel-enable-tree')).click();
+        operations.tree.enableFromIntro();
 
         operations.mode.block.open();
         operations.mode.block.Completion();
@@ -351,7 +384,7 @@ describe('Editor side panel', () => {
 
         operations.editorPanel.enable();
         operations.editorPanel.selectTab('tree');
-        cy.get(datatest('editor-panel-enable-tree')).click();
+        operations.tree.enableFromIntro();
 
         operations.mode.block.T();
         operations.mode.block.click(1, 1);
@@ -373,7 +406,7 @@ describe('Editor side panel', () => {
 
         operations.editorPanel.enable();
         operations.editorPanel.selectTab('tree');
-        cy.get(datatest('editor-panel-enable-tree')).click();
+        operations.tree.enableFromIntro();
 
         operations.mode.block.T();
         operations.mode.block.click(1, 1);
@@ -431,7 +464,7 @@ describe('List grid', () => {
         cy.viewport(375, 667);
         cy.clearLocalStorage();
         visit({ mode: 'edit', fumen: emptyPagesFumen(21) });
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('list-view-item-20')).should('exist');
 
         assertCardsInside({ centered: true });

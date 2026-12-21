@@ -157,8 +157,6 @@ export const resources = {
     EditorPanel: {
         ListTab: 'List',
         TreeTab: 'Tree',
-        EnableTreeMode: 'ツリーモードを有効にする',
-        TreeModeDisabled: 'ツリーモードが無効です。',
     },
     EditorUi: {
         // 編集画面に表示するボタン名は日本語ロケールでも en と同じ英語にする（AGENTS.md の UI 用語方針）。
@@ -202,7 +200,7 @@ export const resources = {
         Clear: 'フィールドをクリア', Slide: 'Slide', Comment: 'Comment',
         KeyPage: 'Key page', ReferencePage: 'Reference page', Lock: 'Lock', Rise: 'Rise', MirrorFlag: 'Mirror flag',
         UpGray: 'Up + gray', Up: 'Up', Left: 'Left', Right: 'Right', Down: 'Down', Done: 'Done',
-        Blank: 'Blank', Inherit: 'Inherit', Parts: 'パーツ',
+        Blank: 'Blank', Inherit: 'Inherit',
         Pin: 'ピン留め', Unpin: 'ピン留め解除', Delete: 'Delete',
         Blocks: '{{count}} blocks',
     },
@@ -267,19 +265,25 @@ export const resources = {
             DragGhostPages: '{{count}}ページ',
             Undo: '元に戻す',
         },
-        ToggleTooltip: {
-            Disable: 'ツリーモードを無効にする',
-            Enable: 'ツリーモードを有効にする',
-        },
+        ManagementSwitch: 'ツリー管理',
         ViewModeTooltip: {
+            Field: '盤面の編集に切り替え',
             List: 'ページをList表示に切り替え',
             Tree: 'ページをTree表示に切り替え',
+            Group: '表示切替',
+            WithLongPress: '{{title}}（長押しで{{label}}）',
+        },
+        Intro: {
+            Title: 'ツリー管理はOFFです',
+            Message: 'ONにすると、ページを分岐のあるツリーとして管理できます。ツリーはこのアプリ独自の形式で保存されます。',
+            Compatibility: '他のFumenツールでも読み込めますが、ツリー構造は再現されません。',
+            Enable: 'ツリー管理をONにする',
         },
         DisableConfirm: {
-            Title: 'ツリーモードを無効にしますか？',
+            Title: 'ツリー管理をOFFにしますか？',
             Message: 'ツリー構造が削除されます。',
             Cancel: 'キャンセル',
-            Confirm: '無効にする',
+            Confirm: 'OFFにする',
         },
     },
     Replay: {
@@ -288,8 +292,6 @@ export const resources = {
         OpenMenu: 'TETR.IO Replayを開く (.ttrm)',
         ReturnToReplay: 'TETR.IO Replayに戻る',
         InputOpenLabel: 'TETR.IO',
-        InputOpenSubFull: 'Open .ttrm',
-        InputOpenSubShort: '.ttrm',
         DefaultPlayer: 'Player {{number}}',
         Import: {
             Prompt: 'TETR.IO の対戦リプレイ（.ttrm）を選択してください',
@@ -374,7 +376,6 @@ export const resources = {
         },
         Error: {
             Title: 'リプレイを読み込めませんでした',
-            Retry: '別のファイルを選択',
         },
     },
     ListView: {
@@ -431,8 +432,6 @@ export const resources = {
             GifFrameDelay: 'GIFの間隔',
         },
         Buttons: {
-            Insert: '末尾に追加',
-            Import: '置き換え',
             ImportClipboardReplace: 'クリップボードから置き換え',
             ImportClipboardAppend: 'クリップボードから末尾に追加',
             ImportTextReplace: 'テキストで置き換え',
@@ -509,6 +508,25 @@ export const resources = {
         ShowSidePanel: 'サイドパネルを表示',
         HideSidePanel: 'サイドパネルを隠す',
     },
+    ReaderView: {
+        TabsLabel: '表示の切り替え',
+        Field: 'Field',
+        List: 'List',
+        Tree: 'Tree',
+        FieldTitle: '盤面を表示',
+        ListTitle: '全{{count}}ページを一覧で表示',
+        TreeTitle: 'Treeを表示',
+        TreeTitleLines: '{{count}}通りの手順をTreeで表示',
+        ReadOnly: 'Read-only',
+        ReadOnlyTitle: '閲覧専用です。編集は鉛筆ボタンから行えます',
+        ZoomOut: '縮小',
+        ZoomIn: '拡大',
+        ListRegion: 'ページ一覧',
+        TreeRegion: 'ページのTree',
+        OpenPage: '{{page}}ページを開く',
+        NoTreeData: 'この譜面にはTreeデータがありません。MenuのTreeから作成できます',
+        EditTitle: '表示中のものを編集',
+    },
     PageStrip: {
         Open: 'ページ一覧を表示',
         Label: 'ページ一覧',
@@ -580,9 +598,7 @@ export const resources = {
         NotSaved: 'コメントが長すぎるため、一部のページのINPUT状態を自動保存できませんでした',
     },
     ColdClear: {
-        MenuTitle: 'Cold Clear',
         FieldContainsCompleteLine: 'AI: フィールドに消去されていない完成した行があります。先にラインを消去してからCold Clearを実行してください',
-        MenuButtonLabel: 'AI',
         SequenceSearchLabel: '連続探索',
         SequenceSearchDescription: '現在のキューを最後まで探索',
         SequenceSearchCrashWarning: '探索量が膨大なためクラッシュの可能性あり',
@@ -592,7 +608,6 @@ export const resources = {
         NextLimitPrefix: 'NEXT を',
         NextLimitSuffix: '個まで',
         SetupLockButton: 'Lock を ON',
-        SettingsSectionTitle: '設定',
         HoldAllowedLabel: 'Hold使用',
         SpeculateLabel: 'Speculate',
         SpeculateNextLimitHint: 'SpeculateとNEXT制限を併用すると、未知ピースの分岐が残ることがあります。',
@@ -719,9 +734,7 @@ export const resources = {
         InvalidPattern: 'パターンとして読み取れませんでした',
     },
     PcFinder: {
-        Section: '探索',
         Open: 'パフェ探索',
-        Title: 'パフェ探索',
         Close: '閉じる',
         Origin: {
             Page: '{{page}} ページ目',
@@ -743,8 +756,6 @@ export const resources = {
         HoldPiece: '初期 HOLD',
         HoldNone: '空',
         ResetHold: 'ページ値に戻す',
-        Queue: 'ミノ順またはパターン',
-        QueuePlaceholder: '例: TIOSZ、*p7',
         QueueHelp: '*p7: 7 種を任意の順。[IOT]p2: I・O・T から 2 個。[^T]p3、*!、カンマでの連結も使えます。',
         QueueHelpToggle: '記法ヘルプ',
         QueueClear: '入力をクリア',
@@ -771,7 +782,6 @@ export const resources = {
         HardDropOnly: 'Hard drop のみ',
         SoftDrop: 'Soft drop あり',
         HardDrop: 'Hard drop のみ',
-        Drop: 'Drop',
         SolutionLimit: '解一覧の上限',
         FindMinimal: '最小解集合を探索',
         TimeLimit: '制限時間',
@@ -801,7 +811,6 @@ export const resources = {
         Progress: {
             Queues: '{{done}} / {{total}} 本',
             Counts: '成功 {{success}}・失敗 {{fail}}・未判定 {{pending}}',
-            Solutions: '解: {{count}} 件',
             Elapsed: '{{seconds}} 秒',
         },
         Result: {
@@ -865,8 +874,6 @@ export const resources = {
             Title: '失敗ミノ順: {{count}} 本',
             More: 'ほか {{count}} 本',
             Copy: '全件コピー',
-            Show: '表示',
-            Hide: '隠す',
             PcPossible: 'うち条件なしなら PC できる: {{count}} 本',
         },
         Solution: {

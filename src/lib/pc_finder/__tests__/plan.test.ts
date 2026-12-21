@@ -224,11 +224,11 @@ describe('buildPcFinderOrigin and buildPcFinderRequest', () => {
             .toBeNull();
     });
 
-    test('the condition rules hold under Classic too, so a condition saved there can run elsewhere', () => {
+    test('the condition rules do not depend on the rotation system, so a saved condition runs anywhere', () => {
         const options = { ...defaultPcFinderOptions, lines: 2 };
-        expect(pcFinderConditionBlock({ ...options, condition: 'tspin', dropMode: 'hard' }, 'classic'))
+        expect(pcFinderConditionBlock({ ...options, condition: 'tspin', dropMode: 'hard' }))
             .toEqual({ code: 'conditionNeedsSoftDrop' });
-        expect(pcFinderConditionBlock({ ...options, condition: 'quad', dropMode: 'hard' }, 'classic')).toBeNull();
+        expect(pcFinderConditionBlock({ ...options, condition: 'quad', dropMode: 'hard' })).toBeNull();
     });
 
     test('a condition goes to the worker with its details and its own time limit', () => {

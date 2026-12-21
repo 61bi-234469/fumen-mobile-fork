@@ -9,6 +9,8 @@ interface Props {
     metrics: ToolbarMetrics;
     settingsDatatest: string;
     menuShortcutLabel?: string;
+    // Edit の最も狭い幅では歯車を出さない（⋮ のメニューから設定を開ける）
+    hideSettings?: boolean;
     colors: {
         baseClass: string;
         baseCode: string;
@@ -22,15 +24,17 @@ interface Props {
 
 // 全画面で共通の右端のまとまり［区切り｜歯車｜⋮］。⋮ を右端に置き、長押しの割り当ては持たない
 export const AppActionCluster: Component<Props> = (
-    { buttonHeight, metrics, settingsDatatest, menuShortcutLabel, colors, actions },
+    { buttonHeight, metrics, settingsDatatest, menuShortcutLabel, hideSettings = false, colors, actions },
 ) => (
     <div key="app-action-cluster" style={style({ display: 'flex', flexDirection: 'row', alignItems: 'center' })}>
         <ToolbarSeparator key="app-action-separator" datatest="tools-cluster-separator"/>
 
-        <ToolButton iconName="settings" datatest={settingsDatatest} key={settingsDatatest}
-                    width={metrics.edgeWidth} height={buttonHeight} fontSize={metrics.edgeIconSize}
-                    title={i18n.EditorUi.Settings()} colors={colors}
-                    actions={{ onclick: () => actions.openUserSettingsModal() }}/>
+        {!hideSettings
+            ? <ToolButton iconName="settings" datatest={settingsDatatest} key={settingsDatatest}
+                          width={metrics.edgeWidth} height={buttonHeight} fontSize={metrics.edgeIconSize}
+                          title={i18n.EditorUi.Settings()} colors={colors}
+                          actions={{ onclick: () => actions.openUserSettingsModal() }}/>
+            : undefined as any}
 
         <ToolButton iconName="more_vert" datatest="btn-open-menu" key="btn-open-menu"
                     width={metrics.edgeWidth} height={buttonHeight} fontSize={metrics.menuIconSize}

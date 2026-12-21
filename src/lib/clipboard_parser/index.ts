@@ -1,15 +1,6 @@
 import { Field } from '../fumen/field';
 import { Page } from '../fumen/types';
-import {
-    ClipboardImageError,
-    ClipboardParseError,
-    ClipboardParseOutcome,
-    ClipboardParseResult,
-    DetectedGrid,
-    ImageDataLike,
-    ImageParseError,
-    ImageParseOutcome,
-} from './types';
+import { ClipboardImageError } from './types';
 import { parseFieldText, looksLikeFieldText } from './text_parser';
 import { parseFieldImage } from './image_parser';
 

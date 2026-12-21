@@ -6,6 +6,7 @@ import { i18n } from '../../locales/keys';
 import { px, style } from '../../lib/types';
 import { ListViewGrid } from '../../components/list_view/list_view_grid';
 import { FumenGraph } from '../../components/tree/fumen_graph';
+import { TreeManagementIntro } from '../../components/tree/tree_management_intro';
 import { TreeOperationScopeSelector } from '../../components/tree/tree_operation_scope_selector';
 import { UndoRedoPill } from '../../components/tools/undo_redo_pill';
 import { ViewSettingsPopover } from '../../components/view_settings_popover';
@@ -170,39 +171,14 @@ const renderListTab = (state: State, actions: Actions, size: PanelSize) => {
     });
 };
 
-const renderTreeDisabled = (actions: Actions) => {
-    return div({
-        key: 'editor-panel-tree-disabled',
-        style: style({
-            flex: '1 1 auto',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: px(12),
-            padding: px(16),
-        }),
-    }, [
-        h('span', {
-            key: 'editor-panel-tree-disabled-message',
-            style: style({
-                color: '#64748B',
-                fontSize: px(13),
-                textAlign: 'center',
-            }),
-        }, i18n.EditorPanel.TreeModeDisabled()),
-        h('button', {
-            key: 'editor-panel-enable-tree',
-            datatest: 'editor-panel-enable-tree',
-            className: 'btn',
-            onclick: () => actions.toggleTreeMode(),
-        }, i18n.EditorPanel.EnableTreeMode()),
-    ]);
-};
-
 const renderTreeTab = (state: State, actions: Actions, size: PanelSize) => {
     if (!state.tree.enabled) {
-        return [renderTreeDisabled(actions)];
+        return [TreeManagementIntro({
+            compact: true,
+            actions: {
+                onEnable: () => actions.enableTreeManagement(),
+            },
+        })];
     }
 
     const graphHeight = size.height - SIDE_PANEL_TAB_BAR_HEIGHT;
@@ -317,6 +293,7 @@ const renderPanelContent = (
     currentTab: EditorSidePanelTab,
 ) => {
     const isTreeTabActive = currentTab === 'tree' && state.tree.enabled;
+    const showTreeIntro = currentTab === 'tree' && !state.tree.enabled;
     const settingsOpened = state.listView.settingsOpened;
     const content = currentTab === 'tree'
         ? renderTreeTab(state, actions, size)
@@ -333,7 +310,7 @@ const renderPanelContent = (
             display: 'flex',
         }),
         onwheel: (e: WheelEvent) => {
-            if (!e.ctrlKey) return;
+            if (!e.ctrlKey || showTreeIntro) return;
             e.preventDefault();
             const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
             if (isTreeTabActive) {
@@ -405,6 +382,18 @@ const renderPanelContent = (
                 isTreeView: isTreeTabActive,
                 trimTopBlank: state.listView.trimTopBlank,
                 grayAfterLineClear: state.tree.grayAfterLineClear,
+                treeIntro: showTreeIntro,
+                treeManagement: {
+                    enabled: state.tree.enabled,
+                    onToggle: () => {
+                        if (state.tree.enabled) {
+                            actions.setListViewSettingsOpened({ opened: false });
+                            actions.openTreeDisableConfirmModal();
+                        } else {
+                            actions.enableTreeManagement();
+                        }
+                    },
+                },
                 positioning: {
                     type: 'absolute',
                     right: PANEL_FLOATING_RIGHT_OFFSET,

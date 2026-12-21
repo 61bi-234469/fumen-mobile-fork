@@ -74,14 +74,12 @@ export const drawBlockActions: Readonly<DrawBlockActions> = {
         ]);
     },
     clearInferencePiece: () => (state): NextState => {
-        return sequence(state, [
-            () => ({
-                events: {
-                    ...state.events,
-                    inferences: [],
-                },
-            }),
-        ]);
+        return {
+            events: {
+                ...state.events,
+                inferences: [],
+            },
+        };
     },
     resetInferencePiece: () => (state): NextState => {
         return sequence(state, [
@@ -128,9 +126,6 @@ export const drawBlockActions: Readonly<DrawBlockActions> = {
         }
 
         const piece = state.events.piece;
-        if (piece === undefined) {
-            return undefined;
-        }
 
         // 追加
         const inferences = state.events.inferences;

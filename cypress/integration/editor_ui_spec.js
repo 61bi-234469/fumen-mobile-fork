@@ -355,17 +355,8 @@ describe('Editor UI final concept', () => {
             });
             cy.get(datatest('btn-editor-import')).find('.material-icons').should('contain.text', 'file_download');
             cy.get(datatest('btn-editor-export')).find('.material-icons').should('contain.text', 'file_upload');
-            cy.get([
-                datatest('tools'),
-                datatest('btn-editor-user-settings'),
-                datatest('btn-open-menu'),
-            ].join(',')).then(elements => {
-                const tools = elements.filter(datatest('tools'))[0].getBoundingClientRect();
-                const settings = elements.filter(datatest('btn-editor-user-settings'))[0].getBoundingClientRect();
-                const menu = elements.filter(datatest('btn-open-menu'))[0].getBoundingClientRect();
-                expect(settings.right).to.be.closeTo(menu.left, 1);
-                expect(menu.right).to.be.closeTo(tools.right - 3, 1);
-            });
+            // 左端はボタンひとつになるので、320px でも歯車が入る
+            assertBottomBar('tools', 'btn-editor-user-settings');
             ['i', 'l', 'o', 'z', 't', 'j', 's', 'empty', 'gray', 'inference'].forEach(piece => {
                 cy.get(datatest(`btn-piece-${piece}`)).should('be.visible');
             });
@@ -1434,23 +1425,29 @@ const assertBottomBar = (toolsSelector, settingsSelector) => {
         }));
 
         const rectOf = name => tools.querySelector(`[datatest="${name}"]`).getBoundingClientRect();
-        const settings = rectOf(settingsSelector);
         const menu = rectOf('btn-open-menu');
         const separator = rectOf('tools-cluster-separator');
-        expect(settings.right).to.be.closeTo(menu.left, 1);
         expect(menu.right).to.be.closeTo(bar.right - 3, 1);
-        expect(separator.right).to.be.at.most(settings.left + .5);
+        if (settingsSelector === null) {
+            // Edit の最も狭い幅では歯車を出さない
+            expect(tools.querySelector('[datatest$="-user-settings"]')).to.equal(null);
+            expect(separator.right).to.be.at.most(menu.left + .5);
+        } else {
+            const settings = rectOf(settingsSelector);
+            expect(settings.right).to.be.closeTo(menu.left, 1);
+            expect(separator.right).to.be.at.most(settings.left + .5);
+        }
         expect(tools.querySelector('[datatest="btn-open-menu"] i').textContent).to.equal('more_vert');
     });
 };
 
 // 同じテストの中で hash だけ違う URL を開いても再読み込みされないため、visit は reload: true で呼ぶ
 const openListScreen = ({ tree }) => {
-    cy.get(datatest('btn-list-view')).click();
+    operations.editView.select('list');
     cy.get(datatest('list-view-tools')).should('be.visible');
     if (tree) {
-        cy.get('[title="Enable tree mode"]').click();
-        cy.get('[title="Disable tree mode"]').should('exist');
+        operations.tree.enableInList();
+        operations.tree.expectEnabled(true);
     }
 };
 
@@ -1482,13 +1479,9 @@ describe('Bottom bar', () => {
             visit({ reload: true, mode: 'edit' });
             openListScreen({ tree: true });
             assertBottomBar('list-view-tools', 'btn-list-view-user-settings');
-            if (width < 364) {
-                cy.get(datatest('btn-list-view-import')).should('not.exist');
-                cy.get(datatest('btn-list-view-export')).should('not.exist');
-            } else {
-                cy.get(datatest('btn-list-view-import')).should('be.visible');
-                cy.get(datatest('btn-list-view-export')).should('be.visible');
-            }
+            // ツリー管理のスイッチはツールバーにないので、ON でも 320px まで取り込み・書き出しが入る
+            cy.get(datatest('btn-list-view-import')).should('be.visible');
+            cy.get(datatest('btn-list-view-export')).should('be.visible');
         });
     });
 
@@ -1505,12 +1498,72 @@ describe('Bottom bar', () => {
             assertBottomBar('tools', 'btn-editor-user-settings');
             operations.menu.lastPage();
             cy.get(datatest('text-pages')).should('contain.text', '1826');
+            // 左端のボタンはラベルをアイコンの下に置いて詰めるので、320px でも歯車を残したまま '1826' が入る。
+            // 歯車を隠す最後の手段は 'opens import and export from the more sheet when the bar hides them' で確かめる
             assertBottomBar('tools', 'btn-editor-user-settings');
 
             visit({ reload: true, fumen: emptyPagesFumen(1826), sleepInMill: 1000 });
             operations.menu.lastPage();
             cy.get(datatest('text-pages')).should('contain.text', '1826');
             assertBottomBar('tools', 'btn-reader-user-settings');
+        });
+    });
+
+    it('puts the page text at the center of the bar when both sides fit', () => {
+        const expectCentered = () => {
+            cy.get(datatest('tools')).should(([tools]) => {
+                const bar = tools.getBoundingClientRect();
+                const page = tools.querySelector('[datatest="text-pages"]').getBoundingClientRect();
+                expect((page.left + page.right) / 2).to.be.closeTo((bar.left + bar.right) / 2, 1);
+            });
+        };
+        cy.viewport(1024, 768);
+
+        visit({ reload: true, fumen: emptyPagesFumen(8) });
+        expectCentered();
+
+        visit({ reload: true, mode: 'edit', fumen: emptyPagesFumen(8) });
+        expectCentered();
+    });
+
+    [[1024, 768], [571, 865], [375, 667]].forEach(([width, height]) => {
+        it(`keeps the same tab size and position on Reader, Edit, List and Tree at ${width}x${height}`, () => {
+            const rects = [];
+            // 狭い幅ではタブの代わりにボタンひとつ（data-view を持つ）になる。その大きさと位置も画面をまたいでそろう
+            const recordTabs = (toolsSelector, groupSelector) => {
+                cy.get(datatest(toolsSelector)).find(datatest(groupSelector)).find('[role="radio"], [data-view]').then(($tabs) => {
+                    rects.push(Array.from($tabs).map((tab) => {
+                        const rect = tab.getBoundingClientRect();
+                        return [Math.round(rect.left), Math.round(rect.width)];
+                    }));
+                });
+            };
+            cy.viewport(width, height);
+
+            visit({ reload: true, fumen: emptyPagesFumen(8) });
+            recordTabs('tools', 'reader-view-tabs');
+            operations.readerView.edit();
+            recordTabs('tools', 'edit-view-tabs');
+            operations.editView.select('list');
+            recordTabs('list-view-tools', 'edit-view-tabs');
+            operations.editView.select('tree');
+            recordTabs('list-view-tools', 'edit-view-tabs');
+
+            cy.then(() => {
+                // Reader は Tree データがないので Tree タブがない。あるタブだけを比べる
+                const [reader, edit, list, tree] = rects;
+                expect(edit.slice(0, reader.length)).to.deep.equal(reader);
+                expect(tree).to.deep.equal(list);
+                if (width >= 1024) {
+                    expect(list).to.deep.equal(edit);
+                }
+            });
+            if (width < 1024) {
+                // 狭い幅の List / Tree は、Field の戻るボタンを Edit のボタンひとつと同じ左端に置く
+                cy.get(datatest('list-view-tools')).find(datatest('btn-edit-view-field')).should(($back) => {
+                    expect(Math.round($back[0].getBoundingClientRect().left)).to.equal(rects[1][0][0]);
+                });
+            }
         });
     });
 
@@ -1524,14 +1577,40 @@ describe('Bottom bar', () => {
         cy.get(datatest('mdl-user-settings')).should('not.exist');
         assertBottomBar('tools', 'btn-editor-user-settings');
 
-        cy.get(datatest('btn-list-view')).click();
+        operations.editView.select('list');
         cy.get(datatest('list-view-tools')).should('be.visible');
         assertBottomBar('list-view-tools', 'btn-list-view-user-settings');
     });
 
-    it('opens import and export from the more sheet when the bar hides them', () => {
-        cy.viewport(320, 568);
+    it('keeps the keyboard focus on the Field / List / Tree tabs across the editing screens', () => {
+        cy.viewport(1024, 768);
         visit({ reload: true, mode: 'edit' });
+        const arrow = (key, view) => {
+            cy.focused().trigger('keydown', { key, code: key });
+            cy.get(datatest(`btn-edit-view-${view}`)).should('have.attr', 'aria-checked', 'true');
+            cy.focused().should('have.attr', 'datatest', `btn-edit-view-${view}`);
+        };
+
+        // Tab はフォーカス移動に使い、既定で Tab に割り当てた List のショートカットを動かさない
+        cy.get(datatest('btn-edit-view-field')).focus().trigger('keydown', { key: 'Tab', code: 'Tab' });
+        cy.get(datatest('tools')).should('be.visible');
+        cy.get(datatest('list-view-tools')).should('not.exist');
+
+        // 画面が変わってタブが描き直されても、選んだタブにフォーカスが残る
+        arrow('ArrowRight', 'list');
+        cy.get(datatest('list-view-tools')).should('be.visible');
+        arrow('ArrowRight', 'tree');
+        arrow('ArrowLeft', 'list');
+        arrow('ArrowLeft', 'field');
+        cy.get(datatest('tools')).should('be.visible');
+    });
+
+    it('opens import and export from the more sheet when the bar hides them', () => {
+        // Edit が歯車を隠すのも、List が取り込み・書き出しを隠すのも、最小対応幅より狭いときだけ。
+        // 最小対応幅より狭い幅で最後の手段を確かめる
+        cy.viewport(250, 568);
+        visit({ reload: true, mode: 'edit' });
+        cy.get(datatest('tools')).find(datatest('btn-editor-user-settings')).should('not.exist');
         openListScreen({ tree: true });
         cy.get(datatest('btn-list-view-import')).should('not.exist');
 

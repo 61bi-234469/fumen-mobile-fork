@@ -2,15 +2,14 @@ import { datatest, visit } from '../support/common';
 import { operations } from '../support/operations';
 
 const ensureTreeGraphView = () => {
-    cy.get(datatest('btn-list-view')).click();
+    operations.editView.select('list');
 
+    operations.tree.showTree();
     cy.get('body').then(($body) => {
-        if ($body.find('[title="Enable tree mode"]').length > 0) {
-            cy.get('[title="Enable tree mode"]').click();
+        if ($body.find(datatest('tree-management-intro')).length > 0) {
+            operations.tree.enableFromIntro();
         }
     });
-
-    cy.get('[title="Show pages in tree view"]').should('be.visible').click();
     cy.get(datatest('btn-tree-ai-menu')).should('be.visible');
 };
 
@@ -208,7 +207,7 @@ describe('Cold Clear menu', () => {
         operations.aiMenu.waitForResult('placed');
         cy.get(datatest('ai-result-viewer')).should('contain', 'Score');
         operations.aiMenu.importResult();
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
         operations.mode.comment.open();
         cy.get(datatest('text-comment'), { timeout: 15000 })
             .invoke('val')
@@ -257,7 +256,7 @@ describe('Cold Clear menu', () => {
         operations.aiMenu.importResult();
         cy.get('[datatest^="tree-node-"]').should('have.length', 2);
         cy.get(datatest('btn-undo')).click();
-        cy.get('[title="Enable tree mode"]').should('be.visible');
+        operations.tree.expectEnabled(false);
         cy.get('[datatest^="list-view-item-"]').should('have.length', 1);
     });
 
@@ -491,13 +490,13 @@ describe('Cold Clear menu', () => {
                 .then(($message) => {
                     if ($message.is('.toast')) {
                         cy.get(datatest('btn-cold-clear-menu-close')).click();
-                        cy.get(datatest('btn-back-to-editor')).click();
+                        operations.editView.select('field');
                         cy.get(datatest('text-comment')).invoke('val').should('not.match', /score=|outsideTop=/);
                         return;
                     }
                     operations.aiMenu.waitForResult('placed');
                     operations.aiMenu.importResult();
-                    cy.get(datatest('btn-back-to-editor')).click();
+                    operations.editView.select('field');
                     operations.mode.comment.open();
                     cy.get(datatest('text-comment')).invoke('val')
                         .should('match', /^score=-?\d+\.\d{2} \| #Q=\[\]\(T\)IOLJSZ$/);
@@ -539,7 +538,7 @@ describe('Cold Clear menu', () => {
         operations.aiMenu.importResult();
         cy.get('[datatest^="tree-node-"]').its('length').should('be.greaterThan', 1);
         operations.mode.tools.undo();
-        cy.get(datatest('btn-back-to-editor')).click();
+        operations.editView.select('field');
         operations.mode.comment.open();
         cy.get(datatest('text-comment')).should('have.value', 'original note');
     });

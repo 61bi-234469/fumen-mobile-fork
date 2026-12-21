@@ -29,8 +29,6 @@ export interface EditorInteractionActions {
     closeEditorInspector(): action;
     selectEditorPalette(data: { selection: PaletteSelection }): action;
     executeEditorPaletteShortcut(data: { selection: PaletteSelection }): action;
-    showContextTray(): action;
-    showSentLine(): action;
 }
 
 const focusInspectorTrigger = (inspector: EditorInspector) => {
@@ -311,13 +309,6 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
             }
             const part = state.parts.items.find(item => item.slot === selection);
             const selectedId = part?.id ?? null;
-            const samePartIsFloating = part !== undefined
-                && state.parts.selectedId === part.id
-                && state.rectSelect.status === 'floating'
-                && state.rectSelect.floating?.sourceRect === null;
-            if (samePartIsFloating) {
-                return undefined;
-            }
             return {
                 mode: { ...state.mode, type: ModeTypes.Select, touch: TouchTypes.Select },
                 editorUi: {
@@ -459,10 +450,4 @@ export const editorInteractionActions: Readonly<EditorInteractionActions> = {
             }),
         ]);
     },
-    showContextTray: () => (state): NextState => ({
-        editorUi: { ...state.editorUi, bottomSlot: 'tray' },
-    }),
-    showSentLine: () => (state): NextState => ({
-        editorUi: { ...state.editorUi, bottomSlot: 'sentLine' },
-    }),
 };

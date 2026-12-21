@@ -10,7 +10,7 @@ import {
 } from '../history_task';
 import { isQuizCommentResult, PageFieldOperation, Pages, parseToCommands } from '../lib/pages';
 import { FieldConstants, isMinoPiece, ModeTypes, Piece, Rotation } from '../lib/enums';
-import { getBlockPositions, getBlocks, getPieces } from '../lib/piece';
+import { getBlockPositions, getBlocks } from '../lib/piece';
 import { State } from '../states';
 import { Field } from '../lib/fumen/field';
 import { Move, Page } from '../lib/fumen/types';

@@ -5,7 +5,8 @@ import { ToolText } from './tool_text';
 import { ColorPalette } from '../../lib/colors';
 import { EditShortcuts } from '../../states';
 import { displayShortcut } from '../../lib/shortcuts';
-import { chooseToolbarTier, ToolbarLayout, ToolbarSeparator } from './toolbar_layout';
+import { chooseSharedTabsDensity, chooseToolbarTier, getPageTextWidth, ToolbarLayout } from './toolbar_layout';
+import { EditView, EditViewTabs, editViewTabsWidthEstimator } from '../edit_view_tabs';
 import { AppActionCluster } from './app_action_cluster';
 import { i18n } from '../../locales/keys';
 
@@ -18,24 +19,24 @@ interface Props {
     undoCount: number;
     redoCount: number;
     inferenceCount: number;
+    // Tree タブの件数。ツリー管理が OFF なら 0
+    leafCount: number;
     editShortcuts: EditShortcuts;
     shortcutLabelVisible: boolean;
     loop: boolean;
     pageStripOpen: boolean;
+    // サイドパネル表示中、undo〜＋ の群の中心を合わせる x 座標（バー左端から。盤面の中心）
+    centerGroupX?: number;
     actions: {
         openUserSettingsModal: () => void;
         openMenuModal: () => void;
-        changeToListViewScreen: () => void;
-        changeToTreeViewScreen: () => void;
-        startAnimation: () => void;
-        pauseAnimation: () => void;
+        selectEditView: (view: EditView) => void;
         backPage: (data: { loop: boolean }) => void;
         nextPage: (data: { loop: boolean }) => void;
         firstPage: () => void;
         lastPage: () => void;
         togglePageStrip: () => void;
         duplicatePageOnly: (data: { index: number }) => void;
-        duplicatePageToGray: (data: { index: number }) => void;
         undo: () => void;
         redo: () => void;
     };
@@ -51,14 +52,21 @@ export const EditorTools: Component<Props> = (
         undoCount,
         redoCount,
         inferenceCount,
+        leafCount,
         editShortcuts,
         shortcutLabelVisible,
         loop,
         pageStripOpen,
+        centerGroupX,
         actions,
     },
 ) => {
-    const fit = chooseToolbarTier({ width, currentPage, maxPage, screen: 'editor' });
+    const tabsProps = { leafCount, pageCount: maxPage };
+    const tabsWidth = editViewTabsWidthEstimator(tabsProps);
+    const fit = chooseToolbarTier({
+        width, currentPage, maxPage, tabsWidth, screen: 'editor',
+        tabsDensity: chooseSharedTabsDensity({ width, maxPage, tabsWidth }),
+    });
     const metrics = fit.metrics;
     const buttonHeight = height - metrics.buttonInset;
 
@@ -71,38 +79,28 @@ export const EditorTools: Component<Props> = (
         return code ? displayShortcut(code) : undefined;
     };
 
-    const colors = {
-        baseClass: palette.baseClass,
-        baseCode: palette.baseCode,
-        darkCode: palette.darkCode,
-    };
-
     const left = [
-        <ToolButton iconName="view_list" datatest="btn-list-view"
-                    width={metrics.edgeWidth} height={buttonHeight}
-                    key="btn-list-view" fontSize={metrics.edgeIconSize} colors={colors}
-                    shortcutLabel={getLabel('ListView')}
-                    actions={{
-                        onclick: () => actions.changeToListViewScreen(),
-                        onlongpress: () => actions.changeToTreeViewScreen(),
-                    }}/>,
-        <ToolbarSeparator key="tools-left-separator"/>,
+        <EditViewTabs {...tabsProps} screen="editor" value="field" density={fit.tabsDensity}
+                      fieldShortcutLabel={getLabel('EditHome')}
+                      listShortcutLabel={getLabel('ListView')}
+                      treeShortcutLabel={getLabel('TreeView')}
+                      onSelect={actions.selectEditView}/>,
     ];
 
     const center = [
         <ToolButton iconName="undo" datatest="btn-undo" width={metrics.navigationWidth} height={buttonHeight}
-                    key="btn-undo" fontSize={metrics.iconSize} colors={colors}
+                    key="btn-undo" fontSize={metrics.iconSize} colors={palette}
                     shortcutLabel={getLabel('Undo')} shortcutLabelColor="#fff"
                     actions={{ onclick: () => actions.undo() }} enable={0 < undoCount || 0 < inferenceCount}/>,
 
         <ToolButton iconName="redo" datatest="btn-redo" width={metrics.navigationWidth} height={buttonHeight}
-                    key="btn-redo" fontSize={metrics.iconSize} colors={colors}
+                    key="btn-redo" fontSize={metrics.iconSize} colors={palette}
                     shortcutLabel={getLabel('Redo')} shortcutLabelColor="#fff"
                     actions={{ onclick: () => actions.redo() }} enable={0 < redoCount}/>,
 
         <ToolButton iconName="navigate_before" datatest="btn-back-page"
                     width={metrics.navigationWidth} height={buttonHeight}
-                    key="btn-back-page" fontSize={metrics.iconSize} colors={colors}
+                    key="btn-back-page" fontSize={metrics.iconSize} colors={palette}
                     shortcutLabel={getLabel('PrevPage')}
                     actions={{
                         onclick: () => actions.backPage({ loop }),
@@ -118,7 +116,7 @@ export const EditorTools: Component<Props> = (
 
         <ToolButton iconName="navigate_next" datatest="btn-next-page"
                     width={metrics.navigationWidth} height={buttonHeight}
-                    key="btn-next-page" fontSize={metrics.iconSize} colors={colors}
+                    key="btn-next-page" fontSize={metrics.iconSize} colors={palette}
                     shortcutLabel={getLabel('NextPage')}
                     actions={{
                         onclick: () => actions.nextPage({ loop }),
@@ -127,23 +125,37 @@ export const EditorTools: Component<Props> = (
                     enable={loop || currentPage < maxPage}/>,
 
         <ToolButton iconName="add" datatest="btn-insert-page" width={metrics.addWidth} height={buttonHeight}
-                    key="btn-insert-page" fontSize={metrics.edgeIconSize} colors={colors}
+                    key="btn-insert-page" fontSize={metrics.edgeIconSize} colors={palette}
                     shortcutLabel={getLabel('InsertPage')}
                     actions={{ onclick: () => actions.duplicatePageOnly({ index: currentPage }) }}/>,
     ];
 
     const right = [
-        <AppActionCluster buttonHeight={buttonHeight} metrics={metrics} colors={colors}
+        <AppActionCluster buttonHeight={buttonHeight} metrics={metrics} colors={palette}
                           settingsDatatest="btn-editor-user-settings"
                           menuShortcutLabel={getLabel('Menu')}
+                          hideSettings={fit.hideSettings}
                           actions={{
                               openUserSettingsModal: actions.openUserSettingsModal,
                               openMenuModal: actions.openMenuModal,
                           }}/>,
     ];
 
+    // undo・redo・前 ｜ページ｜ 次・＋ の幅から、群の中心が centerGroupX に来るページ表示の左端を求める
+    const pivotPlacement = (() => {
+        if (centerGroupX === undefined) {
+            return undefined;
+        }
+        const pivotWidth = getPageTextWidth(fit);
+        const beforeWidth = metrics.navigationWidth * 3 + metrics.gap * 2;
+        const afterWidth = metrics.navigationWidth + metrics.addWidth + metrics.gap;
+        const groupWidth = beforeWidth + afterWidth + pivotWidth + metrics.gap * 2;
+        return { pivotWidth, pivotLeft: centerGroupX - groupWidth / 2 + beforeWidth + metrics.gap };
+    })();
+
     return (
         <ToolbarLayout datatest="tools" className={`page-footer tools ${palette.baseClass}`} height={height}
-                       left={left} center={center} right={right} leftGap={0} centerGap={metrics.gap}/>
+                       left={left} center={center} right={right} leftGap={0} centerGap={metrics.gap}
+                       pivotKey="text-pages" pivotPlacement={pivotPlacement}/>
     );
 };

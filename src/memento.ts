@@ -1,5 +1,4 @@
 import { HistoryTask, HistoryTreeState, isOperationTask, toDecoratorOperationTask } from './history_task';
-import { generateKey } from './lib/random';
 import { Page } from './lib/fumen/types';
 import { SerializedTree, TreeOperationScope, TreeViewMode, VIRTUAL_PAGE_INDEX } from './lib/fumen/tree_types';
 import { createTreeFromPages, embedTreeInPages, extractTreeFromPages } from './lib/fumen/tree_utils';

@@ -1349,14 +1349,6 @@ export const canStartColdClearSequenceSearch = (state: Readonly<State>): boolean
     return resolveSingleSearchInput(state).input !== undefined;
 };
 
-export const canStartColdClearTopBranchesSearch = (state: Readonly<State>): boolean => {
-    return resolveTopBranchSearchInput(state).input !== undefined;
-};
-
-export const canEvaluatePlacedSpawnMinoScore = (state: Readonly<State>): boolean => {
-    return resolvePlacedSpawnInput(state).input !== undefined;
-};
-
 export const isColdClearSearchBlockedByHoldQueue = (
     state: Readonly<State>,
 ): boolean => {

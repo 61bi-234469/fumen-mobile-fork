@@ -21,7 +21,7 @@ import {
     normalizeSoldSlearBudgetId,
     SOLD_SLEAR_BUDGET_IDS,
 } from '../../lib/sold_slear/budget';
-import { engineDisplayName } from '../modals/cold_clear_menu';
+import { aiEngineDisplayName } from '../../lib/ai_engine_label';
 import { TIMELINE_SIDE_RESERVE } from './replay_transport';
 import { timelineAxisFrame, timelineAxisLeft } from './timeline_axis';
 import { timelineImage } from './timeline_image';
@@ -149,7 +149,7 @@ export const replayAnalysisPanel = (
                             datatest="btn-replay-analysis-engine"
                             role="button"
                             data-engine={engine}
-                            aria-label={i18n.ColdClear.EngineSwitchAria(engineDisplayName(engine))}
+                            aria-label={i18n.ColdClear.EngineSwitchAria(aiEngineDisplayName(engine))}
                             aria-disabled={running || state.coldClear.isRunning ? 'true' : 'false'}
                             style={style({
                                 alignItems: 'center',
@@ -164,7 +164,7 @@ export const replayAnalysisPanel = (
                                 }
                             }}
                         >
-                            {i18n.Replay.Analysis.Title(engineDisplayName(engine))}
+                            {i18n.Replay.Analysis.Title(aiEngineDisplayName(engine))}
                             <i
                                 className="material-icons"
                                 style={style({ color: running ? '#bdbdbd' : ACCENT, fontSize: px(18) })}
@@ -172,7 +172,7 @@ export const replayAnalysisPanel = (
                                 swap_horiz
                             </i>
                         </a>
-                        : i18n.Replay.Analysis.Title(engineDisplayName(engine))}
+                        : i18n.Replay.Analysis.Title(aiEngineDisplayName(engine))}
                 </span>
                 <span
                     key="replay-analysis-actions"

@@ -831,7 +831,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
 
@@ -1026,7 +1025,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
 
@@ -1153,7 +1151,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
 
@@ -1290,7 +1287,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
 
@@ -1329,7 +1325,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
 
@@ -1376,7 +1371,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
         const runningState = makeColdClearState({
@@ -1421,7 +1415,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
         const runningState = makeColdClearState({
@@ -1460,7 +1453,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
         const runningState = makeColdClearState({
@@ -1493,7 +1485,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
         const runningState = makeColdClearState({
@@ -1531,7 +1522,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
         const runningState = makeColdClearState({
@@ -1582,7 +1572,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
 
@@ -1624,7 +1613,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
 
@@ -1660,7 +1648,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
         const runningState = makeColdClearState({
@@ -1697,7 +1684,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
 
@@ -1745,7 +1731,6 @@ describe('coldClearActions run isolation', () => {
             coldClearFinishSearch: jest.fn().mockReturnValue(() => ({ coldClear: { isRunning: false } })),
             changeToTreeViewScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 2 } })),
             changeToDrawerScreen: jest.fn().mockReturnValue(() => ({ mode: { screen: 1 } })),
-            changeToMovePieceMode: jest.fn().mockReturnValue(() => ({ mode: { type: 'Piece' } })),
         };
         initColdClearActions(mockActions);
 

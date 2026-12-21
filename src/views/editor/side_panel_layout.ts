@@ -1,7 +1,10 @@
 import { Platforms, Screens } from '../../lib/enums';
 import { State } from '../../states';
 import { getNavigatorHeight } from '../commons';
-import { getEditorBottomMetrics, getEditorRailConfig } from './responsive_layout';
+import { gaugeColumnWidth } from '../../components/replay/replay_gauge';
+import {
+    getEditorBottomMetrics, getEditorRailConfig, getPlayPieceQueueWidth, PIECE_RIGHT_COLUMN_GAP,
+} from './responsive_layout';
 
 // 表示条件: 設定ON && PC && Editor画面 && 画面幅が閾値以上
 export const SIDE_PANEL_MIN_DISPLAY_WIDTH = 1024;
@@ -29,10 +32,22 @@ export const isUtilsColumnReserved = (state: Readonly<State>): boolean => (
     state.mode.utilsMenuPinned && state.editorUi.inspector === 'utils'
 );
 
+// editor.ts の getLayout で HOLD 列と盤面の間に取る gap の上限（INPUT のゲージ列を含む）
+const PLAY_QUEUE_MAX_GAP = 6;
+
+// PIECE の INPUT（操作重視）レイアウトでは、盤面の左右に HOLD 列と NEXT 列が並ぶ
+const isPlayLayoutVisible = (state: Readonly<State>): boolean => (
+    state.editorUi.primaryTool === 'piece' && state.editorUi.pieceLayout === 'play'
+);
+
 // 盤面エリアが必要とする canvas 幅。blockSize は高さ制約
 // (canvasHeight - border - 2) / 24 で決まるため、幅制約 (canvasWidth - 90) / 10.5 が
 // それを下回らない最小幅 + 余白を確保すれば、残りの横幅は盤面に使われない。
-const getRequiredCanvasWidth = (displayHeight: number, topLeftY: number, utilsColumn: boolean): number => {
+// INPUT では盤面 + HOLD/NEXT 列 2 本 + 列間の gap が入る幅を確保する。盤面は editor.ts の
+// getPlayPieceUnitBound と同じく 10.5 マスで見積もり、幅で盤面が縮まないようにする。
+const getRequiredCanvasWidth = (
+    displayHeight: number, topLeftY: number, { utilsColumn, playLayout }: { utilsColumn: boolean, playLayout: boolean },
+): number => {
     const { commentHeight, toolsHeight } = getEditorBottomMetrics(displayHeight);
     const canvasHeight = displayHeight - (toolsHeight + commentHeight + topLeftY);
     const rail = getEditorRailConfig(canvasHeight);
@@ -40,13 +55,20 @@ const getRequiredCanvasWidth = (displayHeight: number, topLeftY: number, utilsCo
     const utilsColumnWidth = utilsColumn
         ? getEditorOverlayPanelWidth(unit * 10 + 1) + EDITOR_OVERLAY_GAP + EDITOR_OVERLAY_EDGE_PADDING
         : 0;
-    return unit * 10.5 + rail.reserve + BOARD_AREA_SLACK + utilsColumnWidth;
+    const boardWidth = playLayout
+        ? unit * 10.5 + getPlayPieceQueueWidth(unit) * 2
+            + PLAY_QUEUE_MAX_GAP + gaugeColumnWidth('full') + 2 + PIECE_RIGHT_COLUMN_GAP
+        : unit * 10.5 + rail.reserve;
+    return boardWidth + BOARD_AREA_SLACK + utilsColumnWidth;
 };
 
 export const getSidePanelWidthBounds = (state: Readonly<State>) => {
     const topLeftY = getNavigatorHeight(state.platform);
     const availableWidth = state.display.width
-        - getRequiredCanvasWidth(state.display.height, topLeftY, isUtilsColumnReserved(state));
+        - getRequiredCanvasWidth(state.display.height, topLeftY, {
+            utilsColumn: isUtilsColumnReserved(state),
+            playLayout: isPlayLayoutVisible(state),
+        });
     return {
         min: SIDE_PANEL_MIN_WIDTH,
         max: Math.max(SIDE_PANEL_MIN_WIDTH, Math.round(availableWidth)),

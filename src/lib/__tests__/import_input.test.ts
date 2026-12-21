@@ -28,6 +28,16 @@ describe('parseImportInput', () => {
         });
     });
 
+    test.each([
+        ['hash', 'https://example.com/fumen/#?d=v115@vhA+gWE/jq+5A'],
+        ['query', 'https://example.com/?d=v115@vhA+gWE/jq+5A'],
+        ['escaped hash', 'https://example.com/fumen/#?d=v115%40vhA%2BgWE%2Fjq%2B5A'],
+        ['hash without scheme', 'example.com/fumen/#?d=v115@vhA+gWE/jq+5A'],
+        ['query without scheme', '?d=v115@vhA+gWE/jq+5A'],
+    ])('keeps + in the d= value (%s)', (_, input) => {
+        expect(parseImportInput(input)?.fumen).toBe('v115@vhA+gWE/jq+5A');
+    });
+
     test('extracts raw fumen strings embedded in surrounding text', () => {
         expect(parseImportInput('check this: v115@vhAAgH!')).toEqual({
             fumen: 'v115@vhAAgH',

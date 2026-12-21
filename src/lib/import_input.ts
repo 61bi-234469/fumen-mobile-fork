@@ -1,6 +1,7 @@
 import { TreeViewMode } from './fumen/tree_types';
 import { looksLikeFieldText, parseFieldText } from './clipboard_parser';
 import { looksLikeTetgramRawData } from './tetgram';
+import { parseFumenUrlParams } from '../params';
 
 export interface ParsedImportInput {
     fumen: string;
@@ -59,7 +60,7 @@ const parseImportParams = (raw: string): ParsedImportInput | null => {
         return null;
     }
     const parseParams = (paramString: string): ParsedImportInput | null => {
-        const params = new URLSearchParams(paramString);
+        const params = parseFumenUrlParams(paramString);
         const fumen = decodeFumenParam(params.get('d'));
         if (!fumen) {
             return null;
@@ -101,8 +102,8 @@ export const parseImportInput = (value: string): ParsedImportInput | null => {
     try {
         const url = new URL(trimmed);
         const hash = url.hash.startsWith('#?') ? url.hash.slice(2) : url.hash.replace(/^#/, '');
-        const hashParams = new URLSearchParams(hash);
-        const searchParams = url.searchParams;
+        const hashParams = parseFumenUrlParams(hash);
+        const searchParams = parseFumenUrlParams(url.search);
         const getParam = (key: string) => hashParams.get(key) ?? searchParams.get(key);
         const fumen = decodeFumenParam(getParam('d'));
         if (fumen) {

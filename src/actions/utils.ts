@@ -26,7 +26,7 @@ import {
     getDefaultActiveNodeId,
 } from '../lib/fumen/tree_utils';
 import { initialTreeState, SerializedTree, TreeViewMode } from '../lib/fumen/tree_types';
-import { getURLQuery } from '../params';
+import { getURLQuery, parseFumenUrlParams } from '../params';
 import { Screens } from '../lib/enums';
 import { clearUnpinnedParts, saveParts } from '../lib/parts';
 import { forceReload } from '../lib/force_reload';
@@ -136,8 +136,8 @@ const parseFumenInput = (value: string): {
     try {
         const url = new URL(trimmed);
         const hash = url.hash.startsWith('#?') ? url.hash.slice(2) : url.hash.replace(/^#/, '');
-        const hashParams = new URLSearchParams(hash);
-        const searchParams = url.searchParams;
+        const hashParams = parseFumenUrlParams(hash);
+        const searchParams = parseFumenUrlParams(url.search);
         const getParam = (key: string) => hashParams.get(key) ?? searchParams.get(key);
 
         const dParam = getParam('d');

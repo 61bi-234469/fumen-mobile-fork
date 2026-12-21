@@ -96,6 +96,15 @@ describe('parseClipboard', () => {
         expect(result).toEqual({ type: 'fumen', fumen: 'v115@abc123' });
     });
 
+    test.each([
+        'https://example.com/fumen/#?d=v115@vhA+gWE/jq+5A',
+        'https://example.com/?d=v115@vhA+gWE/jq+5A',
+        'https://example.com/fumen/#?d=v115%40vhA%2BgWE%2Fjq%2B5A',
+    ])('keeps + in the d= value of %s', async (text) => {
+        mockClipboardRead([{ text, types: ['text/plain'] }]);
+        expect(await parseClipboard()).toEqual({ type: 'fumen', fumen: 'v115@vhA+gWE/jq+5A' });
+    });
+
     test('returns a parsed field when text looks like a 20x10 field', async () => {
         mockClipboardRead([{ types: ['text/plain'], text: validFieldText }]);
         const result = await parseClipboard();

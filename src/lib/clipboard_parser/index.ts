@@ -1,5 +1,6 @@
 import { Field } from '../fumen/field';
 import { Page } from '../fumen/types';
+import { parseFumenUrlParams } from '../../params';
 import { ClipboardImageError } from './types';
 import { parseFieldText, looksLikeFieldText } from './text_parser';
 import { parseFieldImage } from './image_parser';
@@ -140,8 +141,8 @@ const extractFumenFromText = (text: string): string | null => {
     try {
         const url = new URL(trimmed);
         const hash = url.hash.startsWith('#?') ? url.hash.slice(2) : url.hash.replace(/^#/, '');
-        const hashParams = new URLSearchParams(hash);
-        const searchParams = url.searchParams;
+        const hashParams = parseFumenUrlParams(hash);
+        const searchParams = parseFumenUrlParams(url.search);
         const dParam = hashParams.get('d') ?? searchParams.get('d');
         if (dParam) {
             let decoded: string;

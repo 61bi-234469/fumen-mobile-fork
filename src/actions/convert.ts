@@ -624,6 +624,13 @@ const convertToMirror = () => (state: State): NextState => {
         }
     }
 
+    // 反転しない次のKeyページが、この後で反転するコメントを参照しているときは先に切り離す
+    const nextKeyCommentRef = pages[nextKeyIndex]?.comment.ref;
+    if (nextKeyCommentRef !== undefined && currentIndex < nextKeyCommentRef) {
+        pagesObj.freezeComment(nextKeyIndex);
+        tasks.push(toFreezeCommentTask(nextKeyIndex));
+    }
+
     // 現在のページを反転させる
     {
         const page = pages[currentIndex];
@@ -676,10 +683,11 @@ const convertToMirror = () => (state: State): NextState => {
             page.piece = mirrorMove(page.piece);
         }
 
-        const comment = pagesObj.getComment(currentIndex);
+        // コメントを参照しているページは、参照先の反転に従う
+        const comment = pagesObj.getComment(index);
         if (page.comment.text !== undefined && isQuizCommentResult(comment)) {
             const mirror = mirrorQuiz(comment.quiz);
-            pagesObj.setComment(currentIndex, mirror);
+            pagesObj.setComment(index, mirror);
         }
 
         tasks.push(toSinglePageTask(index, primitivePage, page));

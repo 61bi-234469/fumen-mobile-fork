@@ -619,6 +619,8 @@ export const fieldEditorActions: Readonly<FieldEditorActions> = {
             if (newState.editorUi?.spawnMinoToggle?.pickArmed) {
                 return sequence(newState, [
                     actions.cancelSpawnMinoPick(),
+                    // 持ち上げられない場所のタップでは変換側が再描画しないので、ここで候補の強調を消す
+                    actions.reopenCurrentPage(),
                     afterState => actions.convertBlocksToSpawnMino({ index })(afterState),
                 ]);
             }

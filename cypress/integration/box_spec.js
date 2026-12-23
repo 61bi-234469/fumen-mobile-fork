@@ -4,7 +4,7 @@ import { leftTap } from "../support/common";
 // Hold & Nextのテスト
 describe('Box', () => {
     it('init', () => {
-        visit({});
+        visit({ fumen: 'v115@vhAAgH' });
 
         // Hold & Nextの確認
         cy.get(holdBox()).should('not.exist');

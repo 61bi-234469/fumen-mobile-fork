@@ -32,10 +32,7 @@ export const fillRowActions: Readonly<FillRowActions> = {
             return undefined;
         }
 
-        return sequence(state, [
-            newState => ontouchMove(newState, index, true),
-            actions.reopenCurrentPage(),
-        ]);
+        return ontouchMove(state, index, true);
     },
     ontouchEnd: () => (state): NextState => {
         if (state.events.piece === undefined) {
@@ -68,10 +65,7 @@ export const fillRowActions: Readonly<FillRowActions> = {
             return undefined;
         }
 
-        return sequence(state, [
-            newState => ontouchMove(newState, index, false),
-            actions.reopenCurrentPage(),
-        ]);
+        return ontouchMove(state, index, false);
     },
 };
 
@@ -110,24 +104,33 @@ const ontouchMove = (state: State, index: number, isField: boolean): NextState =
     const touchX = index % 10;
     const touchY = Math.floor(index / 10);
 
+    // touchmove は同じセルの上でもピクセル単位で届く。行の内容が変わらなければページを計算し直さない
+    let changed = false;
+
     // Blockを追加
     for (let x = 0; x < 10; x += 1) {
         const i = x + touchY * 10;
         const type = isField ? 'block' : 'sentBlock';
         const key = `${type}-${i}`;
 
-        // フィールドのみ
-        const atIndex = state.cache.currentInitField.getAtIndex(i, true);
-        if (touchX !== x && atIndex !== piece) {
-            // 操作の結果、最初のフィールドの状態から変化するとき
-            page.commands.pre[key] = { x, piece, type, y: touchY };
-        } else if (touchX === x && atIndex !== Piece.Empty) {
-            // 操作の結果、最初のフィールドの状態から変化するとき
-            page.commands.pre[key] = { x, type, piece: Piece.Empty, y: touchY };
+        const atIndex = state.cache.currentInitField.getAtIndex(i, isField);
+        const target = touchX !== x ? piece : Piece.Empty;
+        // 最初のフィールドの状態から変化するときだけコマンドを残す
+        const next = atIndex !== target ? target : undefined;
+        if (page.commands.pre[key]?.piece === next) {
+            continue;
+        }
+
+        changed = true;
+        if (next !== undefined) {
+            page.commands.pre[key] = { x, type, piece: next, y: touchY };
         } else {
-            // 操作の結果、最初のフィールドの状態に戻るとき
             delete page.commands.pre[key];
         }
+    }
+
+    if (!changed) {
+        return undefined;
     }
 
     return sequence(state, [

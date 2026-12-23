@@ -14,7 +14,7 @@ const flatten = (value: unknown, prefix = ''): string[] => {
 // The legacy menu labels are English in both languages by design; ja falls back to en for them.
 // Listed one by one so that a newly added Menu key still needs a Japanese translation.
 const LEGACY_MENU_BUTTONS = [
-    'List', 'Tree', 'Readonly', 'Writable', 'FirstPage', 'LastPage', 'New',
+    'List', 'Tree', 'Reader', 'Writable', 'FirstPage', 'LastPage', 'New',
     'Help', 'UserSettings', 'ForceReload',
 ];
 const EN_ONLY = new Set(['Menu.Title', 'Menu.Build', ...LEGACY_MENU_BUTTONS.map(name => `Menu.Buttons.${name}`)]);

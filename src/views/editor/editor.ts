@@ -278,10 +278,6 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
     const inputStatsHeight = layout.field.size.height - layout.pieceQueue.ceilingOffset
         - holdButtonHeight - INPUT_STATS_GAP;
     const inputStatsTier = getInputStatsPanelTier(inputStatsHeight);
-    const computedInputStats = computeInputStats(state.fumen.pages, state.fumen.currentIndex, {
-        rotationSystem: state.mode.rotationSystem,
-        tree: state.tree.enabled ? { nodes: state.tree.nodes, rootId: state.tree.rootId, version: 2 } : undefined,
-    });
     const inputReplayContext = state.fumen.pages[state.fumen.currentIndex]?.internal?.inputReplayContext;
     // ゲージはINPUTだけに出す（PAINT/SELECT/PIECEでは出さない）。
     // INPUTでは常に出し、タップでせり上がりを編集でき、文脈がなければ空のゲージにする
@@ -301,18 +297,28 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
         actions.commitCommentText();
         actions.openInputWindow({ tab: 'state' });
     };
-    const statsPanel = !layout.pieceQueue.visible
-        ? undefined
-        : inputStatsTier === 'hidden'
-            ? INPUT_CHAIN_PANEL_MIN_HEIGHT <= inputStatsHeight
-                ? inputChainPanel(computedInputStats, { surgeChargeAt, preset: chainPreset, open: openInputState })
-                : undefined
+    const buildStatsPanel = () => {
+        if (!layout.pieceQueue.visible
+            || (inputStatsTier === 'hidden' && inputStatsHeight < INPUT_CHAIN_PANEL_MIN_HEIGHT)) {
+            return undefined;
+        }
+        // 全ページをたどるので、パネルを出すときだけ計算する
+        const stats = computeInputStats(state.fumen.pages, state.fumen.currentIndex, {
+            rotationSystem: state.mode.rotationSystem,
+            tree: state.tree.enabled
+                ? { nodes: state.tree.nodes, rootId: state.tree.rootId, version: 2 }
+                : undefined,
+        });
+        return inputStatsTier === 'hidden'
+            ? inputChainPanel(stats, { surgeChargeAt, preset: chainPreset, open: openInputState })
             : inputStatsPanel({
-                ...computedInputStats,
-                lastAction: state.events.lastInputPlacement ?? computedInputStats.lastAction,
+                ...stats,
+                lastAction: state.events.lastInputPlacement ?? stats.lastAction,
             }, inputStatsTier, {
                 surgeChargeAt, preset: chainPreset, open: openInputState, rotationSystem: state.mode.rotationSystem,
             });
+    };
+    const statsPanel = buildStatsPanel();
     const queueOverlays = layout.pieceQueue.visible ? pieceQueueOverlays({
         queueState,
         statsPanel,

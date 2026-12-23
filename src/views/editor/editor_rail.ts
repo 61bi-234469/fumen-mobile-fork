@@ -636,18 +636,28 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         children: withShortcut(labeledCellContent('label', iconName, displayLabel), editShortcut(shortcut)),
     });
 
+    // 2分割セルは、並ぶ2つのラベルがどちらも入るときだけ文字を添える。片方でも入らなければ両方アイコンだけにする
+    const fitsPairedLabels = (labels: string[]) => (
+        !compactPairedCell && fitsRailPairedLabels(pairedCellInnerWidth, labels, measureTextWidth)
+    );
+    const pairedContent = (labeled: boolean, key: string, iconName: string, label: string) => (
+        labeled ? [stackedCellContent(key, iconName, label, cellHeight)] : [icon(iconName, iconSize)]
+    );
+
+    // ↓↑は逆の意味にも読めるので、入る幅では文字を添える
+    const pairedSystemLabels = fitsPairedLabels([railLabels.Import(), railLabels.Export()]);
     const systemCells = [
         toolCell({
             key: 'btn-editor-import', datatest: 'btn-editor-import',
             label: i18n.ListViewMenu.Tabs.Import(), height: cellHeight,
             onpress: () => actions.openListViewMenuModal({ initialTab: 'import' }),
-            children: icon('file_download', iconSize),
+            children: pairedContent(pairedSystemLabels, 'import-stack', 'file_download', railLabels.Import()),
         }),
         toolCell({
             key: 'btn-editor-export', datatest: 'btn-editor-export',
             label: i18n.ListViewMenu.Tabs.Export(), height: cellHeight,
             onpress: () => actions.openListViewMenuModal({ initialTab: 'export' }),
-            children: icon('file_upload', iconSize),
+            children: pairedContent(pairedSystemLabels, 'export-stack', 'file_upload', railLabels.Export()),
         }),
     ];
     const systemGroup = toolGroup('rail-system', [row('rail-system-row', systemCells)]);
@@ -667,12 +677,9 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
         row('rail-pages-row-2', pageCells.slice(2, 4)),
     ] : pageCells);
 
-    // UTILS｜FLAGSの2分割セルはINPUT｜AIと同じく上下に積む。片方でも入らなければ両方アイコンだけにする
-    const pairedInspectorLabels = !state.mode.flagsHidden && !compactPairedCell
-        && fitsRailPairedLabels(pairedCellInnerWidth, [railLabels.Utils(), railLabels.Flags()], measureTextWidth);
-    const pairedInspectorContent = (key: string, iconName: string, label: string) => (
-        pairedInspectorLabels ? [stackedCellContent(key, iconName, label, cellHeight)] : [icon(iconName, iconSize)]
-    );
+    // UTILS｜FLAGSの2分割セルはINPUT｜AIと同じく上下に積む
+    const pairedInspectorLabels = !state.mode.flagsHidden
+        && fitsPairedLabels([railLabels.Utils(), railLabels.Flags()]);
     const auxiliaryGroup = toolGroup('rail-auxiliary', [
         row('rail-inspector-row', [
             toolCell({
@@ -685,13 +692,13 @@ export const editorRail = (state: State, actions: Actions, layout: EditorLayout)
                     : actions.openEditorInspector({ inspector: 'utils' }),
                 children: state.mode.flagsHidden
                     ? labeledCellContent('utils-label', 'widgets', railLabels.Utils())
-                    : pairedInspectorContent('utils-stack', 'widgets', railLabels.Utils()),
+                    : pairedContent(pairedInspectorLabels, 'utils-stack', 'widgets', railLabels.Utils()),
             }),
             ...(state.mode.flagsHidden ? [] : [toolCell({
                 key: 'btn-flags-mode', datatest: 'btn-flags-mode', label: i18n.EditorUi.Flags(), height: cellHeight,
                 selected: state.editorUi.inspector === 'flags',
                 onpress: () => actions.openEditorInspector({ inspector: 'flags' }),
-                children: pairedInspectorContent('flags-stack', 'flag', railLabels.Flags()),
+                children: pairedContent(pairedInspectorLabels, 'flags-stack', 'flag', railLabels.Flags()),
             })]),
         ]),
     ]);

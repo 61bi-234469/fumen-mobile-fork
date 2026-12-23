@@ -304,6 +304,13 @@ export const editorOverlay = (state: State, actions: Actions, layout?: EditorLay
             label: i18n.EditorUi.UtilsPages(),
             children: [
                 overlayButton({
+                    key: 'btn-remove-page', datatest: 'btn-remove-page',
+                    label: i18n.EditorUi.RemovePage(), iconName: 'delete',
+                    danger: true,
+                    disabled: state.fumen.maxPage <= 1,
+                    onclick: () => closeAndRun(actions.removeCurrentPage),
+                }),
+                overlayButton({
                     key: 'btn-clear-past', datatest: 'btn-clear-past',
                     label: i18n.EditorUi.ClearPast(), iconName: 'arrow_back',
                     danger: true,

@@ -1,6 +1,6 @@
 import {
-    chooseSharedTabsDensity, chooseToolbarTier, getOffsetPivotColumns, getPageTextWidth, TabsWidthEstimator,
-    TOOLBAR_METRICS, ToolbarFitInput,
+    chooseSharedTabsDensity, chooseToolbarTier, getLabeledTransferWidths, getOffsetPivotColumns, getPageTextWidth,
+    TabsWidthEstimator, TOOLBAR_METRICS, ToolbarFitInput,
 } from '../toolbar_layout';
 import { estimateTextWidth } from '../../../lib/text_measure';
 import { AppActionCluster } from '../app_action_cluster';
@@ -371,6 +371,29 @@ describe('getOffsetPivotColumns', () => {
     test('never asks for a negative start column', () => {
         expect(getOffsetPivotColumns({ pivotLeft: 2, pivotWidth: 48 }, 1))
             .toBe('minmax(max-content, 0px) 48px minmax(max-content, 1fr)');
+    });
+});
+
+describe('getLabeledTransferWidths', () => {
+    const labels = ['Import', 'Export'];
+    // edge icon 30 + gap 4 + 6 characters at 13px + padding 16
+    const labeled = 30 + 4 + 39 + 16;
+
+    const widthsAt = (width: number) => (
+        getLabeledTransferWidths(fit({ width, screen: 'list', tabsWidth: fakeTabs }), width, labels, halfEm)
+    );
+
+    test('labels both buttons only when the full-size toolbar still fits', () => {
+        const { requiredWidth } = fit({ width: 1280, screen: 'list', tabsWidth: fakeTabs });
+        const needed = requiredWidth + (labeled - TOOLBAR_METRICS.normal.edgeWidth) * 2;
+
+        expect(widthsAt(needed)).toEqual([labeled, labeled]);
+        expect(widthsAt(needed - 1)).toBeUndefined();
+    });
+
+    test('keeps the icons alone on phones', () => {
+        expect(widthsAt(375)).toBeUndefined();
+        expect(widthsAt(320)).toBeUndefined();
     });
 });
 

@@ -1466,7 +1466,7 @@ describe('Bottom bar', () => {
         it(`keeps the settings and more buttons at the right end of every screen at ${width}x${height}`, () => {
             cy.viewport(width, height);
 
-            visit({ reload: true });
+            visit({ reload: true, fumen: 'v115@vhAAgH' });
             assertBottomBar('tools', 'btn-reader-user-settings');
 
             visit({ reload: true, mode: 'edit' });

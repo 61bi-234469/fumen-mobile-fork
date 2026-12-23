@@ -86,25 +86,20 @@ export const fillActions: Readonly<FillActions> = {
 };
 
 const startDrawingField = (state: State): NextState => {
-    const currentPageIndex = state.fumen.currentIndex;
-
     // 塗りつぶすpieceを決める
     const piece = state.mode.piece;
     if (piece === undefined) {
         return undefined;
     }
 
-    return sequence(state, [
-        () => ({
-            events: {
-                ...state.events,
-                piece,
-                prevPage: toPrimitivePage(state.fumen.pages[state.fumen.currentIndex]),
-                updated: false,
-            },
-        }),
-        actions.openPage({ index: currentPageIndex }),
-    ]);
+    return {
+        events: {
+            ...state.events,
+            piece,
+            prevPage: toPrimitivePage(state.fumen.pages[state.fumen.currentIndex]),
+            updated: false,
+        },
+    };
 };
 
 const moveDrawingField = (state: State, index: number, isField: boolean): NextState => {

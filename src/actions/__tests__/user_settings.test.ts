@@ -9,6 +9,9 @@ jest.mock('../../actions', () => ({
     main: {},
 }));
 
+const mockShowToast = jest.fn();
+jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToast(...args) }));
+
 const saveUserSettingsMock = jest.fn();
 jest.mock('../../memento', () => ({
     localStorageWrapper: {
@@ -129,6 +132,35 @@ describe('userSettingsActions', () => {
 
             expect(next.temporary.userSettings.pieceShortcutDasFrames).toBe(5.5);
             expect(next.temporary.userSettings.pieceShortcutArrFrames).toBe(1.5);
+        });
+    });
+
+    describe('dismissUserSettingsModal', () => {
+        const closed = { modal: { userSettings: false } };
+        const opened = () => {
+            const state = createState();
+            return { ...state, ...userSettingsActions.copyUserSettingsToTemporary()(state) };
+        };
+
+        beforeEach(() => {
+            mockActions.closeUserSettingsModal = jest.fn(() => () => closed);
+        });
+
+        test('closes when nothing was changed', () => {
+            expect(userSettingsActions.dismissUserSettingsModal()(opened())).toBe(closed);
+            expect(mockShowToast).not.toHaveBeenCalled();
+        });
+
+        test('stays open and says so while a change is unsaved', () => {
+            const state = opened();
+            const changed = { ...state, ...userSettingsActions.keepLoop({ enable: true })(state) };
+
+            expect(userSettingsActions.dismissUserSettingsModal()(changed)).toBeUndefined();
+            expect(mockActions.closeUserSettingsModal).not.toHaveBeenCalled();
+            expect(mockShowToast).toHaveBeenCalledTimes(1);
+
+            const restored = { ...changed, ...userSettingsActions.keepLoop({ enable: false })(changed) };
+            expect(userSettingsActions.dismissUserSettingsModal()(restored)).toBe(closed);
         });
     });
 

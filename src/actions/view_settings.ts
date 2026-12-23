@@ -49,72 +49,37 @@ const isStorageAvailable = (): boolean => {
     }
 };
 
-// 自陣プレイヤー名は state に持たないため、全体置換の saveViewSettings で
-// 消さないように保存済みの値を読み戻す。
-export const loadPersistedReplaySelfPlayer = (): string | null => {
-    if (!isStorageAvailable()) return null;
+const loadSavedViewSettings = (): ReturnType<typeof localStorageWrapper.loadViewSettings> => {
+    if (!isStorageAvailable()) return {};
     try {
-        return localStorageWrapper.loadViewSettings().replaySelfPlayer ?? null;
+        return localStorageWrapper.loadViewSettings();
     } catch {
-        return null;
+        return {};
     }
 };
 
-// 相手盤面の表示可否（FR-34）。Replay 以外からの保存で消さないよう、同じく読み戻す。
-// states.ts の DEFAULT_REPLAY_SHOW_OPPONENT と同値。states.ts は env.ts のビルド時置換に
-// 依存するため、ここから値として import はしない。
+export const loadPersistedReplaySelfPlayer = (): string | null => (
+    loadSavedViewSettings().replaySelfPlayer ?? null
+);
+
+// states.ts の DEFAULT_REPLAY_SHOW_OPPONENT / DEFAULT_REPLAY_ANALYSIS_THINK_MS と同値。
+// states.ts は env.ts のビルド時置換に依存するため、ここから値として import はしない。
 const REPLAY_SHOW_OPPONENT_FALLBACK = true;
-
-const loadPersistedReplayShowOpponent = (): boolean => {
-    if (!isStorageAvailable()) return REPLAY_SHOW_OPPONENT_FALLBACK;
-    try {
-        return localStorageWrapper.loadViewSettings().replayShowOpponent ?? REPLAY_SHOW_OPPONENT_FALLBACK;
-    } catch {
-        return REPLAY_SHOW_OPPONENT_FALLBACK;
-    }
-};
-
-// AI 解析の思考時間。他画面からの保存で消さないよう、他の replay 設定と同じく読み戻す。
-// states.ts の DEFAULT_REPLAY_ANALYSIS_THINK_MS と同値。
 const REPLAY_ANALYSIS_THINK_MS_FALLBACK = 100;
-
-const loadPersistedReplayAnalysisThinkMs = (): number => {
-    if (!isStorageAvailable()) return REPLAY_ANALYSIS_THINK_MS_FALLBACK;
-    try {
-        return localStorageWrapper.loadViewSettings().replayAnalysisThinkMs
-            ?? REPLAY_ANALYSIS_THINK_MS_FALLBACK;
-    } catch {
-        return REPLAY_ANALYSIS_THINK_MS_FALLBACK;
-    }
-};
-
-// リプレイ解析の Sold Slear 予算。replayAnalysisThinkMs と同じく他画面からの保存で消さない。
-const loadPersistedReplaySoldSlearBudget = (): string => {
-    if (!isStorageAvailable()) return 'standard';
-    try {
-        return localStorageWrapper.loadViewSettings().replaySoldSlearBudget ?? 'standard';
-    } catch {
-        return 'standard';
-    }
-};
 
 // 本番とプレビューは同じ origin の localStorage を共有する。Sold Slear を持たないビルドが
 // 保存し直してもプレビューでの選択を消さないよう、使えないビルドでは保存済みの値を書き戻す。
-const persistedAiEngine = (state: Readonly<State>): string => {
-    const current = state.coldClear.engine ?? AI_ENGINE_DEFAULT;
-    if (isSoldSlearAvailable() || !isStorageAvailable()) {
-        return current;
-    }
-    try {
-        const saved = localStorageWrapper.loadViewSettings().aiEngine;
-        return isAiEngineId(saved) ? saved : current;
-    } catch {
-        return current;
-    }
-};
+const persistedAiEngine = (state: Readonly<State>, savedEngine: string | undefined): string => (
+    !isSoldSlearAvailable() && isAiEngineId(savedEngine)
+        ? savedEngine
+        : state.coldClear.engine ?? AI_ENGINE_DEFAULT
+);
 
 export const persistViewSettings = (state: Readonly<State>, overrides: ViewSettingsOverrides = {}) => {
     if (!isStorageAvailable()) return;
+    // saveViewSettings は全体を置き換える。ここの state にない設定（replay 系など）を
+    // 他画面からの保存で消さないよう、保存済みの値を読み戻す。
+    const saved = loadSavedViewSettings();
     const pcFinder = overrides.pcFinderOptions ?? state.pcFinder?.options ?? defaultPcFinderOptions;
     const coverFinder = overrides.coverFinderOptions ?? state.coverFinder?.options ?? defaultCoverFinderOptions;
     localStorageWrapper.saveViewSettings({
@@ -143,17 +108,19 @@ export const persistViewSettings = (state: Readonly<State>, overrides: ViewSetti
         coldClearThinkMs: overrides.coldClearThinkMs ?? state.coldClear.thinkMs,
         coldClearInputGuideEnabled: overrides.coldClearInputGuideEnabled
             ?? state.coldClear.inputGuide?.enabled ?? false,
-        aiEngine: overrides.aiEngine ?? persistedAiEngine(state),
+        aiEngine: overrides.aiEngine ?? persistedAiEngine(state, saved.aiEngine),
         soldSlearBudget: overrides.soldSlearBudget ?? state.coldClear.soldSlearBudget ?? 'standard',
         // 自陣プレイヤー名の記憶（FR-13）。ユーザ名で保存し、次回取り込み時に一致すれば復元する。
         replaySelfPlayer: overrides.replaySelfPlayer !== undefined
             ? overrides.replaySelfPlayer
-            : loadPersistedReplaySelfPlayer(),
+            : saved.replaySelfPlayer ?? null,
         // 相手盤面の表示可否（FR-34）
-        replayShowOpponent: overrides.replayShowOpponent ?? loadPersistedReplayShowOpponent(),
+        replayShowOpponent: overrides.replayShowOpponent
+            ?? saved.replayShowOpponent ?? REPLAY_SHOW_OPPONENT_FALLBACK,
         // AI 解析の思考時間。解析結果そのものは永続化しない
-        replayAnalysisThinkMs: overrides.replayAnalysisThinkMs ?? loadPersistedReplayAnalysisThinkMs(),
-        replaySoldSlearBudget: overrides.replaySoldSlearBudget ?? loadPersistedReplaySoldSlearBudget(),
+        replayAnalysisThinkMs: overrides.replayAnalysisThinkMs
+            ?? saved.replayAnalysisThinkMs ?? REPLAY_ANALYSIS_THINK_MS_FALLBACK,
+        replaySoldSlearBudget: overrides.replaySoldSlearBudget ?? saved.replaySoldSlearBudget ?? 'standard',
         pcFinderLines: pcFinder.lines,
         pcFinderUseHold: pcFinder.useHold,
         pcFinderUse180: pcFinder.use180,

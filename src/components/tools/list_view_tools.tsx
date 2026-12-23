@@ -4,7 +4,7 @@ import { ToolButton } from './tool_button';
 import { ColorPalette } from '../../lib/colors';
 import { EditView, EditViewTabs, editViewTabsWidthEstimator } from '../edit_view_tabs';
 import { i18n } from '../../locales/keys';
-import { chooseSharedTabsDensity, chooseToolbarTier, ToolbarLayout, ToolbarRow } from './toolbar_layout';
+import { chooseSharedTabsDensity, chooseToolbarTier, getLabeledTransferWidths, ToolbarLayout, ToolbarRow } from './toolbar_layout';
 import { AppActionCluster } from './app_action_cluster';
 
 interface Props {
@@ -51,11 +51,16 @@ export const ListViewTools: Component<Props> = (
                       onSelect={actions.selectEditView}/>,
     ];
 
+    // ↓↑は逆の意味にも読めるので、入る幅では文字を添える
+    const { Import: importLabel, Export: exportLabel } = i18n.EditorUi.RailLabel;
+    const labeledWidths = getLabeledTransferWidths(fit, width, [importLabel(), exportLabel()]);
+
     const transferButtons = fit.hideListTransfer ? [] : [
         <ToolButton
             iconName="file_download"
             datatest="btn-list-view-import"
-            width={metrics.edgeWidth}
+            label={labeledWidths && importLabel()}
+            width={labeledWidths ? labeledWidths[0] : metrics.edgeWidth}
             height={buttonHeight}
             key="btn-list-view-import"
             fontSize={metrics.edgeIconSize}
@@ -69,7 +74,8 @@ export const ListViewTools: Component<Props> = (
         <ToolButton
             iconName="file_upload"
             datatest="btn-list-view-export"
-            width={metrics.edgeWidth}
+            label={labeledWidths && exportLabel()}
+            width={labeledWidths ? labeledWidths[1] : metrics.edgeWidth}
             height={buttonHeight}
             key="btn-list-view-export"
             fontSize={metrics.edgeIconSize}

@@ -26,7 +26,7 @@ import {
     getDefaultActiveNodeId,
 } from '../lib/fumen/tree_utils';
 import { initialTreeState, SerializedTree, TreeViewMode } from '../lib/fumen/tree_types';
-import { getURLQuery } from '../params';
+import { getURLQuery, parseFumenUrlParams } from '../params';
 import { Screens } from '../lib/enums';
 import { clearUnpinnedParts, saveParts } from '../lib/parts';
 import { forceReload } from '../lib/force_reload';
@@ -38,6 +38,8 @@ import { warnIfTreeCommentOverLimit } from '../lib/tree_overflow_toast';
 import { saveTabSourceUrlKey } from '../lib/autosave_session';
 import { extractInputSnapshotsFromPages, InputSnapshot, rotationSystemLabel } from '../lib/input_snapshot';
 import { showToast } from '../lib/toast';
+import { getUndoToastBottomOffset, showUndoToast } from '../lib/undo_toast';
+import { Field } from '../lib/fumen/field';
 import { resetReaderState } from '../lib/reader_browse';
 import { resetPcFinderStateForNewDocument } from '../lib/pc_finder/state';
 import { resetCoverFinderStateForNewDocument } from '../lib/cover_finder/state';
@@ -71,6 +73,24 @@ export interface UtilsActions {
     refresh: () => action;
     ontapCanvas: (e: any) => action;
 }
+
+// 全ページが消えるので、消えるものがあるときだけ元に戻せることを知らせる
+const offerUndoForNewFumen = (state: Readonly<State>): NextState => {
+    const { pages } = state.fumen;
+    const [first] = pages;
+    const blank = pages.length === 1 && first.piece === undefined && !first.comment.text
+        && (first.field.obj === undefined || first.field.obj.equals(new Field({})));
+    if (!blank) {
+        showUndoToast({
+            message: i18n.Toast.ClearedAllPages(pages.length),
+            datatest: 'btn-new-fumen-undo',
+            bottomOffset: getUndoToastBottomOffset(state, Screens.Editor),
+            displayLength: 5000,
+            onUndo: () => main.undo({ single: true }),
+        });
+    }
+    return undefined;
+};
 
 const parseBooleanParam = (value: string | undefined): boolean | undefined => {
     if (value === undefined) {
@@ -136,8 +156,8 @@ const parseFumenInput = (value: string): {
     try {
         const url = new URL(trimmed);
         const hash = url.hash.startsWith('#?') ? url.hash.slice(2) : url.hash.replace(/^#/, '');
-        const hashParams = new URLSearchParams(hash);
-        const searchParams = url.searchParams;
+        const hashParams = parseFumenUrlParams(hash);
+        const searchParams = parseFumenUrlParams(url.search);
         const getParam = (key: string) => hashParams.get(key) ?? searchParams.get(key);
 
         const dParam = getParam('d');
@@ -184,6 +204,8 @@ export const utilsActions: Readonly<UtilsActions> = {
     executeNewFumen: () => (state): NextState => {
         return sequence(state, [
             actions.removeUnsettledItems(),
+            actions.commitCommentText(),
+            offerUndoForNewFumen,
             actions.loadNewFumen(),
             actions.changeToDrawerScreen({ refresh: true }),
         ]);

@@ -95,6 +95,9 @@ export const modeActions: Readonly<ScreenActions> = {
             actions.resetInferencePiece(),
             actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
             actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
+            // Reader は「直前のページ移動でコメントが変わったか」とミノ化候補の強調も表示するので、消してから開く
+            actions.cancelSpawnMinoPick(),
+            actions.reopenCurrentPage(),
         ]);
     },
     changeToDrawerScreen: ({ refresh }) => (state): NextState => {
@@ -144,6 +147,8 @@ export const modeActions: Readonly<ScreenActions> = {
             actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
             actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
             actions.cancelSpawnMinoPick(),
+            // 候補の強調を盤面に残したまま画面を移らない
+            state.editorUi?.spawnMinoToggle?.pickArmed ? actions.reopenCurrentPage() : undefined,
             animationActions.pauseAnimation(),
             (currentState) => {
                 clearThumbnailCache(currentState.fumen.pages);
@@ -239,6 +244,8 @@ export const modeActions: Readonly<ScreenActions> = {
             actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
             actions.clearRectSelection !== undefined ? actions.clearRectSelection() : undefined,
             actions.cancelSpawnMinoPick(),
+            // 候補の強調を盤面に残したまま画面を移らない
+            state.editorUi?.spawnMinoToggle?.pickArmed ? actions.reopenCurrentPage() : undefined,
             actions.closePageStrip(),
             // Reader の表示切替と一覧の倍率は、Reader に入るたび・出るたびに初期化する。
             // 編集用 List / Tree から入るときは、その表示のまま開く

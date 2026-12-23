@@ -29,6 +29,8 @@ export const resources = {
         Reloading: '再読み込み中...',
         UpdateAvailable: '新しいバージョンが利用可能です',
         UpdateAction: '更新',
+        Undo: '元に戻す',
+        ClearedAllPages: '全{{count}}ページを消去しました',
     },
     UserSettings: {
         Title: 'ユーザー設定',
@@ -38,6 +40,7 @@ export const resources = {
             Keys: 'キー設定',
             General: '全般',
         },
+        Unsaved: '未保存の変更があります',
         Ghost: {
             Title: 'ゴースト表示',
         },
@@ -61,6 +64,7 @@ export const resources = {
             Editor: 'Edit画面',
             List: 'List画面',
             Tree: 'Tree画面',
+            ReaderNote: '表示するテト譜がないときはEdit画面で開きます',
         },
         OpenTreeScreenOnTreeData: {
             Title: 'ツリーデータ(#TREE)を含むテト譜はTree画面で開く',
@@ -170,10 +174,11 @@ export const resources = {
         InputStateClearedToast: '保存ステートを解除しました',
         PieceLayoutPlay: 'INPUT',
         BackToEdit: 'Back to Edit',
-        // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
+        // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）。
+        // Import / Export は大文字だと2分割セルに入らないので、Menu や List の表記に合わせる
         RailLabel: {
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
-            Solve: 'SOLVE',
+            Solve: 'SOLVE', Import: 'Import', Export: 'Export',
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
             Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },
@@ -185,6 +190,7 @@ export const resources = {
         // UTILS は説明的な操作名が並ぶ一覧なので、読み取りやすさを優先して日本語にする（モード名の Slide / Comment は英語のまま）
         UtilsCurrentPage: 'このページに適用', UtilsAllPages: '全ページに適用', UtilsModes: '編集モード',
         UtilsPages: '削除',
+        RemovePage: 'このページ',
         ClearPast: 'このページより前', ClearToEnd: 'このページより後',
         ClearOthers: 'このページ以外',
         ResetAllPages: 'すべてリセット',
@@ -263,7 +269,6 @@ export const resources = {
             DeletedOne: '1ページを削除しました',
             DeletedMany: '{{count}}ページ({{scope}})を削除しました',
             DragGhostPages: '{{count}}ページ',
-            Undo: '元に戻す',
         },
         ManagementSwitch: 'ツリー管理',
         ViewModeTooltip: {

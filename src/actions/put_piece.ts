@@ -50,7 +50,10 @@ export const putPieceActions: Readonly<PutPieceActions> = {
     resetInferencePiece: () => (state): NextState => {
         return sequence(state, [
             fieldEditorActions.clearInferencePiece(),
-            actions.openPage({ index: state.fumen.currentIndex }),
+            // 候補がなければ表示は変わらないので、ページを計算し直さない
+            0 < state.events.inferences.length
+                ? actions.openPage({ index: state.fumen.currentIndex })
+                : undefined,
         ]);
     },
     ontouchStartField: ({ index }) => (state): NextState => {

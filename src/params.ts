@@ -28,6 +28,11 @@ const safeDecode = (value: string): string => {
     }
 };
 
+// `d=` に生の譜面を入れた URL では `+` も譜面データの一部。URLSearchParams は `+` を空白として読むため、先に退避する。
+export const parseFumenUrlParams = (paramString: string): URLSearchParams => (
+    new URLSearchParams(paramString.replace(/\+/g, '%2B'))
+);
+
 // 値の中の `%26` を区切りとして扱わないよう、分割してから値ごとにデコードする。
 export const parseQuery = (search: string): Query => {
     const array = search.split('&');

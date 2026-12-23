@@ -31,6 +31,8 @@ export const TreeOperationScopeSelector: Component<Props> = ({
     onClose,
     onSelect,
 }) => {
+    // 選択中の範囲だけでは何の設定か分からないので、対象の操作（移動/削除）を添える
+    const chipLabel = `${i18n.TreeView.OperationScope.Label()}: ${labelFor(scope)}`;
     const rootStyle = style({
         position: floating === undefined ? 'relative' : floating.type,
         ...(floating === undefined ? {} : {
@@ -107,10 +109,10 @@ export const TreeOperationScopeSelector: Component<Props> = ({
             key: 'btn-tree-scope-chip',
             datatest: 'btn-tree-scope-chip',
             type: 'button',
-            title: labelFor(scope),
+            title: chipLabel,
             style: chipStyle,
             onclick: onToggle,
-        }, `${labelFor(scope)} ▼`),
+        }, `${chipLabel} ▼`),
         ...(opened ? [h('div', {
             key: 'tree-scope-popover',
             datatest: 'tree-scope-popover',

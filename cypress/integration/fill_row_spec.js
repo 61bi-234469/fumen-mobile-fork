@@ -1,4 +1,4 @@
-import { expectFumen, visit } from '../support/common';
+import { Color, expectFumen, sentBlock, visit } from '../support/common';
 import { operations } from "../support/operations";
 
 describe('Fill row', () => {
@@ -37,5 +37,19 @@ describe('Fill row', () => {
         operations.mode.block.dragToUp(7, { from: 0, to: 2 });
 
         expectFumen('v115@zgA8AeI8AeI8AeI8AeI8AeH8JeAgHBgA8AeI8AeI8A?eI8AeI8AeH8AAAeIAAeHAAeA8EeAACeA8EeAACeA8EeAALe?AgH')
+    });
+
+    it('Garbage row is filled independently of the bottom row', () => {
+        visit({
+            fumen: 'v115@bhI8KeAgH',
+            mode: 'edit',
+        });
+
+        operations.mode.fillRow.open();
+        operations.mode.block.click(3, -1);
+
+        for (let x = 0; x < 10; x++) {
+            cy.get(sentBlock(x)).should('have.attr', 'color', x === 3 ? Color.Empty.Normal : Color.Gray.Normal);
+        }
     });
 });

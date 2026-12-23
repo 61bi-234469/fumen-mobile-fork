@@ -293,14 +293,22 @@ describe('User settings', () => {
     it('Initial screen: setting persists and controls startup screen', () => {
         cy.clearLocalStorage();
 
+        // デフォルトはReader画面。譜面がURLにも保存データにもなければEdit画面で開く
         visit({});
+        cy.get(datatest('btn-editor-user-settings')).should('be.visible');
 
-        // デフォルトはReader画面
+        // 空のテト譜の自動保存は保存データに数えない
+        cy.window().its('localStorage').invoke('getItem', 'data@1').should('eq', 'v115@vhAAgH');
+        visit({ reload: true });
+        cy.get(datatest('btn-editor-user-settings')).should('be.visible');
+
+        visit({ reload: true, fumen: 'v115@vhBAgHAAA' });
         cy.get(datatest('btn-writable-in-reader')).should('be.visible');
 
         operations.menu.openUserSettings();
         operations.menu.selectUserSettingsTab('general');
         cy.get(initialScreenRadio('reader')).should('be.checked');
+        cy.get(datatest('note-initial-screen-reader')).should('be.visible');
         cy.get(initialScreenRadio('editor')).check({ force: true });
         cy.get(datatest('btn-save')).click();
 
@@ -638,7 +646,7 @@ describe('User settings appearance', () => {
     beforeEach(() => cy.clearLocalStorage());
 
     it('opens on the General tab from the Reader gear', () => {
-        visit({});
+        visit({ fumen: 'v115@vhAAgH' });
         cy.get(datatest('tools')).find(datatest('btn-reader-user-settings')).click();
         cy.get(datatest('mdl-user-settings')).should('be.visible');
         cy.get(datatest('panel-user-settings-general')).should('have.css', 'display', 'block');
@@ -647,9 +655,40 @@ describe('User settings appearance', () => {
         cy.get(datatest('mdl-user-settings')).should('not.exist');
     });
 
+    it('keeps Save on screen and does not drop unsaved changes on an outside tap', () => {
+        cy.viewport(375, 667);
+        visit({ mode: 'edit' });
+        const overlay = () => cy.get('.modal-overlay').last();
+        const saveIsOnScreen = () => cy.get(datatest('btn-save')).should(([button]) => {
+            const rect = button.getBoundingClientRect();
+            const modal = button.closest('.modal').getBoundingClientRect();
+            expect(rect.bottom).to.be.at.most(modal.bottom);
+            expect(rect.top).to.be.at.least(modal.top);
+        });
+
+        cy.get(datatest('btn-editor-user-settings')).click();
+        ['edit', 'input', 'keys', 'general'].forEach((tab) => {
+            operations.menu.selectUserSettingsTab(tab);
+            saveIsOnScreen();
+        });
+
+        // 変更があるうちは閉じない
+        cy.get(datatest('segment-rotation-system-srsPlus')).click();
+        overlay().click({ force: true });
+        cy.get('.toast.top-toast').should('contain', 'You have unsaved changes');
+        cy.get(datatest('mdl-user-settings')).should('be.visible');
+        cy.get(datatest('txt-rotation-system-effects')).should('have.attr', 'data-value', 'srsPlus');
+
+        // 元の値に戻せば閉じる
+        cy.get(datatest('segment-rotation-system-srs')).click();
+        overlay().click({ force: true });
+        cy.get(datatest('mdl-user-settings')).should('not.exist');
+        cy.get('.modal-overlay').should('not.exist');
+    });
+
     it('lays out switches as single rows with one blue accent', () => {
         cy.viewport(375, 667);
-        visit({ lng: 'ja' });
+        visit({ lng: 'ja', fumen: 'v115@vhAAgH' });
         cy.get(datatest('btn-reader-user-settings')).click();
         cy.get(datatest('mdl-user-settings')).should('be.visible');
 

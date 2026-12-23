@@ -320,6 +320,40 @@ describe('row fill page refresh', () => {
     });
 });
 
+describe('row fill on the garbage row', () => {
+    const grayRow = (y: number) => {
+        const field = new Field({});
+        for (let x = 0; x < 10; x += 1) {
+            field.add(x, y, Piece.Gray);
+        }
+        return field;
+    };
+    const fillGarbageRow = (initField: Field) => {
+        const page = createPage();
+        const state = createState({
+            page, touch: TouchTypes.FillRow, modePiece: Piece.Gray, eventsPiece: Piece.Gray,
+        });
+        state.cache.currentInitField = initField;
+        fieldEditorActions.ontouchMoveSentLine({ index: 3 })(state);
+        return page.commands!.pre;
+    };
+
+    test('fills an empty garbage row under a gray bottom row', () => {
+        const pre = fillGarbageRow(grayRow(0));
+
+        expect(Object.keys(pre)).toHaveLength(9);
+        expect(pre['sentBlock-0']).toMatchObject({ piece: Piece.Gray });
+        expect(pre['sentBlock-3']).toBeUndefined();
+    });
+
+    test('opens the hole in a gray garbage row under an empty bottom row', () => {
+        const pre = fillGarbageRow(grayRow(-1));
+
+        expect(Object.keys(pre)).toEqual(['sentBlock-3']);
+        expect(pre['sentBlock-3']).toMatchObject({ piece: Piece.Empty });
+    });
+});
+
 describe('interpolation exclusions', () => {
     test('does not interpolate inference drawing (Drawing without a selected piece)', () => {
         const page = createPage();

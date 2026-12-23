@@ -113,7 +113,7 @@ const ontouchMove = (state: State, index: number, isField: boolean): NextState =
         const type = isField ? 'block' : 'sentBlock';
         const key = `${type}-${i}`;
 
-        const atIndex = state.cache.currentInitField.getAtIndex(i, true);
+        const atIndex = state.cache.currentInitField.getAtIndex(i, isField);
         const target = touchX !== x ? piece : Piece.Empty;
         // 最初のフィールドの状態から変化するときだけコマンドを残す
         const next = atIndex !== target ? target : undefined;

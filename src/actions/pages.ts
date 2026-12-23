@@ -455,7 +455,8 @@ export const pageActions: Readonly<PageActions> = {
     removeUnsettledItems: () => (state): NextState => {
         return sequence(state, [
             actions.removeUnsettledItemsInField(),
-            actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
+            // Reader の緑のコメント帯（直前のページ移動で変わった印）は、次の操作を始めたら消す
+            newState => actions.setComment({ comment: newState.comment.text })(newState),
         ]);
     },
     nextLoopPage: () => (state): NextState => {

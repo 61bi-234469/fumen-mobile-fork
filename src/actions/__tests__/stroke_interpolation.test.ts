@@ -6,10 +6,12 @@ import { Field } from '../../lib/fumen/field';
 import { Page } from '../../lib/fumen/types';
 import { HighlightType } from '../../state_types';
 
+const mockReopenCurrentPage = jest.fn(() => () => undefined);
+
 jest.mock('../../actions', () => ({
     actions: {
         openPage: () => () => undefined,
-        reopenCurrentPage: () => () => undefined,
+        reopenCurrentPage: () => mockReopenCurrentPage(),
         fixInferencePiece: () => () => undefined,
         ontouchMoveField: () => () => undefined,
         ontouchMoveSentLine: () => () => undefined,
@@ -274,6 +276,47 @@ describe('stroke interpolation on the field', () => {
         expect(pre['block-25']).toBeUndefined();
         expect(pre['block-11']).toMatchObject({ piece: Piece.I });
         expect(pre['block-21']).toMatchObject({ piece: Piece.I });
+    });
+});
+
+describe('row fill page refresh', () => {
+    beforeEach(() => mockReopenCurrentPage.mockClear());
+
+    const rowFillState = (options: StateOptions = {}) => createState({
+        touch: TouchTypes.FillRow,
+        modePiece: Piece.Gray,
+        eventsPiece: Piece.Gray,
+        ...options,
+    });
+
+    test('reopens the page once per cell', () => {
+        fieldEditorActions.ontouchMoveField({ index: 5 })(rowFillState());
+        expect(mockReopenCurrentPage).toHaveBeenCalledTimes(1);
+
+        mockReopenCurrentPage.mockClear();
+        fieldEditorActions.ontouchMoveSentLine({ index: 5 })(rowFillState());
+        expect(mockReopenCurrentPage).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not reopen the page while the row stays the same', () => {
+        const page = createPage();
+        fieldEditorActions.ontouchMoveField({ index: 5 })(rowFillState({ page }));
+        fieldEditorActions.ontouchMoveSentLine({ index: 5 })(rowFillState({ page }));
+        mockReopenCurrentPage.mockClear();
+
+        fieldEditorActions.ontouchMoveField({ index: 5 })(rowFillState({ page, lastTouchedIndex: 5 }));
+        fieldEditorActions.ontouchMoveSentLine({ index: 5 })(rowFillState({ page, lastTouchedSentIndex: 5 }));
+
+        expect(mockReopenCurrentPage).not.toHaveBeenCalled();
+    });
+
+    test('fills the same cell again when the page changed during the stroke', () => {
+        const page = createPage();
+
+        fieldEditorActions.ontouchMoveField({ index: 5 })(rowFillState({ page, lastTouchedIndex: 5 }));
+
+        expect(page.commands!.pre['block-0']).toMatchObject({ piece: Piece.Gray });
+        expect(mockReopenCurrentPage).toHaveBeenCalledTimes(1);
     });
 });
 

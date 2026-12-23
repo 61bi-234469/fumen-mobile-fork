@@ -70,6 +70,8 @@ const settleSelectionPreviewAndSet = (update: (state: State) => NextState) => (s
     sequence(state, [
         actions.settleRectSelectionPreview !== undefined ? actions.settleRectSelectionPreview() : undefined,
         actions.cancelSpawnMinoPick(),
+        // 対象選択をやめたら、ミノ化候補の強調を盤面から消す
+        state.editorUi.spawnMinoToggle?.pickArmed ? actions.reopenCurrentPage() : undefined,
         update,
     ])
 );

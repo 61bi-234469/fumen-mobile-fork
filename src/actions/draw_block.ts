@@ -84,7 +84,10 @@ export const drawBlockActions: Readonly<DrawBlockActions> = {
     resetInferencePiece: () => (state): NextState => {
         return sequence(state, [
             fieldEditorActions.clearInferencePiece(),
-            actions.openPage({ index: state.fumen.currentIndex }),
+            // 候補がなければ表示は変わらないので、ページを計算し直さない
+            0 < state.events.inferences.length
+                ? actions.openPage({ index: state.fumen.currentIndex })
+                : undefined,
         ]);
     },
     ontouchStartField: ({ index }) => (state): NextState => {
@@ -215,8 +218,6 @@ export const drawBlockActions: Readonly<DrawBlockActions> = {
 };
 
 const startDrawingField = (state: State, index: number, isField: boolean): NextState => {
-    const currentPageIndex = state.fumen.currentIndex;
-
     // 塗りつぶすpieceを決める
     const block = isField ? state.field[index] : state.sentLine[index];
     const piece = block.piece !== state.mode.piece ? state.mode.piece : Piece.Empty;
@@ -224,18 +225,15 @@ const startDrawingField = (state: State, index: number, isField: boolean): NextS
         return undefined;
     }
 
-    return sequence(state, [
-        () => ({
-            events: {
-                ...state.events,
-                piece,
-                preserveGray: state.mode.keepGrayOnPaintDrag && block.piece !== Piece.Gray,
-                prevPage: toPrimitivePage(state.fumen.pages[state.fumen.currentIndex]),
-                updated: false,
-            },
-        }),
-        actions.openPage({ index: currentPageIndex }),
-    ]);
+    return {
+        events: {
+            ...state.events,
+            piece,
+            preserveGray: state.mode.keepGrayOnPaintDrag && block.piece !== Piece.Gray,
+            prevPage: toPrimitivePage(state.fumen.pages[state.fumen.currentIndex]),
+            updated: false,
+        },
+    };
 };
 
 const moveDrawingField = (state: State, index: number, isField: boolean): NextState => {

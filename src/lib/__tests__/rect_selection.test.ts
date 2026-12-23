@@ -88,6 +88,16 @@ describe('rect selection helpers', () => {
         expect(source[1].piece).toBe(Piece.T);
     });
 
+    test('returns the field as it is while nothing floats', () => {
+        const state = {
+            field: [{ piece: Piece.I }],
+            rectSelect: { status: 'selected', rect: null, anchorIndex: null, floating: null },
+            parts: { blackTransparent: true },
+        } as unknown as State;
+
+        expect(composeSelectionField(state)).toBe(state.field);
+    });
+
     test('keeps a floating cursor outside the field and clips its preview', () => {
         const floating = {
             cells: [Piece.I, Piece.T, Piece.Empty, Piece.S],

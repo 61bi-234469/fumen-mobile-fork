@@ -348,19 +348,16 @@ export const pageActions: Readonly<PageActions> = {
     },
     closePageStrip: () => (state): NextState => closePageStripState(state),
     insertPage: ({ index, skipGrayAfterLineClear = false }) => (state): NextState => {
-        const fumen = state.fumen;
-        const pages = fumen.pages;
+        if (skipGrayAfterLineClear) {
+            return pageActions.insertKeyPage({ index, skipGrayAfterLineClear })(state);
+        }
 
-        const prevPage = pages[index - 1];
+        const prevPage = state.fumen.pages[index - 1];
         const shouldInsertKey = state.tree.grayAfterLineClear
             || (prevPage !== undefined && prevPage.field.obj !== undefined);
         const insert = !shouldInsertKey
             ? pageActions.insertRefPage
             : pageActions.insertKeyPage;
-
-        if (skipGrayAfterLineClear) {
-            return pageActions.insertKeyPage({ index, skipGrayAfterLineClear })(state);
-        }
         return insert({ index })(state);
     },
     insertRefPage: ({ index }) => (state): NextState => {

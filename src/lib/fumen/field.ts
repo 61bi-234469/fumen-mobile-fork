@@ -225,7 +225,7 @@ export class PlayField {
 
     mirror() {
         const newField: Piece[] = [];
-        for (let y = 0; y < this.pieces.length; y += 1) {
+        for (let y = 0; y < this.pieces.length / FieldConstants.Width; y += 1) {
             const line = this.pieces.slice(y * FieldConstants.Width, (y + 1) * FieldConstants.Width);
             line.reverse();
             for (const obj of line) {

@@ -5,7 +5,7 @@ import { decodeAction, encodeAction } from './action';
 import { ENCODE_TABLE_LENGTH, Values } from './values';
 import { FumenError } from '../errors';
 import { Pages } from '../pages';
-import { Move, Page, PreCommand } from './types';
+import { Page, PreCommand } from './types';
 
 const COMMENT_TABLE =
     ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~';
@@ -73,25 +73,17 @@ export function extract(str: string): { version: '115' | '110', data: string } {
     throw new FumenError('Fumen is not supported');
 }
 
-type Callback = (field: Field, move: Move | undefined, comment: string) => void;
-
-export async function decode(fumen: string, callback: Callback = () => {
-}): Promise<Page[]> {
+export async function decode(fumen: string): Promise<Page[]> {
     const { version, data } = extract(fumen);
     switch (version) {
     case '115':
-        return innerDecode(data, 23, callback);
+        return innerDecode(data, 23);
     case '110':
-        return innerDecode(data, 21, callback);
+        return innerDecode(data, 21);
     }
 }
 
-export async function innerDecode(
-    fumen: string,
-    fieldTop: number,
-    callback: Callback = () => {
-    },
-): Promise<Page[]> {
+async function innerDecode(fumen: string, fieldTop: number): Promise<Page[]> {
     const FIELD_MAX_HEIGHT = fieldTop + FieldConstants.SentLine;
     const FIELD_BLOCKS = FIELD_MAX_HEIGHT * FIELD_WIDTH;
 
@@ -134,7 +126,6 @@ export async function innerDecode(
             field: number,
         };
         quiz?: Quiz,
-        lastCommentText: string;
     } = {
         repeatCount: -1,
         refIndex: {
@@ -142,7 +133,6 @@ export async function innerDecode(
             field: 0,
         },
         quiz: undefined,
-        lastCommentText: '',
     };
 
     const pages: Page[] = [];
@@ -188,7 +178,6 @@ export async function innerDecode(
             }
 
             const commentText = unescape(flatten.slice(0, commentLength).join(''));
-            store.lastCommentText = commentText;
             comment = { text: commentText };
             store.refIndex.comment = pageIndex;
 
@@ -274,12 +263,6 @@ export async function innerDecode(
             },
         };
         pages.push(page);
-
-        callback(
-            currentFieldObj.field.sanitizedCopy()
-            , currentPiece
-            , store.quiz !== undefined ? store.quiz.format().toString() : store.lastCommentText,
-        );
 
         pageIndex += 1;
 

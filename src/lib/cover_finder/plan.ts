@@ -18,7 +18,7 @@ import {
     CoverFinderInput, CoverFinderOptions, CoverRunOrigin, CoverRunTarget, CoverTargetSelection,
 } from './state';
 import {
-    coverFieldRows, CoverSource, CoverTargetError, CoverTargets, resolveCoverTargets,
+    CoverSource, CoverTargetError, CoverTargets, resolveCoverTargets,
 } from './targets';
 import { COVER_FULL_ROW, COVER_HEIGHT, COVER_WIDTH, CoverPlacement, CoverRequest } from './types';
 
@@ -282,7 +282,7 @@ export const buildCoverRequest = (
     return {
         runId,
         memoLimit,
-        baseRows: coverFieldRows(plan.targets.baseField),
+        baseRows: plan.targets.baseRows,
         setups: plan.targets.targets.map(target => ({ placements: target.placements })),
         groups: plan.targets.targets.map(target => target.groups),
         shape: plan.targets.shape !== null ? {

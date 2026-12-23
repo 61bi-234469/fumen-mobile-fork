@@ -692,5 +692,3 @@ export const resolveCoverTargets = (input: CoverTargetInput): CoverTargets => {
         pageEnds: collected.pageEnds,
     };
 };
-
-export const coverFieldRows = rowsOf;

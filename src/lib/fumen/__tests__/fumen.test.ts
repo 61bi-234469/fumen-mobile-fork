@@ -3,9 +3,31 @@ import { Field, PlayField } from '../field';
 import { FumenError } from '../../errors';
 import { Page } from '../types';
 import { Piece, Rotation } from '../../enums';
+import { Pages } from '../../pages';
 
 describe('fumen', () => {
     describe('decode v115', () => {
+        // The page itself stays readable, so an invalid quiz after a finished one does not reject the fumen
+        test.each([
+            ['an unlocked page', '#Q=[]();#Q=bad', false, undefined],
+            ['the last page, reached by its own piece', '#Q=[](T);#Q=bad', true, Piece.T],
+        ])('keeps an invalid next quiz on %s', async (_, text, lock, type) => {
+            const data = await encode([{
+                index: 0,
+                piece: type !== undefined
+                    ? { type, rotation: Rotation.Spawn, coordinate: { x: 4, y: 0 } } : undefined,
+                comment: { text },
+                flags: { lock, mirror: false, colorize: true, rise: false, quiz: true },
+                field: { obj: new Field({}) },
+            }]);
+
+            const pages = await decode(`v115@${data}`);
+
+            expect(pages).toHaveLength(1);
+            expect(pages[0].comment).toEqual({ text });
+            expect(() => new Pages(pages).getComment(0)).not.toThrow();
+        });
+
         test('empty', async () => {
             const pages = await decode('v115@vhAAgH');
 

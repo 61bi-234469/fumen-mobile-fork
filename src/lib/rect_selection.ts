@@ -180,11 +180,11 @@ export const rotatePartCellsLeft = (
 };
 
 export const composeSelectionField = (state: State): Block[] => {
-    const field = state.field.map(block => ({ ...block }));
     const floating = state.rectSelect.floating;
     if (state.rectSelect.status !== 'floating' || floating === null) {
-        return field;
+        return state.field;
     }
+    const field = state.field.map(block => ({ ...block }));
     if (floating.sourceRect !== null) {
         for (let y = floating.sourceRect.minY; y <= floating.sourceRect.maxY; y += 1) {
             for (let x = floating.sourceRect.minX; x <= floating.sourceRect.maxX; x += 1) {

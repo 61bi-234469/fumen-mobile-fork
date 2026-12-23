@@ -32,6 +32,11 @@ export const resources = {
         Undo: '元に戻す',
         ClearedAllPages: '全{{count}}ページを消去しました',
     },
+    BoardInfo: {
+        Full: 'HEIGHT {{height}} · BLOCKS {{blocks}} · EMPTY {{empty}} ({{multiple}}) · PC {{lines}}',
+        Short: 'H {{height}} · B {{blocks}} · E {{empty}} ({{multiple}}) · PC {{lines}}',
+        Minimal: 'E{{empty}}({{multiple}}) PC{{lines}}',
+    },
     UserSettings: {
         Title: 'ユーザー設定',
         Tabs: {
@@ -57,6 +62,12 @@ export const resources = {
         },
         ShowFlags: {
             Title: 'FLAGSを表示',
+        },
+        BoardInfo: {
+            Title: '盤面情報を表示',
+            Description: 'Edit画面の盤面の上端に、高さ・ブロック数・空きマス数を表示します。'
+                + '4n は空きマス数が4の倍数、PC 4L はマス数の上で最少4ラインのパフェが可能、PC — は不可という意味です。'
+                + '実際に消せるかはSOLVEで確認できます。',
         },
         InitialScreen: {
             Title: '初期画面',

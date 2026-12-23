@@ -368,6 +368,7 @@ interface UserSettings {
     paintPaletteMinoDesign: boolean;
     keepGrayOnPaintDrag: boolean;
     flagsHidden: boolean;
+    boardInfoVisible: boolean;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
     utilsMenuPinned: boolean;
@@ -570,6 +571,7 @@ export const localStorageWrapper = {
             paintPaletteMinoDesign: safer.boolean(obj.paintPaletteMinoDesign),
             keepGrayOnPaintDrag: safer.boolean(obj.keepGrayOnPaintDrag),
             flagsHidden: safer.boolean(obj.flagsHidden),
+            boardInfoVisible: safer.boolean(obj.boardInfoVisible),
             initialScreen: initialScreenSettingFrom(obj),
             openTreeScreenOnTreeData: safer.boolean(obj.openTreeScreenOnTreeData),
             utilsMenuPinned: safer.boolean(obj.utilsMenuPinned),

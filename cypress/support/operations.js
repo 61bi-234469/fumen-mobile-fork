@@ -984,6 +984,18 @@ export const operations = {
             }
             cy.get(datatest('btn-save')).click();
         },
+        // Edit画面の盤面情報バッジを切り替える (フィールドタブ)
+        setBoardInfoVisible: (visible) => {
+            operations.menu.openUserSettings();
+            operations.menu.selectUserSettingsTab('edit');
+            const target = cy.get(datatest('switch-board-info'));
+            if (visible) {
+                target.check({ force: true });
+            } else {
+                target.uncheck({ force: true });
+            }
+            cy.get(datatest('btn-save')).click();
+        },
         // 0を渡すと上限なし。
         setPageRotationLimit: (limit) => {
             operations.menu.openUserSettings();

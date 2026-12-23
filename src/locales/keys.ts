@@ -37,6 +37,13 @@ export const i18n = {
         Undo: () => t('Toast.Undo'),
         ClearedAllPages: (count: number) => t('Toast.ClearedAllPages', { count }),
     },
+    BoardInfo: {
+        Full: (height: number, blocks: number, empty: number, multiple: string, lines: string) =>
+            t('BoardInfo.Full', { height, blocks, empty, multiple, lines }),
+        Short: (height: number, blocks: number, empty: number, multiple: string, lines: string) =>
+            t('BoardInfo.Short', { height, blocks, empty, multiple, lines }),
+        Minimal: (empty: number, multiple: string, lines: string) => t('BoardInfo.Minimal', { empty, multiple, lines }),
+    },
     UserSettings: {
         Title: () => t('UserSettings.Title'),
         Tabs: {
@@ -61,6 +68,10 @@ export const i18n = {
         },
         ShowFlags: {
             Title: () => t('UserSettings.ShowFlags.Title'),
+        },
+        BoardInfo: {
+            Title: () => t('UserSettings.BoardInfo.Title'),
+            Description: () => t('UserSettings.BoardInfo.Description'),
         },
         InitialScreen: {
             Title: () => t('UserSettings.InitialScreen.Title'),

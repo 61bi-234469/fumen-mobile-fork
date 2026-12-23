@@ -466,6 +466,7 @@ export interface State {
             pageRotationLimit: number;
             grayAfterLineClear: boolean;
             flagsHidden: boolean;
+            boardInfoVisible: boolean;
         };
         userSettingsTab: UserSettingsTab;
         inputWindowTab: InputWindowTab;
@@ -513,6 +514,8 @@ export interface State {
         // 非グレーから始めた塗りドラッグでは、通過したグレーを上書き・削除しない
         keepGrayOnPaintDrag: boolean;
         flagsHidden: boolean;
+        // Edit画面の盤面の上端に高さ・ブロック数・空きマス・PCのライン数を出す
+        boardInfoVisible: boolean;
         initialScreen: InitialScreenSetting;
         openTreeScreenOnTreeData: boolean;
         // UTILSメニューを選択後も閉じず、背景の暗転とクリック遮断も行わない
@@ -721,6 +724,7 @@ export const initState: Readonly<State> = {
             pageRotationLimit: DEFAULT_PAGE_ROTATION_LIMIT,
             grayAfterLineClear: false,
             flagsHidden: true,
+            boardInfoVisible: false,
         },
         userSettingsTab: 'edit',
         inputWindowTab: 'state',
@@ -757,6 +761,7 @@ export const initState: Readonly<State> = {
         paintPaletteMinoDesign: true,
         keepGrayOnPaintDrag: false,
         flagsHidden: true,
+        boardInfoVisible: false,
         initialScreen: 'reader',
         openTreeScreenOnTreeData: true,
         utilsMenuPinned: false,

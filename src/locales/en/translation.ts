@@ -32,6 +32,11 @@
         Undo: 'Undo',
         ClearedAllPages: 'Cleared all pages ({{count}})',
     },
+    BoardInfo: {
+        Full: 'HEIGHT {{height}} · BLOCKS {{blocks}} · EMPTY {{empty}} ({{multiple}}) · PC {{lines}}',
+        Short: 'H {{height}} · B {{blocks}} · E {{empty}} ({{multiple}}) · PC {{lines}}',
+        Minimal: 'E{{empty}}({{multiple}}) PC{{lines}}',
+    },
     UserSettings: {
         Title: 'User Settings',
         Tabs: {
@@ -57,6 +62,12 @@
         },
         ShowFlags: {
             Title: 'Show FLAGS',
+        },
+        BoardInfo: {
+            Title: 'Show board info',
+            Description: 'Shows the height, blocks and empty cells at the top of the field in Edit.'
+                + ' 4n means the empty cells are a multiple of 4. PC 4L means the cell count allows a perfect clear'
+                + ' in 4 lines at the fewest, and PC — in none; check with SOLVE whether it can be done.',
         },
         InitialScreen: {
             Title: 'Initial screen',

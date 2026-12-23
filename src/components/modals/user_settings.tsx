@@ -22,6 +22,7 @@ interface UserSettingsModalProps {
     paintPaletteMinoDesign: boolean;
     keepGrayOnPaintDrag: boolean;
     flagsHidden: boolean;
+    boardInfoVisible: boolean;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
     loop: boolean;
@@ -50,6 +51,7 @@ interface UserSettingsModalProps {
         keepPaintPaletteMinoDesign: (data: { enable: boolean }) => void;
         keepKeepGrayOnPaintDrag: (data: { enable: boolean }) => void;
         keepFlagsHidden: (data: { hidden: boolean }) => void;
+        keepBoardInfoVisible: (data: { visible: boolean }) => void;
         keepInitialScreen: (data: { initialScreen: InitialScreenSetting }) => void;
         keepOpenTreeScreenOnTreeData: (data: { enable: boolean }) => void;
         keepLoop: (data: { enable: boolean }) => void;
@@ -151,6 +153,7 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
         paintPaletteMinoDesign,
         keepGrayOnPaintDrag,
         flagsHidden,
+        boardInfoVisible,
         initialScreen,
         openTreeScreenOnTreeData,
         loop,
@@ -684,6 +687,15 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                                 title: i18n.UserSettings.ShowFlags.Title(),
                                 checked: !flagsHidden,
                                 onChange: checked => actions.keepFlagsHidden({ hidden: !checked }),
+                            })}
+
+                            {renderSwitch({
+                                key: 'switch-row-board-info',
+                                datatest: 'switch-board-info',
+                                title: i18n.UserSettings.BoardInfo.Title(),
+                                description: i18n.UserSettings.BoardInfo.Description(),
+                                checked: boardInfoVisible,
+                                onChange: checked => actions.keepBoardInfoVisible({ visible: checked }),
                             })}
 
                             {renderSwitch({

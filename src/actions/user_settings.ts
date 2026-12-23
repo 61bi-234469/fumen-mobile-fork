@@ -20,6 +20,7 @@ export interface UserSettingsActions {
     keepPaintPaletteMinoDesign: (data: { enable: boolean }) => action;
     keepKeepGrayOnPaintDrag: (data: { enable: boolean }) => action;
     keepFlagsHidden: (data: { hidden: boolean }) => action;
+    keepBoardInfoVisible: (data: { visible: boolean }) => action;
     keepInitialScreen: (data: { initialScreen: InitialScreenSetting }) => action;
     keepOpenTreeScreenOnTreeData: (data: { enable: boolean }) => action;
     keepLoop: (data: { enable: boolean }) => action;
@@ -67,6 +68,7 @@ const currentUserSettings = (state: Readonly<State>): State['temporary']['userSe
     paintPaletteMinoDesign: state.mode.paintPaletteMinoDesign,
     keepGrayOnPaintDrag: state.mode.keepGrayOnPaintDrag,
     flagsHidden: state.mode.flagsHidden,
+    boardInfoVisible: state.mode.boardInfoVisible,
     initialScreen: state.mode.initialScreen,
     openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,
     utilsMenuPinned: state.mode.utilsMenuPinned,
@@ -118,6 +120,7 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
                 enable: state.temporary.userSettings.keepGrayOnPaintDrag,
             }),
             actions.changeFlagsHidden({ hidden: state.temporary.userSettings.flagsHidden }),
+            actions.changeBoardInfoVisible({ visible: state.temporary.userSettings.boardInfoVisible }),
             actions.changeInitialScreen({ initialScreen: state.temporary.userSettings.initialScreen }),
             actions.changeOpenTreeScreenOnTreeData({
                 enable: state.temporary.userSettings.openTreeScreenOnTreeData,
@@ -180,6 +183,7 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
     keepPaintPaletteMinoDesign: ({ enable }) => keepTemporary({ paintPaletteMinoDesign: enable }),
     keepKeepGrayOnPaintDrag: ({ enable }) => keepTemporary({ keepGrayOnPaintDrag: enable }),
     keepFlagsHidden: ({ hidden }) => keepTemporary({ flagsHidden: hidden }),
+    keepBoardInfoVisible: ({ visible }) => keepTemporary({ boardInfoVisible: visible }),
     keepInitialScreen: ({ initialScreen }) => keepTemporary({ initialScreen }),
     keepOpenTreeScreenOnTreeData: ({ enable }) => keepTemporary({ openTreeScreenOnTreeData: enable }),
     keepLoop: ({ enable }) => keepTemporary({ loop: enable }),
@@ -330,6 +334,7 @@ const saveUserSettingsFromState = (state: Readonly<State>): NextState => {
         paintPaletteMinoDesign: state.mode.paintPaletteMinoDesign,
         keepGrayOnPaintDrag: state.mode.keepGrayOnPaintDrag,
         flagsHidden: state.mode.flagsHidden,
+        boardInfoVisible: state.mode.boardInfoVisible,
         initialScreen: state.mode.initialScreen,
         openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,
         utilsMenuPinned: state.mode.utilsMenuPinned,

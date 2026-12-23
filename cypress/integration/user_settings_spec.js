@@ -423,6 +423,51 @@ describe('User settings', () => {
         cy.get(datatest('btn-piece-i')).find('[data-palette-swatch="mino"]').should('not.exist');
     });
 
+    it('shows the board info badge only when it is turned on and keeps it up to date', () => {
+        const badge = () => cy.get(datatest('board-info-badge'));
+        cy.clearLocalStorage();
+        visit({ mode: 'edit' });
+        badge().should('not.exist');
+
+        // Cancel leaves it off
+        cy.get(datatest('btn-editor-user-settings')).click();
+        cy.get(datatest('switch-board-info')).should('not.be.checked').check({ force: true });
+        cy.get(datatest('btn-cancel')).click();
+        badge().should('not.exist');
+
+        operations.menu.setBoardInfoVisible(true);
+        badge().should('contain.text', 'PC 2L')
+            .and('have.attr', 'data-height', '0').and('have.attr', 'data-blocks', '0');
+
+        // Drawing goes through to the field and moves the numbers
+        operations.mode.block.open();
+        operations.mode.block.Gray();
+        operations.mode.block.click(0, 1);
+        operations.mode.block.click(1, 1);
+        badge().should('have.attr', 'data-height', '2').and('have.attr', 'data-blocks', '2')
+            .and('have.attr', 'data-empty', '18').and('have.attr', 'data-pc-lines', '3');
+        badge().should('contain.text', '(4n+2)').and('contain.text', 'PC 3L');
+
+        // A COMP mino counts once its four cells are in the page
+        operations.mode.block.Completion();
+        operations.mode.block.click(4, 0);
+        badge().should('not.exist');
+        operations.mode.block.click(5, 0);
+        operations.mode.block.click(4, 1);
+        operations.mode.block.click(5, 1);
+        operations.mode.tools.nextPage();
+        badge().should('have.attr', 'data-blocks', '6');
+
+        visit({ mode: 'edit', reload: true });
+        badge().should('exist');
+
+        operations.menu.setBoardInfoVisible(false);
+        badge().should('not.exist');
+        visit({ mode: 'edit', reload: true });
+        cy.get(datatest('editor-field-frame')).should('exist');
+        badge().should('not.exist');
+    });
+
     it('defaults page rotation to no limit and persists the page count', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit' });

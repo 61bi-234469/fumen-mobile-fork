@@ -3,6 +3,7 @@ import { i18n } from '../../locales/keys';
 
 export type SettingId =
     | 'delete-spawn-mino-on-paint-drag' | 'keep-gray-on-paint-drag' | 'paint-palette-mino-design' | 'flags-hidden'
+    | 'board-info'
     | 'gradient' | 'gray-after-line-clear'
     | 'open-tree-screen-on-tree-data' | 'piece-shortcuts' | 'ghost-visible'
     | 'piece-arr' | 'piece-das' | 'piece-dcd' | 'piece-sdf' | 'piece-softdrop-priority'
@@ -41,6 +42,11 @@ export const settingsCatalog: Record<SettingId, SettingDefinition> = {
     'flags-hidden': {
         type: 'switch', datatestBase: 'switch-flags-hidden', title: i18n.UserSettings.ShowFlags.Title,
     },
+    'board-info': {
+        type: 'switch', datatestBase: 'switch-board-info',
+        title: i18n.UserSettings.BoardInfo.Title,
+        description: i18n.UserSettings.BoardInfo.Description,
+    },
     gradient: { type: 'custom', title: i18n.UserSettings.Gradient.Title },
     'gray-after-line-clear': {
         type: 'switch', datatestBase: 'switch-gray-after-line-clear', title: i18n.TreeView.GrayAfterLineClear,
@@ -71,8 +77,8 @@ export const settingsCatalog: Record<SettingId, SettingDefinition> = {
 // List/Tree の表示設定（上部空白省略・サイドパネル）は各画面の専用UIだけで切り替える。
 export const tabLayout: Record<UserSettingsTab, SettingId[]> = {
     edit: [
-        'delete-spawn-mino-on-paint-drag', 'keep-gray-on-paint-drag', 'paint-palette-mino-design', 'flags-hidden', 'gradient',
-        'gray-after-line-clear',
+        'delete-spawn-mino-on-paint-drag', 'keep-gray-on-paint-drag', 'paint-palette-mino-design', 'flags-hidden',
+        'board-info', 'gradient', 'gray-after-line-clear',
     ],
     input: [
         'ghost-visible', 'piece-arr', 'piece-das', 'piece-dcd', 'piece-sdf',

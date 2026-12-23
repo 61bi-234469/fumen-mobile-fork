@@ -211,7 +211,7 @@ describe('Open fumen', () => {
         cy.get(block(0, 5)).should('have.attr', 'color', Color.Gray.Normal);
     });
 
-    it('Thumbnails from Menu: Readonly', () => {
+    it('Thumbnails from Menu: Reader', () => {
         visit({ fumen: 'v115@vhJTJJ+NJ3MJVQJ0GJXDJFCJuFJT/IJFJ' });
 
         operations.menu.thumbnails();

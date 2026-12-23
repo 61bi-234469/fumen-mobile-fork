@@ -38,6 +38,7 @@ describe('Utils', () => {
         });
 
         cy.get(datatest('utils-scope-pages')).within(() => {
+            cy.get(datatest('btn-remove-page')).should('exist');
             cy.get(datatest('btn-clear-past')).should('exist');
             cy.get(datatest('btn-clear-to-end')).should('exist');
             cy.get(datatest('btn-clear-others')).should('exist');
@@ -136,6 +137,53 @@ describe('Utils', () => {
 
         cy.get(block(0, 0)).should('have.attr', 'color', Color.Gray.Normal);
         cy.get(block(1, 0)).should('have.attr', 'color', Color.Empty.Normal);
+    });
+
+    it('deletes the current page and restores it from the toast', () => {
+        visit({ mode: 'edit' });
+
+        operations.mode.utils.open();
+        cy.get(datatest('btn-remove-page')).should('be.disabled');
+        cy.get(datatest('btn-inspector-close')).click();
+
+        operations.mode.block.open();
+        operations.mode.block.Gray();
+        operations.mode.block.click(0, 0);
+        operations.mode.tools.nextPage();
+        operations.mode.block.click(1, 0);
+        operations.mode.tools.backPage();
+
+        operations.mode.utils.open();
+        cy.get(datatest('btn-remove-page')).should('contain.text', 'This page').click();
+        cy.get(datatest('overlay-utils')).should('not.exist');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+        cy.get(block(1, 0)).should('have.attr', 'color', Color.Gray.Normal);
+
+        cy.get('.toast.undo-toast').should('contain.text', '1 page deleted');
+        cy.get(datatest('btn-remove-page-undo')).click();
+        cy.get(datatest('text-pages')).should('have.text', '1 / 2');
+        cy.get(block(1, 0)).should('have.attr', 'color', Color.Empty.Normal);
+    });
+
+    it('offers Undo after New clears the pages, but not on a blank fumen', () => {
+        visit({ mode: 'edit' });
+
+        operations.menu.newPage();
+        cy.get(datatest('btn-new-fumen')).should('not.exist');
+        cy.get(datatest('btn-new-fumen-undo')).should('not.exist');
+
+        operations.mode.block.open();
+        operations.mode.block.Gray();
+        operations.mode.block.click(0, 0);
+        operations.mode.tools.nextPage();
+        cy.get(datatest('text-pages')).should('have.text', '2 / 2');
+
+        operations.menu.newPage();
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+        cy.get('.toast.undo-toast').should('contain.text', 'Cleared all pages (2)');
+        cy.get(datatest('btn-new-fumen-undo')).click();
+        cy.get(datatest('text-pages')).should('have.text', '2 / 2');
+        cy.get(block(0, 0)).should('have.attr', 'color', Color.Gray.Normal);
     });
 
     it('deletes every page except the current one and restores them with one undo', () => {

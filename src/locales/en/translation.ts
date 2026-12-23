@@ -29,6 +29,8 @@
         Reloading: 'Reloading...',
         UpdateAvailable: 'A new version is available',
         UpdateAction: 'Reload',
+        Undo: 'Undo',
+        ClearedAllPages: 'Cleared all pages ({{count}})',
     },
     UserSettings: {
         Title: 'User Settings',
@@ -38,6 +40,7 @@
             Keys: 'Keys',
             General: 'General',
         },
+        Unsaved: 'You have unsaved changes',
         Ghost: {
             Title: 'Show the ghost',
         },
@@ -61,6 +64,7 @@
             Editor: 'Edit',
             List: 'List',
             Tree: 'Tree',
+            ReaderNote: 'Opens in Edit when there is no fumen to show',
         },
         OpenTreeScreenOnTreeData: {
             Title: 'Open fumen with tree data (#TREE) in Tree screen',
@@ -168,10 +172,11 @@
         InputStateClearedToast: 'Cleared saved state',
         PieceLayoutPlay: 'INPUT',
         BackToEdit: 'Back to Edit',
-        // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）
+        // 右レールの表示名。派生元に合わせて言語を問わず英語の大文字にする（読み上げ名は Add などの既存キー）。
+        // Import / Export は大文字だと2分割セルに入らないので、Menu や List の表記に合わせる
         RailLabel: {
             Add: 'ADD', Insert: 'INSERT', Copy: 'COPY', Cut: 'CUT', Utils: 'UTILS', Flags: 'FLAGS',
-            Solve: 'SOLVE',
+            Solve: 'SOLVE', Import: 'Import', Export: 'Export',
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
             Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },
@@ -182,6 +187,7 @@
         Rotate: 'Rotate', Mirror: 'Mirror', UtilsMirror: 'Mirror',
         UtilsCurrentPage: 'Apply to this page', UtilsAllPages: 'Apply to all pages', UtilsModes: 'Editing modes',
         UtilsPages: 'Delete',
+        RemovePage: 'This page',
         ClearPast: 'Pages before this', ClearToEnd: 'Pages after this',
         ClearOthers: 'All other pages',
         ResetAllPages: 'Reset all',
@@ -242,7 +248,7 @@
         Buttons: {
             List: 'List',
             Tree: 'Tree',
-            Readonly: 'Readonly',
+            Reader: 'Reader',
             Writable: 'Edit',
             Input: 'INPUT',
             FirstPage: 'FirstPage',
@@ -272,7 +278,6 @@
             DeletedOne: '1 page deleted',
             DeletedMany: '{{count}} pages ({{scope}}) deleted',
             DragGhostPages: '{{count}} pages',
-            Undo: 'Undo',
         },
         ManagementSwitch: 'Tree management',
         ViewModeTooltip: {

@@ -512,7 +512,7 @@ describe('Drawing Tools', () => {
         operations.mode.tools.nextPage();
         operations.mode.utils.open();
 
-        [['btn-clear-past', 'このページより前'], ['btn-clear-to-end', 'このページより後']]
+        [['btn-remove-page', 'このページ'], ['btn-clear-past', 'このページより前'], ['btn-clear-to-end', 'このページより後']]
             .forEach(([name, label]) => {
                 cy.get(datatest(name)).should('have.attr', 'aria-label', label).should(([button]) => {
                     const rect = button.getBoundingClientRect();

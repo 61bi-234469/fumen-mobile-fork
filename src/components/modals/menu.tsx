@@ -27,7 +27,7 @@ interface MenuProps {
         openReplayScreen: () => void;
         setTreeViewMode: (data: { mode: TreeViewMode }) => void;
         removeUnsettledItems: () => void;
-        loadNewFumen: () => void;
+        executeNewFumen: () => void;
         firstPage: () => void;
         lastPage: () => void;
         openPageStrip: () => void;
@@ -77,7 +77,7 @@ export const MenuModal: Component<MenuProps> = (
                            onclick={() => {
                                actions.changeToReaderScreen();
                                actions.closeMenuModal();
-                           }}>{i18n.Menu.Buttons.Readonly()}</SettingButton>
+                           }}>{i18n.Menu.Buttons.Reader()}</SettingButton>
             : undefined,
 
         screen !== Screens.Editor || isInputMode ?
@@ -157,9 +157,7 @@ export const MenuModal: Component<MenuProps> = (
         <SettingButton key="btn-new-fumen" datatest="btn-new-fumen" href="#"
                        icons={[{ name: 'insert_drive_file', size: 32.3 }]}
                        onclick={() => {
-                           actions.removeUnsettledItems();
-                           actions.loadNewFumen();
-                           actions.changeToDrawerScreen({ refresh: true });
+                           actions.executeNewFumen();
                            actions.closeMenuModal();
                        }}>
             {i18n.Menu.Buttons.New()}

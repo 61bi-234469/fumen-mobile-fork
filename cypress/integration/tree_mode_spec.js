@@ -427,7 +427,7 @@ describe('Tree mode in list view', () => {
         cy.get('[datatest^="tree-node-"]').should('have.length', 3);
 
         // The toast is placed at the bottom, clear of the tree
-        cy.get('.toast.tree-delete-toast').should('exist').then(($toast) => {
+        cy.get('.toast.undo-toast').should('exist').then(($toast) => {
             const rect = $toast[0].getBoundingClientRect();
             expect(rect.top, 'toast stays in the bottom half')
                 .to.be.greaterThan(Cypress.config('viewportHeight') / 2);
@@ -459,7 +459,7 @@ describe('Tree mode in list view', () => {
         buildThreeNodeChain();
         operations.tree.setScope('descendants');
         cy.get(datatest('btn-tree-scope-chip'))
-            .should('have.text', 'Descendants only ▼')
+            .should('have.text', 'Move/Delete: Descendants only ▼')
             .and('not.contain', 'Target:');
         cy.get(datatest('btn-tree-scope-chip')).click();
         cy.get(datatest('tree-scope-popover-title')).should('have.text', 'Move/Delete');

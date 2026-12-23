@@ -39,10 +39,18 @@ export const BlockIcon: ComponentWithText<SettingButtonProps> = (
     </i>;
 };
 
+export const ICON_LABEL_FONT_SIZE = 13;
+export const ICON_LABEL_GAP = 4;
+// .material-icons の中では body の書体を継承できないので、同じ指定を書く
+const ICON_LABEL_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, '
+    + 'Cantarell, "Helvetica Neue", sans-serif';
+
 export interface SizedIconProps {
     height: number;
     fontSize: number;
     enable?: boolean;
+    // アイコンの右に添える文字
+    label?: string;
     colors: {
         baseClass: string;
         baseCode: string;
@@ -51,11 +59,14 @@ export interface SizedIconProps {
 }
 
 export const SizedIcon: Component<SizedIconProps> = (
-    { height, fontSize, colors, enable }, children,
+    { height, fontSize, colors, enable, label }, children,
 ) => {
     const colorCode = enable ? colors.darkCode : colors.baseCode;
     const properties = style({
-        display: 'block',
+        // ラベルは素の文字列のアイコン名と並べて中央にそろえる
+        ...(label !== undefined ? {
+            alignItems: 'center', display: 'flex', gap: px(ICON_LABEL_GAP), justifyContent: 'center',
+        } : { display: 'block' }),
         fontSize: px(fontSize),
         height: px(height),
         lineHeight: px(height),
@@ -70,5 +81,10 @@ export const SizedIcon: Component<SizedIconProps> = (
 
     const className = ['notranslate', 'material-icons', `darken-${enable ? 3 : 1}`, colors.baseClass].join(' ');
 
-    return <i className={className} style={properties}>{children}</i>;
+    return <i className={className} style={properties}>
+        {children}
+        {label !== undefined ? <span key="label" style={style({
+            fontFamily: ICON_LABEL_FONT_FAMILY, fontSize: px(ICON_LABEL_FONT_SIZE), fontWeight: 600,
+        })}>{label}</span> : undefined as any}
+    </i>;
 };

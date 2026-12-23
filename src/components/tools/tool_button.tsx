@@ -36,7 +36,7 @@ interface Props {
 export const ToolButton: Component<Props & SizedIconProps> = (
     {
         height, width, fontSize, key, iconName,
-        datatest, title, ariaLabel, shortcutLabel, shortcutLabelColor, colors, enable = true, actions,
+        datatest, title, ariaLabel, shortcutLabel, shortcutLabelColor, colors, enable = true, label, actions,
     },
 ) => {
     const aProperties = style({
@@ -148,7 +148,7 @@ export const ToolButton: Component<Props & SizedIconProps> = (
                    event.stopPropagation();
                    event.preventDefault();
                }}>
-                <SizedIcon height={height} fontSize={fontSize} colors={colors} enable={enable}>
+                <SizedIcon height={height} fontSize={fontSize} colors={colors} enable={enable} label={label}>
                     {iconName}
                 </SizedIcon>
                 {shortcutLabelElement}
@@ -169,7 +169,7 @@ export const ToolButton: Component<Props & SizedIconProps> = (
                event.stopPropagation();
                event.preventDefault();
            } : undefined}>
-            <SizedIcon height={height} fontSize={fontSize} colors={colors} enable={enable}>
+            <SizedIcon height={height} fontSize={fontSize} colors={colors} enable={enable} label={label}>
                 {iconName}
             </SizedIcon>
             {shortcutLabelElement}

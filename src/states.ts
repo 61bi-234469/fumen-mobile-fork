@@ -219,7 +219,7 @@ import { Field } from './lib/fumen/field';
 import { getURLQuery } from './params';
 import { loadBlackTransparentPaste, loadParts } from './lib/parts';
 import { initialRectSelectState } from './lib/rect_selection';
-import { InitialScreenSetting, initialScreenSettingFrom } from './lib/initial_screen';
+import { InitialScreenSetting, startupScreenSettingFrom } from './lib/initial_screen';
 import { InputRotationEvidence } from './lib/comment_metadata';
 import { InputStats, PlacementResult } from './lib/input_stats';
 import { InputGarbageSegment } from './lib/input_replay';
@@ -370,7 +370,12 @@ const getInitialScreen = (): Screens => {
     // memento.ts は states.ts に依存するため、ここでは localStorage を直接読む。
     try {
         const settings = JSON.parse(localStorage.getItem('user-settings@1') ?? '{}');
-        switch (initialScreenSettingFrom(settings)) {
+        const screenSetting = startupScreenSettingFrom({
+            settings,
+            urlFumen: urlQuery.get('d'),
+            storedFumen: localStorage.getItem('data@1'),
+        });
+        switch (screenSetting) {
         case 'editor':
             return Screens.Editor;
         case 'list':

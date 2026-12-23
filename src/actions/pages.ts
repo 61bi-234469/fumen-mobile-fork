@@ -41,6 +41,7 @@ import {
 } from '../lib/clipboard_parser';
 import { i18n } from '../locales/keys';
 import { showToast } from '../lib/toast';
+import { getUndoToastBottomOffset, showUndoToast } from '../lib/undo_toast';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
 import { warnIfTreeCommentOverLimit } from '../lib/tree_overflow_toast';
 import { rememberPageIndex } from '../lib/autosave_session';
@@ -79,6 +80,8 @@ export interface PageActions {
     copyCurrentPageToClipboard: () => action;
     copyInputShareUrlToClipboard: (data?: { native?: boolean }) => action;
     cutCurrentPage: () => action;
+    finishCutCurrentPage: (data: { copied: string, index: number }) => action;
+    removeCurrentPage: () => action;
     insertPageFromClipboard: () => action;
     copyAllPagesToClipboard: () => action;
     cutAllPages: () => action;
@@ -154,6 +157,49 @@ const shareInputSnapshotUrl = (state: Readonly<State>, native: boolean) => {
             showToast(`${i18n.InputState.FailedToCopy()}: ${error}`);
         }
     })();
+};
+
+// 現在のページを独立したKeyPageにする（ピース配置・ライン消去の前の状態）
+const buildCurrentSinglePage = (state: Readonly<State>): Page => {
+    const { pages, currentIndex } = state.fumen;
+    const currentPage = pages[currentIndex];
+    return {
+        index: 0,
+        field: { obj: new Pages(pages).getField(currentIndex, PageFieldOperation.Command).copy() },
+        comment: {
+            text: currentPage.comment.text !== undefined
+                ? currentPage.comment.text
+                : (currentPage.comment.ref !== undefined
+                    ? pages[currentPage.comment.ref].comment.text
+                    : ''),
+        },
+        flags: {
+            // 元のfumenの最初のページのcolorizeフラグを継承
+            ...currentPage.flags,
+            colorize: pages[0]?.flags.colorize ?? true,
+        },
+        piece: currentPage.piece,
+    };
+};
+
+const startCutCurrentPage = (state: Readonly<State>): NextState => {
+    const index = state.fumen.currentIndex;
+    const singlePage = buildCurrentSinglePage(state);
+
+    (async () => {
+        try {
+            const url = `v115@${await encode([singlePage])}`;
+            if (await copyTextToClipboard(url)) {
+                main.finishCutCurrentPage({ index, copied: url });
+            } else {
+                showToast(i18n.Toast.FailedToCut());
+            }
+        } catch (error) {
+            showToast(`${i18n.Toast.FailedToCut()}: ${error}`);
+        }
+    })();
+
+    return undefined;
 };
 
 const startCutAllPages = (state: Readonly<State>): NextState => {
@@ -649,31 +695,7 @@ export const pageActions: Readonly<PageActions> = {
         return rotatePages({ limit })(state);
     },
     copyCurrentPageToClipboard: () => (state): NextState => {
-        const currentIndex = state.fumen.currentIndex;
-        const pages = state.fumen.pages;
-        const pagesObj = new Pages(pages);
-
-        // 現在のページのフィールドを取得（ライン消去なし、ピース配置前の状態）
-        const field = pagesObj.getField(currentIndex, PageFieldOperation.Command);
-
-        // 現在のページを独立したKeyPageとして構築
-        const currentPage = pages[currentIndex];
-        const singlePage: Page = {
-            index: 0,
-            field: { obj: field.copy() },
-            comment: {
-                text: currentPage.comment.text !== undefined
-                    ? currentPage.comment.text
-                    : (currentPage.comment.ref !== undefined
-                        ? pages[currentPage.comment.ref].comment.text
-                        : ''),
-            },
-            flags: {
-                ...currentPage.flags,
-                colorize: pages[0]?.flags.colorize ?? true,
-            },
-            piece: currentPage.piece, // ピースも含める（ライン消去前の状態）
-        };
+        const singlePage = buildCurrentSinglePage(state);
 
         // 非同期でエンコードしてクリップボードにコピー
         (async () => {
@@ -703,55 +725,47 @@ export const pageActions: Readonly<PageActions> = {
         ]);
     },
     cutCurrentPage: () => (state): NextState => {
-        const currentIndex = state.fumen.currentIndex;
-        const pages = state.fumen.pages;
-        const pagesObj = new Pages(pages);
+        return sequence(state, [
+            actions.removeUnsettledItems(),
+            actions.commitCommentText(),
+            startCutCurrentPage,
+        ]);
+    },
+    // コピーが終わってからページを消す。失敗したときや、待っている間に編集・移動があったときは消さない
+    finishCutCurrentPage: ({ copied, index }) => (state): NextState => {
+        const changed = resources.comment !== undefined
+            || state.fumen.currentIndex !== index
+            || `v115@${encodeSync([buildCurrentSinglePage(state)])}` !== copied;
+        if (changed) {
+            showToast(i18n.Toast.CopiedToClipboard(), 1000);
+            return undefined;
+        }
+        showToast(i18n.Toast.CutToClipboard(), 1000);
 
-        // 現在のページのフィールドを取得（ライン消去なし、ピース配置前の状態）
-        const field = pagesObj.getField(currentIndex, PageFieldOperation.Command);
-
-        // 現在のページを独立したKeyPageとして構築
-        const currentPage = pages[currentIndex];
-        const singlePage: Page = {
-            index: 0,
-            field: { obj: field.copy() },
-            comment: {
-                text: currentPage.comment.text !== undefined
-                    ? currentPage.comment.text
-                    : (currentPage.comment.ref !== undefined
-                        ? pages[currentPage.comment.ref].comment.text
-                        : ''),
-            },
-            flags: {
-                // 元のfumenの最初のページのcolorizeフラグを継承
-                ...currentPage.flags,
-                colorize: pages[0]?.flags.colorize ?? true,
-            },
-            piece: currentPage.piece,
-        };
-
-        // 非同期でエンコードしてクリップボードにコピー
-        (async () => {
-            try {
-                const encoded = await encode([singlePage]);
-                const url = `v115@${encoded}`;
-
-                if (await copyTextToClipboard(url)) {
-                    showToast(i18n.Toast.CutToClipboard(), 1000);
-                } else {
-                    showToast(i18n.Toast.FailedToCut());
-                }
-            } catch (error) {
-                showToast(`${i18n.Toast.FailedToCut()}: ${error}`);
-            }
-        })();
-
-        // ページを削除（1ページしかない場合は新規fumenをロード）
-        if (pages.length <= 1) {
+        // 1ページしかない場合は新規fumenをロード
+        if (state.fumen.pages.length <= 1) {
             main.loadNewFumen();
             return undefined;
         }
-        return pageActions.removePage({ index: currentIndex })(state);
+        return pageActions.removePage({ index })(state);
+    },
+    removeCurrentPage: () => (state): NextState => {
+        if (state.fumen.pages.length <= 1) {
+            return undefined;
+        }
+        return sequence(state, [
+            pageActions.removePage({ index: state.fumen.currentIndex }),
+            (newState) => {
+                showUndoToast({
+                    message: i18n.TreeView.DeleteToast.DeletedOne(),
+                    datatest: 'btn-remove-page-undo',
+                    bottomOffset: getUndoToastBottomOffset(newState),
+                    displayLength: 4000,
+                    onUndo: () => main.undo({ single: true }),
+                });
+                return undefined;
+            },
+        ]);
     },
     insertPageFromClipboard: () => (state): NextState => {
         const currentIndex = state.fumen.currentIndex;

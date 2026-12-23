@@ -3,18 +3,10 @@ import { State } from '../states';
 import { i18n } from '../locales/keys';
 import { TreeNodeId, TreeOperationScope } from '../lib/fumen/tree_types';
 import { canDeleteNode, findNode, getTreeOperationNodeIds, isVirtualNode } from '../lib/fumen/tree_utils';
-
-declare const M: any;
-
-// The toast sits above the bottom toolbar instead of the top-right corner: the
-// topmost tree lane starts ~28px below the viewport top, so a top toast covers
-// its delete buttons and blocks consecutive deletions.
-const TOAST_BOTTOM_GAP = 6;
-const DELETE_TOAST_DISPLAY_LENGTH = 2000;
+import { showUndoToast } from '../lib/undo_toast';
 
 /**
- * Show the post-delete toast with an Undo action. The Undo listener is attached
- * to the created toast element and detached on click / when the toast finishes.
+ * Show the post-delete toast with an Undo action.
  *
  * `bottomOffset` is the height of the chrome the toast must clear (bottom
  * toolbar, and the comment field in the editor screen).
@@ -36,32 +28,15 @@ export const showDeleteUndoToast = (
                     : i18n.TreeView.OperationScope.Descendants(),
         );
 
-    const toast = M.toast({
-        html: '<span class="tree-delete-toast-message"></span>'
-            + '<button class="btn-flat toast-action" datatest="btn-tree-delete-undo"></button>',
-        classes: 'tree-delete-toast',
-        displayLength: DELETE_TOAST_DISPLAY_LENGTH,
+    // The toast sits above the bottom toolbar instead of the top-right corner: the
+    // topmost tree lane starts ~28px below the viewport top, so a top toast covers
+    // its delete buttons and blocks consecutive deletions.
+    showUndoToast({
+        message,
+        bottomOffset,
+        datatest: 'btn-tree-delete-undo',
+        onUndo: () => actions.undo(),
     });
-    toast.el.style.bottom = `${bottomOffset + TOAST_BOTTOM_GAP}px`;
-
-    const messageElement = toast.el.querySelector('.tree-delete-toast-message');
-    if (messageElement) {
-        // textContent (not innerHTML) so no markup is ever injected
-        messageElement.textContent = message;
-    }
-    const undoButton = toast.el.querySelector('[datatest="btn-tree-delete-undo"]');
-    if (undoButton) {
-        undoButton.textContent = i18n.TreeView.DeleteToast.Undo();
-        const onUndo = () => {
-            undoButton.removeEventListener('click', onUndo);
-            actions.undo();
-            toast.dismiss();
-        };
-        undoButton.addEventListener('click', onUndo);
-        toast.options.completeCallback = () => {
-            undoButton.removeEventListener('click', onUndo);
-        };
-    }
 };
 
 // Delete a node from its permanent delete button, then offer Undo via toast.

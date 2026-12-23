@@ -1,6 +1,7 @@
 import { h, VNode } from 'hyperapp';
 import { Component, px, style } from '../../lib/types';
 import { measureTextWidth, MeasureText } from '../../lib/text_measure';
+import { ICON_LABEL_FONT_SIZE, ICON_LABEL_GAP } from '../atomics/icons';
 import { ViewTabsDensity, VIEW_TABS_DENSITIES } from '../view_tabs';
 
 export type ToolbarTier = 'normal' | 'compact' | 'narrow';
@@ -43,6 +44,7 @@ export const SEPARATOR_MARGIN = 4;
 const SEPARATOR_TOTAL = SEPARATOR_WIDTH + SEPARATOR_MARGIN * 2;
 const PAGE_FONT_WEIGHT = 400;
 const MIN_PAGE_FONT_SIZE = 11;
+const TRANSFER_LABEL_PADDING = 8;
 const PAGE_FONT_STEP = .5;
 
 // 左端の Field / List / Tree タブの幅を密度ごとに見積もる。タブを出さない画面では渡さない。
@@ -218,6 +220,21 @@ export const chooseToolbarTier = (
         tabsDensity: narrowest,
         pageTitle: fullSize !== undefined ? undefined : fullText,
     });
+};
+
+// 取り込み・書き出しに文字を添えたときのボタンの幅。タブを縮めずに両方入るときだけ返す
+export const getLabeledTransferWidths = (
+    fit: ToolbarFit, width: number, labels: string[], measure: MeasureText = measureTextWidth,
+): number[] | undefined => {
+    if (fit.hideListTransfer || fit.tier !== 'normal' || fit.tabsDensity !== 'label-badge') {
+        return undefined;
+    }
+    const { edgeWidth, edgeIconSize } = fit.metrics;
+    const widths = labels.map(label => Math.ceil(
+        edgeIconSize + ICON_LABEL_GAP + measure(label, ICON_LABEL_FONT_SIZE, 600) + TRANSFER_LABEL_PADDING * 2,
+    ));
+    const extra = widths.reduce((sum, value) => sum + value - edgeWidth, 0);
+    return fit.requiredWidth + extra <= width ? widths : undefined;
 };
 
 export interface PivotPlacement {

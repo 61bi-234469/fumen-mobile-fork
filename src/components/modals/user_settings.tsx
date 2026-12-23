@@ -42,6 +42,7 @@ interface UserSettingsModalProps {
     currentTab: UserSettingsTab;
     actions: {
         closeUserSettingsModal: () => void;
+        dismissUserSettingsModal: () => void;
         commitUserSettings: () => void;
         copyUserSettingsToTemporary: () => void;
         keepGhostVisible: (data: { visible: boolean }) => void;
@@ -183,6 +184,17 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                 }
             },
         });
+
+        // 枠外のタップと Esc は close() を直接呼ぶ。未保存の変更を黙って捨てないよう、閉じるかどうかを状態で決める。
+        // 状態で閉じたときは ondestroy が参照を外してから呼ぶので、そのまま閉じる
+        const close = instance.close.bind(instance);
+        instance.close = () => {
+            if (resources.modals.userSettings === instance) {
+                actions.dismissUserSettingsModal();
+                return instance;
+            }
+            return close();
+        };
 
         actions.copyUserSettingsToTemporary();
         instance.open();
@@ -581,7 +593,7 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
     return (
         <div key="user-settings-modal-top">
             <div key="mdl-user-settings" datatest="mdl-user-settings"
-                 className="modal settings-modal" oncreate={oncreate} ondestroy={ondestroy}>
+                 className="modal modal-fixed-footer settings-modal" oncreate={oncreate} ondestroy={ondestroy}>
 
                 <div key="modal-content" className="modal-content">
                     <div key="user-settings-title" style={style({
@@ -970,6 +982,12 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                                         </span>
                                     </label>;
                                 })}
+
+                                {initialScreen === 'reader' ? <div key="note-initial-screen-reader"
+                                    datatest="note-initial-screen-reader"
+                                    style={style({ color: '#666', fontSize: px(12), marginTop: px(6) })}>
+                                    {i18n.UserSettings.InitialScreen.ReaderNote()}
+                                </div> : undefined as any}
 
                                 {/* 初期画面の例外設定なので、字下げと縦線で従属関係を示す */}
                                 <div datatest="group-initial-screen-exception"

@@ -58,7 +58,8 @@ export interface MementoActions {
     registerHistoryTask: (data: {
         task: HistoryTask, mergeKey?: string, pieceSpawn?: boolean, keepThumbnails?: boolean,
     }) => action;
-    undo: () => action;
+    // single: revert only the latest task, even where INPUT rewinds by queue step
+    undo: (data?: { single?: boolean }) => action;
     redo: () => action;
     loadPagesViaHistory: (data: {
         pages: Page[],
@@ -88,7 +89,7 @@ export const mementoActions: Readonly<MementoActions> = {
             saveToMemento,
         ]);
     },
-    undo: () => (state): NextState => {
+    undo: ({ single = false } = {}) => (state): NextState => {
         if (0 < state.events.inferences.length) {
             return sequence(state, [
                 actions.clearInferencePiece(),
@@ -100,7 +101,7 @@ export const mementoActions: Readonly<MementoActions> = {
             return;
         }
 
-        const byQueueStep = shouldRewindByPieceQueueStep(state);
+        const byQueueStep = !single && shouldRewindByPieceQueueStep(state);
         const currentPieceSpawned = hasCurrentSpawnedPiece(state);
 
         return sequence(state, [

@@ -34,6 +34,8 @@ export const i18n = {
         Reloading: () => t('Toast.Reloading'),
         UpdateAvailable: () => t('Toast.UpdateAvailable'),
         UpdateAction: () => t('Toast.UpdateAction'),
+        Undo: () => t('Toast.Undo'),
+        ClearedAllPages: (count: number) => t('Toast.ClearedAllPages', { count }),
     },
     UserSettings: {
         Title: () => t('UserSettings.Title'),
@@ -43,6 +45,7 @@ export const i18n = {
             Keys: () => t('UserSettings.Tabs.Keys'),
             General: () => t('UserSettings.Tabs.General'),
         },
+        Unsaved: () => t('UserSettings.Unsaved'),
         Ghost: {
             Title: () => t('UserSettings.Ghost.Title'),
         },
@@ -65,6 +68,7 @@ export const i18n = {
             Editor: () => t('UserSettings.InitialScreen.Editor'),
             List: () => t('UserSettings.InitialScreen.List'),
             Tree: () => t('UserSettings.InitialScreen.Tree'),
+            ReaderNote: () => t('UserSettings.InitialScreen.ReaderNote'),
         },
         OpenTreeScreenOnTreeData: {
             Title: () => t('UserSettings.OpenTreeScreenOnTreeData.Title'),
@@ -180,6 +184,7 @@ export const i18n = {
             Copy: () => t('EditorUi.RailLabel.Copy'), Cut: () => t('EditorUi.RailLabel.Cut'),
             Utils: () => t('EditorUi.RailLabel.Utils'), Flags: () => t('EditorUi.RailLabel.Flags'),
             Solve: () => t('EditorUi.RailLabel.Solve'),
+            Import: () => t('EditorUi.RailLabel.Import'), Export: () => t('EditorUi.RailLabel.Export'),
             Piece: () => t('EditorUi.RailLabel.Piece'), Select: () => t('EditorUi.RailLabel.Select'),
             Paint: () => t('EditorUi.RailLabel.Paint'),
             Colors: () => t('EditorUi.RailLabel.Colors'), Parts: () => t('EditorUi.RailLabel.Parts'),
@@ -199,6 +204,7 @@ export const i18n = {
         UtilsAllPages: () => t('EditorUi.UtilsAllPages'),
         UtilsModes: () => t('EditorUi.UtilsModes'),
         UtilsPages: () => t('EditorUi.UtilsPages'),
+        RemovePage: () => t('EditorUi.RemovePage'),
         ClearPast: () => t('EditorUi.ClearPast'), ClearToEnd: () => t('EditorUi.ClearToEnd'),
         ClearOthers: () => t('EditorUi.ClearOthers'),
         ResetAllPages: () => t('EditorUi.ResetAllPages'),
@@ -264,7 +270,7 @@ export const i18n = {
         Buttons: {
             List: () => t('Menu.Buttons.List'),
             Tree: () => t('Menu.Buttons.Tree'),
-            Readonly: () => t('Menu.Buttons.Readonly'),
+            Reader: () => t('Menu.Buttons.Reader'),
             Writable: () => t('Menu.Buttons.Writable'),
             Input: () => t('Menu.Buttons.Input'),
             FirstPage: () => t('Menu.Buttons.FirstPage'),
@@ -294,7 +300,6 @@ export const i18n = {
             DeletedOne: () => t('TreeView.DeleteToast.DeletedOne'),
             DeletedMany: (count: number, scope: string) => t('TreeView.DeleteToast.DeletedMany', { count, scope }),
             DragGhostPages: (count: number) => t('TreeView.DeleteToast.DragGhostPages', { count }),
-            Undo: () => t('TreeView.DeleteToast.Undo'),
         },
         ManagementSwitch: () => t('TreeView.ManagementSwitch'),
         ViewModeTooltip: {

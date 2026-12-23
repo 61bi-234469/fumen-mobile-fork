@@ -7,11 +7,14 @@ import {
 import { localStorageWrapper } from '../memento';
 import { Piece } from '../lib/enums';
 import { normalizeGifFrameDelayMs } from '../lib/gif_export';
+import { i18n } from '../locales/keys';
+import { showToast } from '../lib/toast';
 import type { SpawnRotationMode } from '../lib/spawn_rotation';
 
 export interface UserSettingsActions {
     copyUserSettingsToTemporary: () => action;
     commitUserSettings: () => action;
+    dismissUserSettingsModal: () => action;
     keepGhostVisible: (data: { visible: boolean }) => action;
     keepDeleteSpawnMinoOnPaintDrag: (data: { enable: boolean }) => action;
     keepPaintPaletteMinoDesign: (data: { enable: boolean }) => action;
@@ -58,39 +61,49 @@ const keepTemporary = (partial: Partial<State['temporary']['userSettings']>) =>
         };
     };
 
+const currentUserSettings = (state: Readonly<State>): State['temporary']['userSettings'] => ({
+    ghostVisible: state.mode.ghostVisible,
+    deleteSpawnMinoOnPaintDrag: state.mode.deleteSpawnMinoOnPaintDrag,
+    paintPaletteMinoDesign: state.mode.paintPaletteMinoDesign,
+    keepGrayOnPaintDrag: state.mode.keepGrayOnPaintDrag,
+    flagsHidden: state.mode.flagsHidden,
+    initialScreen: state.mode.initialScreen,
+    openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,
+    utilsMenuPinned: state.mode.utilsMenuPinned,
+    loop: state.mode.loop,
+    shortcutLabelVisible: state.mode.shortcutLabelVisible,
+    gradient: gradientToStr(state.mode.gradient),
+    paletteShortcuts: { ...state.mode.paletteShortcuts },
+    editShortcuts: { ...state.mode.editShortcuts },
+    pieceShortcuts: { ...state.mode.pieceShortcuts },
+    pieceShortcutDasFrames: state.mode.pieceShortcutDasFrames,
+    pieceShortcutArrFrames: state.mode.pieceShortcutArrFrames,
+    pieceShortcutDasCutFrames: state.mode.pieceShortcutDasCutFrames,
+    pieceShortcutSdf: state.mode.pieceShortcutSdf,
+    pieceShortcutSoftDropPriority: state.mode.pieceShortcutSoftDropPriority,
+    pieceSpawnRotation: state.mode.pieceSpawnRotation,
+    rotationSystem: state.mode.rotationSystem,
+    sevenBagGrayEnabled: state.mode.sevenBagGrayEnabled,
+    pageRotationLimit: state.mode.pageRotationLimit,
+    grayAfterLineClear: state.tree.grayAfterLineClear,
+});
+
 export const userSettingsActions: Readonly<UserSettingsActions> = {
     copyUserSettingsToTemporary: () => (state): NextState => {
         return {
             temporary: {
                 ...state.temporary,
-                userSettings: {
-                    ghostVisible: state.mode.ghostVisible,
-                    deleteSpawnMinoOnPaintDrag: state.mode.deleteSpawnMinoOnPaintDrag,
-                    paintPaletteMinoDesign: state.mode.paintPaletteMinoDesign,
-                    keepGrayOnPaintDrag: state.mode.keepGrayOnPaintDrag,
-                    flagsHidden: state.mode.flagsHidden,
-                    initialScreen: state.mode.initialScreen,
-                    openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,
-                    utilsMenuPinned: state.mode.utilsMenuPinned,
-                    loop: state.mode.loop,
-                    shortcutLabelVisible: state.mode.shortcutLabelVisible,
-                    gradient: gradientToStr(state.mode.gradient),
-                    paletteShortcuts: { ...state.mode.paletteShortcuts },
-                    editShortcuts: { ...state.mode.editShortcuts },
-                    pieceShortcuts: { ...state.mode.pieceShortcuts },
-                    pieceShortcutDasFrames: state.mode.pieceShortcutDasFrames,
-                    pieceShortcutArrFrames: state.mode.pieceShortcutArrFrames,
-                    pieceShortcutDasCutFrames: state.mode.pieceShortcutDasCutFrames,
-                    pieceShortcutSdf: state.mode.pieceShortcutSdf,
-                    pieceShortcutSoftDropPriority: state.mode.pieceShortcutSoftDropPriority,
-                    pieceSpawnRotation: state.mode.pieceSpawnRotation,
-                    rotationSystem: state.mode.rotationSystem,
-                    sevenBagGrayEnabled: state.mode.sevenBagGrayEnabled,
-                    pageRotationLimit: state.mode.pageRotationLimit,
-                    grayAfterLineClear: state.tree.grayAfterLineClear,
-                },
+                userSettings: currentUserSettings(state),
             },
         };
+    },
+    // 枠外のタップや Esc で閉じるとき。変更が残っていれば閉じずに知らせる
+    dismissUserSettingsModal: () => (state): NextState => {
+        if (JSON.stringify(state.temporary.userSettings) !== JSON.stringify(currentUserSettings(state))) {
+            showToast(i18n.UserSettings.Unsaved(), 3000);
+            return undefined;
+        }
+        return actions.closeUserSettingsModal()(state);
     },
     commitUserSettings: () => (state): NextState => {
         return sequence(state, [

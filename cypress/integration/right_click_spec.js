@@ -372,7 +372,7 @@ describe('Right click', () => {
     });
 
     it('does not suppress contextmenu on the Reader canvas', () => {
-        visit({ mode: 'readonly' });
+        visit({ mode: 'readonly', fumen: 'v115@vhAAgH' });
         cy.get('#canvas-container .konvajs-content').then(($content) => {
             const target = $content[0];
             const win = target.ownerDocument.defaultView;

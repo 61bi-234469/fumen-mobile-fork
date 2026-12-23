@@ -116,11 +116,11 @@
         }
 
         /*
-         * Tree node delete toast: bottom center, above the bottom toolbar. The
+         * Undo toast (deleted pages, New): bottom center, above the bottom toolbar. The
          * `bottom` value is set inline per screen. Kept click-through so it never
          * steals taps from the tree node buttons underneath.
          */
-        .tree-delete-toast {
+        .undo-toast {
             position: fixed;
             /* Materialize animates `top` to 0 on show; with `bottom` set inline that
                would stretch the toast over the whole screen height. */
@@ -137,7 +137,7 @@
             pointer-events: none;
         }
 
-        .tree-delete-toast .toast-action {
+        .undo-toast .toast-action {
             pointer-events: auto;
         }
 
@@ -289,6 +289,7 @@
         }
         .settings-modal .btn-settings-save { background-color: #1976d2; }
         .settings-modal .btn-settings-save:hover, .settings-modal .btn-settings-save:focus { background-color: #1565c0; }
+        .modal.settings-modal { height: 80%; max-height: 80%; }
         @media only screen and (max-width: 600px) { .settings-modal { width: 92%; } }
 
         /* SOLVE modal (AI / PC Finder / Cover): same blue accent as the tabs instead of Materialize teal */

@@ -293,7 +293,7 @@ describe('Editor side panel', () => {
         operations.tree.expectEnabled(true);
 
         cy.get(datatest('btn-tree-scope-chip'))
-            .should('have.text', 'Node only ▼')
+            .should('have.text', 'Move/Delete: Node only ▼')
             .and('not.contain', 'Target:')
             .click();
         cy.get(datatest('tree-scope-popover-title')).should('have.text', 'Move/Delete');

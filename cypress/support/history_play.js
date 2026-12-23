@@ -25,7 +25,8 @@ export const play = (fumen, history, { fullUndoRedo = false } = {}) => {
         },
     ].concat(history);
 
-    visit({ flagsHidden: false });
+    // 譜面がないとEditで開くので、空のテト譜をURLで渡してReaderから始める
+    visit({ fumen: 'v115@vhAAgH', flagsHidden: false });
     operations.screen.writable();
 
     // 通常の操作

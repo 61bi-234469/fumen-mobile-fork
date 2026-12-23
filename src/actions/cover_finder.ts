@@ -5,13 +5,15 @@ import { i18n } from '../locales/keys';
 import { Piece } from '../lib/enums';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
 import { showToast } from '../lib/toast';
+import { startFinderClock } from '../lib/finder_clock';
 import { PC_FINDER_IMPORT_LIMIT, PC_FINDER_MEMO_LIMIT_LARGE, PC_FINDER_MEMO_LIMIT_SMALL } from '../lib/pc_finder/types';
 import {
     buildCoverOrigin, buildCoverRequest, CoverOriginStatus, CoverPlan, CoverPlanInput,
     resolveCoverOriginStatus, resolveCoverPlan,
 } from '../lib/cover_finder/plan';
 import {
-    applyCoverResponse, cancelCoverRun, COVER_RESULT_UI, CoverFinderInput, CoverFinderOptions, coverFinderRuntime,
+    applyCoverResponse, cancelCoverRun, COVER_FINDER_ELAPSED_ID, COVER_RESULT_UI, CoverFinderInput, CoverFinderOptions,
+    coverFinderRuntime,
     CoverFinderState, CoverUiState, defaultCoverUiState, normalizeCoverFinderOptions, startCoverRun,
 } from '../lib/cover_finder/state';
 import { FinderSelectMode } from '../lib/pc_finder/state';
@@ -39,7 +41,6 @@ export interface CoverFinderActions {
     cancelCoverFinderWarning: () => action;
     stopCoverFinderSearch: () => action;
     onCoverFinderMessage: (data: { response: CoverResponse }) => action;
-    tickCoverFinderClock: () => action;
     toggleCoverFinderSetup: (data: { index: number }) => action;
     // Both modes start with nothing picked
     setCoverFinderSelectMode: (data: { mode: FinderSelectMode }) => action;
@@ -61,17 +62,16 @@ const getWorker = (): CoverFinderWorkerWrapper => {
     return worker;
 };
 
-// Short enough that the hundredths of the shown elapsed time keep moving
-const CLOCK_INTERVAL_MS = 50;
-let clock: ReturnType<typeof setInterval> | null = null;
+// The elapsed time comes from the page's own clock, so it keeps moving while one queue takes long
+let stopClock: (() => void) | null = null;
 
 const stopRuntime = (): void => {
     if (worker !== null) {
         worker.terminate();
     }
-    if (clock !== null) {
-        clearInterval(clock);
-        clock = null;
+    if (stopClock !== null) {
+        stopClock();
+        stopClock = null;
     }
 };
 coverFinderRuntime.stop = stopRuntime;
@@ -260,7 +260,7 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
                 run: applyCoverResponse(run, { runId, message: startError, type: 'error' }, now),
             });
         }
-        clock = setInterval(() => main.tickCoverFinderClock(), CLOCK_INTERVAL_MS);
+        stopClock = startFinderClock(COVER_FINDER_ELAPSED_ID, now, i18n.PcFinder.Progress.Elapsed);
         return withCover(state, { run, warning: null, ui: nextUi });
     },
     cancelCoverFinderWarning: () => (state): NextState => (
@@ -288,13 +288,6 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
             }
         }
         return withCover(state, { run: next });
-    },
-    tickCoverFinderClock: () => (state): NextState => {
-        const run = state.coverFinder.run;
-        if (run.status !== 'running') {
-            return undefined;
-        }
-        return withCover(state, { run: { ...run, elapsedMs: Date.now() - run.startedAt } });
     },
     toggleCoverFinderSetup: ({ index }) => (state): NextState => {
         const run = state.coverFinder.run;

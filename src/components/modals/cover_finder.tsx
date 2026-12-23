@@ -11,9 +11,9 @@ import {
 } from '../../lib/pc_finder/types';
 import { CoverOriginStatus, CoverPlan, CoverPlanError } from '../../lib/cover_finder/plan';
 import {
-    congruentDisplayNumbers, COVER_FAIL_PREVIEW, COVER_LIST_STEP, COVER_SOURCES, CoverFinderInput, CoverFinderOptions,
-    CoverFinderState, coverImportTargets, coverListedTargets, coverListOf, coverPlainBuildFails, CoverRun,
-    CoverRunOrigin, CoverSort, CoverUiState, defaultCoverUiState, sortCoverSetups,
+    congruentDisplayNumbers, COVER_FAIL_PREVIEW, COVER_FINDER_ELAPSED_ID, COVER_LIST_STEP, COVER_SOURCES,
+    CoverFinderInput, CoverFinderOptions, CoverFinderState, coverImportTargets, coverListedTargets, coverListOf,
+    coverPlainBuildFails, CoverRun, CoverRunOrigin, CoverSort, CoverUiState, defaultCoverUiState, sortCoverSetups,
 } from '../../lib/cover_finder/state';
 import { CoverSource, CoverTargetLabel } from '../../lib/cover_finder/targets';
 import { coverRunGeneration, getCoverFieldPages, getCoverStepPages } from '../../lib/cover_finder/thumbnails';
@@ -953,7 +953,11 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     <div key="queues">
                         {i18n.PcFinder.Progress.Queues(count(run.processed), count(run.total))}
                         {' · '}
-                        {i18n.PcFinder.Progress.Elapsed(run.elapsedMs)}
+                        {/* The clock writes into this text. PC Finder and Cover share the keys around it, so the key
+                            has to change with the run for the text of another run never to stay */}
+                        <span key={`elapsed-cover-${run.runId}-${run.status}`} id={COVER_FINDER_ELAPSED_ID}>
+                            {i18n.PcFinder.Progress.Elapsed(run.elapsedMs)}
+                        </span>
                     </div>
                     <div key="counts" style={labelStyle}>
                         {i18n.PcFinder.Progress.Counts(

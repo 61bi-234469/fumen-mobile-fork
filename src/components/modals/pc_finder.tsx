@@ -12,9 +12,9 @@ import {
 import { PcFinderOriginKind } from '../../lib/pc_finder/start';
 import {
     defaultPcFinderUiState, filterPcFinderSolutions, FinderSelectMode, PC_FINDER_CONDITIONS,
-    PC_FINDER_SOLUTION_LIMITS, PC_FINDER_TIME_LIMITS, PcFinderConditionKind, pcFinderImportTargets,
-    pcFinderMinimalOf, PcFinderOptions, pcFinderPlainClearFails, PcFinderRun, PcFinderRunOrigin, PcFinderState,
-    pcFinderTimeLimitSec, PcFinderUiState,
+    PC_FINDER_ELAPSED_ID, PC_FINDER_SOLUTION_LIMITS, PC_FINDER_TIME_LIMITS, PcFinderConditionKind,
+    pcFinderImportTargets, pcFinderMinimalOf, PcFinderOptions, pcFinderPlainClearFails, PcFinderRun,
+    PcFinderRunOrigin, PcFinderState, pcFinderTimeLimitSec, PcFinderUiState,
 } from '../../lib/pc_finder/state';
 import {
     PC_FINDER_IMPORT_LIMIT, PC_FINDER_MAX_LINES, PC_FINDER_QUEUE_LIMIT, pcFinderPieceLetter,
@@ -979,7 +979,11 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                     <div key="queues">
                         {i18n.PcFinder.Progress.Queues(count(done), count(run.total))}
                         {' · '}
-                        {i18n.PcFinder.Progress.Elapsed(run.elapsedMs)}
+                        {/* The clock writes into this text. PC Finder and Cover share the keys around it, so the key
+                            has to change with the run for the text of another run never to stay */}
+                        <span key={`elapsed-pc-${run.runId}-${run.status}`} id={PC_FINDER_ELAPSED_ID}>
+                            {i18n.PcFinder.Progress.Elapsed(run.elapsedMs)}
+                        </span>
                     </div>
                     <div key="counts" style={labelStyle}>
                         {i18n.PcFinder.Progress.Counts(count(run.success), count(run.fail), count(run.total - done))}

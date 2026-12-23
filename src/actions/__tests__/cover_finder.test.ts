@@ -4,11 +4,10 @@
 import { Piece } from '../../lib/enums';
 import { solverInputOriginOf } from '../../lib/solver_queue';
 import { Field } from '../../lib/fumen/field';
-import { initialCoverFinderState } from '../../lib/cover_finder/state';
+import { COVER_FINDER_ELAPSED_ID, initialCoverFinderState } from '../../lib/cover_finder/state';
 
 const mockMain = {
     onCoverFinderMessage: jest.fn(),
-    tickCoverFinderClock: jest.fn(),
 };
 const mockActions = {
     openPage: jest.fn((data: { index: number }) => (state: any) => ({
@@ -40,6 +39,10 @@ jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToa
 
 const mockCopy = jest.fn((text: string) => Promise.resolve(true));
 jest.mock('../../lib/clipboard_copy', () => ({ copyTextToClipboard: (text: string) => mockCopy(text) }));
+
+const mockStopClock = jest.fn();
+const mockStartClock = jest.fn((..._args: any[]) => mockStopClock);
+jest.mock('../../lib/finder_clock', () => ({ startFinderClock: (...args: any[]) => mockStartClock(...args) }));
 
 // tslint:disable-next-line:no-var-requires
 const { coverFinderActions } = require('../cover_finder');
@@ -90,6 +93,30 @@ describe('cover finder actions', () => {
 
     afterEach(() => {
         jest.useRealTimers();
+    });
+
+    test('a run has its own clock, stopped with the elapsed time or with the result', () => {
+        const running = dispatch(createState(), 'startCoverFinderSearch');
+        expect(mockStartClock).toHaveBeenCalledTimes(1);
+        expect(mockStartClock.mock.calls[0].slice(0, 2)).toEqual([
+            COVER_FINDER_ELAPSED_ID, running.coverFinder.run.startedAt,
+        ]);
+        jest.advanceTimersByTime(3000);
+
+        const stopped = dispatch(running, 'stopCoverFinderSearch');
+        expect(stopped.coverFinder.run.elapsedMs).toBe(3000);
+        expect(mockStopClock).toHaveBeenCalledTimes(1);
+
+        dispatch(dispatch(createState(), 'startCoverFinderSearch'), 'onCoverFinderMessage', {
+            response: delta({ type: 'done' }),
+        });
+        expect(mockStopClock).toHaveBeenCalledTimes(2);
+    });
+
+    test('a worker that cannot be started leaves no clock', () => {
+        mockWorker.start.mockImplementationOnce(() => 'Worker is not supported');
+        expect(dispatch(createState(), 'startCoverFinderSearch').coverFinder.run.status).toBe('failed');
+        expect(mockStartClock).not.toHaveBeenCalled();
     });
 
     test('opening lowers the other solver flags and remembers the tool', () => {

@@ -6,14 +6,13 @@ import { solverInputOriginOf } from '../../lib/solver_queue';
 import { Field } from '../../lib/fumen/field';
 import { Page } from '../../lib/fumen/types';
 import {
-    defaultPcFinderOptions, initialPcFinderState, PC_FINDER_PAGE_SIZE, pcFinderImportTargets, PcFinderState,
-    resetPcFinderForNewDocument,
+    defaultPcFinderOptions, initialPcFinderState, PC_FINDER_ELAPSED_ID, PC_FINDER_PAGE_SIZE, pcFinderImportTargets,
+    PcFinderState, resetPcFinderForNewDocument,
 } from '../../lib/pc_finder/state';
 import { PC_FINDER_IMPORT_LIMIT, PcFinderResponse, PcFinderSolution } from '../../lib/pc_finder/types';
 
 const mockMain = {
     onPcFinderMessage: jest.fn(),
-    tickPcFinderClock: jest.fn(),
 };
 const mockActions = {
     openPage: jest.fn((data: { index: number }) => (state: any) => ({
@@ -48,6 +47,10 @@ jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToa
 
 const mockCopy = jest.fn((text: string) => Promise.resolve(true));
 jest.mock('../../lib/clipboard_copy', () => ({ copyTextToClipboard: (text: string) => mockCopy(text) }));
+
+const mockStopClock = jest.fn();
+const mockStartClock = jest.fn((..._args: any[]) => mockStopClock);
+jest.mock('../../lib/finder_clock', () => ({ startFinderClock: (...args: any[]) => mockStartClock(...args) }));
 
 // tslint:disable-next-line:no-var-requires
 const { pcFinderActions } = require('../pc_finder');
@@ -181,16 +184,19 @@ describe('pc finder actions', () => {
         expect(Object.keys(stopped)).toEqual(['pcFinder']);
     });
 
-    test('routes worker messages and clock ticks through the app', () => {
-        dispatch(createState(), 'startPcFinderSearch');
+    test('routes worker messages through the app and starts the clock of the run', () => {
+        const started = dispatch(createState(), 'startPcFinderSearch');
         const onMessage = mockWorker.start.mock.calls[0][1];
         const response = delta({ type: 'progress', phase: 'rate' });
 
         onMessage(response);
         expect(mockMain.onPcFinderMessage).toHaveBeenCalledWith({ response });
 
-        jest.advanceTimersByTime(100);
-        expect(mockMain.tickPcFinderClock).toHaveBeenCalledTimes(2);
+        expect(mockStartClock).toHaveBeenCalledTimes(1);
+        expect(mockStartClock.mock.calls[0].slice(0, 2)).toEqual([
+            PC_FINDER_ELAPSED_ID, started.pcFinder.run.startedAt,
+        ]);
+        expect(mockStopClock).not.toHaveBeenCalled();
     });
 
     test('does not start with an input that cannot run', () => {
@@ -269,8 +275,7 @@ describe('pc finder actions', () => {
         expect(mockWorker.terminate).toHaveBeenCalledTimes(2);
         // The modal is open: the result is on screen, no toast
         expect(mockShowToast).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(5000);
-        expect(mockMain.tickPcFinderClock).not.toHaveBeenCalled();
+        expect(mockStopClock).toHaveBeenCalledTimes(1);
     });
 
     test('keeps searching while the modal is closed and tells when it finishes', () => {
@@ -310,9 +315,7 @@ describe('pc finder actions', () => {
             status: 'failed', runId: 1, errorMessage: 'Worker is not supported', enumeration: 'stopped',
         });
         expect(mockWorker.terminate).toHaveBeenCalled();
-        // No clock was left ticking
-        jest.advanceTimersByTime(5000);
-        expect(mockMain.tickPcFinderClock).not.toHaveBeenCalled();
+        expect(mockStartClock).not.toHaveBeenCalled();
     });
 
     test('stopping terminates the worker and keeps what was found', () => {
@@ -444,15 +447,19 @@ describe('pc finder actions', () => {
         expect(mockShowToast).toHaveBeenCalledTimes(1);
     });
 
-    test('the elapsed time follows the page clock while running', () => {
+    test('stopping records the elapsed time and stops the clock', () => {
         const running = dispatch(createState(), 'startPcFinderSearch');
         jest.advanceTimersByTime(3000);
 
-        const ticked = dispatch(running, 'tickPcFinderClock');
-        expect(ticked.pcFinder.run.elapsedMs).toBeGreaterThanOrEqual(3000);
+        const stopped = dispatch(running, 'stopPcFinderSearch');
+        expect(stopped.pcFinder.run.elapsedMs).toBe(3000);
+        expect(mockStopClock).toHaveBeenCalledTimes(1);
+    });
 
-        const stopped = dispatch(ticked, 'stopPcFinderSearch');
-        expect(pcFinderActions.tickPcFinderClock()(stopped)).toBeUndefined();
+    test('a new document stops the clock', () => {
+        dispatch(createState(), 'startPcFinderSearch');
+        resetPcFinderForNewDocument(initialPcFinderState);
+        expect(mockStopClock).toHaveBeenCalledTimes(1);
     });
 
     test('the queue text goes to the notation being edited and each keeps its own', () => {

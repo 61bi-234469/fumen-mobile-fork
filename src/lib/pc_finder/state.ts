@@ -35,6 +35,8 @@ export const PC_FINDER_SOLUTION_LIMITS = [100, 500, 2000];
 export const PC_FINDER_TIME_LIMITS = [30, 60, 120, 180, 300, 600];
 export const PC_FINDER_CONDITIONS: PcFinderConditionKind[] = ['none', 'tspin', 'quad', 'b2b'];
 export const PC_FINDER_PAGE_SIZE = 50;
+// The element the running clock writes the elapsed time into
+export const PC_FINDER_ELAPSED_ID = 'pc-finder-elapsed';
 
 export const defaultPcFinderOptions: PcFinderOptions = {
     lines: 4,

@@ -5,6 +5,7 @@ import { i18n } from '../locales/keys';
 import { Piece } from '../lib/enums';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
 import { showToast } from '../lib/toast';
+import { startFinderClock } from '../lib/finder_clock';
 import {
     buildPcFinderOrigin, buildPcFinderRequest, findValidPcFinderLines, PcFinderOriginStatus, PcFinderPlan,
     PcFinderPlanInput, resolvePcFinderNodeId, resolvePcFinderOriginStatus, resolvePcFinderPlan,
@@ -13,7 +14,7 @@ import { resolvePcFinderOriginKind } from '../lib/pc_finder/start';
 import { clearPcFinderThumbnailPages } from '../lib/pc_finder/solution_pages';
 import {
     applyPcFinderResponse, cancelPcFinderRun, defaultPcFinderUiState, FinderSelectMode, normalizePcFinderOptions,
-    PC_FINDER_PAGE_SIZE,
+    PC_FINDER_ELAPSED_ID, PC_FINDER_PAGE_SIZE,
     PcFinderOptions, pcFinderRuntime, PcFinderState, PcFinderUiState, startPcFinderRun,
 } from '../lib/pc_finder/state';
 import {
@@ -40,7 +41,6 @@ export interface PcFinderActions {
     cancelPcFinderWarning: () => action;
     stopPcFinderSearch: () => action;
     onPcFinderMessage: (data: { response: PcFinderResponse }) => action;
-    tickPcFinderClock: () => action;
     togglePcFinderSolution: (data: { id: string }) => action;
     // Both modes start with nothing picked
     setPcFinderSelectMode: (data: { mode: FinderSelectMode }) => action;
@@ -62,17 +62,16 @@ const getWorker = (): PcFinderWorkerWrapper => {
     return worker;
 };
 
-// Short enough that the hundredths of the shown elapsed time keep moving
-const CLOCK_INTERVAL_MS = 50;
-let clock: ReturnType<typeof setInterval> | null = null;
+// The elapsed time comes from the page's own clock, so it keeps moving while one queue takes long
+let stopClock: (() => void) | null = null;
 
 const stopRuntime = (): void => {
     if (worker !== null) {
         worker.terminate();
     }
-    if (clock !== null) {
-        clearInterval(clock);
-        clock = null;
+    if (stopClock !== null) {
+        stopClock();
+        stopClock = null;
     }
 };
 pcFinderRuntime.stop = stopRuntime;
@@ -257,7 +256,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
                 run: applyPcFinderResponse(run, { runId, message: startError, type: 'error' }, now),
             });
         }
-        clock = setInterval(() => main.tickPcFinderClock(), CLOCK_INTERVAL_MS);
+        stopClock = startFinderClock(PC_FINDER_ELAPSED_ID, now, i18n.PcFinder.Progress.Elapsed);
         return withPcFinder(state, { run, warning: null, ui: nextUi });
     },
     cancelPcFinderWarning: () => (state): NextState => (
@@ -284,14 +283,6 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             }
         }
         return withPcFinder(state, { run: next });
-    },
-    // The elapsed time comes from the page's own clock, so it keeps moving while one queue takes long
-    tickPcFinderClock: () => (state): NextState => {
-        const run = state.pcFinder.run;
-        if (run.status !== 'running') {
-            return undefined;
-        }
-        return withPcFinder(state, { run: { ...run, elapsedMs: Date.now() - run.startedAt } });
     },
     togglePcFinderSolution: ({ id }) => (state): NextState => {
         const run = state.pcFinder.run;

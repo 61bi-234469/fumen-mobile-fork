@@ -188,6 +188,8 @@ export interface CoverUiState {
 }
 
 export const COVER_LIST_STEP = 50;
+// The element the running clock writes the elapsed time into
+export const COVER_FINDER_ELAPSED_ID = 'cover-finder-elapsed';
 
 // The parts of the UI state a new run starts from again
 export const COVER_RESULT_UI: Pick<CoverUiState, 'listLimit' | 'minimalOnly' | 'previewExample'> = {

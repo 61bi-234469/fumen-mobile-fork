@@ -53,6 +53,11 @@ const countBits = (bits: number): number => {
     return count;
 };
 
+// Empty cells in the bottom `lines` rows
+const emptyCellsOf = (rows: number[], lines: number): number => (
+    rows.slice(0, lines).reduce((sum, bits) => sum + FieldConstants.Width - countBits(bits), 0)
+);
+
 const readPageQueue = (comment: string): PcFinderPageQueue | null => {
     const parsed = parseQueueStateComment(comment);
     if (parsed === null) {
@@ -111,28 +116,32 @@ const resolvePageQueue = (
     return consumed;
 };
 
-const findBlockReason = (page: Page, field: Field, lines: number, emptyCells: number): PcFinderBlockReason | null => {
-    if (page.flags.rise) {
+// The board a search from this page starts on, without the page queue
+export interface PcFinderBoard {
+    kind: PcFinderOriginKind;
+    piece: NonNullable<Page['piece']> | null;
+    // A copy the caller may keep
+    field: Field;
+    // Every row, lowest first; bit x is column x. Coloured and gray blocks both count as filled
+    rows: number[];
+    flags: Page['flags'];
+}
+
+// Why `lines` rows of the board cannot be searched, or null
+export const pcFinderBlockReason = (board: PcFinderBoard, lines: number): PcFinderBlockReason | null => {
+    if (board.flags.rise) {
         return 'rise';
     }
-    if (page.flags.mirror) {
+    if (board.flags.mirror) {
         return 'mirror';
     }
-
-    let aboveLines = false;
-    for (let y = 0; y < FieldConstants.Height; y += 1) {
-        const bits = rowBits(field, y);
-        if (bits === FULL_ROW) {
-            return 'filledLine';
-        }
-        if (lines <= y && bits !== 0) {
-            aboveLines = true;
-        }
+    if (board.rows.some(bits => bits === FULL_ROW)) {
+        return 'filledLine';
     }
-    if (aboveLines) {
+    if (board.rows.some((bits, y) => lines <= y && bits !== 0)) {
         return 'aboveLines';
     }
-    return emptyCells % 4 !== 0 ? 'notMultipleOfFour' : null;
+    return emptyCellsOf(board.rows, lines) % 4 !== 0 ? 'notMultipleOfFour' : null;
 };
 
 export interface PcFinderOriginKindResult {
@@ -146,13 +155,12 @@ export interface PcFinderOriginKindResult {
     queueAfter: PcFinderPageQueue | null;
 }
 
-// Whether the page has no piece, a piece not placed yet, or a placed one; and its page queue before and after
-// that piece. Shared by the PC finder and the Cover finder, which reads its own boards
-export const resolvePcFinderOriginKind = (pages: Page[], pageIndex: number): PcFinderOriginKindResult => {
+const resolveOriginPiece = (
+    pages: Page[], pageIndex: number,
+): Pick<PcFinderOriginKindResult, 'kind' | 'piece' | 'commandField'> => {
     const page = pages[pageIndex];
-    const accessor = new Pages(pages);
     const piece = page.piece !== undefined && isMinoPiece(page.piece.type) ? page.piece : null;
-    const commandField = accessor.getField(pageIndex, PageFieldOperation.Command);
+    const commandField = new Pages(pages).getField(pageIndex, PageFieldOperation.Command);
     let kind: PcFinderOriginKind = 'none';
     if (piece !== null) {
         // Grounding is judged on the board before the piece is put
@@ -162,6 +170,13 @@ export const resolvePcFinderOriginKind = (pages: Page[], pageIndex: number): PcF
             && commandField.isOnGround(piece.type, piece.rotation, x, y);
         kind = placed ? 'placed' : 'pending';
     }
+    return { kind, piece, commandField };
+};
+
+// Whether the page has no piece, a piece not placed yet, or a placed one; and its page queue before and after
+// that piece. Shared by the PC finder and the Cover finder, which reads its own boards
+export const resolvePcFinderOriginKind = (pages: Page[], pageIndex: number): PcFinderOriginKindResult => {
+    const { kind, piece, commandField } = resolveOriginPiece(pages, pageIndex);
     const comment = resolvePageCommentText(pages, pageIndex);
     return {
         kind,
@@ -172,31 +187,32 @@ export const resolvePcFinderOriginKind = (pages: Page[], pageIndex: number): PcF
     };
 };
 
+export const resolvePcFinderBoard = (pages: Page[], pageIndex: number): PcFinderBoard => {
+    const { kind, piece, commandField } = resolveOriginPiece(pages, pageIndex);
+    const field = kind === 'pending'
+        ? commandField : new Pages(pages).getField(pageIndex, PageFieldOperation.All);
+    const rows: number[] = [];
+    for (let y = 0; y < FieldConstants.Height; y += 1) {
+        rows.push(rowBits(field, y));
+    }
+    return { kind, piece, field, rows, flags: pages[pageIndex].flags };
+};
+
 export const resolvePcFinderStart = (pages: Page[], pageIndex: number, lines: number): PcFinderStart => {
     const page = pages[pageIndex];
-    const origin = resolvePcFinderOriginKind(pages, pageIndex);
-    const { kind, piece } = origin;
-    const field = kind === 'pending'
-        ? origin.commandField : new Pages(pages).getField(pageIndex, PageFieldOperation.All);
-
-    const rows: number[] = [];
-    let emptyCells = 0;
-    for (let y = 0; y < lines; y += 1) {
-        const bits = rowBits(field, y);
-        rows.push(bits);
-        emptyCells += FieldConstants.Width - countBits(bits);
-    }
-
-    const blockReason = findBlockReason(page, field, lines, emptyCells);
+    const board = resolvePcFinderBoard(pages, pageIndex);
+    const { kind, piece, field } = board;
+    const blockReason = pcFinderBlockReason(board, lines);
+    const comment = resolvePageCommentText(pages, pageIndex);
 
     return {
         pageIndex,
         kind,
         field,
-        rows,
         blockReason,
-        pieceCount: blockReason === null ? emptyCells / 4 : 0,
-        pageQueue: origin.queueAfter,
+        rows: board.rows.slice(0, lines),
+        pieceCount: blockReason === null ? emptyCellsOf(board.rows, lines) / 4 : 0,
+        pageQueue: resolvePageQueue(comment, kind, piece !== null ? piece.type : null),
         removesOriginPiece: kind === 'pending' && page.flags.lock,
         originPiece: piece !== null ? {
             type: piece.type,

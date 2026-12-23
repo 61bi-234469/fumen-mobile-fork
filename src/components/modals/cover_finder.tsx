@@ -25,14 +25,13 @@ import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
 import { PatternQueue } from './solver_queue';
-import { conditionLabel, conditionName, TSPIN_LINE_NAMES } from './pc_finder';
 import {
     activeQueueTextOf, queueFormatOf, solverInputOriginOf,
 } from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import {
-    FinderSelectModeSwitch, FinderShareLinks, selectStyle, SolverContent, SolverFooter, SolverModal,
-    solverOptionSummary, WIDE_LAYOUT_MIN_WIDTH,
+    conditionLabel, conditionName, FinderSelectModeSwitch, FinderShareLinks, selectStyle, SolverContent, SolverFooter,
+    SolverModal, solverOptionSummary, TSPIN_LINE_NAMES, WIDE_LAYOUT_MIN_WIDTH,
 } from './solver_tabs';
 import type { CoverImportBlock } from '../../actions/cover_finder_import';
 

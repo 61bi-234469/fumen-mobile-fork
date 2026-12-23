@@ -387,6 +387,75 @@ describe('PC finder', () => {
         cy.get(datatest('select-pc-finder-hold-piece')).should('exist');
     });
 
+    it('saves conditions as presets, applies them after a reload and deletes them', () => {
+        visit({ mode: 'edit', fumen: PLAIN_FUMEN });
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setQueue('LJ');
+        operations.pcFinder.savePreset();
+        operations.pcFinder.setQueue('[OI]p2,*p1');
+        operations.pcFinder.setCondition('tspin');
+        operations.pcFinder.setHardDropOnly(false);
+        operations.pcFinder.savePreset();
+        cy.get(datatest('btn-pc-finder-saved-preset-1')).should('have.attr', 'aria-pressed', 'true')
+            .and('contain.text', '[OI]p2,*p1').and('contain.text', 'T-Spin');
+
+        // Conditions that can never run cannot be saved
+        operations.pcFinder.setQueue('*p9');
+        cy.get(datatest('btn-pc-finder-preset-save')).should('be.disabled');
+
+        visit({ mode: 'edit', fumen: PLAIN_FUMEN, reload: true });
+        operations.mode.utils.openPcFinder();
+        cy.get(datatest('pc-finder-presets')).should('have.attr', 'data-count', '2');
+        operations.pcFinder.applyPreset(0);
+        cy.get(datatest('input-pc-finder-queue')).should('have.value', 'LJ');
+        cy.get(datatest('select-pc-finder-condition')).should('have.value', 'none');
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('have.attr', 'data-rate', 'possible');
+
+        operations.pcFinder.toggleSetup();
+        operations.pcFinder.togglePresetEdit();
+        cy.get(datatest('btn-pc-finder-saved-preset-0')).should('contain.text', 'LJ').click();
+        cy.get(datatest('pc-finder-presets')).should('have.attr', 'data-count', '1');
+        cy.get(datatest('btn-pc-finder-saved-preset-0')).should('contain.text', '[OI]p2,*p1').click();
+        cy.get(datatest('pc-finder-presets')).should('have.attr', 'data-count', '0');
+        cy.get(datatest('btn-pc-finder-preset-edit')).should('not.exist');
+        // Deleting applied nothing
+        cy.get(datatest('input-pc-finder-queue')).should('have.value', 'LJ');
+    });
+
+    it('wraps long presets on a phone and in the wide layout, and locks them while a search runs', () => {
+        const fits = () => cy.get(datatest('pc-finder-presets')).should(([row]) => {
+            const box = row.getBoundingClientRect();
+            expect(row.scrollWidth).to.be.at.most(row.clientWidth);
+            row.querySelectorAll('button').forEach((button) => {
+                expect(button.getBoundingClientRect().right).to.be.at.most(box.right + 1);
+                expect(button.scrollWidth).to.be.at.most(button.clientWidth);
+            });
+        });
+        visit({ mode: 'edit' });
+        operations.mode.utils.openPcFinder();
+        // One unbroken text, far wider than the panel
+        operations.pcFinder.setQueue('IOTLJSZ'.repeat(12));
+        operations.pcFinder.savePreset();
+        fits();
+        operations.pcFinder.setQueue('*p7,*p4');
+        operations.pcFinder.setCondition('b2b');
+        operations.pcFinder.savePreset();
+        operations.pcFinder.setQueue('*p7,TIOL');
+        operations.pcFinder.savePreset();
+
+        cy.viewport(1280, 800);
+        operations.pcFinder.run();
+        cy.get(datatest('btn-pc-finder-stop')).should('be.visible');
+        fits();
+        cy.get(datatest('pc-finder-presets')).find('button').should('have.length', 4).each(([button]) => {
+            expect(button.disabled).to.equal(true);
+        });
+        operations.pcFinder.stop();
+        cy.get(datatest('btn-pc-finder-saved-preset-0')).should('not.be.disabled');
+    });
+
     it('offers quick fixes, input helpers, step preview, return-to-origin, and inline Tree enable', () => {
         visit({ mode: 'edit', fumen: TSD_FUMEN });
         operations.mode.utils.openPcFinder();

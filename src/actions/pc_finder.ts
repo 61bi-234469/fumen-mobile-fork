@@ -10,12 +10,15 @@ import {
     buildPcFinderOrigin, buildPcFinderRequest, findValidPcFinderLines, PcFinderOriginStatus, PcFinderPlan,
     PcFinderPlanInput, resolvePcFinderNodeId, resolvePcFinderOriginStatus, resolvePcFinderPlan,
 } from '../lib/pc_finder/plan';
+import {
+    currentPcFinderPreset, PC_FINDER_PRESET_LIMIT, pcFinderPresetId, restorePcFinderPresets,
+} from '../lib/pc_finder/presets';
 import { resolvePcFinderOriginKind } from '../lib/pc_finder/start';
 import { clearPcFinderThumbnailPages } from '../lib/pc_finder/solution_pages';
 import {
     applyPcFinderResponse, cancelPcFinderRun, defaultPcFinderUiState, FinderSelectMode, normalizePcFinderOptions,
     PC_FINDER_ELAPSED_ID, PC_FINDER_PAGE_SIZE,
-    PcFinderOptions, pcFinderRuntime, PcFinderState, PcFinderUiState, startPcFinderRun,
+    PcFinderOptions, PcFinderPreset, pcFinderRuntime, PcFinderState, PcFinderUiState, startPcFinderRun,
 } from '../lib/pc_finder/state';
 import {
     PC_FINDER_IMPORT_LIMIT, PC_FINDER_MEMO_LIMIT_LARGE, PC_FINDER_MEMO_LIMIT_SMALL, PcFinderResponse,
@@ -25,6 +28,7 @@ import {
     activeQueueTextOf, initialSolverQueueInput, normalizeSolverQueueFormat, queueFormatOf,
     SolverQueueFormat, solverPlanQueueOf, withActiveQueueText, withCommentQueueOnOpen, withSolverInputOrigin,
 } from '../lib/solver_queue';
+import { localStorageWrapper } from '../memento';
 import { persistViewSettings } from './view_settings';
 
 export interface PcFinderActions {
@@ -36,6 +40,10 @@ export interface PcFinderActions {
     setPcFinderHoldPiece: (data: { piece: Piece | null }) => action;
     resetPcFinderHoldPiece: () => action;
     resetPcFinderInput: () => action;
+    // Conditions saved on this device
+    savePcFinderPreset: () => action;
+    applyPcFinderPreset: (data: { id: string }) => action;
+    deletePcFinderPreset: (data: { id: string }) => action;
     setPcFinderUi: (data: Partial<PcFinderUiState>) => action;
     startPcFinderSearch: (data?: { confirmed?: boolean }) => action;
     cancelPcFinderWarning: () => action;
@@ -118,6 +126,28 @@ const withPcFinder = (state: Readonly<State>, pcFinder: Partial<PcFinderState>):
     pcFinder: { ...state.pcFinder, ...pcFinder },
 });
 
+// Null when the storage cannot be read
+const loadPresets = (): PcFinderPreset[] | null => {
+    const stored = localStorageWrapper.loadPcFinderPresets();
+    return stored === null ? null : restorePcFinderPresets(stored);
+};
+
+// Another tab may have changed the list, so a change always starts from the stored one. The state follows only
+// what could be stored: a preset that is shown is also there next time
+const changePresets = (
+    state: Readonly<State>, change: (presets: PcFinderPreset[]) => PcFinderPreset[],
+): NextState => {
+    const stored = loadPresets();
+    const presets = stored !== null ? change(stored) : null;
+    if (stored === null || presets === null
+        || (presets !== stored && !localStorageWrapper.savePcFinderPresets(presets))) {
+        showToast(i18n.PcFinder.Preset.SaveFailed());
+        return undefined;
+    }
+    const ui = uiOf(state);
+    return withPcFinder(state, { presets, ui: presets.length === 0 ? { ...ui, presetsEditing: false } : ui });
+};
+
 const isRunning = (state: Readonly<State>): boolean => state.pcFinder.run.status === 'running';
 
 export const pcFinderActions: Readonly<PcFinderActions> = {
@@ -126,6 +156,10 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             persistViewSettings(state, { solverTool: 'pc' });
         }
         let ui = uiOf(state);
+        if (ui.presetsEditing) {
+            ui = { ...ui, presetsEditing: false };
+        }
+        const presets = loadPresets() ?? state.pcFinder.presets ?? [];
         if (state.pcFinder.run.status === 'idle' && ui.setupCollapsed) {
             ui = { ...ui, setupCollapsed: false };
         }
@@ -139,8 +173,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             ...(state.editorUi !== undefined
                 ? { editorUi: { ...state.editorUi, solverTool: 'pc' as SolverTool } }
                 : {}),
-            ...(loaded !== null ? withPcFinder(state, { ...loaded, warning: null })
-                : ui !== uiOf(state) ? withPcFinder(state, { ui }) : {}),
+            ...withPcFinder(state, loaded !== null ? { ...loaded, presets, warning: null } : { ui, presets }),
         };
     },
     // Closing does not stop a running search; reopening shows its progress or its result
@@ -210,6 +243,54 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             warning: null,
         });
     },
+    savePcFinderPreset: () => (state): NextState => {
+        const preset = isRunning(state) ? null : currentPcFinderPreset(state.pcFinder.options, state.pcFinder.input);
+        if (preset === null) {
+            return undefined;
+        }
+        const id = pcFinderPresetId(preset);
+        return changePresets(state, (presets) => {
+            if (presets.some(item => pcFinderPresetId(item) === id)) {
+                return presets;
+            }
+            if (presets.length >= PC_FINDER_PRESET_LIMIT) {
+                showToast(i18n.PcFinder.Preset.Full(PC_FINDER_PRESET_LIMIT));
+                return presets;
+            }
+            return presets.concat([preset]);
+        });
+    },
+    applyPcFinderPreset: ({ id }) => (state): NextState => {
+        const preset = (state.pcFinder.presets ?? []).find(item => pcFinderPresetId(item) === id);
+        if (isRunning(state) || preset === undefined) {
+            return undefined;
+        }
+        const options = normalizePcFinderOptions({ ...state.pcFinder.options, ...preset.options });
+        persistViewSettings(state, { pcFinderOptions: options });
+        const { queue } = preset;
+        if (queue === undefined) {
+            return withPcFinder(state, { options, warning: null });
+        }
+        return withPcFinder(state, {
+            options,
+            input: {
+                ...state.pcFinder.input,
+                queueFormat: 'pattern',
+                queueText: queue.text,
+                holdPiece: queue.hold ?? null,
+                holdTouched: queue.hold !== undefined,
+            },
+            // Even the default pattern was chosen for this page: reopening must not load the comment queue over it
+            ui: { ...uiOf(state), inputOriginPageIndex: state.fumen.currentIndex },
+            warning: null,
+        });
+    },
+    deletePcFinderPreset: ({ id }) => (state): NextState => (
+        isRunning(state) ? undefined : changePresets(state, (presets) => {
+            const rest = presets.filter(item => pcFinderPresetId(item) !== id);
+            return rest.length === presets.length ? presets : rest;
+        })
+    ),
     setPcFinderUi: changes => (state): NextState => (
         withPcFinder(state, { ui: { ...uiOf(state), ...changes } })
     ),

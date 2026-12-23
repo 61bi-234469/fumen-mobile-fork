@@ -143,6 +143,15 @@ describe('withCommentQueueOnOpen', () => {
         expect(withCommentQueueOnOpen(pattern, { ...ui, inputOriginPageIndex: 1 }, 1, pageQueue)).toBeNull();
     });
 
+    test('keeps the default pattern when it was chosen for this page as a preset', () => {
+        const input = { ...initialSolverQueueInput, quizText: '#Q=[](O)O' };
+        expect(withCommentQueueOnOpen(input, { ...ui, inputOriginPageIndex: 1 }, 1, pageQueue)).toBeNull();
+        expect(withCommentQueueOnOpen(input, { ...ui, inputOriginPageIndex: 1 }, 2, pageQueue)!.input.queueFormat)
+            .toBe('slots');
+        // It fits any page, so it is not shown as carried over
+        expect(solverInputOriginOf({ ...ui, inputOriginPageIndex: 1 }, input)).toBeNull();
+    });
+
     test('replaces input carried over from another page', () => {
         const typed = { ...initialSolverQueueInput, queueFormat: 'slots' as const, quizText: '#Q=[](O)O' };
         const loaded = withCommentQueueOnOpen(typed, { ...ui, quizInputOriginPageIndex: 0 }, 1, pageQueue);

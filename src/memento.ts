@@ -11,7 +11,7 @@ import { isValidSpawnRotationMode, SpawnRotationMode } from './lib/spawn_rotatio
 import isBoolean from 'lodash/isBoolean';
 import isNumber from 'lodash/isNumber';
 import isString from 'lodash/isString';
-import type { PcFinderConditionKind, PcFinderDropMode } from './lib/pc_finder/state';
+import type { PcFinderConditionKind, PcFinderDropMode, PcFinderPreset } from './lib/pc_finder/state';
 import type { CoverMirror } from './lib/cover_finder/targets';
 import { showToast } from './lib/toast';
 import { i18n } from './locales/keys';
@@ -594,6 +594,21 @@ export const localStorageWrapper = {
             sevenBagGrayEnabled: safer.boolean(obj.sevenBagGrayEnabled),
             pageRotationLimit: safer.number(obj.pageRotationLimit),
         };
+    },
+    // 本番とプレビューは localStorage を共有する。view-settings に入れると、この項目を知らないビルドの保存で消えるため分ける
+    savePcFinderPresets: (presets: PcFinderPreset[]): boolean => (
+        safeSetItem('pc-finder-presets@1', JSON.stringify(presets))
+    ),
+    // 読めないときは null。空と区別しないと、続く保存で既存の一覧を消してしまう。中身の検査は restorePcFinderPresets
+    loadPcFinderPresets: (): unknown[] | null => {
+        let data: string | null;
+        try {
+            data = localStorage.getItem('pc-finder-presets@1');
+        } catch {
+            return null;
+        }
+        const presets = data === null ? [] : safeParseJson(data);
+        return Array.isArray(presets) ? presets : [];
     },
     saveViewSettings: (data: ViewSettings) => {
         safeSetItem('view-settings@1', JSON.stringify(data));

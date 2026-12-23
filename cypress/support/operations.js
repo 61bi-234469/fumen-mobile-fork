@@ -1357,6 +1357,17 @@ export const operations = {
                 target.uncheck({ force: true });
             }
         },
+        // 条件プリセット。index は保存した順
+        savePreset: () => {
+            cy.get(datatest('btn-pc-finder-preset-save')).should('not.be.disabled').click();
+            cy.get(datatest('btn-pc-finder-preset-save')).should('not.exist');
+        },
+        applyPreset: (index) => {
+            cy.get(datatest(`btn-pc-finder-saved-preset-${index}`)).click().should('have.attr', 'aria-pressed', 'true');
+        },
+        togglePresetEdit: () => {
+            cy.get(datatest('btn-pc-finder-preset-edit')).click();
+        },
         openImportOptions: () => {
             openImportOptions('btn-pc-finder-toggle-import-options');
         },

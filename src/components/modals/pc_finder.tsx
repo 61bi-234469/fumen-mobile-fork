@@ -30,10 +30,11 @@ import { PatternQueue } from './solver_queue';
 import {
     activeQueueTextOf, queueFormatOf, SolverQueueFormat, solverInputOriginOf,
 } from '../../lib/solver_queue';
+import { PcFinderPresets } from './pc_finder_presets';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import {
-    FinderSelectModeSwitch, FinderShareLinks, selectStyle, SolverContent, SolverFooter, SolverModal,
-    solverOptionSummary, WIDE_LAYOUT_MIN_WIDTH,
+    conditionLabel, conditionName, FinderSelectModeSwitch, FinderShareLinks, selectStyle, SolverContent, SolverFooter,
+    SolverModal, solverOptionSummary, TSPIN_LINE_NAMES, WIDE_LAYOUT_MIN_WIDTH,
 } from './solver_tabs';
 
 interface PcFinderModalProps {
@@ -62,6 +63,9 @@ interface PcFinderModalProps {
         setPcFinderHoldPiece: (data: { piece: Piece | null }) => void;
         resetPcFinderHoldPiece: () => void;
         resetPcFinderInput: () => void;
+        savePcFinderPreset: () => void;
+        applyPcFinderPreset: (data: { id: string }) => void;
+        deletePcFinderPreset: (data: { id: string }) => void;
         setPcFinderUi: (data: Partial<PcFinderUiState>) => void;
         startPcFinderSearch: (data?: { confirmed?: boolean }) => void;
         cancelPcFinderWarning: () => void;
@@ -130,29 +134,6 @@ const isOriginError = (error: PcFinderPlanError | null): boolean => (
 const isConditionError = (error: PcFinderPlanError | null): boolean => (
     error !== null && error.code === 'conditionNeedsSoftDrop'
 );
-
-export const conditionName = (kind: PcFinderConditionKind): string => {
-    switch (kind) {
-    case 'tspin': return i18n.PcFinder.Condition.TSpin();
-    case 'quad': return i18n.PcFinder.Condition.Quad();
-    case 'b2b': return i18n.PcFinder.Condition.B2b();
-    default: return i18n.PcFinder.Condition.None();
-    }
-};
-
-export const TSPIN_LINE_NAMES = ['', 'TSS', 'TSD', 'TST'];
-
-// The condition with its details, as the result shows what it was computed for. Cover shares these
-export const conditionLabel = (options: Pick<PcFinderOptions, 'condition' | 'tspinLines' | 'tspinMini'>): string => {
-    const name = conditionName(options.condition);
-    if (options.condition === 'tspin') {
-        const { Condition } = i18n.PcFinder;
-        const lines = options.tspinLines === 0 ? Condition.AnyLines() : TSPIN_LINE_NAMES[options.tspinLines];
-        const mini = options.tspinMini ? Condition.MiniIncluded() : Condition.MiniExcluded();
-        return `${name} (${lines}, ${mini})`;
-    }
-    return name;
-};
 
 const statusOf = (run: PcFinderRun): { key: string; text: string } => {
     switch (run.status) {
@@ -546,6 +527,8 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             </a>
                         </div>
                     ) : undefined as any}
+
+                    <PcFinderPresets pcFinder={pcFinder} running={running} actions={actions}/>
 
                     <div key="input" style={sectionStyle}>
                         <div key="row" style={rowStyle}>

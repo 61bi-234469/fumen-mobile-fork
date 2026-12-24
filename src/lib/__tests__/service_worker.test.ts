@@ -134,42 +134,61 @@ describe('service_worker', () => {
 
             newWorker.changeState('activated');
             await result;
-            expect(settled).toHaveBeenCalledWith(true);
+            expect(settled).toHaveBeenCalledWith('reload');
         });
 
         test('succeeds at once when the app is already the latest', async () => {
             const registration = createRegistration();
             setRegistration(registration);
 
-            expect(await updateServiceWorker()).toBe(true);
+            expect(await updateServiceWorker()).toBe('reload');
             expect(registration.update).toHaveBeenCalledTimes(1);
         });
 
-        test('fails when the new worker cannot be installed or update() rejects', async () => {
-            setRegistration(createRegistration(createWorker('redundant')));
-            expect(await updateServiceWorker()).toBe(false);
+        test('waits for an active worker that is still activating', async () => {
+            const registration = createRegistration();
+            registration.active = createWorker('activating');
+            setRegistration(registration);
+            const settled = jest.fn();
 
+            const result = updateServiceWorker().then(settled);
+            await flush();
+            expect(settled).not.toHaveBeenCalled();
+
+            registration.active.changeState('activated');
+            await result;
+            expect(settled).toHaveBeenCalledWith('reload');
+        });
+
+        test('keeps the running version when the new one cannot be fetched completely', async () => {
+            setRegistration(createRegistration(createWorker('redundant')));
+
+            expect(await updateServiceWorker()).toBe('reload');
+        });
+
+        test('reports a rejected update() as broken', async () => {
             const registration = createRegistration();
             registration.update.mockRejectedValue(new TypeError('offline'));
             setRegistration(registration);
-            expect(await updateServiceWorker()).toBe(false);
+
+            expect(await updateServiceWorker()).toBe('broken');
         });
 
-        test('leaves another app\'s worker alone and fails without a registration', async () => {
+        test('leaves another app\'s worker alone and reports a missing registration', async () => {
             const registration = createRegistration();
             registration.active = createWorker('activated', 'https://example.test/sw.js');
             setRegistration(registration);
-            expect(await updateServiceWorker()).toBe(false);
+            expect(await updateServiceWorker()).toBe('unregistered');
             expect(registration.update).not.toHaveBeenCalled();
 
             setRegistration(undefined);
-            expect(await updateServiceWorker()).toBe(false);
+            expect(await updateServiceWorker()).toBe('unregistered');
         });
 
         test('stops waiting for an install that takes too long and lets it go on', async () => {
             setRegistration(createRegistration(createWorker('installing')));
 
-            expect(await updateServiceWorker({ timeoutMs: 10 })).toBe(true);
+            expect(await updateServiceWorker({ timeoutMs: 10 })).toBe('reload');
         });
     });
 

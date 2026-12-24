@@ -13,6 +13,7 @@ export const markAppUpdating = (): void => {
             path: window.location.pathname,
             title: i18n.AppUpdate.Title(),
             detail: i18n.AppUpdate.Detail(),
+            slow: i18n.AppUpdate.Slow(),
             failed: i18n.AppUpdate.Failed(),
             retry: i18n.AppUpdate.Retry(),
         }));

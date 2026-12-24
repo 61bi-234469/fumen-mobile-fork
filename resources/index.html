@@ -438,22 +438,71 @@
         var title = append(screen, 'div', 'app-update-title', info.title);
         var detail = append(screen, 'div', 'app-update-detail', info.detail);
 
-        // Without a bundle the app never starts, so do not keep saying that it is loading.
-        // Third-party scripts may be blocked and do not matter here.
-        var failed = false;
+        var retry;
+        var offerRetry = function (message) {
+            detail.textContent = message;
+            if (!retry) {
+                retry = append(screen, 'button', 'app-update-retry', info.retry);
+                retry.setAttribute('datatest', 'btn-app-update-retry');
+                retry.addEventListener('click', function () {
+                    retry.disabled = true;
+                    var reload = function () { location.reload(); };
+                    // Reload even when the repair hangs
+                    setTimeout(reload, 15000);
+                    repair().then(reload, reload);
+                });
+            }
+        };
+
+        // A damaged file may sit in the precache or the HTTP cache, where a plain reload finds it again.
+        // Drop them only while the server really answers, and only those of this scope: production and
+        // /preview/ share the origin. Same rules as src/lib/force_reload.ts.
+        var repair = function () {
+            var scope = new URL('./', location.href).href;
+            return fetch('./sw.js', { cache: 'no-store' }).then(function (response) {
+                if (!response.ok || response.redirected
+                    || !/javascript/.test(response.headers.get('content-type') || '')) {
+                    return;
+                }
+                return Promise.all([
+                    navigator.serviceWorker.getRegistrations().then(function (registrations) {
+                        return Promise.all(registrations.map(function (registration) {
+                            return registration.scope === scope && registration.unregister();
+                        }));
+                    }),
+                    caches.keys().then(function (keys) {
+                        return Promise.all(keys.map(function (key) {
+                            return key.slice(-scope.length) === scope && caches.delete(key);
+                        }));
+                    }),
+                ]).then(function () {
+                    var urls = Array.prototype.map.call(document.scripts, function (script) { return script.src; })
+                        .filter(isAppScript).concat(location.href);
+                    return Promise.all(urls.map(function (url) { return fetch(url, { cache: 'reload' }); }));
+                });
+            });
+        };
+
+        // Third-party scripts may be blocked and do not matter here
+        var isAppScript = function (url) {
+            return !!url && url.indexOf(location.origin + '/') === 0 && /\.js$/.test(url);
+        };
+
+        // The app removes the screen when it starts. If a bundle cannot be loaded or run it never does.
         window.addEventListener('error', function (event) {
-            var target = event.target;
-            if (failed || !target || target.tagName !== 'SCRIPT' || target.src.indexOf(location.origin + '/') !== 0) {
+            var isScript = event.target && event.target.tagName === 'SCRIPT';
+            if (!screen.parentNode || !isAppScript(isScript ? event.target.src : event.filename)) {
                 return;
             }
-            failed = true;
-            screen.removeChild(spinner);
-            screen.removeChild(title);
-            detail.textContent = info.failed;
-            var retry = append(screen, 'button', 'app-update-retry', info.retry);
-            retry.setAttribute('datatest', 'btn-app-update-retry');
-            retry.addEventListener('click', function () { location.reload(); });
+            spinner.style.display = 'none';
+            title.style.display = 'none';
+            offerRetry(info.failed);
         }, true);
+        setTimeout(function () {
+            if (screen.parentNode && !retry) {
+                offerRetry(info.slow);
+            }
+        }, 30000);
     })();
 </script>
 

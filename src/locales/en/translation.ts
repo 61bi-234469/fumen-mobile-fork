@@ -9,6 +9,7 @@
     AppUpdate: {
         Title: 'Updating...',
         Detail: 'Loading the latest version. Please wait.',
+        Slow: 'This is taking a while. Reload if it does not finish.',
         Failed: 'Could not load the latest version. Check your connection and try again.',
         Retry: 'Reload',
     },

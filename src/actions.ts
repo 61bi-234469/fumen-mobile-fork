@@ -60,6 +60,7 @@ import { initReplayFileDrop } from './actions/replay_file_drop';
 import { chooseStartupFumen, loadTabSourceUrlKey, toUrlFumenKey } from './lib/autosave_session';
 import { registerServiceWorker, showAppUpdateAvailableToast } from './lib/service_worker';
 import { finishAppUpdating, markAppUpdating } from './lib/update_screen';
+import { isForceReloading } from './lib/force_reload';
 
 export type action = (state: Readonly<State>) => NextState;
 
@@ -293,7 +294,7 @@ const startApp = () => {
                 // The next load runs the new build even when the browser's own reload is used
                 markAppUpdating();
                 // The menu reload is waiting for this very update and reloads by itself
-                if (currentState.temporary.reloading) {
+                if (isForceReloading()) {
                     return;
                 }
                 showAppUpdateAvailableToast(() => main.reloadToApplyUpdate());

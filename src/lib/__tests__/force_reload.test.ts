@@ -1,5 +1,5 @@
 import { updateServiceWorker } from '../service_worker';
-import { clearAppCaches, forceReload, refreshDocumentHttpCache } from '../force_reload';
+import { clearAppCaches, forceReload, isForceReloading, refreshDocumentHttpCache } from '../force_reload';
 
 jest.mock('../service_worker', () => ({ updateServiceWorker: jest.fn() }));
 
@@ -9,6 +9,9 @@ describe('force_reload', () => {
     const originalNavigator = globalAny.navigator;
     const originalFetch = globalAny.fetch;
     const originalWindow = globalAny.window;
+    const documentUrl = 'https://example.test/app/?screen=edit';
+    const ownScope = 'https://example.test/app/';
+    const ownCache = `fumen-precache-v2-${ownScope}`;
     let consoleError: jest.SpyInstance;
 
     const setServiceWorker = (value: any) => {
@@ -17,6 +20,7 @@ describe('force_reload', () => {
 
     beforeEach(() => {
         consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        globalAny.window = { location: { href: documentUrl } };
     });
 
     afterEach(() => {
@@ -27,26 +31,38 @@ describe('force_reload', () => {
         globalAny.window = originalWindow;
     });
 
-    test('unregisters every service worker and deletes every cache', async () => {
-        const unregister = jest.fn().mockResolvedValue(true);
-        setServiceWorker({ getRegistrations: jest.fn().mockResolvedValue([{ unregister }, { unregister }]) });
+    // Production and /preview/ share the origin, and one scope contains the other.
+    test('removes only the registration and the precache of its own scope', async () => {
+        const createRegistration = (scope: string) => ({ scope, unregister: jest.fn().mockResolvedValue(true) });
+        const own = createRegistration(ownScope);
+        const preview = createRegistration(`${ownScope}preview/`);
         const deleteCache = jest.fn().mockResolvedValue(true);
-        globalAny.caches = { keys: jest.fn().mockResolvedValue(['a', 'b']), delete: deleteCache };
+        setServiceWorker({ getRegistrations: jest.fn().mockResolvedValue([own, preview]) });
+        globalAny.caches = {
+            keys: jest.fn().mockResolvedValue([ownCache, `${ownCache}preview/`, 'fumen-wasm']),
+            delete: deleteCache,
+        };
 
         await clearAppCaches();
+        expect(own.unregister).toHaveBeenCalledTimes(1);
+        expect(preview.unregister).not.toHaveBeenCalled();
+        expect(deleteCache.mock.calls).toEqual([[ownCache]]);
 
-        expect(unregister).toHaveBeenCalledTimes(2);
-        expect(deleteCache.mock.calls.map(call => call[0])).toEqual(['a', 'b']);
+        globalAny.window = { location: { href: `${ownScope}preview/` } };
+        await clearAppCaches();
+        expect(own.unregister).toHaveBeenCalledTimes(1);
+        expect(preview.unregister).toHaveBeenCalledTimes(1);
+        expect(deleteCache.mock.calls).toEqual([[ownCache], [`${ownCache}preview/`]]);
     });
 
     test('keeps cleaning and resolves when one of the two fails', async () => {
         setServiceWorker({ getRegistrations: jest.fn().mockRejectedValue(new Error('unavailable')) });
         const deleteCache = jest.fn().mockResolvedValue(true);
-        globalAny.caches = { keys: jest.fn().mockResolvedValue(['a']), delete: deleteCache };
+        globalAny.caches = { keys: jest.fn().mockResolvedValue([ownCache]), delete: deleteCache };
 
         await clearAppCaches();
 
-        expect(deleteCache).toHaveBeenCalledWith('a');
+        expect(deleteCache).toHaveBeenCalledWith(ownCache);
         expect(consoleError).toHaveBeenCalled();
     });
 
@@ -73,42 +89,60 @@ describe('force_reload', () => {
     });
 
     describe('forceReload', () => {
-        const documentUrl = 'https://example.test/app/';
+        const script = { ok: true, redirected: false, headers: { get: () => 'application/javascript; charset=utf-8' } };
 
-        const setup = ({ updated, fetchMock }: { updated: boolean, fetchMock: jest.Mock }) => {
+        const setup = (update: string, fetchMock: jest.Mock) => {
             const reload = jest.fn();
             const deleteCache = jest.fn().mockResolvedValue(true);
-            (updateServiceWorker as jest.Mock).mockResolvedValue(updated);
+            (updateServiceWorker as jest.Mock).mockResolvedValue(update);
             setServiceWorker({ getRegistrations: jest.fn().mockResolvedValue([]) });
-            globalAny.caches = { keys: jest.fn().mockResolvedValue(['a']), delete: deleteCache };
+            globalAny.caches = { keys: jest.fn().mockResolvedValue([ownCache]), delete: deleteCache };
             globalAny.fetch = fetchMock;
             globalAny.window = { location: { reload, href: documentUrl } };
             return { reload, deleteCache };
         };
 
-        test('keeps the caches when the service worker could be updated', async () => {
+        test('only reloads after the service worker has been updated', async () => {
             const fetchMock = jest.fn();
-            const { reload, deleteCache } = setup({ fetchMock, updated: true });
+            const { reload, deleteCache } = setup('reload', fetchMock);
 
-            await forceReload();
+            const result = forceReload();
+            expect(isForceReloading()).toBe(true);
+            await result;
 
             expect(deleteCache).not.toHaveBeenCalled();
             expect(fetchMock).not.toHaveBeenCalled();
             expect(reload).toHaveBeenCalledTimes(1);
         });
 
-        test('drops the caches when the update fails while the server answers', async () => {
-            const { reload, deleteCache } = setup({ fetchMock: jest.fn().mockResolvedValue({}), updated: false });
+        test('refreshes the document without dropping caches when the app has no registration', async () => {
+            const fetchMock = jest.fn().mockResolvedValue(script);
+            const { reload, deleteCache } = setup('unregistered', fetchMock);
 
             await forceReload();
 
-            expect(deleteCache).toHaveBeenCalledWith('a');
+            expect(deleteCache).not.toHaveBeenCalled();
+            expect(fetchMock.mock.calls.map(call => call[0])).toEqual([documentUrl]);
             expect(reload).toHaveBeenCalledTimes(1);
         });
 
-        test('keeps the caches offline, where the app could not be loaded again', async () => {
-            const fetchMock = jest.fn().mockRejectedValue(new Error('offline'));
-            const { reload, deleteCache } = setup({ fetchMock, updated: false });
+        test('drops the caches when the update is broken while the server still has the script', async () => {
+            const { reload, deleteCache } = setup('broken', jest.fn().mockResolvedValue(script));
+
+            await forceReload();
+
+            expect(deleteCache).toHaveBeenCalledWith(ownCache);
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        test.each([
+            ['offline', () => Promise.reject(new Error('offline'))],
+            ['a server error', () => Promise.resolve({ ...script, ok: false })],
+            ['a redirect to a login page', () => Promise.resolve({ ...script, redirected: true })],
+            ['a login page', () => Promise.resolve({ ...script, headers: { get: () => 'text/html' } })],
+            ['a response without a type', () => Promise.resolve({ ...script, headers: { get: () => null } })],
+        ])('keeps the caches on %s', async (_name, respond) => {
+            const { reload, deleteCache } = setup('broken', jest.fn(respond as any));
 
             await forceReload();
 
@@ -117,14 +151,12 @@ describe('force_reload', () => {
         });
 
         test('still reloads when HTTP cache revalidation fails', async () => {
-            const fetchMock = jest.fn((url: string) => (
-                url === documentUrl ? Promise.reject(new Error('timeout')) : Promise.resolve({})
-            ));
-            const { reload, deleteCache } = setup({ fetchMock, updated: false });
+            const { reload } = setup('broken', jest.fn((url: string) => (
+                url === documentUrl ? Promise.reject(new Error('timeout')) : Promise.resolve(script)
+            )));
 
             await forceReload();
 
-            expect(deleteCache).toHaveBeenCalledWith('a');
             expect(reload).toHaveBeenCalledTimes(1);
         });
     });

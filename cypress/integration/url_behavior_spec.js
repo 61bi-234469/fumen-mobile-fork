@@ -111,6 +111,29 @@ describe('URL behavior', () => {
         cy.get(datatest('app-update-screen')).should('not.exist');
     });
 
+    // A damaged bundle with status 200 raises no load error, and the app never starts to remove the screen.
+    it('recovers from a damaged bundle with the button on the update screen', () => {
+        visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
+        cy.window().then(win => win.navigator.serviceWorker.getRegistrations()
+            .then(registrations => Promise.all(registrations.map(registration => registration.unregister()))));
+        cy.wrap(Cypress.automation('remote:debugger:protocol', { command: 'Network.clearBrowserCache' }));
+        cy.intercept({ url: /\/main\.[0-9a-f]+\.bundle\.js/, times: 1 }, {
+            statusCode: 200,
+            headers: { 'content-type': 'application/javascript', 'cache-control': 'max-age=600' },
+            body: 'const broken = (',
+        }).as('damagedBundle');
+        cy.on('uncaught:exception', () => false);
+
+        operations.menu.reloadApp();
+
+        cy.wait('@damagedBundle');
+        cy.get(datatest('app-update-screen')).should('contain', 'Could not load the latest version');
+        cy.get(datatest('btn-app-update-retry')).click();
+
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+        cy.get(datatest('app-update-screen')).should('not.exist');
+    });
+
     it('keeps the caches when the menu reload finds no newer version', () => {
         visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
         cy.window().then(win => win.navigator.serviceWorker.ready

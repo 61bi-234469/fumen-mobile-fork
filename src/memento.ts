@@ -11,7 +11,8 @@ import { isValidSpawnRotationMode, SpawnRotationMode } from './lib/spawn_rotatio
 import isBoolean from 'lodash/isBoolean';
 import isNumber from 'lodash/isNumber';
 import isString from 'lodash/isString';
-import type { PcFinderConditionKind, PcFinderDropMode } from './lib/pc_finder/state';
+import type { PcFinderConditionKind, PcFinderDropMode, PcFinderPreset } from './lib/pc_finder/state';
+import type { CoverFinderPreset } from './lib/cover_finder/state';
 import type { CoverMirror } from './lib/cover_finder/targets';
 import { showToast } from './lib/toast';
 import { i18n } from './locales/keys';
@@ -368,6 +369,7 @@ interface UserSettings {
     paintPaletteMinoDesign: boolean;
     keepGrayOnPaintDrag: boolean;
     flagsHidden: boolean;
+    boardInfoVisible: boolean;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
     utilsMenuPinned: boolean;
@@ -518,6 +520,18 @@ const safeParseJson = (data: string): any => {
     }
 };
 
+// 読めないときは null。空と区別しないと、続く保存で既存の一覧を消してしまう。中身の検査は restoreSolverPresets
+const loadPresetList = (key: string): unknown[] | null => {
+    let data: string | null;
+    try {
+        data = localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+    const presets = data === null ? [] : safeParseJson(data);
+    return Array.isArray(presets) ? presets : [];
+};
+
 export const localStorageWrapper = {
     // 本体を書けなかったときに保存元だけ更新すると、次回起動で古い本体を今のURLの続きとして復元してしまう
     saveFumen: (data: string, sourceUrlKey?: string): boolean => {
@@ -570,6 +584,7 @@ export const localStorageWrapper = {
             paintPaletteMinoDesign: safer.boolean(obj.paintPaletteMinoDesign),
             keepGrayOnPaintDrag: safer.boolean(obj.keepGrayOnPaintDrag),
             flagsHidden: safer.boolean(obj.flagsHidden),
+            boardInfoVisible: safer.boolean(obj.boardInfoVisible),
             initialScreen: initialScreenSettingFrom(obj),
             openTreeScreenOnTreeData: safer.boolean(obj.openTreeScreenOnTreeData),
             utilsMenuPinned: safer.boolean(obj.utilsMenuPinned),
@@ -593,6 +608,16 @@ export const localStorageWrapper = {
             pageRotationLimit: safer.number(obj.pageRotationLimit),
         };
     },
+    // 本番とプレビューは localStorage を共有する。view-settings に入れると、この項目を知らないビルドの保存で消えるため分ける
+    savePcFinderPresets: (presets: PcFinderPreset[]): boolean => (
+        safeSetItem('pc-finder-presets@1', JSON.stringify(presets))
+    ),
+    loadPcFinderPresets: () => loadPresetList('pc-finder-presets@1'),
+    // PC Finder と同じキーにはしない。項目が違い、Cover を知らないビルドが保存すると消えるため
+    saveCoverFinderPresets: (presets: CoverFinderPreset[]): boolean => (
+        safeSetItem('cover-finder-presets@1', JSON.stringify(presets))
+    ),
+    loadCoverFinderPresets: () => loadPresetList('cover-finder-presets@1'),
     saveViewSettings: (data: ViewSettings) => {
         safeSetItem('view-settings@1', JSON.stringify(data));
     },

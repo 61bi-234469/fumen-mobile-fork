@@ -984,6 +984,18 @@ export const operations = {
             }
             cy.get(datatest('btn-save')).click();
         },
+        // Edit画面の盤面情報バッジを切り替える (フィールドタブ)
+        setBoardInfoVisible: (visible) => {
+            operations.menu.openUserSettings();
+            operations.menu.selectUserSettingsTab('edit');
+            const target = cy.get(datatest('switch-board-info'));
+            if (visible) {
+                target.check({ force: true });
+            } else {
+                target.uncheck({ force: true });
+            }
+            cy.get(datatest('btn-save')).click();
+        },
         // 0を渡すと上限なし。
         setPageRotationLimit: (limit) => {
             operations.menu.openUserSettings();
@@ -1345,6 +1357,17 @@ export const operations = {
                 target.uncheck({ force: true });
             }
         },
+        // 条件プリセット。index は保存した順
+        savePreset: () => {
+            cy.get(datatest('btn-pc-finder-preset-save')).should('not.be.disabled').click();
+            cy.get(datatest('btn-pc-finder-preset-save')).should('not.exist');
+        },
+        applyPreset: (index) => {
+            cy.get(datatest(`btn-pc-finder-saved-preset-${index}`)).click().should('have.attr', 'aria-pressed', 'true');
+        },
+        togglePresetEdit: () => {
+            cy.get(datatest('btn-pc-finder-preset-edit')).click();
+        },
         openImportOptions: () => {
             openImportOptions('btn-pc-finder-toggle-import-options');
         },
@@ -1463,6 +1486,18 @@ export const operations = {
                 target.uncheck({ force: true });
             }
             cy.get(datatest('switch-cover-finder-mirror')).should(enabled ? 'be.checked' : 'not.be.checked');
+        },
+        // 条件プリセット。index は保存した順
+        savePreset: () => {
+            cy.get(datatest('btn-cover-finder-preset-save')).should('not.be.disabled').click();
+            cy.get(datatest('btn-cover-finder-preset-save')).should('not.exist');
+        },
+        applyPreset: (index) => {
+            cy.get(datatest(`btn-cover-finder-saved-preset-${index}`)).click()
+                .should('have.attr', 'aria-pressed', 'true');
+        },
+        togglePresetEdit: () => {
+            cy.get(datatest('btn-cover-finder-preset-edit')).click();
         },
         // 結果の並び順（rate / input）
         setSort: (sort) => {

@@ -11,9 +11,9 @@ import {
 } from '../../lib/pc_finder/types';
 import { CoverOriginStatus, CoverPlan, CoverPlanError } from '../../lib/cover_finder/plan';
 import {
-    congruentDisplayNumbers, COVER_FAIL_PREVIEW, COVER_LIST_STEP, COVER_SOURCES, CoverFinderInput, CoverFinderOptions,
-    CoverFinderState, coverImportTargets, coverListedTargets, coverListOf, coverPlainBuildFails, CoverRun,
-    CoverRunOrigin, CoverSort, CoverUiState, defaultCoverUiState, sortCoverSetups,
+    congruentDisplayNumbers, COVER_FAIL_PREVIEW, COVER_FINDER_ELAPSED_ID, COVER_LIST_STEP, COVER_SOURCES,
+    CoverFinderInput, CoverFinderOptions, CoverFinderState, coverImportTargets, coverListedTargets, coverListOf,
+    coverPlainBuildFails, CoverRun, CoverRunOrigin, CoverSort, CoverUiState, defaultCoverUiState, sortCoverSetups,
 } from '../../lib/cover_finder/state';
 import { CoverSource, CoverTargetLabel } from '../../lib/cover_finder/targets';
 import { coverRunGeneration, getCoverFieldPages, getCoverStepPages } from '../../lib/cover_finder/thumbnails';
@@ -24,15 +24,15 @@ import { i18n } from '../../locales/keys';
 import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
+import { CoverFinderPresets } from './cover_finder_presets';
 import { PatternQueue } from './solver_queue';
-import { conditionLabel, conditionName, TSPIN_LINE_NAMES } from './pc_finder';
 import {
     activeQueueTextOf, queueFormatOf, solverInputOriginOf,
 } from '../../lib/solver_queue';
 import { CardSelectBox, DetailControls } from './solver_detail';
 import {
-    FinderSelectModeSwitch, FinderShareLinks, selectStyle, SolverContent, SolverFooter, SolverModal,
-    solverOptionSummary, WIDE_LAYOUT_MIN_WIDTH,
+    conditionLabel, conditionName, FinderSelectModeSwitch, FinderShareLinks, selectStyle, SolverContent, SolverFooter,
+    SolverModal, solverOptionSummary, TSPIN_LINE_NAMES, WIDE_LAYOUT_MIN_WIDTH,
 } from './solver_tabs';
 import type { CoverImportBlock } from '../../actions/cover_finder_import';
 
@@ -62,6 +62,9 @@ interface CoverFinderModalProps {
         setCoverFinderHoldPiece: (data: { piece: Piece | null }) => void;
         resetCoverFinderHoldPiece: () => void;
         resetCoverFinderInput: () => void;
+        saveCoverFinderPreset: () => void;
+        applyCoverFinderPreset: (data: { id: string }) => void;
+        deleteCoverFinderPreset: (data: { id: string }) => void;
         setCoverFinderUi: (data: Partial<CoverUiState>) => void;
         startCoverFinderSearch: (data?: { confirmed?: boolean }) => void;
         cancelCoverFinderWarning: () => void;
@@ -717,6 +720,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             {setupExpanded ? (
                 <div key="setup-body">
                     {targetSection()}
+                    <CoverFinderPresets coverFinder={coverFinder} running={running} actions={actions}/>
                     {queueSection()}
                     {optionsSection()}
                 </div>
@@ -953,7 +957,11 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     <div key="queues">
                         {i18n.PcFinder.Progress.Queues(count(run.processed), count(run.total))}
                         {' · '}
-                        {i18n.PcFinder.Progress.Elapsed(run.elapsedMs)}
+                        {/* The clock writes into this text. PC Finder and Cover share the keys around it, so the key
+                            has to change with the run for the text of another run never to stay */}
+                        <span key={`elapsed-cover-${run.runId}-${run.status}`} id={COVER_FINDER_ELAPSED_ID}>
+                            {i18n.PcFinder.Progress.Elapsed(run.elapsedMs)}
+                        </span>
                     </div>
                     <div key="counts" style={labelStyle}>
                         {i18n.PcFinder.Progress.Counts(

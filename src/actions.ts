@@ -390,6 +390,11 @@ const loadUserSettings = () => {
         updated = true;
     }
 
+    if (settings.boardInfoVisible !== undefined) {
+        main.changeBoardInfoVisible({ visible: settings.boardInfoVisible });
+        updated = true;
+    }
+
     if (settings.initialScreen !== undefined) {
         main.changeInitialScreen({ initialScreen: settings.initialScreen });
         updated = true;

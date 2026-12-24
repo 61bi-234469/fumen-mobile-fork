@@ -37,6 +37,13 @@ export const i18n = {
         Undo: () => t('Toast.Undo'),
         ClearedAllPages: (count: number) => t('Toast.ClearedAllPages', { count }),
     },
+    BoardInfo: {
+        Full: (height: number, blocks: number, empty: number, multiple: string, lines: string) =>
+            t('BoardInfo.Full', { height, blocks, empty, multiple, lines }),
+        Short: (height: number, blocks: number, empty: number, multiple: string, lines: string) =>
+            t('BoardInfo.Short', { height, blocks, empty, multiple, lines }),
+        Minimal: (empty: number, multiple: string, lines: string) => t('BoardInfo.Minimal', { empty, multiple, lines }),
+    },
     UserSettings: {
         Title: () => t('UserSettings.Title'),
         Tabs: {
@@ -61,6 +68,10 @@ export const i18n = {
         },
         ShowFlags: {
             Title: () => t('UserSettings.ShowFlags.Title'),
+        },
+        BoardInfo: {
+            Title: () => t('UserSettings.BoardInfo.Title'),
+            Description: () => t('UserSettings.BoardInfo.Description'),
         },
         InitialScreen: {
             Title: () => t('UserSettings.InitialScreen.Title'),
@@ -807,6 +818,17 @@ export const i18n = {
         ResetInput: () => t('PcFinder.ResetInput'),
         FixLines: (lines: number) => t('PcFinder.FixLines', { lines }),
         FixSoftDrop: () => t('PcFinder.FixSoftDrop'),
+        Preset: {
+            Title: () => t('PcFinder.Preset.Title'),
+            Save: () => t('PcFinder.Preset.Save'),
+            Edit: () => t('PcFinder.Preset.Edit'),
+            Done: () => t('PcFinder.Preset.Done'),
+            Delete: (label: string) => t('PcFinder.Preset.Delete', { label }),
+            PageQueue: () => t('PcFinder.Preset.PageQueue'),
+            OptionsOnly: () => t('PcFinder.Preset.OptionsOnly'),
+            Full: (limit: number) => t('PcFinder.Preset.Full', { limit }),
+            SaveFailed: () => t('PcFinder.Preset.SaveFailed'),
+        },
         EditConditions: () => t('PcFinder.EditConditions'),
         HideConditions: () => t('PcFinder.HideConditions'),
         AdvancedOptions: () => t('PcFinder.AdvancedOptions'),

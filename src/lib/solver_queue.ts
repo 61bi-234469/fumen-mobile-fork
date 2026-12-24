@@ -150,7 +150,8 @@ export interface SolverCommentQueueUi extends SolverInputOriginUi {
 /**
  * Loads the page comment's queue into the fixed notation when a solver opens. Input the user typed on this
  * same page is kept; input carried over from another page, the default pattern and a queue loaded earlier
- * give way. Null when nothing changes.
+ * give way. A pattern applied as a preset counts as typed on that page, even the default one.
+ * Null when nothing changes.
  */
 export const withCommentQueueOnOpen = <I extends SolverQueueInput, U extends SolverCommentQueueUi>(
     input: I, ui: U, pageIndex: number, pageQueue: { hold: Piece | null; draws: Piece[] } | null,
@@ -172,7 +173,7 @@ export const withCommentQueueOnOpen = <I extends SolverQueueInput, U extends Sol
         if (here && typed !== '' && typed !== text && typed !== ui.commentQueueText) {
             return null;
         }
-    } else if (hasManualQueueInput(input) && ui.inputOriginPageIndex === pageIndex) {
+    } else if (ui.inputOriginPageIndex === pageIndex) {
         return null;
     } else if ((input.quizText ?? '').trim() === text && ui.quizInputOriginPageIndex === pageIndex) {
         // Loaded on this page already, then the user picked the pattern

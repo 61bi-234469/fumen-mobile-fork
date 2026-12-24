@@ -273,3 +273,42 @@ describe('view settings tree operation scope migration', () => {
         expect(localStorageWrapper.loadViewSettings().queueInputMode).toBeUndefined();
     });
 });
+
+describe.each([
+    ['pc-finder-presets@1', localStorageWrapper.loadPcFinderPresets, localStorageWrapper.savePcFinderPresets],
+    ['cover-finder-presets@1', localStorageWrapper.loadCoverFinderPresets, localStorageWrapper.saveCoverFinderPresets],
+] as [string, () => unknown[] | null, (presets: any[]) => boolean][])('solver presets at %s', (key, load, save) => {
+    const presets = [{ options: { useHold: false }, queue: { text: '*p7' } }];
+
+    beforeEach(() => localStorage.clear());
+    afterEach(() => jest.restoreAllMocks());
+
+    test('live under their own key, out of reach of builds that rewrite the view settings', () => {
+        expect(save(presets)).toBe(true);
+        localStorageWrapper.saveViewSettings({} as any);
+
+        expect(load()).toEqual(presets);
+        expect(localStorage.getItem('view-settings@1')).toBe('{}');
+        expect(Object.keys(localStorage).sort()).toEqual([key, 'view-settings@1']);
+    });
+
+    test('are an empty list when missing or damaged, and null when the storage cannot be read', () => {
+        expect(load()).toEqual([]);
+        for (const damaged of ['{', 'null', '{"a":1}']) {
+            localStorage.setItem(key, damaged);
+            expect(load()).toEqual([]);
+        }
+        jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new Error('blocked');
+        });
+        expect(load()).toBeNull();
+    });
+
+    test('report a write that failed', () => {
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('quota');
+        });
+        expect(save(presets)).toBe(false);
+    });
+});

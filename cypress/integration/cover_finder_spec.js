@@ -163,6 +163,49 @@ describe('Cover finder', () => {
             .should('match', /^Normal \d+\.\d{2}% · Mirror \d+\.\d{2}%$/);
     });
 
+    it('saves conditions as presets of its own, applies them after a reload and deletes them', () => {
+        visit({ mode: 'edit', fumen: MIRROR_FUMEN });
+        operations.mode.utils.openCoverFinder();
+        operations.coverFinder.setQueue('[LJ]p1');
+        operations.coverFinder.setMirror(true);
+        operations.coverFinder.savePreset();
+        operations.coverFinder.setQueue('*p7');
+        operations.coverFinder.setMirror(false);
+        operations.coverFinder.setCondition('tspin');
+        operations.coverFinder.savePreset();
+        cy.get(datatest('btn-cover-finder-saved-preset-1')).should('have.attr', 'aria-pressed', 'true')
+            .and('contain.text', '*p7').and('contain.text', 'T-Spin');
+        cy.get(datatest('btn-cover-finder-saved-preset-0')).should('have.attr', 'aria-pressed', 'false')
+            .and('contain.text', 'Mirror');
+
+        visit({ mode: 'edit', fumen: MIRROR_FUMEN, reload: true });
+        // PC Finder has a list of its own
+        operations.mode.utils.openPcFinder();
+        cy.get(datatest('pc-finder-presets')).should('have.attr', 'data-count', '0');
+        cy.get(datatest('tab-solver-cover')).click();
+        cy.get(datatest('cover-finder-presets')).should('have.attr', 'data-count', '2').and(([row]) => {
+            expect(row.scrollWidth).to.be.at.most(row.clientWidth);
+        });
+        operations.coverFinder.applyPreset(0);
+        cy.get(datatest('input-cover-finder-queue')).should('have.value', '[LJ]p1');
+        cy.get(datatest('switch-cover-finder-mirror')).should('be.checked');
+        cy.get(datatest('select-cover-finder-condition')).should('have.value', 'none');
+        // L builds the setup and J its mirror
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('contain.text', '100.00%');
+
+        cy.get(datatest('btn-cover-finder-toggle-setup')).click();
+        operations.coverFinder.togglePresetEdit();
+        cy.get(datatest('btn-cover-finder-saved-preset-0')).should('contain.text', '[LJ]p1').click();
+        cy.get(datatest('cover-finder-presets')).should('have.attr', 'data-count', '1');
+        cy.get(datatest('btn-cover-finder-saved-preset-0')).should('contain.text', 'T-Spin').click();
+        cy.get(datatest('cover-finder-presets')).should('have.attr', 'data-count', '0');
+        cy.get(datatest('btn-cover-finder-preset-edit')).should('not.exist');
+        // Deleting applied nothing
+        cy.get(datatest('input-cover-finder-queue')).should('have.value', '[LJ]p1');
+    });
+
     it('explains setups and options that cannot be used', () => {
         visit({ mode: 'edit', fumen: COLORED_FUMEN });
         operations.mode.utils.openCoverFinder();

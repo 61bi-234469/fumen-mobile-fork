@@ -5,16 +5,18 @@ import { i18n } from '../locales/keys';
 import { Piece } from '../lib/enums';
 import { copyTextToClipboard } from '../lib/clipboard_copy';
 import { showToast } from '../lib/toast';
+import { startFinderClock } from '../lib/finder_clock';
 import {
     buildPcFinderOrigin, buildPcFinderRequest, findValidPcFinderLines, PcFinderOriginStatus, PcFinderPlan,
     PcFinderPlanInput, resolvePcFinderNodeId, resolvePcFinderOriginStatus, resolvePcFinderPlan,
 } from '../lib/pc_finder/plan';
+import { currentPcFinderPreset, pcFinderPresetId, pcFinderPresetKind } from '../lib/pc_finder/presets';
 import { resolvePcFinderOriginKind } from '../lib/pc_finder/start';
 import { clearPcFinderThumbnailPages } from '../lib/pc_finder/solution_pages';
 import {
     applyPcFinderResponse, cancelPcFinderRun, defaultPcFinderUiState, FinderSelectMode, normalizePcFinderOptions,
-    PC_FINDER_PAGE_SIZE,
-    PcFinderOptions, pcFinderRuntime, PcFinderState, PcFinderUiState, startPcFinderRun,
+    PC_FINDER_ELAPSED_ID, PC_FINDER_PAGE_SIZE,
+    PcFinderOptions, PcFinderPreset, pcFinderRuntime, PcFinderState, PcFinderUiState, startPcFinderRun,
 } from '../lib/pc_finder/state';
 import {
     PC_FINDER_IMPORT_LIMIT, PC_FINDER_MEMO_LIMIT_LARGE, PC_FINDER_MEMO_LIMIT_SMALL, PcFinderResponse,
@@ -24,6 +26,9 @@ import {
     activeQueueTextOf, initialSolverQueueInput, normalizeSolverQueueFormat, queueFormatOf,
     SolverQueueFormat, solverPlanQueueOf, withActiveQueueText, withCommentQueueOnOpen, withSolverInputOrigin,
 } from '../lib/solver_queue';
+import { withPresetQueue } from '../lib/solver_presets';
+import { localStorageWrapper } from '../memento';
+import { addSolverPreset, loadSolverPresets, removeSolverPreset, SolverPresetStore } from './solver_presets';
 import { persistViewSettings } from './view_settings';
 
 export interface PcFinderActions {
@@ -35,12 +40,15 @@ export interface PcFinderActions {
     setPcFinderHoldPiece: (data: { piece: Piece | null }) => action;
     resetPcFinderHoldPiece: () => action;
     resetPcFinderInput: () => action;
+    // Conditions saved on this device
+    savePcFinderPreset: () => action;
+    applyPcFinderPreset: (data: { id: string }) => action;
+    deletePcFinderPreset: (data: { id: string }) => action;
     setPcFinderUi: (data: Partial<PcFinderUiState>) => action;
     startPcFinderSearch: (data?: { confirmed?: boolean }) => action;
     cancelPcFinderWarning: () => action;
     stopPcFinderSearch: () => action;
     onPcFinderMessage: (data: { response: PcFinderResponse }) => action;
-    tickPcFinderClock: () => action;
     togglePcFinderSolution: (data: { id: string }) => action;
     // Both modes start with nothing picked
     setPcFinderSelectMode: (data: { mode: FinderSelectMode }) => action;
@@ -62,17 +70,16 @@ const getWorker = (): PcFinderWorkerWrapper => {
     return worker;
 };
 
-// Short enough that the hundredths of the shown elapsed time keep moving
-const CLOCK_INTERVAL_MS = 50;
-let clock: ReturnType<typeof setInterval> | null = null;
+// The elapsed time comes from the page's own clock, so it keeps moving while one queue takes long
+let stopClock: (() => void) | null = null;
 
 const stopRuntime = (): void => {
     if (worker !== null) {
         worker.terminate();
     }
-    if (clock !== null) {
-        clearInterval(clock);
-        clock = null;
+    if (stopClock !== null) {
+        stopClock();
+        stopClock = null;
     }
 };
 pcFinderRuntime.stop = stopRuntime;
@@ -119,6 +126,20 @@ const withPcFinder = (state: Readonly<State>, pcFinder: Partial<PcFinderState>):
     pcFinder: { ...state.pcFinder, ...pcFinder },
 });
 
+const presetStore: SolverPresetStore<PcFinderOptions> = {
+    kind: pcFinderPresetKind,
+    load: () => localStorageWrapper.loadPcFinderPresets(),
+    save: presets => localStorageWrapper.savePcFinderPresets(presets),
+};
+
+const withPresets = (state: Readonly<State>, presets: PcFinderPreset[] | null): NextState => {
+    if (presets === null) {
+        return undefined;
+    }
+    const ui = uiOf(state);
+    return withPcFinder(state, { presets, ui: presets.length === 0 ? { ...ui, presetsEditing: false } : ui });
+};
+
 const isRunning = (state: Readonly<State>): boolean => state.pcFinder.run.status === 'running';
 
 export const pcFinderActions: Readonly<PcFinderActions> = {
@@ -127,6 +148,10 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             persistViewSettings(state, { solverTool: 'pc' });
         }
         let ui = uiOf(state);
+        if (ui.presetsEditing) {
+            ui = { ...ui, presetsEditing: false };
+        }
+        const presets = loadSolverPresets(presetStore) ?? state.pcFinder.presets ?? [];
         if (state.pcFinder.run.status === 'idle' && ui.setupCollapsed) {
             ui = { ...ui, setupCollapsed: false };
         }
@@ -140,8 +165,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             ...(state.editorUi !== undefined
                 ? { editorUi: { ...state.editorUi, solverTool: 'pc' as SolverTool } }
                 : {}),
-            ...(loaded !== null ? withPcFinder(state, { ...loaded, warning: null })
-                : ui !== uiOf(state) ? withPcFinder(state, { ui }) : {}),
+            ...withPcFinder(state, loaded !== null ? { ...loaded, presets, warning: null } : { ui, presets }),
         };
     },
     // Closing does not stop a running search; reopening shows its progress or its result
@@ -211,6 +235,32 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             warning: null,
         });
     },
+    savePcFinderPreset: () => (state): NextState => {
+        const preset = isRunning(state) ? null : currentPcFinderPreset(state.pcFinder.options, state.pcFinder.input);
+        return preset === null ? undefined : withPresets(state, addSolverPreset(presetStore, preset));
+    },
+    applyPcFinderPreset: ({ id }) => (state): NextState => {
+        const preset = (state.pcFinder.presets ?? []).find(item => pcFinderPresetId(item) === id);
+        if (isRunning(state) || preset === undefined) {
+            return undefined;
+        }
+        const options = normalizePcFinderOptions({ ...state.pcFinder.options, ...preset.options });
+        persistViewSettings(state, { pcFinderOptions: options });
+        const { queue } = preset;
+        if (queue === undefined) {
+            return withPcFinder(state, { options, warning: null });
+        }
+        return withPcFinder(state, {
+            options,
+            input: withPresetQueue(state.pcFinder.input, queue),
+            // Even the default pattern was chosen for this page: reopening must not load the comment queue over it
+            ui: { ...uiOf(state), inputOriginPageIndex: state.fumen.currentIndex },
+            warning: null,
+        });
+    },
+    deletePcFinderPreset: ({ id }) => (state): NextState => (
+        isRunning(state) ? undefined : withPresets(state, removeSolverPreset(presetStore, id))
+    ),
     setPcFinderUi: changes => (state): NextState => (
         withPcFinder(state, { ui: { ...uiOf(state), ...changes } })
     ),
@@ -257,7 +307,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
                 run: applyPcFinderResponse(run, { runId, message: startError, type: 'error' }, now),
             });
         }
-        clock = setInterval(() => main.tickPcFinderClock(), CLOCK_INTERVAL_MS);
+        stopClock = startFinderClock(PC_FINDER_ELAPSED_ID, now, i18n.PcFinder.Progress.Elapsed);
         return withPcFinder(state, { run, warning: null, ui: nextUi });
     },
     cancelPcFinderWarning: () => (state): NextState => (
@@ -284,14 +334,6 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
             }
         }
         return withPcFinder(state, { run: next });
-    },
-    // The elapsed time comes from the page's own clock, so it keeps moving while one queue takes long
-    tickPcFinderClock: () => (state): NextState => {
-        const run = state.pcFinder.run;
-        if (run.status !== 'running') {
-            return undefined;
-        }
-        return withPcFinder(state, { run: { ...run, elapsedMs: Date.now() - run.startedAt } });
     },
     togglePcFinderSolution: ({ id }) => (state): NextState => {
         const run = state.pcFinder.run;

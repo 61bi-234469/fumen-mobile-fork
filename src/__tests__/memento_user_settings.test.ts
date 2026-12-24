@@ -52,6 +52,22 @@ describe('user settings FLAGS visibility', () => {
     });
 });
 
+describe('user settings board info', () => {
+    beforeEach(() => {
+        localStorage.clear();
+    });
+
+    test('loads a boolean and rejects anything else', () => {
+        expect(localStorageWrapper.loadUserSettings().boardInfoVisible).toBeUndefined();
+
+        localStorage.setItem('user-settings@1', JSON.stringify({ boardInfoVisible: true }));
+        expect(localStorageWrapper.loadUserSettings().boardInfoVisible).toBe(true);
+
+        localStorage.setItem('user-settings@1', JSON.stringify({ boardInfoVisible: 'true' }));
+        expect(localStorageWrapper.loadUserSettings().boardInfoVisible).toBeUndefined();
+    });
+});
+
 describe('user settings PAINT palette design', () => {
     beforeEach(() => {
         localStorage.clear();

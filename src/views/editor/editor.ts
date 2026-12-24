@@ -26,6 +26,7 @@ import {
     INPUT_STATS_GAP, PIECE_RIGHT_COLUMN_GAP,
 } from './responsive_layout';
 import { pieceQueueOverlays } from './piece_queue_overlay';
+import { boardInfoBadge, resolveBoardInfoBadge } from './board_info_badge';
 import { resolveCurrentColdClearMenuQueueState } from '../../actions/cold_clear';
 import { computeInputStats, resolveInputRulesPreset } from '../../lib/input_stats';
 import { inputChainPanel, inputStatsPanel } from './input_stats_panel';
@@ -319,6 +320,7 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
             });
     };
     const statsPanel = buildStatsPanel();
+    const boardInfo = resolveBoardInfoBadge(state);
     const queueOverlays = layout.pieceQueue.visible ? pieceQueueOverlays({
         queueState,
         statsPanel,
@@ -449,6 +451,11 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
             topLeft: layout.field.topLeft,
             blockSize: layout.field.blockSize,
         }),
+
+        ...(boardInfo !== undefined ? [boardInfoBadge(boardInfo, {
+            fieldTop: layout.field.topLeft.y,
+            fieldWidth: layout.field.size.width,
+        })] : []),
 
         ...(bottomTrayVisible ? [div({
             key: 'field-bottom-tray',

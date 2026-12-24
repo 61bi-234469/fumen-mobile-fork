@@ -5,6 +5,7 @@ import {
     buildPcFinderOrigin, buildPcFinderRequest, findValidPcFinderLines, pcFinderConditionBlock, PcFinderPlanInput,
     resolvePcFinderNodeId, resolvePcFinderOriginStatus, resolvePcFinderPlan,
 } from '../plan';
+import { resolvePcFinderStart } from '../start';
 import { defaultPcFinderOptions } from '../state';
 
 const FLAGS = { lock: true, mirror: false, colorize: true, rise: false, quiz: false };
@@ -318,6 +319,41 @@ describe('findValidPcFinderLines', () => {
         // Two rows with 12 filled cells (4x2 empty): valid for 2 (8 empty), 4 (28 empty), ... 10 (88 empty)
         expect(findValidPcFinderLines([page('')], 0)).toEqual([2, 4, 6, 8, 10]);
         expect(findValidPcFinderLines([page('', { flags: { ...FLAGS, rise: true } })], 0)).toEqual([]);
+        expect(findValidPcFinderLines([], 0)).toEqual([]);
+    });
+
+    test('agrees with the origin check of every line count', () => {
+        const fieldOf = (cells: number[]): Field => {
+            const field = new Field({});
+            cells.forEach(cell => field.setToPlayField(cell, Piece.Gray));
+            return field;
+        };
+        const row = Array.from({ length: 10 }, (_, x) => x);
+        const o = (y: number) => ({ type: Piece.O, rotation: Rotation.Spawn, coordinate: { y, x: 0 } });
+        const unlocked = { ...FLAGS, lock: false };
+        const cases: Page[] = [
+            page('', { field: { obj: new Field({}) } }),
+            page('', { field: { obj: fieldOf([0]) } }),
+            page('', { field: { obj: fieldOf([0, 1]) } }),
+            page('', { field: { obj: fieldOf([100, 101]) } }),
+            // A filled row: cleared with Lock on, still there without
+            page('', { field: { obj: fieldOf([...row, 10, 11]) } }),
+            page('', { field: { obj: fieldOf([...row, 10, 11]) }, flags: unlocked }),
+            page('', { flags: { ...FLAGS, mirror: true } }),
+            // Placed, floating, unlocked, and clearing two rows
+            page('', { piece: o(0) }),
+            page('', { piece: o(5) }),
+            page('', { piece: o(0), flags: unlocked }),
+            page('', { field: { obj: fieldOf(row.slice(2).concat(row.slice(2).map(x => x + 10))) }, piece: o(0) }),
+        ];
+        const all = cases.map((target) => {
+            const expected = Array.from({ length: 10 }, (_, index) => index + 1)
+                .filter(lines => resolvePcFinderStart([target], 0, lines).blockReason === null);
+            expect(findValidPcFinderLines([target], 0)).toEqual(expected);
+            return expected.join();
+        });
+        // Even counts, odd counts and none at all
+        expect(new Set(all).size).toBe(3);
     });
 });
 

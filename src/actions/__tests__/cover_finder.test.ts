@@ -4,11 +4,13 @@
 import { Piece } from '../../lib/enums';
 import { solverInputOriginOf } from '../../lib/solver_queue';
 import { Field } from '../../lib/fumen/field';
-import { initialCoverFinderState } from '../../lib/cover_finder/state';
+import { coverFinderPresetId } from '../../lib/cover_finder/presets';
+import {
+    COVER_FINDER_ELAPSED_ID, initialCoverFinderState, resetCoverFinderForNewDocument,
+} from '../../lib/cover_finder/state';
 
 const mockMain = {
     onCoverFinderMessage: jest.fn(),
-    tickCoverFinderClock: jest.fn(),
 };
 const mockActions = {
     openPage: jest.fn((data: { index: number }) => (state: any) => ({
@@ -28,10 +30,14 @@ jest.mock('../../lib/cover_finder/CoverFinderWorkerWrapper', () => ({
 }));
 
 const mockSaveViewSettings = jest.fn();
+const mockLoadPresets = jest.fn((): any => []);
+const mockSavePresets = jest.fn((..._args: any[]): boolean => true);
 jest.mock('../../memento', () => ({
     localStorageWrapper: {
         saveViewSettings: (...args: any[]) => mockSaveViewSettings(...args),
         loadViewSettings: () => ({}),
+        loadCoverFinderPresets: () => mockLoadPresets(),
+        saveCoverFinderPresets: (...args: any[]) => mockSavePresets(...args),
     },
 }));
 
@@ -40,6 +46,10 @@ jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToa
 
 const mockCopy = jest.fn((text: string) => Promise.resolve(true));
 jest.mock('../../lib/clipboard_copy', () => ({ copyTextToClipboard: (text: string) => mockCopy(text) }));
+
+const mockStopClock = jest.fn();
+const mockStartClock = jest.fn((..._args: any[]) => mockStopClock);
+jest.mock('../../lib/finder_clock', () => ({ startFinderClock: (...args: any[]) => mockStartClock(...args) }));
 
 // tslint:disable-next-line:no-var-requires
 const { coverFinderActions } = require('../cover_finder');
@@ -90,6 +100,30 @@ describe('cover finder actions', () => {
 
     afterEach(() => {
         jest.useRealTimers();
+    });
+
+    test('a run has its own clock, stopped with the elapsed time or with the result', () => {
+        const running = dispatch(createState(), 'startCoverFinderSearch');
+        expect(mockStartClock).toHaveBeenCalledTimes(1);
+        expect(mockStartClock.mock.calls[0].slice(0, 2)).toEqual([
+            COVER_FINDER_ELAPSED_ID, running.coverFinder.run.startedAt,
+        ]);
+        jest.advanceTimersByTime(3000);
+
+        const stopped = dispatch(running, 'stopCoverFinderSearch');
+        expect(stopped.coverFinder.run.elapsedMs).toBe(3000);
+        expect(mockStopClock).toHaveBeenCalledTimes(1);
+
+        dispatch(dispatch(createState(), 'startCoverFinderSearch'), 'onCoverFinderMessage', {
+            response: delta({ type: 'done' }),
+        });
+        expect(mockStopClock).toHaveBeenCalledTimes(2);
+    });
+
+    test('a worker that cannot be started leaves no clock', () => {
+        mockWorker.start.mockImplementationOnce(() => 'Worker is not supported');
+        expect(dispatch(createState(), 'startCoverFinderSearch').coverFinder.run.status).toBe('failed');
+        expect(mockStartClock).not.toHaveBeenCalled();
     });
 
     test('opening lowers the other solver flags and remembers the tool', () => {
@@ -275,5 +309,166 @@ describe('cover finder actions', () => {
 
         state = dispatch(state, 'resetCoverFinderInput');
         expect(state.coverFinder.ui).toMatchObject({ inputOriginPageIndex: null, quizInputOriginPageIndex: null });
+    });
+
+    describe('presets', () => {
+        // What another tab would see
+        let stored: any[] | null;
+
+        beforeEach(() => {
+            stored = [];
+            mockLoadPresets.mockImplementation(() => (stored === null ? null : JSON.parse(JSON.stringify(stored))));
+            mockSavePresets.mockImplementation((presets) => {
+                stored = presets;
+                return true;
+            });
+        });
+
+        const withInput = (state: any, input: any): any => ({
+            ...state, coverFinder: { ...state.coverFinder, input: { ...state.coverFinder.input, ...input } },
+        });
+        const save = (state: any): any => dispatch(state, 'saveCoverFinderPreset');
+        const idAt = (state: any, index: number): string => coverFinderPresetId(state.coverFinder.presets[index]);
+        const requestOf = (state: any): any => {
+            mockWorker.start.mockClear();
+            const running = dispatch(state, 'startCoverFinderSearch');
+            dispatch(running, 'stopCoverFinderSearch');
+            const { runId, ...request } = mockWorker.start.mock.calls[0][0];
+            return request;
+        };
+
+        test.each([
+            ['a pattern with a hold', { queueText: '*p3', holdPiece: Piece.O, holdTouched: true }],
+            ['a pattern with an empty hold', { queueText: '*p3', holdTouched: true }],
+            ['a queue with its own hold', { queueText: '#Q=[O](O)T' }],
+        ])('applying %s brings back the same search', (_name, input) => {
+            // SRS+, where the 180 option reaches the search. The board is empty but for two O pieces and is given
+            // a mirror; every option differs from the ones set below
+            const pages = createState().fumen.pages;
+            const field = new Field({});
+            [0, 1, 4, 5].forEach(x => [0, 10].forEach(y => field.setToPlayField(x + y, Piece.O)));
+            const srsPlus = {
+                ...withInput(createState(), input), mode: { rotationSystem: 'srsPlus' },
+                fumen: { pages: [{ ...pages[0], field: { obj: field } }], currentIndex: 0 },
+            };
+            const saved = save(dispatch(srsPlus, 'setCoverFinderOptions', {
+                condition: 'b2b', use180: false, dropMode: 'hard', mirror: 'include', timeLimitSec: 30,
+            }));
+            const before = requestOf(saved);
+
+            const changed = withInput(dispatch(saved, 'setCoverFinderOptions', {
+                condition: 'none', use180: true, dropMode: 'soft', mirror: 'off', timeLimitSec: 60, useHold: false,
+            }), {
+                queueText: 'TIO', queueFormat: 'slots', holdPiece: Piece.L, holdTouched: false, quizText: '#Q=[](I)',
+            });
+            const applied = dispatch(changed, 'applyCoverFinderPreset', { id: idAt(saved, 0) });
+
+            expect(before).toMatchObject({
+                use180: false, useHold: true, softdrop: false, timeLimitMs: 30000, condition: { kind: 'b2b' },
+            });
+            expect(before.setups).toHaveLength(2);
+            expect(requestOf(applied)).toEqual(before);
+            expect(applied.coverFinder.input.quizText).toBe('#Q=[](I)');
+        });
+
+        test('applying starts no search, stores the options and leaves the setups chosen', () => {
+            const saved = save(dispatch(createState(), 'setCoverFinderOptions', { useHold: false }));
+            const changed = withInput(dispatch(saved, 'setCoverFinderOptions', { useHold: true, tspinLines: 3 }), {
+                source: 'multiPage', rangeAll: false, rangeStart: 1, rangeEnd: 2, queueText: '*p4',
+            });
+            const warned = { ...changed, coverFinder: { ...changed.coverFinder, warning: 6000 } };
+            mockSaveViewSettings.mockClear();
+
+            const applied = dispatch(warned, 'applyCoverFinderPreset', { id: idAt(saved, 0) });
+
+            expect(mockWorker.start).not.toHaveBeenCalled();
+            expect(applied.coverFinder.warning).toBeNull();
+            // An option without effect is not in the preset, so it stays
+            expect(applied.coverFinder.options).toMatchObject({ useHold: false, tspinLines: 3 });
+            expect(applied.coverFinder.input).toMatchObject({
+                source: 'multiPage', rangeAll: false, rangeStart: 1, rangeEnd: 2, queueText: 'OO',
+            });
+            expect(mockSaveViewSettings).toHaveBeenCalledWith(expect.objectContaining({
+                coverFinderUseHold: false, coverFinderTspinLines: 3,
+            }));
+        });
+
+        test('a preset without a queue leaves the input alone', () => {
+            const saved = save(withInput(createState(), { queueFormat: 'slots', quizText: '#Q=[](O)O' }));
+            const pattern = withInput(dispatch(saved, 'setCoverFinderOptions', { useHold: false }), {
+                queueFormat: 'pattern', queueText: '*p6',
+            });
+            const applied = dispatch(pattern, 'applyCoverFinderPreset', { id: idAt(saved, 0) });
+            expect(applied.coverFinder.options.useHold).toBe(true);
+            expect(applied.coverFinder.input).toBe(pattern.coverFinder.input);
+        });
+
+        test('an applied default pattern stays on its page, and gives way in a new document', () => {
+            const base = createState('*p7');
+            const page = { ...base.fumen.pages[0], comment: { text: '#Q=[](O)O' } };
+            const saved = save({ ...base, fumen: { pages: [page, { ...page, index: 1 }], currentIndex: 0 } });
+            // The comment queue is loaded into Slots before the preset is applied
+            const opened = dispatch(saved, 'openCoverFinderModal');
+            expect(opened.coverFinder.input.queueFormat).toBe('slots');
+            const applied = dispatch(opened, 'applyCoverFinderPreset', { id: idAt(saved, 0) });
+
+            expect(dispatch(applied, 'openCoverFinderModal').coverFinder.input)
+                .toMatchObject({ queueFormat: 'pattern', queueText: '*p7' });
+            const moved = { ...applied, fumen: { ...applied.fumen, currentIndex: 1 } };
+            expect(dispatch(moved, 'openCoverFinderModal').coverFinder.input).toMatchObject({ queueFormat: 'slots' });
+
+            const replaced = { ...applied, coverFinder: resetCoverFinderForNewDocument(applied.coverFinder) };
+            expect(replaced.coverFinder.presets).toBe(applied.coverFinder.presets);
+            expect(dispatch(replaced, 'openCoverFinderModal').coverFinder.input)
+                .toMatchObject({ queueFormat: 'slots', quizText: '#Q=[](O)O' });
+        });
+
+        test('saves the same conditions once, and nothing for a pattern that cannot be read', () => {
+            const saved = save(save(createState()));
+            expect(saved.coverFinder.presets).toHaveLength(1);
+            expect(mockSavePresets).toHaveBeenCalledTimes(1);
+            const unreadable = createState('*p9');
+            expect(save(unreadable)).toBe(unreadable);
+            expect(mockSavePresets).toHaveBeenCalledTimes(1);
+        });
+
+        test('changes nothing when the storage fails, and says so', () => {
+            const saved = save(createState());
+            const next = withInput(saved, { queueText: '*p7' });
+            mockSavePresets.mockReturnValue(false);
+            expect(save(next)).toBe(next);
+            // An unreadable list must not be replaced by a new one
+            mockSavePresets.mockClear();
+            stored = null;
+            expect(dispatch(next, 'deleteCoverFinderPreset', { id: idAt(saved, 0) })).toBe(next);
+            expect(mockSavePresets).not.toHaveBeenCalled();
+            expect(mockShowToast).toHaveBeenCalledTimes(2);
+            // Opening keeps the list on show
+            expect(dispatch(next, 'openCoverFinderModal').coverFinder.presets).toBe(saved.coverFinder.presets);
+        });
+
+        test('opening reads the list and leaves the delete mode, which also ends with the last preset', () => {
+            const saved = save(createState());
+            const editing = dispatch(saved, 'setCoverFinderUi', { presetsEditing: true });
+            const stale = { ...editing, coverFinder: { ...editing.coverFinder, presets: [] } };
+            const opened = dispatch(stale, 'openCoverFinderModal');
+            expect(opened.coverFinder.presets).toEqual(saved.coverFinder.presets);
+            expect(opened.coverFinder.ui.presetsEditing).toBe(false);
+
+            const deleted = dispatch(editing, 'deleteCoverFinderPreset', { id: idAt(saved, 0) });
+            expect(deleted.coverFinder.presets).toEqual([]);
+            expect(deleted.coverFinder.ui.presetsEditing).toBe(false);
+            expect(stored).toEqual([]);
+        });
+
+        test('nothing changes while a search runs', () => {
+            const running = dispatch(save(createState()), 'startCoverFinderSearch');
+            const id = idAt(running, 0);
+            mockSavePresets.mockClear();
+            expect(save(running)).toBe(running);
+            expect(dispatch(running, 'applyCoverFinderPreset', { id })).toBe(running);
+            expect(dispatch(running, 'deleteCoverFinderPreset', { id })).toBe(running);
+            expect(mockSavePresets).not.toHaveBeenCalled();
+        });
     });
 });

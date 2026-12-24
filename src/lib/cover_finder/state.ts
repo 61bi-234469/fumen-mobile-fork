@@ -7,6 +7,7 @@ import {
     PcFinderInputKind, PcFinderTspinLines,
 } from '../pc_finder/state';
 import { PC_FINDER_IMPORT_LIMIT, pcFinderPieceLetter, PcFinderRotationSystem } from '../pc_finder/types';
+import type { SolverPreset } from '../solver_presets';
 import { SOLVER_DEFAULT_PATTERN, SolverQueueInput, SolverQueueSlot } from '../solver_queue';
 import { CoverMirror, CoverSource, CoverTargetLabel } from './targets';
 import { CongruentCount, CongruentOutcome, CoverMinimal, CoverRepresentative, CoverResponse } from './types';
@@ -57,6 +58,9 @@ export const normalizeCoverFinderOptions = (options: Partial<CoverFinderOptions>
         tspinMini: typeof options.tspinMini === 'boolean' ? options.tspinMini : base.tspinMini,
     };
 };
+
+// Search conditions saved on this device (see presets.ts)
+export type CoverFinderPreset = SolverPreset<CoverFinderOptions>;
 
 export interface CoverFinderInput extends SolverQueueInput {
     // null: the current page ('colored')
@@ -181,6 +185,8 @@ export interface CoverUiState {
     commentQueueText?: string | null;
     // Slot the piece buttons fill in the Slots notation; 'next' when unset
     queueSlotFocus?: SolverQueueSlot;
+    // The saved presets are being deleted instead of applied
+    presetsEditing?: boolean;
     // Congruent results: setups drawn in the list, only the Minimal set, the example sequence open in the detail
     listLimit?: number;
     minimalOnly?: boolean;
@@ -188,6 +194,8 @@ export interface CoverUiState {
 }
 
 export const COVER_LIST_STEP = 50;
+// The element the running clock writes the elapsed time into
+export const COVER_FINDER_ELAPSED_ID = 'cover-finder-elapsed';
 
 // The parts of the UI state a new run starts from again
 export const COVER_RESULT_UI: Pick<CoverUiState, 'listLimit' | 'minimalOnly' | 'previewExample'> = {
@@ -219,6 +227,8 @@ export interface CoverFinderState {
     warning: number | null;
     run: CoverRun;
     ui: CoverUiState;
+    // As stored on this device; read whenever the modal opens
+    presets?: CoverFinderPreset[];
 }
 
 export const idleCoverRun = (runId: number): CoverRun => ({

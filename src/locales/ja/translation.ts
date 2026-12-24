@@ -32,6 +32,11 @@ export const resources = {
         Undo: '元に戻す',
         ClearedAllPages: '全{{count}}ページを消去しました',
     },
+    BoardInfo: {
+        Full: 'HEIGHT {{height}} · BLOCKS {{blocks}} · EMPTY {{empty}} ({{multiple}}) · PC {{lines}}',
+        Short: 'H {{height}} · B {{blocks}} · E {{empty}} ({{multiple}}) · PC {{lines}}',
+        Minimal: 'E{{empty}}({{multiple}}) PC{{lines}}',
+    },
     UserSettings: {
         Title: 'ユーザー設定',
         Tabs: {
@@ -57,6 +62,12 @@ export const resources = {
         },
         ShowFlags: {
             Title: 'FLAGSを表示',
+        },
+        BoardInfo: {
+            Title: '盤面情報を表示',
+            Description: 'Edit画面の盤面の上端に、高さ・ブロック数・空きマス数を表示します。'
+                + '4n は空きマス数が4の倍数、PC 4L はマス数の上で最少4ラインのパフェが可能、PC — は不可という意味です。'
+                + '実際に消せるかはSOLVEで確認できます。',
         },
         InitialScreen: {
             Title: '初期画面',
@@ -769,6 +780,17 @@ export const resources = {
         ResetInput: 'このページに合わせる',
         FixLines: 'Lines を {{lines}} に変更',
         FixSoftDrop: 'Hard drop のみを OFF',
+        Preset: {
+            Title: 'プリセット',
+            Save: '＋ 現在の条件を保存',
+            Edit: '整理',
+            Done: '完了',
+            Delete: '{{label}} を削除',
+            PageQueue: 'ページのキュー',
+            OptionsOnly: '設定のみ',
+            Full: 'プリセットは {{limit}} 件までです。「整理」で不要なものを削除してください。',
+            SaveFailed: 'プリセットを端末に保存できませんでした。',
+        },
         EditConditions: '条件を編集',
         HideConditions: '条件を閉じる',
         AdvancedOptions: '詳細設定',

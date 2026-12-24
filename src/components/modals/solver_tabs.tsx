@@ -1,7 +1,7 @@
 import { h } from 'hyperapp';
 import { Component, px, style } from '../../lib/types';
 import { i18n } from '../../locales/keys';
-import { FinderSelectMode } from '../../lib/pc_finder/state';
+import { FinderSelectMode, PcFinderConditionKind, PcFinderOptions } from '../../lib/pc_finder/state';
 import { SolverTool } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 
@@ -15,6 +15,29 @@ export const solverOptionSummary = (
     supports180 && !options.use180 ? i18n.Solver.RotationOff() : '',
     options.dropMode === 'hard' ? i18n.PcFinder.HardDropOnly() : '',
 ].filter(Boolean).join(' · ');
+
+export const conditionName = (kind: PcFinderConditionKind): string => {
+    switch (kind) {
+    case 'tspin': return i18n.PcFinder.Condition.TSpin();
+    case 'quad': return i18n.PcFinder.Condition.Quad();
+    case 'b2b': return i18n.PcFinder.Condition.B2b();
+    default: return i18n.PcFinder.Condition.None();
+    }
+};
+
+export const TSPIN_LINE_NAMES = ['', 'TSS', 'TSD', 'TST'];
+
+// The condition with its details, as the result shows what it was computed for. Cover shares these
+export const conditionLabel = (options: Pick<PcFinderOptions, 'condition' | 'tspinLines' | 'tspinMini'>): string => {
+    const name = conditionName(options.condition);
+    if (options.condition === 'tspin') {
+        const { Condition } = i18n.PcFinder;
+        const lines = options.tspinLines === 0 ? Condition.AnyLines() : TSPIN_LINE_NAMES[options.tspinLines];
+        const mini = options.tspinMini ? Condition.MiniIncluded() : Condition.MiniExcluded();
+        return `${name} (${lines}, ${mini})`;
+    }
+    return name;
+};
 
 interface SolverTabsProps {
     active: SolverTool;

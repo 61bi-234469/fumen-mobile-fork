@@ -38,6 +38,7 @@ const baseUserSettings = {
     paintPaletteMinoDesign: false,
     keepGrayOnPaintDrag: false,
     flagsHidden: true,
+    boardInfoVisible: false,
     initialScreen: 'reader',
     openTreeScreenOnTreeData: true,
     utilsMenuPinned: false,
@@ -66,6 +67,7 @@ const createState = (override: any = {}) => ({
         paintPaletteMinoDesign: false,
         keepGrayOnPaintDrag: false,
         flagsHidden: true,
+        boardInfoVisible: false,
         initialScreen: 'reader',
         openTreeScreenOnTreeData: true,
         utilsMenuPinned: false,
@@ -437,6 +439,7 @@ describe('userSettingsActions', () => {
                 'changeGhostVisible', 'changeLoop', 'changeShortcutLabelVisible', 'changeGradient',
                 'changeDeleteSpawnMinoOnPaintDrag', 'changePaintPaletteMinoDesign', 'changeKeepGrayOnPaintDrag',
                 'changeFlagsHidden',
+                'changeBoardInfoVisible',
                 'changeInitialScreen',
                 'changeOpenTreeScreenOnTreeData', 'changeUtilsMenuPinned',
                 'changePaletteShortcuts', 'changeEditShortcuts', 'changePieceShortcuts',
@@ -471,6 +474,7 @@ describe('userSettingsActions', () => {
                 pieceShortcutDasCutFrames: 2.5,
                 grayAfterLineClear: true,
                 flagsHidden: false,
+                boardInfoVisible: true,
                 paintPaletteMinoDesign: true,
                 keepGrayOnPaintDrag: true,
                 utilsMenuPinned: true,
@@ -493,7 +497,9 @@ describe('userSettingsActions', () => {
             expect(saveUserSettingsMock.mock.calls[0][0]).toEqual(expect.objectContaining({
                 paintPaletteMinoDesign: false,
                 flagsHidden: true,
+                boardInfoVisible: false,
             }));
+            expect(mockActions.changeBoardInfoVisible).toHaveBeenCalledWith({ visible: true });
             expect(mockActions.changeFlagsHidden).toHaveBeenCalledWith({ hidden: false });
             expect(mockActions.changePaintPaletteMinoDesign).toHaveBeenCalledWith({ enable: true });
             expect(mockActions.changeKeepGrayOnPaintDrag).toHaveBeenCalledWith({ enable: true });

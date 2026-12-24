@@ -167,9 +167,10 @@ const selectedSolutionsOf = (state: Readonly<State>): PcFinderSolution[] => (
     pcFinderImportTargets(state.pcFinder.run, state.pcFinder.ui ?? defaultPcFinderUiState)
 );
 
-// Why the import cannot start now; null when it can
+// Why the import cannot start now; null when it can. A caller that has already compared the origin with this
+// state passes the answer in
 export const pcFinderImportBlock = (
-    state: Readonly<State>,
+    state: Readonly<State>, originMatches?: boolean,
 ): 'running' | 'ai' | 'originChanged' | 'noSelection' | null => {
     const run = state.pcFinder.run;
     if (run.status === 'running') {
@@ -178,7 +179,10 @@ export const pcFinderImportBlock = (
     if (state.coldClear.isRunning || state.replay.analysis.status === 'running') {
         return 'ai';
     }
-    if (run.origin !== undefined && resolvePcFinderOriginStatus(
+    if (run.origin === undefined) {
+        return 'noSelection';
+    }
+    const matches = originMatches !== undefined ? originMatches : resolvePcFinderOriginStatus(
         {
             pages: state.fumen.pages,
             pageIndex: state.fumen.currentIndex,
@@ -186,10 +190,11 @@ export const pcFinderImportBlock = (
             rotationSystem: state.mode.rotationSystem,
         },
         run.origin,
-    ).kind !== 'match') {
+    ).kind === 'match';
+    if (!matches) {
         return 'originChanged';
     }
-    return run.origin === undefined || selectedSolutionsOf(state).length === 0 ? 'noSelection' : null;
+    return selectedSolutionsOf(state).length === 0 ? 'noSelection' : null;
 };
 
 // The document after importing the selected solutions, or the shared one; null, with a toast, when it cannot

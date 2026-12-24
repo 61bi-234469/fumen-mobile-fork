@@ -6,14 +6,16 @@ import { solverInputOriginOf } from '../../lib/solver_queue';
 import { Field } from '../../lib/fumen/field';
 import { Page } from '../../lib/fumen/types';
 import {
-    defaultPcFinderOptions, initialPcFinderState, PC_FINDER_PAGE_SIZE, pcFinderImportTargets, PcFinderState,
-    resetPcFinderForNewDocument,
+    defaultPcFinderOptions, initialPcFinderState, PC_FINDER_ELAPSED_ID, PC_FINDER_PAGE_SIZE, pcFinderImportTargets,
+    PcFinderState, resetPcFinderForNewDocument,
 } from '../../lib/pc_finder/state';
+import {
+    matchesPcFinderPreset, PC_FINDER_PRESET_LIMIT, pcFinderPresetId,
+} from '../../lib/pc_finder/presets';
 import { PC_FINDER_IMPORT_LIMIT, PcFinderResponse, PcFinderSolution } from '../../lib/pc_finder/types';
 
 const mockMain = {
     onPcFinderMessage: jest.fn(),
-    tickPcFinderClock: jest.fn(),
 };
 const mockActions = {
     openPage: jest.fn((data: { index: number }) => (state: any) => ({
@@ -36,10 +38,14 @@ jest.mock('../../lib/pc_finder/PcFinderWorkerWrapper', () => ({
 }));
 
 const mockSaveViewSettings = jest.fn();
+const mockLoadPresets = jest.fn((): any => []);
+const mockSavePresets = jest.fn((..._args: any[]): boolean => true);
 jest.mock('../../memento', () => ({
     localStorageWrapper: {
         saveViewSettings: (...args: any[]) => mockSaveViewSettings(...args),
         loadViewSettings: () => ({}),
+        loadPcFinderPresets: () => mockLoadPresets(),
+        savePcFinderPresets: (...args: any[]) => mockSavePresets(...args),
     },
 }));
 
@@ -48,6 +54,10 @@ jest.mock('../../lib/toast', () => ({ showToast: (...args: any[]) => mockShowToa
 
 const mockCopy = jest.fn((text: string) => Promise.resolve(true));
 jest.mock('../../lib/clipboard_copy', () => ({ copyTextToClipboard: (text: string) => mockCopy(text) }));
+
+const mockStopClock = jest.fn();
+const mockStartClock = jest.fn((..._args: any[]) => mockStopClock);
+jest.mock('../../lib/finder_clock', () => ({ startFinderClock: (...args: any[]) => mockStartClock(...args) }));
 
 // tslint:disable-next-line:no-var-requires
 const { pcFinderActions } = require('../pc_finder');
@@ -181,16 +191,19 @@ describe('pc finder actions', () => {
         expect(Object.keys(stopped)).toEqual(['pcFinder']);
     });
 
-    test('routes worker messages and clock ticks through the app', () => {
-        dispatch(createState(), 'startPcFinderSearch');
+    test('routes worker messages through the app and starts the clock of the run', () => {
+        const started = dispatch(createState(), 'startPcFinderSearch');
         const onMessage = mockWorker.start.mock.calls[0][1];
         const response = delta({ type: 'progress', phase: 'rate' });
 
         onMessage(response);
         expect(mockMain.onPcFinderMessage).toHaveBeenCalledWith({ response });
 
-        jest.advanceTimersByTime(100);
-        expect(mockMain.tickPcFinderClock).toHaveBeenCalledTimes(2);
+        expect(mockStartClock).toHaveBeenCalledTimes(1);
+        expect(mockStartClock.mock.calls[0].slice(0, 2)).toEqual([
+            PC_FINDER_ELAPSED_ID, started.pcFinder.run.startedAt,
+        ]);
+        expect(mockStopClock).not.toHaveBeenCalled();
     });
 
     test('does not start with an input that cannot run', () => {
@@ -269,8 +282,7 @@ describe('pc finder actions', () => {
         expect(mockWorker.terminate).toHaveBeenCalledTimes(2);
         // The modal is open: the result is on screen, no toast
         expect(mockShowToast).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(5000);
-        expect(mockMain.tickPcFinderClock).not.toHaveBeenCalled();
+        expect(mockStopClock).toHaveBeenCalledTimes(1);
     });
 
     test('keeps searching while the modal is closed and tells when it finishes', () => {
@@ -310,9 +322,7 @@ describe('pc finder actions', () => {
             status: 'failed', runId: 1, errorMessage: 'Worker is not supported', enumeration: 'stopped',
         });
         expect(mockWorker.terminate).toHaveBeenCalled();
-        // No clock was left ticking
-        jest.advanceTimersByTime(5000);
-        expect(mockMain.tickPcFinderClock).not.toHaveBeenCalled();
+        expect(mockStartClock).not.toHaveBeenCalled();
     });
 
     test('stopping terminates the worker and keeps what was found', () => {
@@ -444,15 +454,19 @@ describe('pc finder actions', () => {
         expect(mockShowToast).toHaveBeenCalledTimes(1);
     });
 
-    test('the elapsed time follows the page clock while running', () => {
+    test('stopping records the elapsed time and stops the clock', () => {
         const running = dispatch(createState(), 'startPcFinderSearch');
         jest.advanceTimersByTime(3000);
 
-        const ticked = dispatch(running, 'tickPcFinderClock');
-        expect(ticked.pcFinder.run.elapsedMs).toBeGreaterThanOrEqual(3000);
+        const stopped = dispatch(running, 'stopPcFinderSearch');
+        expect(stopped.pcFinder.run.elapsedMs).toBe(3000);
+        expect(mockStopClock).toHaveBeenCalledTimes(1);
+    });
 
-        const stopped = dispatch(ticked, 'stopPcFinderSearch');
-        expect(pcFinderActions.tickPcFinderClock()(stopped)).toBeUndefined();
+    test('a new document stops the clock', () => {
+        dispatch(createState(), 'startPcFinderSearch');
+        resetPcFinderForNewDocument(initialPcFinderState);
+        expect(mockStopClock).toHaveBeenCalledTimes(1);
     });
 
     test('the queue text goes to the notation being edited and each keeps its own', () => {
@@ -577,5 +591,211 @@ describe('pc finder actions', () => {
         const returned = dispatch(moved, 'returnToPcFinderOrigin');
         expect(mockActions.openPage).toHaveBeenCalledWith({ index: 0 });
         expect(returned.fumen.currentIndex).toBe(0);
+    });
+
+    describe('presets', () => {
+        // What another tab would see
+        let stored: any[] | null;
+
+        beforeEach(() => {
+            stored = [];
+            mockLoadPresets.mockImplementation(() => (stored === null ? null : JSON.parse(JSON.stringify(stored))));
+            mockSavePresets.mockImplementation((presets) => {
+                stored = presets;
+                return true;
+            });
+        });
+
+        const withInput = (state: any, input: any): any => ({
+            ...state, pcFinder: { ...state.pcFinder, input: { ...state.pcFinder.input, ...input } },
+        });
+        const save = (state: any): any => dispatch(state, 'savePcFinderPreset');
+        const idAt = (state: any, index: number): string => pcFinderPresetId(state.pcFinder.presets[index]);
+        const requestOf = (state: any): any => {
+            mockWorker.start.mockClear();
+            const running = dispatch(state, 'startPcFinderSearch');
+            dispatch(running, 'stopPcFinderSearch');
+            const { runId, ...request } = mockWorker.start.mock.calls[0][0];
+            return request;
+        };
+
+        test.each([
+            ['a pattern', { queueText: '*p7', queueFormat: 'pattern' }],
+            ['a pattern with a hold', {
+                queueText: '*p3', queueFormat: 'pattern', holdPiece: Piece.T, holdTouched: true,
+            }],
+            ['a pattern with an empty hold', { queueText: '*p3', queueFormat: 'pattern', holdTouched: true }],
+            ['a piece list', { queueText: 'OO', queueFormat: 'pattern' }],
+            ['a queue with its own hold', { queueText: '#Q=[O](O)T', queueFormat: 'pattern' }],
+        ])('applying %s brings back the same search', (_name, input) => {
+            // SRS+, where the 180 option reaches the search; every option differs from the ones set below
+            const options = {
+                lines: 2, condition: 'tspin', tspinLines: 1, tspinMini: false, use180: false, useHold: true,
+                findMinimal: true, solutionLimit: 100, conditionTimeLimitSec: 30,
+            };
+            const srsPlus = { ...withInput(createState(), input), mode: { rotationSystem: 'srsPlus' } };
+            const saved = save(dispatch(srsPlus, 'setPcFinderOptions', options));
+            const before = requestOf(saved);
+
+            const changed = withInput(dispatch(saved, 'setPcFinderOptions', {
+                lines: 4, condition: 'none', tspinLines: 0, tspinMini: true, use180: true, useHold: false,
+                dropMode: 'hard', findMinimal: false, solutionLimit: 500,
+                conditionTimeLimitSec: 180,
+            }), {
+                queueText: 'TIO', queueFormat: 'slots', holdPiece: Piece.L, holdTouched: false, quizText: '#Q=[](I)',
+            });
+            const applied = dispatch(changed, 'applyPcFinderPreset', { id: idAt(saved, 0) });
+
+            expect(before).toMatchObject({
+                use180: false, useHold: true, softdrop: true, solutionLimit: 100, timeLimitMs: 30000,
+                condition: { kind: 'tspin', lines: 1, mini: false },
+            });
+            expect(requestOf(applied)).toEqual(before);
+            expect(applied.pcFinder.input.quizText).toBe('#Q=[](I)');
+            expect(matchesPcFinderPreset(saved.pcFinder.presets[0], applied.pcFinder.options, applied.pcFinder.input))
+                .toBe(true);
+        });
+
+        test('applying starts no search, keeps the result and stores the options', () => {
+            const saved = save(createState());
+            const started = dispatch(saved, 'startPcFinderSearch');
+            const done = message(started, delta({ type: 'done', enumeration: 'complete', success: 1 } as any));
+            const changed = dispatch(done, 'setPcFinderOptions', { lines: 4, tspinLines: 3 });
+            const warned = { ...changed, pcFinder: { ...changed.pcFinder, warning: 6000 } };
+            mockWorker.start.mockClear();
+            mockSaveViewSettings.mockClear();
+
+            const applied = dispatch(warned, 'applyPcFinderPreset', { id: idAt(saved, 0) });
+
+            expect(mockWorker.start).not.toHaveBeenCalled();
+            expect(applied.pcFinder.run).toBe(done.pcFinder.run);
+            expect(applied.pcFinder.warning).toBeNull();
+            // An option without effect is not in the preset, so it stays
+            expect(applied.pcFinder.options).toMatchObject({ lines: 2, tspinLines: 3 });
+            expect(mockSaveViewSettings).toHaveBeenCalledWith(expect.objectContaining({
+                pcFinderLines: 2, pcFinderTspinLines: 3,
+            }));
+        });
+
+        test('a preset without a queue leaves the input alone', () => {
+            const saved = save(withInput(createState(), { queueFormat: 'slots', quizText: '#Q=[](O)O' }));
+            const pattern = withInput(dispatch(saved, 'setPcFinderOptions', { lines: 4 }), {
+                queueFormat: 'pattern', queueText: '*p6',
+            });
+            const applied = dispatch(pattern, 'applyPcFinderPreset', { id: idAt(saved, 0) });
+            expect(applied.pcFinder.options.lines).toBe(2);
+            expect(applied.pcFinder.input).toBe(pattern.pcFinder.input);
+        });
+
+        test('reopening keeps an applied default pattern on its page only', () => {
+            const pageOf = (index: number) => ({
+                index, field: { obj: board() }, comment: { text: '#Q=[](O)OT' }, flags: { ...FLAGS },
+            });
+            const base = createState({ pages: [pageOf(0), pageOf(1)] as Page[], queueText: '*p7' });
+            const saved = save(base);
+            const edited = withInput(saved, { queueFormat: 'slots', quizText: '#Q=[](I)O' });
+            const applied = dispatch(edited, 'applyPcFinderPreset', { id: idAt(saved, 0) });
+
+            expect(dispatch(applied, 'openPcFinderModal').pcFinder.input)
+                .toMatchObject({ queueFormat: 'pattern', queueText: '*p7' });
+            const moved = { ...applied, fumen: { ...applied.fumen, currentIndex: 1 } };
+            expect(dispatch(moved, 'openPcFinderModal').pcFinder.input)
+                .toMatchObject({ queueFormat: 'slots', quizText: '#Q=[](O)OT' });
+        });
+
+        test('saves the same conditions once and refuses more than the limit', () => {
+            let state = save(save(createState()));
+            expect(state.pcFinder.presets).toHaveLength(1);
+            expect(mockSavePresets).toHaveBeenCalledTimes(1);
+
+            for (const queueText of ['*p1', '*p2', '*p3', '*p4', '*p5', '*p6', '*p7', '*!', 'T', 'I', 'O', 'L', 'J']) {
+                state = save(withInput(state, { queueText }));
+            }
+            expect(state.pcFinder.presets).toHaveLength(PC_FINDER_PRESET_LIMIT);
+            expect(stored).toHaveLength(PC_FINDER_PRESET_LIMIT);
+            expect(mockShowToast).toHaveBeenCalledTimes(2);
+        });
+
+        test('saves nothing for conditions that cannot run', () => {
+            const state = createState({ queueText: '*p9' });
+            expect(save(state)).toBe(state);
+            expect(mockSavePresets).not.toHaveBeenCalled();
+        });
+
+        test('takes over what another tab saved or deleted', () => {
+            const first = save(createState());
+            const other = save(withInput(createState(), { queueText: '*p7' }));
+            expect(other.pcFinder.presets).toHaveLength(2);
+            // This tab still shows one: saving the same as the other tab did brings both
+            const synced = save(withInput(first, { queueText: '*p7' }));
+            expect(synced.pcFinder.presets).toEqual(other.pcFinder.presets);
+            expect(mockSavePresets).toHaveBeenCalledTimes(2);
+
+            const id = idAt(first, 0);
+            dispatch(other, 'deletePcFinderPreset', { id });
+            const deleted = dispatch(synced, 'deletePcFinderPreset', { id });
+            expect(deleted.pcFinder.presets).toEqual([other.pcFinder.presets[1]]);
+            expect(mockSavePresets).toHaveBeenCalledTimes(3);
+        });
+
+        test('changes nothing when the storage fails, and says so', () => {
+            const saved = save(createState());
+            const next = withInput(saved, { queueText: '*p7' });
+
+            mockSavePresets.mockReturnValue(false);
+            expect(save(next)).toBe(next);
+            expect(dispatch(next, 'deletePcFinderPreset', { id: idAt(saved, 0) })).toBe(next);
+
+            // An unreadable list must not be replaced by a new one
+            mockSavePresets.mockClear();
+            stored = null;
+            expect(save(next)).toBe(next);
+            expect(mockSavePresets).not.toHaveBeenCalled();
+            expect(mockShowToast).toHaveBeenCalledTimes(3);
+        });
+
+        test('opening reads the list and leaves the delete mode, which also ends with the last preset', () => {
+            const saved = save(createState());
+            const editing = dispatch(saved, 'setPcFinderUi', { presetsEditing: true });
+            const stale = { ...editing, pcFinder: { ...editing.pcFinder, presets: [] } };
+            const opened = dispatch(stale, 'openPcFinderModal');
+            expect(opened.pcFinder.presets).toEqual(saved.pcFinder.presets);
+            expect(opened.pcFinder.ui.presetsEditing).toBe(false);
+
+            const deleted = dispatch(editing, 'deletePcFinderPreset', { id: idAt(saved, 0) });
+            expect(deleted.pcFinder.presets).toEqual([]);
+            expect(deleted.pcFinder.ui.presetsEditing).toBe(false);
+        });
+
+        test('nothing changes while a search runs', () => {
+            const running = dispatch(save(createState()), 'startPcFinderSearch');
+            const id = idAt(running, 0);
+            mockSavePresets.mockClear();
+            expect(save(running)).toBe(running);
+            expect(dispatch(running, 'applyPcFinderPreset', { id })).toBe(running);
+            expect(dispatch(running, 'deletePcFinderPreset', { id })).toBe(running);
+            expect(mockSavePresets).not.toHaveBeenCalled();
+        });
+
+        test('a new document loads its own comment queue over an applied default pattern', () => {
+            const pages = [{
+                index: 0, field: { obj: board() }, comment: { text: '#Q=[](O)OT' }, flags: { ...FLAGS },
+            }] as Page[];
+            const saved = save(createState({ pages, queueText: '*p7' }));
+            // The old document had the same queue, loaded into Slots before the preset was applied
+            const opened = dispatch(saved, 'openPcFinderModal');
+            expect(opened.pcFinder.ui.quizInputOriginPageIndex).toBe(0);
+            const applied = dispatch(opened, 'applyPcFinderPreset', { id: idAt(saved, 0) });
+            const replaced = {
+                ...applied, fumen: { pages, currentIndex: 0 }, pcFinder: resetPcFinderForNewDocument(applied.pcFinder),
+            };
+            expect(dispatch(replaced, 'openPcFinderModal').pcFinder.input)
+                .toMatchObject({ queueFormat: 'slots', quizText: '#Q=[](O)OT' });
+        });
+
+        test('a new document keeps the presets', () => {
+            const saved = dispatch(save(createState()), 'startPcFinderSearch');
+            expect(resetPcFinderForNewDocument(saved.pcFinder).presets).toBe(saved.pcFinder.presets);
+        });
     });
 });

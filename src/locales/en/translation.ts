@@ -32,6 +32,11 @@
         Undo: 'Undo',
         ClearedAllPages: 'Cleared all pages ({{count}})',
     },
+    BoardInfo: {
+        Full: 'HEIGHT {{height}} · BLOCKS {{blocks}} · EMPTY {{empty}} ({{multiple}}) · PC {{lines}}',
+        Short: 'H {{height}} · B {{blocks}} · E {{empty}} ({{multiple}}) · PC {{lines}}',
+        Minimal: 'E{{empty}}({{multiple}}) PC{{lines}}',
+    },
     UserSettings: {
         Title: 'User Settings',
         Tabs: {
@@ -57,6 +62,12 @@
         },
         ShowFlags: {
             Title: 'Show FLAGS',
+        },
+        BoardInfo: {
+            Title: 'Show board info',
+            Description: 'Shows the height, blocks and empty cells at the top of the field in Edit.'
+                + ' 4n means the empty cells are a multiple of 4. PC 4L means the cell count allows a perfect clear'
+                + ' in 4 lines at the fewest, and PC — in none; check with SOLVE whether it can be done.',
         },
         InitialScreen: {
             Title: 'Initial screen',
@@ -776,6 +787,17 @@
         ResetInput: 'Use this page',
         FixLines: 'Set Lines to {{lines}}',
         FixSoftDrop: 'Turn off Hard drop only',
+        Preset: {
+            Title: 'Presets',
+            Save: '+ Save current',
+            Edit: 'Edit',
+            Done: 'Done',
+            Delete: 'Delete {{label}}',
+            PageQueue: 'Page queue',
+            OptionsOnly: 'Options only',
+            Full: 'You can save up to {{limit}} presets. Delete one you no longer need with Edit.',
+            SaveFailed: 'The presets could not be saved on this device.',
+        },
         EditConditions: 'Edit settings',
         HideConditions: 'Hide settings',
         AdvancedOptions: 'Advanced settings',

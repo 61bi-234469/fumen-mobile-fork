@@ -100,6 +100,7 @@ export const view: View<State, Actions> = (state, actions) => {
             paintPaletteMinoDesign: state.temporary.userSettings.paintPaletteMinoDesign,
             keepGrayOnPaintDrag: state.temporary.userSettings.keepGrayOnPaintDrag,
             flagsHidden: state.temporary.userSettings.flagsHidden,
+            boardInfoVisible: state.temporary.userSettings.boardInfoVisible,
             initialScreen: state.temporary.userSettings.initialScreen,
             openTreeScreenOnTreeData: state.temporary.userSettings.openTreeScreenOnTreeData,
             loop: state.temporary.userSettings.loop,
@@ -187,23 +188,27 @@ export const view: View<State, Actions> = (state, actions) => {
             });
         })() : undefined as any,
 
-        state.modal.pcFinder ? PcFinderModal({
-            actions,
-            pcFinder: state.pcFinder,
-            plan: resolveCurrentPcFinderPlan(state),
-            validLines: resolveCurrentPcFinderValidLines(state),
-            originStatus: resolveCurrentPcFinderOriginStatus(state),
-            pageIndex: state.fumen.currentIndex,
-            currentPages: getCurrentPageThumbnailPages(state.fumen.pages, state.fumen.currentIndex),
-            rotationSystem: state.mode.rotationSystem,
-            treeEnabled: state.tree.enabled,
-            importBlock: pcFinderImportBlock(state),
-            guideLineColor: state.fumen.guideLineColor,
-            displayWidth: state.display.width,
-            isEditorScreen: state.mode.screen === Screens.Editor,
-            aiRunning: state.coldClear.isRunning,
-            coverRunning: state.coverFinder.run.status === 'running',
-        }) : state.modal.coverFinder ? (() => {
+        state.modal.pcFinder ? (() => {
+            // Solved once per render: the import check reuses it
+            const originStatus = resolveCurrentPcFinderOriginStatus(state);
+            return PcFinderModal({
+                actions,
+                originStatus,
+                pcFinder: state.pcFinder,
+                plan: resolveCurrentPcFinderPlan(state),
+                validLines: resolveCurrentPcFinderValidLines(state),
+                pageIndex: state.fumen.currentIndex,
+                currentPages: getCurrentPageThumbnailPages(state.fumen.pages, state.fumen.currentIndex),
+                rotationSystem: state.mode.rotationSystem,
+                treeEnabled: state.tree.enabled,
+                importBlock: pcFinderImportBlock(state, originStatus.kind === 'match'),
+                guideLineColor: state.fumen.guideLineColor,
+                displayWidth: state.display.width,
+                isEditorScreen: state.mode.screen === Screens.Editor,
+                aiRunning: state.coldClear.isRunning,
+                coverRunning: state.coverFinder.run.status === 'running',
+            });
+        })() : state.modal.coverFinder ? (() => {
             // Solved once per render: the origin status and the import check reuse it
             const plan = resolveCurrentCoverPlan(state);
             const originStatus = resolveCurrentCoverOriginStatus(state, plan);

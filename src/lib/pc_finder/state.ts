@@ -2,7 +2,10 @@
 // Kept free of the worker wrapper so that widely imported action modules can use it.
 import { Piece } from '../enums';
 import { Field } from '../fumen/field';
-import { initialSolverQueueInput, SolverQueueInput, SolverQueueSlot } from '../solver_queue';
+import {
+    hasManualQueueInput, initialSolverQueueInput, queueFormatOf, SolverQueueInput, SolverQueueSlot,
+} from '../solver_queue';
+import type { SolverPreset } from '../solver_presets';
 import { PcFinderMinimal } from './minimal';
 import { PcFinderOriginKind } from './start';
 import {
@@ -35,6 +38,8 @@ export const PC_FINDER_SOLUTION_LIMITS = [100, 500, 2000];
 export const PC_FINDER_TIME_LIMITS = [30, 60, 120, 180, 300, 600];
 export const PC_FINDER_CONDITIONS: PcFinderConditionKind[] = ['none', 'tspin', 'quad', 'b2b'];
 export const PC_FINDER_PAGE_SIZE = 50;
+// The element the running clock writes the elapsed time into
+export const PC_FINDER_ELAPSED_ID = 'pc-finder-elapsed';
 
 export const defaultPcFinderOptions: PcFinderOptions = {
     lines: 4,
@@ -75,6 +80,9 @@ export const normalizePcFinderOptions = (options: Partial<PcFinderOptions>): PcF
         ),
     };
 };
+
+// Search conditions saved on this device (see presets.ts)
+export type PcFinderPreset = SolverPreset<PcFinderOptions>;
 
 // The time limit the search runs with under these options
 export const pcFinderTimeLimitSec = (options: PcFinderOptions): number => (
@@ -160,6 +168,8 @@ export interface PcFinderUiState {
     commentQueueText?: string | null;
     // Slot the piece buttons fill in the Slots notation; 'next' when unset
     queueSlotFocus?: SolverQueueSlot;
+    // The saved presets are being deleted instead of applied
+    presetsEditing?: boolean;
 }
 
 export const defaultPcFinderUiState: PcFinderUiState = {
@@ -187,6 +197,8 @@ export interface PcFinderState {
     warning: number | null;
     run: PcFinderRun;
     ui: PcFinderUiState;
+    // As stored on this device; read whenever the modal opens
+    presets?: PcFinderPreset[];
 }
 
 export const idlePcFinderRun = (runId: number): PcFinderRun => ({
@@ -333,9 +345,28 @@ export const cancelPcFinderRun = (run: PcFinderRun, now: number): PcFinderRun =>
 // stop them here so that code replacing the whole document can stop a search without importing it
 export const pcFinderRuntime: { stop: () => void } = { stop: () => undefined };
 
+// A preset may tie the default pattern to its page. In another document that page has its own comment queue
+const releasePresetOrigin = (pcFinder: PcFinderState): PcFinderState => {
+    const { input, ui } = pcFinder;
+    if (ui === undefined || ui.inputOriginPageIndex === null
+        || hasManualQueueInput({ ...input, queueFormat: 'pattern' })) {
+        return pcFinder;
+    }
+    return {
+        ...pcFinder,
+        ui: {
+            ...ui,
+            inputOriginPageIndex: null,
+            // Behind the pattern, a queue loaded in the old document would pass for one loaded in the new one
+            ...(queueFormatOf(input) === 'pattern' ? { quizInputOriginPageIndex: null } : {}),
+        },
+    };
+};
+
 // The document was replaced: a result computed for the old one must not be importable into the new one
-export const resetPcFinderForNewDocument = (pcFinder: PcFinderState): PcFinderState => {
+export const resetPcFinderForNewDocument = (current: PcFinderState): PcFinderState => {
     pcFinderRuntime.stop();
+    const pcFinder = releasePresetOrigin(current);
     if (pcFinder.run.status === 'idle' && pcFinder.warning === null) {
         return pcFinder;
     }

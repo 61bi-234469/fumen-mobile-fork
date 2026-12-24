@@ -8,7 +8,10 @@ import {
     countPcFinderPattern, ParsedPcFinderInput, parsePcFinderFixedInput, parsePcFinderInput, patternDrawLength,
     resolvePcFinderLength,
 } from './pattern';
-import { buildPcFinderSignature, PcFinderBlockReason, PcFinderStart, resolvePcFinderStart } from './start';
+import {
+    buildPcFinderSignature, PcFinderBlockReason, pcFinderBlockReason, PcFinderBoard, PcFinderStart,
+    resolvePcFinderBoard, resolvePcFinderStart,
+} from './start';
 import { PcFinderInputKind, PcFinderOptions, PcFinderRunOrigin, pcFinderTimeLimitSec } from './state';
 import {
     PC_FINDER_ENUMERATE_TIME_LIMIT_MS, PC_FINDER_MAX_LINES, PC_FINDER_QUEUE_LIMIT, PC_FINDER_QUEUE_WARNING,
@@ -231,19 +234,20 @@ export const buildPcFinderRequest = (
     };
 };
 
-// Line counts (1..PC_FINDER_MAX_LINES) that pass the board checks on this page
-export const findValidPcFinderLines = (pages: Page[], pageIndex: number): number[] => {
-    if (pages[pageIndex] === undefined) {
-        return [];
-    }
+// Line counts (1..PC_FINDER_MAX_LINES) that pass the board checks
+export const validPcFinderLinesOf = (board: PcFinderBoard): number[] => {
     const valid: number[] = [];
     for (let lines = 1; lines <= PC_FINDER_MAX_LINES; lines += 1) {
-        if (resolvePcFinderStart(pages, pageIndex, lines).blockReason === null) {
+        if (pcFinderBlockReason(board, lines) === null) {
             valid.push(lines);
         }
     }
     return valid;
 };
+
+export const findValidPcFinderLines = (pages: Page[], pageIndex: number): number[] => (
+    pages[pageIndex] === undefined ? [] : validPcFinderLinesOf(resolvePcFinderBoard(pages, pageIndex))
+);
 
 export type PcFinderOriginStatus =
     | { kind: 'match' }

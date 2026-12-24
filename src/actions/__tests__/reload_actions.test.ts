@@ -36,7 +36,10 @@ jest.mock('../../lib/toast', () => ({ showToast: jest.fn() }));
 
 jest.mock('../../lib/force_reload', () => ({ forceReload: jest.fn(() => Promise.resolve()) }));
 
-jest.mock('../../lib/update_screen', () => ({ markAppUpdating: jest.fn() }));
+jest.mock('../../lib/update_screen', () => ({
+    markAppUpdating: jest.fn(),
+    saveScreenSnapshot: jest.fn(),
+}));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { utilsActions } = require('../utils');
@@ -45,7 +48,7 @@ const { memento } = require('../../memento');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { forceReload } = require('../../lib/force_reload');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { markAppUpdating } = require('../../lib/update_screen');
+const { markAppUpdating, saveScreenSnapshot } = require('../../lib/update_screen');
 
 const createState = (reloading: boolean) => ({
     fumen: { pages: ['uncommitted'] },
@@ -95,12 +98,13 @@ describe('reload actions', () => {
         const order: string[] = [];
         memento.saveImmediately.mockImplementation(() => order.push('save'));
         markAppUpdating.mockImplementation(() => order.push('mark'));
+        saveScreenSnapshot.mockImplementation(() => order.push('snapshot'));
         reload.mockImplementation(() => order.push('reload'));
 
         const next = utilsActions.reloadToApplyUpdate()(createState(false)) as any;
 
         expect(memento.saveImmediately).toHaveBeenCalledWith(['committed']);
-        expect(order).toEqual(['save', 'mark', 'reload']);
+        expect(order).toEqual(['save', 'mark', 'snapshot', 'reload']);
         expect(next.temporary).toMatchObject({ reloading: true, updateFound: true });
     });
 

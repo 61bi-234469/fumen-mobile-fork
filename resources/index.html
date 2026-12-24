@@ -120,16 +120,28 @@
             align-items: center;
             justify-content: center;
             padding: 24px;
-            background-color: #ffffff;
-            color: #333333;
+            background-color: rgba(15, 23, 42, 0.62);
+            color: #ffffff;
             text-align: center;
+        }
+        /* After the reload a picture of the last screen takes the place of the board, dimmed just as much */
+        .app-update-screen.has-snapshot {
+            background-color: rgb(15, 23, 42);
+        }
+        .app-update-snapshot {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: -1;
+            width: 100%;
+            opacity: 0.38;
         }
         .app-update-spinner {
             width: 40px;
             height: 40px;
             margin-bottom: 20px;
-            border: 4px solid #d6e4f2;
-            border-top-color: #1976d2;
+            border: 4px solid rgba(255, 255, 255, 0.35);
+            border-top-color: #ffffff;
             border-radius: 50%;
             animation: app-update-spin 1s linear infinite;
         }
@@ -140,7 +152,6 @@
         .app-update-detail {
             margin-top: 8px;
             font-size: 14px;
-            color: #616161;
         }
         .app-update-retry {
             margin-top: 20px;
@@ -434,6 +445,16 @@
         screen.id = 'app-update-screen';
         screen.setAttribute('datatest', 'app-update-screen');
         screen.setAttribute('role', 'status');
+        var snapshot = sessionStorage.getItem('app-updating-snapshot@1');
+        if (snapshot) {
+            // Used once: if the app fails to start, the next load may be of another fumen
+            sessionStorage.removeItem('app-updating-snapshot@1');
+            var picture = append(screen, 'img', 'app-update-snapshot', '');
+            picture.alt = '';
+            picture.decoding = 'sync';
+            picture.src = snapshot;
+            screen.className += ' has-snapshot';
+        }
         var spinner = append(screen, 'div', 'app-update-spinner', '');
         var title = append(screen, 'div', 'app-update-title', info.title);
         var detail = append(screen, 'div', 'app-update-detail', info.detail);

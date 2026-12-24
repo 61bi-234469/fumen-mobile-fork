@@ -1,9 +1,13 @@
 import { updateServiceWorker } from '../service_worker';
-import { markAppReloading, markAppUpdating } from '../update_screen';
+import { markAppReloading, markAppUpdating, saveScreenSnapshot } from '../update_screen';
 import { clearAppCaches, forceReload, isForceReloading, refreshDocumentHttpCache } from '../force_reload';
 
 jest.mock('../service_worker', () => ({ updateServiceWorker: jest.fn() }));
-jest.mock('../update_screen', () => ({ markAppReloading: jest.fn(), markAppUpdating: jest.fn() }));
+jest.mock('../update_screen', () => ({
+    markAppReloading: jest.fn(),
+    markAppUpdating: jest.fn(),
+    saveScreenSnapshot: jest.fn(),
+}));
 
 describe('force_reload', () => {
     const globalAny = global as any;
@@ -106,7 +110,7 @@ describe('force_reload', () => {
 
         test.each([
             ['updated', 1, 0],
-            ['reload', 0, 0],
+            ['reload', 0, 1],
             ['incomplete', 0, 1],
             ['unregistered', 0, 1],
             ['broken', 0, 1],
@@ -119,6 +123,22 @@ describe('force_reload', () => {
 
             expect(markAppUpdating).toHaveBeenCalledTimes(updating);
             expect(markAppReloading).toHaveBeenCalledTimes(reloading);
+        });
+
+        // Leaving the marker drops the picture of an earlier reload, so the new one has to come after it.
+        test.each(['updated', 'reload'])('takes the picture between the marker and the reload: %s', async (update) => {
+            const order: string[] = [];
+            const { reload } = setup(update, jest.fn());
+            [markAppUpdating, markAppReloading].forEach(mark => (
+                (mark as jest.Mock).mockImplementationOnce(() => order.push('mark'))
+            ));
+            (saveScreenSnapshot as jest.Mock).mockImplementationOnce(() => order.push('snapshot'));
+            reload.mockImplementation(() => order.push('reload'));
+
+            await forceReload();
+
+            expect(order).toEqual(['mark', 'snapshot', 'reload']);
+            [markAppUpdating, markAppReloading].forEach(mark => (mark as jest.Mock).mockReset());
         });
 
         test('only reloads after the service worker has been updated', async () => {

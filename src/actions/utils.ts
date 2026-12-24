@@ -30,7 +30,7 @@ import { getURLQuery, parseFumenUrlParams } from '../params';
 import { Screens } from '../lib/enums';
 import { clearUnpinnedParts, saveParts } from '../lib/parts';
 import { forceReload } from '../lib/force_reload';
-import { markAppUpdating } from '../lib/update_screen';
+import { markAppUpdating, saveScreenSnapshot } from '../lib/update_screen';
 import { memento } from '../memento';
 import { toPagesForStorage } from './memento';
 import { createSnapshot, normalizeTreeAndPages, toTreeOperationTask } from './tree_operations';
@@ -257,6 +257,7 @@ export const utilsActions: Readonly<UtilsActions> = {
                     console.error(e);
                 }
                 markAppUpdating();
+                saveScreenSnapshot();
                 window.location.reload();
                 return {
                     temporary: {

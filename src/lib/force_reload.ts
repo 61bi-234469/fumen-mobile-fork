@@ -1,5 +1,5 @@
 import { updateServiceWorker } from './service_worker';
-import { markAppReloading, markAppUpdating } from './update_screen';
+import { markAppReloading, markAppUpdating, saveScreenSnapshot } from './update_screen';
 
 // このアプリはService Workerのプリキャッシュ(sw.js)から配信されるため、通常のリロードでは
 // 古いビルドがそのまま再生成される。そこで先にService Workerを更新し、変わったファイルだけを取得する。
@@ -98,8 +98,8 @@ export const forceReload = async (onUpdateFound?: () => void): Promise<void> => 
     const update = await updateServiceWorker({ onUpdateFound });
     if (update === 'updated') {
         markAppUpdating();
-    } else if (update !== 'reload') {
-        // 新しい版かどうかは分からないが、取得し直す間の空白と失敗に備えて画面は出す
+    } else {
+        // 新しい版とは限らないが、起動までの空白と読み込みの失敗に備えて画面は出す
         markAppReloading();
     }
     if (update === 'unregistered') {
@@ -108,5 +108,6 @@ export const forceReload = async (onUpdateFound?: () => void): Promise<void> => 
         await clearAppCaches();
         await refreshDocumentHttpCache();
     }
+    saveScreenSnapshot();
     window.location.reload();
 };

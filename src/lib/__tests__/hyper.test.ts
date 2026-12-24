@@ -3,6 +3,27 @@ import { HyperStage } from '../hyper';
 // hyper.ts only needs the shared layers from states.ts; loading the real module would build Konva objects.
 jest.mock('../../states', () => ({ resources: { konva: { layers: {} } } }));
 
+// A restored canvas context has lost the pixel ratio, which Konva applies only when a size is set.
+test('HyperStage.restoreContexts sets the same size again on every canvas and redraws', () => {
+    const size = { width: 300, height: 600 };
+    const layers = [{ setSize: jest.fn() }, { setSize: jest.fn() }];
+    const stage = {
+        size: () => size,
+        bufferCanvas: { setSize: jest.fn() },
+        getLayers: () => layers,
+        batchDraw: jest.fn(),
+    };
+    const hyperStage = new HyperStage();
+    expect(() => hyperStage.restoreContexts()).not.toThrow();
+    hyperStage.addStage(stage as any);
+
+    hyperStage.restoreContexts();
+
+    layers.forEach(layer => expect(layer.setSize).toHaveBeenCalledWith(size));
+    expect(stage.bufferCanvas.setSize).toHaveBeenCalledWith(300, 600);
+    expect(stage.batchDraw).toHaveBeenCalledTimes(1);
+});
+
 describe('HyperStage.removeStage', () => {
     const createStage = () => {
         const calls: string[] = [];

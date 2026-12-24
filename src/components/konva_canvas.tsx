@@ -40,6 +40,11 @@ export const KonvaCanvas: Component<Props> = ({ canvas, hyperStage, actions }) =
 
         hyperStage.addStage(stage);
 
+        // バブリングしないイベントなので、各Layerのcanvasの分はcaptureで受け取る
+        const restoreContexts = () => hyperStage.restoreContexts();
+        element.addEventListener('contextrestored', restoreContexts, true);
+        stage.bufferCanvas._canvas.addEventListener('contextrestored', restoreContexts);
+
         actions.refresh();
     };
 

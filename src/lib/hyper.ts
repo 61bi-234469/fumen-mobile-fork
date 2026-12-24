@@ -31,6 +31,18 @@ export class HyperStage {
         }
     }
 
+    // Konva は canvas の拡大設定(画素比)をサイズ設定時にしか行わない。モバイルでタブが裏に回るなどして
+    // 描画コンテキストが失われると、復元後は等倍に戻り盤面が縮んで描かれるため、同じサイズを設定し直す。
+    restoreContexts() {
+        if (this.stage === undefined) {
+            return;
+        }
+        const size = this.stage.size();
+        this.stage.bufferCanvas.setSize(size.width, size.height);
+        this.stage.getLayers().forEach(layer => layer.setSize(size));
+        this.stage.batchDraw();
+    }
+
     batchDraw() {
         if (this.stage !== undefined) {
             this.stage.batchDraw();

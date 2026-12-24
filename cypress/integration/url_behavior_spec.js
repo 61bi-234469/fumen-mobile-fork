@@ -79,6 +79,36 @@ describe('URL behavior', () => {
         cy.window().its('__blockColorAtLoad').should('eq', Color.Gray.Normal);
     });
 
+    // The reload from the menu drops every cache, so on a slow network the page stays blank until the
+    // bundles arrive unless index.html draws the update screen by itself.
+    it('shows the update screen until the app has loaded again', () => {
+        visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
+        cy.get(datatest('app-update-screen')).should('not.exist');
+
+        cy.intercept(/\/main\.[0-9a-f]+\.bundle\.js/, req => req.on('response', res => res.setDelay(3000)))
+            .as('slowBundle');
+        cy.wrap(Cypress.automation('remote:debugger:protocol', { command: 'Network.clearBrowserCache' }));
+
+        // Cypress holds its commands until the load event, when the screen is already gone, so record
+        // it from inside the page while the bundle is still on its way.
+        cy.on('window:before:load', (win) => {
+            const timer = win.setInterval(() => {
+                const screen = win.document.querySelector(datatest('app-update-screen'));
+                if (screen && 0 < screen.getBoundingClientRect().height) {
+                    win.__updateScreenText = screen.textContent;
+                    win.clearInterval(timer);
+                }
+            }, 50);
+        });
+
+        operations.menu.reloadApp();
+
+        cy.wait('@slowBundle');
+        cy.window().its('__updateScreenText').should('contain', 'Updating...');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+        cy.get(datatest('app-update-screen')).should('not.exist');
+    });
+
     // Skipped: asserts a live-URL state-sync feature the app does not implement (and never has — no
     // history.pushState/replaceState or location.hash writes exist anywhere in src/ git history). The app
     // only reads URL params; it never rewrites the URL to reflect editor/screen/tree state. These specs

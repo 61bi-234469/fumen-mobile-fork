@@ -1,10 +1,9 @@
 ﻿import { View } from 'hyperapp';
-import { div, span } from '@hyperapp/html';
+import { div } from '@hyperapp/html';
 import { Actions } from './actions';
 import { State } from './states';
 import { Screens } from './lib/enums';
 import { i18n } from './locales/keys';
-import { px, style } from './lib/types';
 import { view as readerView } from './views/reader';
 import { view as editorView } from './views/editor/editor';
 import { view as listView } from './views/list_view';
@@ -269,31 +268,13 @@ export const view: View<State, Actions> = (state, actions) => {
         state.temporary.reloading ? div({
             key: 'reloading-overlay',
             datatest: 'reloading-overlay',
+            className: 'app-update-screen',
             role: 'status',
             'aria-live': 'polite',
-            style: style({
-                position: 'fixed',
-                inset: '0',
-                zIndex: 10000,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: px(12),
-                backgroundColor: 'rgba(15, 23, 42, 0.55)',
-                color: '#ffffff',
-                fontSize: px(15),
-                fontWeight: 500,
-            }),
         }, [
-            div({ className: 'preloader-wrapper small active' }, [
-                div({ className: 'spinner-layer spinner-blue-only' }, [
-                    div({ className: 'circle-clipper left' }, [div({ className: 'circle' })]),
-                    div({ className: 'gap-patch' }, [div({ className: 'circle' })]),
-                    div({ className: 'circle-clipper right' }, [div({ className: 'circle' })]),
-                ]),
-            ]),
-            span([i18n.Toast.Reloading()]),
+            div({ className: 'app-update-spinner' }),
+            div({ className: 'app-update-title' }, [i18n.AppUpdate.Title()]),
+            div({ className: 'app-update-detail' }, [i18n.AppUpdate.Detail()]),
         ]) : undefined as any,
 
         div({ key: 'view-end' }),

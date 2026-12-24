@@ -944,6 +944,10 @@ export const operations = {
             operations.menu.open();
             cy.get(datatest('btn-user-settings')).click();
         },
+        reloadApp: () => {
+            operations.menu.open();
+            cy.get(datatest('btn-force-reload')).click();
+        },
         // ユーザー設定モーダル内のタブを選択する
         selectUserSettingsTab: (tab) => {
             cy.get(datatest(`tab-user-settings-${tab}`)).click();

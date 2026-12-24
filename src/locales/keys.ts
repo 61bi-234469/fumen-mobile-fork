@@ -11,6 +11,12 @@ export const i18n = {
     Top: {
         RestoreFromStorage: () => t('Top.RestoreFromStorage'),
     },
+    AppUpdate: {
+        Title: () => t('AppUpdate.Title'),
+        Detail: () => t('AppUpdate.Detail'),
+        Failed: () => t('AppUpdate.Failed'),
+        Retry: () => t('AppUpdate.Retry'),
+    },
     Toast: {
         CopiedToClipboard: () => t('Toast.CopiedToClipboard'),
         CopiedImageToClipboard: () => t('Toast.CopiedImageToClipboard'),
@@ -31,7 +37,6 @@ export const i18n = {
         NoImportableClipboardData: () => t('Toast.NoImportableClipboardData'),
         NoImportableTextData: () => t('Toast.NoImportableTextData'),
         AutosaveFailed: () => t('Toast.AutosaveFailed'),
-        Reloading: () => t('Toast.Reloading'),
         UpdateAvailable: () => t('Toast.UpdateAvailable'),
         UpdateAction: () => t('Toast.UpdateAction'),
         Undo: () => t('Toast.Undo'),

@@ -79,11 +79,13 @@ describe('URL behavior', () => {
         cy.window().its('__blockColorAtLoad').should('eq', Color.Gray.Normal);
     });
 
-    // The reload from the menu drops every cache, so on a slow network the page stays blank until the
-    // bundles arrive unless index.html draws the update screen by itself.
+    // Without a service worker to update, the menu reload fetches everything again. On a slow network the
+    // page then stays blank until the bundles arrive unless index.html draws the update screen by itself.
     it('shows the update screen until the app has loaded again', () => {
         visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
         cy.get(datatest('app-update-screen')).should('not.exist');
+        cy.window().then(win => win.navigator.serviceWorker.getRegistrations()
+            .then(registrations => Promise.all(registrations.map(registration => registration.unregister()))));
 
         cy.intercept(/\/main\.[0-9a-f]+\.bundle\.js/, req => req.on('response', res => res.setDelay(3000)))
             .as('slowBundle');
@@ -107,6 +109,20 @@ describe('URL behavior', () => {
         cy.window().its('__updateScreenText').should('contain', 'Updating...');
         cy.get(datatest('text-pages')).should('have.text', '1 / 1');
         cy.get(datatest('app-update-screen')).should('not.exist');
+    });
+
+    it('keeps the caches when the menu reload finds no newer version', () => {
+        visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
+        cy.window().then(win => win.navigator.serviceWorker.ready
+            .then(() => win.caches.open('reload-test'))
+            .then(() => { win.__beforeReload = true; }));
+
+        operations.menu.reloadApp();
+
+        cy.window().should('not.have.property', '__beforeReload');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+        cy.get(datatest('app-update-screen')).should('not.exist');
+        cy.window().then(win => win.caches.delete('reload-test')).should('eq', true);
     });
 
     // Skipped: asserts a live-URL state-sync feature the app does not implement (and never has — no

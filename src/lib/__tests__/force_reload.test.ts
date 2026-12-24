@@ -1,4 +1,7 @@
+import { updateServiceWorker } from '../service_worker';
 import { clearAppCaches, forceReload, refreshDocumentHttpCache } from '../force_reload';
+
+jest.mock('../service_worker', () => ({ updateServiceWorker: jest.fn() }));
 
 describe('force_reload', () => {
     const globalAny = global as any;
@@ -69,15 +72,60 @@ describe('force_reload', () => {
         );
     });
 
-    test('still reloads when HTTP cache revalidation fails', async () => {
-        const reload = jest.fn();
-        setServiceWorker({ getRegistrations: jest.fn().mockResolvedValue([]) });
-        globalAny.caches = { keys: jest.fn().mockResolvedValue([]), delete: jest.fn() };
-        globalAny.fetch = jest.fn().mockRejectedValue(new Error('offline'));
-        globalAny.window = { location: { reload, href: 'https://example.test/app/' } };
+    describe('forceReload', () => {
+        const documentUrl = 'https://example.test/app/';
 
-        await forceReload();
+        const setup = ({ updated, fetchMock }: { updated: boolean, fetchMock: jest.Mock }) => {
+            const reload = jest.fn();
+            const deleteCache = jest.fn().mockResolvedValue(true);
+            (updateServiceWorker as jest.Mock).mockResolvedValue(updated);
+            setServiceWorker({ getRegistrations: jest.fn().mockResolvedValue([]) });
+            globalAny.caches = { keys: jest.fn().mockResolvedValue(['a']), delete: deleteCache };
+            globalAny.fetch = fetchMock;
+            globalAny.window = { location: { reload, href: documentUrl } };
+            return { reload, deleteCache };
+        };
 
-        expect(reload).toHaveBeenCalledTimes(1);
+        test('keeps the caches when the service worker could be updated', async () => {
+            const fetchMock = jest.fn();
+            const { reload, deleteCache } = setup({ fetchMock, updated: true });
+
+            await forceReload();
+
+            expect(deleteCache).not.toHaveBeenCalled();
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        test('drops the caches when the update fails while the server answers', async () => {
+            const { reload, deleteCache } = setup({ fetchMock: jest.fn().mockResolvedValue({}), updated: false });
+
+            await forceReload();
+
+            expect(deleteCache).toHaveBeenCalledWith('a');
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        test('keeps the caches offline, where the app could not be loaded again', async () => {
+            const fetchMock = jest.fn().mockRejectedValue(new Error('offline'));
+            const { reload, deleteCache } = setup({ fetchMock, updated: false });
+
+            await forceReload();
+
+            expect(deleteCache).not.toHaveBeenCalled();
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
+
+        test('still reloads when HTTP cache revalidation fails', async () => {
+            const fetchMock = jest.fn((url: string) => (
+                url === documentUrl ? Promise.reject(new Error('timeout')) : Promise.resolve({})
+            ));
+            const { reload, deleteCache } = setup({ fetchMock, updated: false });
+
+            await forceReload();
+
+            expect(deleteCache).toHaveBeenCalledWith('a');
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
     });
 });

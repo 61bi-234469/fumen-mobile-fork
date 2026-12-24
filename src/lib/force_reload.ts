@@ -1,15 +1,26 @@
+import { updateServiceWorker } from './service_worker';
+
 // このアプリはService Workerのプリキャッシュ(sw.js)から配信されるため、通常のリロードでは
-// 古いビルドがそのまま再生成される。登録解除とCache Storageの削除に加え、HTMLのHTTPキャッシュも
-// 再検証してから読み込み直す。
+// 古いビルドがそのまま再生成される。そこで先にService Workerを更新し、変わったファイルだけを取得する。
+// 更新処理自体が壊れているときに限り、このアプリの登録とプリキャッシュを消して読み込み直す。
 
 const DOCUMENT_REVALIDATE_TIMEOUT_MS = 3000;
+const SERVER_CHECK_TIMEOUT_MS = 3000;
+
+// 本番と /preview/ は同じオリジンにあるため、消すのはこのスコープのものだけにする。
+// Workbox のプリキャッシュ名はスコープで終わる。スコープを含まない実行時キャッシュは両者の共有なので残す。
+const getAppScope = (): string => new URL('./', window.location.href).href;
 
 const unregisterServiceWorkers = async (): Promise<void> => {
     if (typeof navigator === 'undefined' || navigator.serviceWorker === undefined) {
         return;
     }
     const registrations = await navigator.serviceWorker.getRegistrations();
-    await Promise.all(registrations.map(registration => registration.unregister()));
+    const scope = getAppScope();
+    await Promise.all(
+        registrations.filter(registration => registration.scope === scope)
+            .map(registration => registration.unregister()),
+    );
 };
 
 const deleteCacheStorage = async (): Promise<void> => {
@@ -17,7 +28,34 @@ const deleteCacheStorage = async (): Promise<void> => {
         return;
     }
     const keys = await caches.keys();
-    await Promise.all(keys.map(key => caches.delete(key)));
+    const scope = getAppScope();
+    await Promise.all(keys.filter(key => key.endsWith(scope)).map(key => caches.delete(key)));
+};
+
+const fetchWithTimeout = async (url: string, timeoutMs: number, init: RequestInit): Promise<Response> => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
+    const timer = controller !== undefined
+        ? setTimeout(() => controller.abort(), timeoutMs)
+        : undefined;
+    try {
+        return await fetch(url, { ...init, credentials: 'same-origin', signal: controller?.signal });
+    } finally {
+        if (timer !== undefined) {
+            clearTimeout(timer);
+        }
+    }
+};
+
+// sw.js はプリキャッシュに含まれないので、Service Worker の制御下でも必ずサーバーへ届く。
+// サーバー障害や Wi-Fi のログイン画面の応答を、取り直せる状態と取り違えないよう中身の種類まで見る。
+const canFetchServiceWorker = async (): Promise<boolean> => {
+    try {
+        const response = await fetchWithTimeout('./sw.js', SERVER_CHECK_TIMEOUT_MS, { cache: 'no-store' });
+        return response.ok && !response.redirected
+            && /javascript/.test(response.headers.get('content-type') ?? '');
+    } catch {
+        return false;
+    }
 };
 
 // GitHub PagesはCache-Control: max-age=600を返すため、SW削除直後のリロードでも
@@ -29,22 +67,10 @@ export const refreshDocumentHttpCache = async (
     if (typeof fetch !== 'function' || typeof window === 'undefined' || !window.location?.href) {
         return;
     }
-    const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
-    const timer = controller !== undefined
-        ? setTimeout(() => controller.abort(), timeoutMs)
-        : undefined;
     try {
-        await fetch(window.location.href, {
-            cache: 'reload',
-            credentials: 'same-origin',
-            signal: controller?.signal,
-        });
+        await fetchWithTimeout(window.location.href, timeoutMs, { cache: 'reload' });
     } catch {
         // Ignore network/timeout errors so reload still runs.
-    } finally {
-        if (timer !== undefined) {
-            clearTimeout(timer);
-        }
     }
 };
 
@@ -61,8 +87,19 @@ export const clearAppCaches = async (): Promise<void> => {
     }
 };
 
+let reloading = false;
+
+// 描画を待たずに分かるよう、state ではなくここで持つ。必ず再読み込みで終わるので戻さない
+export const isForceReloading = (): boolean => reloading;
+
 export const forceReload = async (): Promise<void> => {
-    await clearAppCaches();
-    await refreshDocumentHttpCache();
+    reloading = true;
+    const update = await updateServiceWorker();
+    if (update === 'unregistered') {
+        await refreshDocumentHttpCache();
+    } else if (update === 'broken' && (await canFetchServiceWorker())) {
+        await clearAppCaches();
+        await refreshDocumentHttpCache();
+    }
     window.location.reload();
 };

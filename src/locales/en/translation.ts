@@ -6,6 +6,13 @@
     Top: {
         RestoreFromStorage: 'Restored to last state',
     },
+    AppUpdate: {
+        Title: 'Updating...',
+        Detail: 'Loading the latest version. Please wait.',
+        Slow: 'This is taking a while. Reload if it does not finish.',
+        Failed: 'Could not load the latest version. Check your connection and try again.',
+        Retry: 'Reload',
+    },
     Toast: {
         CopiedToClipboard: 'Copied to clipboard',
         CopiedImageToClipboard: 'Copied image to clipboard',
@@ -26,7 +33,6 @@
         NoImportableClipboardData: 'No fumen / tetgram / field data in clipboard',
         NoImportableTextData: 'No fumen / tetgram / field data found in text',
         AutosaveFailed: 'Could not autosave: browser storage is full or blocked',
-        Reloading: 'Reloading...',
         UpdateAvailable: 'A new version is available',
         UpdateAction: 'Reload',
         Undo: 'Undo',

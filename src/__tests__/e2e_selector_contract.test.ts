@@ -40,7 +40,11 @@ const cypressFiles = [
 ];
 
 const srcRoot = path.resolve(__dirname, '..');
-const srcFiles = readFilesRecursively(srcRoot, ['.ts', '.tsx']);
+const srcFiles = [
+    ...readFilesRecursively(srcRoot, ['.ts', '.tsx']),
+    // Draws the update screen before the app has loaded
+    path.resolve(srcRoot, '../resources/index.html'),
+];
 const srcCorpus = srcFiles.map(file => fs.readFileSync(file, 'utf8')).join('\n');
 
 type NameKind = 'static' | 'prefix' | 'suffix';

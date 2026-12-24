@@ -84,7 +84,6 @@
     <meta name="mobile-web-app-capable" content="yes">
     <link rel="manifest" href="manifest.json">
 
-    <script src="materialize/materialize.min.js"></script>
     <link rel="stylesheet" href="materialize/materialize.min.css">
     <link rel="stylesheet" href="material-iconfont/filled.css">
 
@@ -106,6 +105,58 @@
         .material-icons {
             width: 1em;
             overflow: hidden;
+        }
+
+        /* Update screen: drawn by the script in <body> after a reload, and by view.ts just before it */
+        .app-update-screen {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background-color: #ffffff;
+            color: #333333;
+            text-align: center;
+        }
+        .app-update-spinner {
+            width: 40px;
+            height: 40px;
+            margin-bottom: 20px;
+            border: 4px solid #d6e4f2;
+            border-top-color: #1976d2;
+            border-radius: 50%;
+            animation: app-update-spin 1s linear infinite;
+        }
+        .app-update-title {
+            font-size: 18px;
+            font-weight: 500;
+        }
+        .app-update-detail {
+            margin-top: 8px;
+            font-size: 14px;
+            color: #616161;
+        }
+        .app-update-retry {
+            margin-top: 20px;
+            padding: 10px 24px;
+            border: none;
+            border-radius: 4px;
+            background-color: #1976d2;
+            color: #ffffff;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .app-update-retry:focus {
+            background-color: #1565c0;
+        }
+        @keyframes app-update-spin {
+            to { transform: rotate(360deg); }
         }
 
         .top-toast {
@@ -356,6 +407,106 @@
     </main>
 </noscript>
 
+<!--
+    Update screen shown until the bundles below have loaded. src/lib/update_screen.ts leaves the marker
+    before the reload and removes both once the app has rendered. Keep this after <noscript>: Hyperapp
+    takes over the first child of <body> as its root element.
+-->
+<script id="app-update-script">
+    (function () {
+        var info;
+        try {
+            info = JSON.parse(sessionStorage.getItem('app-updating@1'));
+        } catch (e) {
+            return;
+        }
+        if (!info || info.path !== location.pathname) {
+            return;
+        }
+
+        var append = function (parent, tagName, className, text) {
+            var element = document.createElement(tagName);
+            element.className = className;
+            element.textContent = text;
+            return parent.appendChild(element);
+        };
+        var screen = append(document.body, 'div', 'app-update-screen', '');
+        screen.id = 'app-update-screen';
+        screen.setAttribute('datatest', 'app-update-screen');
+        screen.setAttribute('role', 'status');
+        var spinner = append(screen, 'div', 'app-update-spinner', '');
+        var title = append(screen, 'div', 'app-update-title', info.title);
+        var detail = append(screen, 'div', 'app-update-detail', info.detail);
+
+        var retry;
+        var offerRetry = function (message) {
+            detail.textContent = message;
+            if (!retry) {
+                retry = append(screen, 'button', 'app-update-retry', info.retry);
+                retry.setAttribute('datatest', 'btn-app-update-retry');
+                retry.addEventListener('click', function () {
+                    retry.disabled = true;
+                    var reload = function () { location.reload(); };
+                    // Reload even when the repair hangs
+                    setTimeout(reload, 15000);
+                    repair().then(reload, reload);
+                });
+            }
+        };
+
+        // A damaged file may sit in the precache or the HTTP cache, where a plain reload finds it again.
+        // Drop them only while the server really answers, and only those of this scope: production and
+        // /preview/ share the origin. Same rules as src/lib/force_reload.ts.
+        var repair = function () {
+            var scope = new URL('./', location.href).href;
+            return fetch('./sw.js', { cache: 'no-store' }).then(function (response) {
+                if (!response.ok || response.redirected
+                    || !/javascript/.test(response.headers.get('content-type') || '')) {
+                    return;
+                }
+                return Promise.all([
+                    navigator.serviceWorker.getRegistrations().then(function (registrations) {
+                        return Promise.all(registrations.map(function (registration) {
+                            return registration.scope === scope && registration.unregister();
+                        }));
+                    }),
+                    caches.keys().then(function (keys) {
+                        return Promise.all(keys.map(function (key) {
+                            return key.slice(-scope.length) === scope && caches.delete(key);
+                        }));
+                    }),
+                ]).then(function () {
+                    var urls = Array.prototype.map.call(document.scripts, function (script) { return script.src; })
+                        .filter(isAppScript).concat(location.href);
+                    return Promise.all(urls.map(function (url) { return fetch(url, { cache: 'reload' }); }));
+                });
+            });
+        };
+
+        // Third-party scripts may be blocked and do not matter here
+        var isAppScript = function (url) {
+            return !!url && url.indexOf(location.origin + '/') === 0 && /\.js$/.test(url);
+        };
+
+        // The app removes the screen when it starts. If a bundle cannot be loaded or run it never does.
+        window.addEventListener('error', function (event) {
+            var isScript = event.target && event.target.tagName === 'SCRIPT';
+            if (!screen.parentNode || !isAppScript(isScript ? event.target.src : event.filename)) {
+                return;
+            }
+            spinner.style.display = 'none';
+            title.style.display = 'none';
+            offerRetry(info.failed);
+        }, true);
+        setTimeout(function () {
+            if (screen.parentNode && !retry) {
+                offerRetry(info.slow);
+            }
+        }, 30000);
+    })();
+</script>
+
+<script src="materialize/materialize.min.js"></script>
 <script src="vendor.bundle.js"></script>
 <script src="main.bundle.js"></script>
 

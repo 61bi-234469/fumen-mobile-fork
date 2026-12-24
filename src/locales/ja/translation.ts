@@ -6,6 +6,13 @@ export const resources = {
     Top: {
         RestoreFromStorage: '最後の状態が復元されました',
     },
+    AppUpdate: {
+        Title: 'アップデート中...',
+        Detail: '最新版を読み込んでいます。お待ちください。',
+        Slow: '時間がかかっています。進まないときは再読み込みしてください。',
+        Failed: '最新版を読み込めませんでした。通信環境を確認して、もう一度お試しください。',
+        Retry: '再読み込み',
+    },
     Toast: {
         CopiedToClipboard: 'クリップボードにコピーしました',
         CopiedImageToClipboard: '画像をクリップボードにコピーしました',
@@ -26,7 +33,6 @@ export const resources = {
         NoImportableClipboardData: 'クリップボードにテト譜・tetgram・盤面データがありません',
         NoImportableTextData: '入力テキストにテト譜・tetgram・盤面データがありません',
         AutosaveFailed: '自動保存できませんでした。ブラウザの保存領域がいっぱいか、使えない状態です',
-        Reloading: '再読み込み中...',
         UpdateAvailable: '新しいバージョンが利用可能です',
         UpdateAction: '更新',
         Undo: '元に戻す',

@@ -79,6 +79,75 @@ describe('URL behavior', () => {
         cy.window().its('__blockColorAtLoad').should('eq', Color.Gray.Normal);
     });
 
+    // Without a service worker to update, the menu reload fetches everything again. On a slow network the
+    // page then stays blank until the bundles arrive unless index.html draws the update screen by itself.
+    it('shows the update screen until the app has loaded again', () => {
+        visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
+        cy.get(datatest('app-update-screen')).should('not.exist');
+        cy.window().then(win => win.navigator.serviceWorker.getRegistrations()
+            .then(registrations => Promise.all(registrations.map(registration => registration.unregister()))));
+
+        cy.intercept(/\/main\.[0-9a-f]+\.bundle\.js/, req => req.on('response', res => res.setDelay(3000)))
+            .as('slowBundle');
+        cy.wrap(Cypress.automation('remote:debugger:protocol', { command: 'Network.clearBrowserCache' }));
+
+        // Cypress holds its commands until the load event, when the screen is already gone, so record
+        // it from inside the page while the bundle is still on its way.
+        cy.on('window:before:load', (win) => {
+            const timer = win.setInterval(() => {
+                const screen = win.document.querySelector(datatest('app-update-screen'));
+                if (screen && 0 < screen.getBoundingClientRect().height) {
+                    win.__updateScreenText = screen.textContent;
+                    win.clearInterval(timer);
+                }
+            }, 50);
+        });
+
+        operations.menu.reloadApp();
+
+        cy.wait('@slowBundle');
+        cy.window().its('__updateScreenText').should('contain', 'Updating...');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+        cy.get(datatest('app-update-screen')).should('not.exist');
+    });
+
+    // A damaged bundle with status 200 raises no load error, and the app never starts to remove the screen.
+    it('recovers from a damaged bundle with the button on the update screen', () => {
+        visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
+        cy.window().then(win => win.navigator.serviceWorker.getRegistrations()
+            .then(registrations => Promise.all(registrations.map(registration => registration.unregister()))));
+        cy.wrap(Cypress.automation('remote:debugger:protocol', { command: 'Network.clearBrowserCache' }));
+        cy.intercept({ url: /\/main\.[0-9a-f]+\.bundle\.js/, times: 1 }, {
+            statusCode: 200,
+            headers: { 'content-type': 'application/javascript', 'cache-control': 'max-age=600' },
+            body: 'const broken = (',
+        }).as('damagedBundle');
+        cy.on('uncaught:exception', () => false);
+
+        operations.menu.reloadApp();
+
+        cy.wait('@damagedBundle');
+        cy.get(datatest('app-update-screen')).should('contain', 'Could not load the latest version');
+        cy.get(datatest('btn-app-update-retry')).click();
+
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+        cy.get(datatest('app-update-screen')).should('not.exist');
+    });
+
+    it('keeps the caches when the menu reload finds no newer version', () => {
+        visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
+        cy.window().then(win => win.navigator.serviceWorker.ready
+            .then(() => win.caches.open('reload-test'))
+            .then(() => { win.__beforeReload = true; }));
+
+        operations.menu.reloadApp();
+
+        cy.window().should('not.have.property', '__beforeReload');
+        cy.get(datatest('text-pages')).should('have.text', '1 / 1');
+        cy.get(datatest('app-update-screen')).should('not.exist');
+        cy.window().then(win => win.caches.delete('reload-test')).should('eq', true);
+    });
+
     // Skipped: asserts a live-URL state-sync feature the app does not implement (and never has — no
     // history.pushState/replaceState or location.hash writes exist anywhere in src/ git history). The app
     // only reads URL params; it never rewrites the URL to reflect editor/screen/tree state. These specs

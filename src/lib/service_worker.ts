@@ -95,3 +95,63 @@ export const registerServiceWorker = (options: {
         return undefined;
     });
 };
+
+const UPDATE_TIMEOUT_MS = 30000;
+
+// reload: 通常の再読み込みでよい / unregistered: このアプリの登録がない / broken: 更新処理自体が失敗した
+export type ServiceWorkerUpdate = 'reload' | 'unregistered' | 'broken';
+
+const waitForActivation = (worker: ServiceWorker): Promise<void> => new Promise((resolve) => {
+    const check = () => {
+        if (worker.state === 'activated' || worker.state === 'redundant') {
+            worker.removeEventListener('statechange', check);
+            resolve();
+        }
+    };
+    worker.addEventListener('statechange', check);
+    check();
+});
+
+const updateOwnServiceWorker = async (scriptUrl: string): Promise<ServiceWorkerUpdate> => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const resolvedScriptUrl = resolveScriptUrl(scriptUrl);
+    // /preview/ は自分の Service Worker が入るまで本番側の登録が返るので、更新対象にしない
+    const isOwn = registration !== undefined && resolvedScriptUrl !== undefined
+        && [registration.active, registration.waiting, registration.installing]
+            .some(worker => worker?.scriptURL === resolvedScriptUrl);
+    if (registration === undefined || !isOwn) {
+        return 'unregistered';
+    }
+    await registration.update();
+    const newestWorker = registration.installing ?? registration.waiting ?? registration.active;
+    if (newestWorker) {
+        await waitForActivation(newestWorker);
+    }
+    return 'reload';
+};
+
+// 変わったファイルだけを取得して新しい Service Worker に切り替える。
+// 取得に失敗したとき（redundant）と、取得しきれないほど遅いときも reload を返す。どちらも稼働中の
+// Service Worker は残っているので、手元の版でそのまま開ける。遅いだけならインストールは裏で続く。
+export const updateServiceWorker = async (options: {
+    scriptUrl?: string;
+    timeoutMs?: number;
+} = {}): Promise<ServiceWorkerUpdate> => {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker) {
+        return 'unregistered';
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<ServiceWorkerUpdate>((resolve) => {
+        timer = setTimeout(() => resolve('reload'), options.timeoutMs ?? UPDATE_TIMEOUT_MS);
+    });
+    try {
+        return await Promise.race([updateOwnServiceWorker(options.scriptUrl ?? './sw.js'), timeout]);
+    } catch (error) {
+        console.error('SW update failed: ', error);
+        return 'broken';
+    } finally {
+        if (timer !== undefined) {
+            clearTimeout(timer);
+        }
+    }
+};

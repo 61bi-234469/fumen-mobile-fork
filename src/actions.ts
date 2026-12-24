@@ -59,6 +59,8 @@ import { restoreViewSettings } from './actions/restore_view_settings';
 import { initReplayFileDrop } from './actions/replay_file_drop';
 import { chooseStartupFumen, loadTabSourceUrlKey, toUrlFumenKey } from './lib/autosave_session';
 import { registerServiceWorker, showAppUpdateAvailableToast } from './lib/service_worker';
+import { finishAppUpdating, markAppUpdating } from './lib/update_screen';
+import { isForceReloading } from './lib/force_reload';
 
 export type action = (state: Readonly<State>) => NextState;
 
@@ -264,6 +266,10 @@ declare const M: any;
 // network it fires seconds late. The UI already shows the empty initial page by then, and edits
 // made on it were autosaved over the stored fumen or wiped out when the delayed restore ran.
 const startApp = () => {
+    // Runs after the first render that mount() scheduled. Queued before the restore below, so an
+    // error there cannot leave the update screen covering the app.
+    setTimeout(finishAppUpdating, 0);
+
     const urlQuery = getURLQuery();
 
     // Initialize URL tracking
@@ -285,6 +291,12 @@ const startApp = () => {
     setTimeout(() => {
         registerServiceWorker({
             onUpdateReady: () => {
+                // The next load runs the new build even when the browser's own reload is used
+                markAppUpdating();
+                // The menu reload is waiting for this very update and reloads by itself
+                if (isForceReloading()) {
+                    return;
+                }
                 showAppUpdateAvailableToast(() => main.reloadToApplyUpdate());
             },
         });

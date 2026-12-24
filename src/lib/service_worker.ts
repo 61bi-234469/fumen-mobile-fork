@@ -68,13 +68,19 @@ export const registerServiceWorker = (options: {
     const sw = navigator.serviceWorker;
     const scriptUrl = options.scriptUrl ?? './sw.js';
     const resolvedScriptUrl = resolveScriptUrl(scriptUrl);
-    const hadOwnController = Boolean(sw.controller)
+    const isOwnController = () => Boolean(sw.controller)
         && resolvedScriptUrl !== undefined
         && sw.controller?.scriptURL === resolvedScriptUrl;
+    let hadOwnController = isOwnController();
     let updateNotified = false;
 
     const notifyUpdate = () => {
-        if (!hadOwnController || updateNotified) {
+        if (!hadOwnController) {
+            // 初回インストール。開いたままのページで、この次に切り替わったら更新である
+            hadOwnController = isOwnController();
+            return;
+        }
+        if (updateNotified) {
             return;
         }
         updateNotified = true;
@@ -98,8 +104,10 @@ export const registerServiceWorker = (options: {
 
 const UPDATE_TIMEOUT_MS = 30000;
 
-// reload: 通常の再読み込みでよい / unregistered: このアプリの登録がない / broken: 更新処理自体が失敗した
-export type ServiceWorkerUpdate = 'reload' | 'unregistered' | 'broken';
+// updated: 新しい版に切り替わった / reload: 更新がなく、手元の版のまま再読み込みする
+// incomplete: 更新の取得に失敗したか時間切れで、切り替わったと確認できていない
+// unregistered: このアプリの登録がない / broken: 更新処理自体が失敗した
+export type ServiceWorkerUpdate = 'updated' | 'reload' | 'incomplete' | 'unregistered' | 'broken';
 
 const waitForActivation = (worker: ServiceWorker): Promise<void> => new Promise((resolve) => {
     const check = () => {
@@ -112,7 +120,10 @@ const waitForActivation = (worker: ServiceWorker): Promise<void> => new Promise(
     check();
 });
 
-const updateOwnServiceWorker = async (scriptUrl: string): Promise<ServiceWorkerUpdate> => {
+const updateOwnServiceWorker = async (
+    scriptUrl: string,
+    onUpdateFound?: () => void,
+): Promise<ServiceWorkerUpdate> => {
     const registration = await navigator.serviceWorker.getRegistration();
     const resolvedScriptUrl = resolveScriptUrl(scriptUrl);
     // /preview/ は自分の Service Worker が入るまで本番側の登録が返るので、更新対象にしない
@@ -122,30 +133,43 @@ const updateOwnServiceWorker = async (scriptUrl: string): Promise<ServiceWorkerU
     if (registration === undefined || !isOwn) {
         return 'unregistered';
     }
+    const currentWorker = registration.active;
     await registration.update();
     const newestWorker = registration.installing ?? registration.waiting ?? registration.active;
+    // 稼働中のものがなければ初回インストールの途中なので、更新とは扱わない
+    const isUpdate = Boolean(currentWorker) && newestWorker !== currentWorker;
+    if (isUpdate) {
+        onUpdateFound?.();
+    }
     if (newestWorker) {
         await waitForActivation(newestWorker);
     }
-    return 'reload';
+    if (!isUpdate) {
+        return 'reload';
+    }
+    return newestWorker?.state === 'activated' ? 'updated' : 'incomplete';
 };
 
 // 変わったファイルだけを取得して新しい Service Worker に切り替える。
-// 取得に失敗したとき（redundant）と、取得しきれないほど遅いときも reload を返す。どちらも稼働中の
+// 取得に失敗したとき（redundant）と、取得しきれないほど遅いときは incomplete を返す。どちらも稼働中の
 // Service Worker は残っているので、手元の版でそのまま開ける。遅いだけならインストールは裏で続く。
 export const updateServiceWorker = async (options: {
     scriptUrl?: string;
     timeoutMs?: number;
+    onUpdateFound?: () => void;
 } = {}): Promise<ServiceWorkerUpdate> => {
     if (typeof navigator === 'undefined' || !navigator.serviceWorker) {
         return 'unregistered';
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<ServiceWorkerUpdate>((resolve) => {
-        timer = setTimeout(() => resolve('reload'), options.timeoutMs ?? UPDATE_TIMEOUT_MS);
+        timer = setTimeout(() => resolve('incomplete'), options.timeoutMs ?? UPDATE_TIMEOUT_MS);
     });
     try {
-        return await Promise.race([updateOwnServiceWorker(options.scriptUrl ?? './sw.js'), timeout]);
+        return await Promise.race([
+            updateOwnServiceWorker(options.scriptUrl ?? './sw.js', options.onUpdateFound),
+            timeout,
+        ]);
     } catch (error) {
         console.error('SW update failed: ', error);
         return 'broken';

@@ -1,7 +1,9 @@
 import { updateServiceWorker } from '../service_worker';
+import { markAppReloading, markAppUpdating } from '../update_screen';
 import { clearAppCaches, forceReload, isForceReloading, refreshDocumentHttpCache } from '../force_reload';
 
 jest.mock('../service_worker', () => ({ updateServiceWorker: jest.fn() }));
+jest.mock('../update_screen', () => ({ markAppReloading: jest.fn(), markAppUpdating: jest.fn() }));
 
 describe('force_reload', () => {
     const globalAny = global as any;
@@ -102,9 +104,26 @@ describe('force_reload', () => {
             return { reload, deleteCache };
         };
 
+        test.each([
+            ['updated', 1, 0],
+            ['reload', 0, 0],
+            ['incomplete', 0, 1],
+            ['unregistered', 0, 1],
+            ['broken', 0, 1],
+        ])('announces an update after the reload only when there was one: %s', async (update, updating, reloading) => {
+            (markAppUpdating as jest.Mock).mockClear();
+            (markAppReloading as jest.Mock).mockClear();
+            setup(update, jest.fn().mockResolvedValue(script));
+
+            await forceReload();
+
+            expect(markAppUpdating).toHaveBeenCalledTimes(updating);
+            expect(markAppReloading).toHaveBeenCalledTimes(reloading);
+        });
+
         test('only reloads after the service worker has been updated', async () => {
             const fetchMock = jest.fn();
-            const { reload, deleteCache } = setup('reload', fetchMock);
+            const { reload, deleteCache } = setup('updated', fetchMock);
 
             const result = forceReload();
             expect(isForceReloading()).toBe(true);

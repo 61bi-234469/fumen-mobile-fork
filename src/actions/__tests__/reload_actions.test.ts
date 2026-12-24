@@ -71,9 +71,16 @@ describe('reload actions', () => {
         const next = utilsActions.forceReload()(createState(false)) as any;
 
         expect(memento.saveImmediately).toHaveBeenCalledWith(['committed']);
-        expect(markAppUpdating).toHaveBeenCalledTimes(1);
+        // Whether this is an update is not known yet
+        expect(markAppUpdating).not.toHaveBeenCalled();
         expect(forceReload).toHaveBeenCalledTimes(1);
         expect(next.temporary).toEqual({ reloading: true, imagePreview: null });
+    });
+
+    test('noteUpdateFound turns the reloading overlay into the update one', () => {
+        const next = utilsActions.noteUpdateFound()(createState(true)) as any;
+
+        expect(next.temporary).toEqual({ reloading: true, updateFound: true, imagePreview: null });
     });
 
     test('forceReload does nothing while a reload is already in progress', () => {
@@ -94,7 +101,7 @@ describe('reload actions', () => {
 
         expect(memento.saveImmediately).toHaveBeenCalledWith(['committed']);
         expect(order).toEqual(['save', 'mark', 'reload']);
-        expect(next.temporary.reloading).toBe(true);
+        expect(next.temporary).toMatchObject({ reloading: true, updateFound: true });
     });
 
     test('reloadToApplyUpdate does nothing while a reload is already in progress', () => {

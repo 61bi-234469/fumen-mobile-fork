@@ -14,6 +14,7 @@ export const i18n = {
     AppUpdate: {
         Title: () => t('AppUpdate.Title'),
         Detail: () => t('AppUpdate.Detail'),
+        Reloading: () => t('AppUpdate.Reloading'),
         Slow: () => t('AppUpdate.Slow'),
         Failed: () => t('AppUpdate.Failed'),
         Retry: () => t('AppUpdate.Retry'),

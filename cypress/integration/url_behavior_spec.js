@@ -81,7 +81,7 @@ describe('URL behavior', () => {
 
     // Without a service worker to update, the menu reload fetches everything again. On a slow network the
     // page then stays blank until the bundles arrive unless index.html draws the update screen by itself.
-    it('shows the update screen until the app has loaded again', () => {
+    it('shows the reloading screen until the app has loaded again', () => {
         visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
         cy.get(datatest('app-update-screen')).should('not.exist');
         cy.window().then(win => win.navigator.serviceWorker.getRegistrations()
@@ -106,7 +106,7 @@ describe('URL behavior', () => {
         operations.menu.reloadApp();
 
         cy.wait('@slowBundle');
-        cy.window().its('__updateScreenText').should('contain', 'Updating...');
+        cy.window().its('__updateScreenText').should('eq', 'Reloading...');
         cy.get(datatest('text-pages')).should('have.text', '1 / 1');
         cy.get(datatest('app-update-screen')).should('not.exist');
     });
@@ -127,7 +127,7 @@ describe('URL behavior', () => {
         operations.menu.reloadApp();
 
         cy.wait('@damagedBundle');
-        cy.get(datatest('app-update-screen')).should('contain', 'Could not load the latest version');
+        cy.get(datatest('app-update-screen')).should('contain', 'Could not load the app');
         cy.get(datatest('btn-app-update-retry')).click();
 
         cy.get(datatest('text-pages')).should('have.text', '1 / 1');
@@ -138,13 +138,31 @@ describe('URL behavior', () => {
         visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
         cy.window().then(win => win.navigator.serviceWorker.ready
             .then(() => win.caches.open('reload-test'))
-            .then(() => { win.__beforeReload = true; }));
+            .then(() => {
+                win.__beforeReload = true;
+                // index.html draws its screen only when this marker is left for the next load
+                win.addEventListener('pagehide', () => {
+                    win.sessionStorage.setItem(
+                        'reload-test-marker',
+                        win.sessionStorage.getItem('app-updating@1') || 'none',
+                    );
+                });
+                // Kept across the reload, unlike anything on window
+                new win.MutationObserver(() => {
+                    const overlay = win.document.querySelector(datatest('reloading-overlay'));
+                    if (overlay) {
+                        win.sessionStorage.setItem('reload-test-overlay', overlay.textContent);
+                    }
+                }).observe(win.document.body, { childList: true, subtree: true, characterData: true });
+            }));
 
         operations.menu.reloadApp();
 
         cy.window().should('not.have.property', '__beforeReload');
         cy.get(datatest('text-pages')).should('have.text', '1 / 1');
         cy.get(datatest('app-update-screen')).should('not.exist');
+        cy.window().its('sessionStorage').invoke('getItem', 'reload-test-overlay').should('eq', 'Reloading...');
+        cy.window().its('sessionStorage').invoke('getItem', 'reload-test-marker').should('eq', 'none');
         cy.window().then(win => win.caches.delete('reload-test')).should('eq', true);
     });
 

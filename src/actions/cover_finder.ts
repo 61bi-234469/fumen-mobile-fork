@@ -11,9 +11,10 @@ import {
     buildCoverOrigin, buildCoverRequest, CoverOriginStatus, CoverPlan, CoverPlanInput,
     resolveCoverOriginStatus, resolveCoverPlan,
 } from '../lib/cover_finder/plan';
+import { coverFinderPresetId, coverFinderPresetKind, currentCoverFinderPreset } from '../lib/cover_finder/presets';
 import {
     applyCoverResponse, cancelCoverRun, COVER_FINDER_ELAPSED_ID, COVER_RESULT_UI, CoverFinderInput, CoverFinderOptions,
-    coverFinderRuntime,
+    CoverFinderPreset, coverFinderRuntime,
     CoverFinderState, CoverUiState, defaultCoverUiState, normalizeCoverFinderOptions, startCoverRun,
 } from '../lib/cover_finder/state';
 import { FinderSelectMode } from '../lib/pc_finder/state';
@@ -25,6 +26,9 @@ import {
     initialSolverQueueInput, isFixedQueueFormat, queueFormatOf, withCommentQueueOnOpen, withSolverInputOrigin,
 } from '../lib/solver_queue';
 import { resolvePcFinderOriginKind } from '../lib/pc_finder/start';
+import { withPresetQueue } from '../lib/solver_presets';
+import { localStorageWrapper } from '../memento';
+import { addSolverPreset, loadSolverPresets, removeSolverPreset, SolverPresetStore } from './solver_presets';
 import { persistViewSettings } from './view_settings';
 
 export interface CoverFinderActions {
@@ -36,6 +40,10 @@ export interface CoverFinderActions {
     setCoverFinderHoldPiece: (data: { piece: Piece | null }) => action;
     resetCoverFinderHoldPiece: () => action;
     resetCoverFinderInput: () => action;
+    // Conditions saved on this device
+    saveCoverFinderPreset: () => action;
+    applyCoverFinderPreset: (data: { id: string }) => action;
+    deleteCoverFinderPreset: (data: { id: string }) => action;
     setCoverFinderUi: (data: Partial<CoverUiState>) => action;
     startCoverFinderSearch: (data?: { confirmed?: boolean }) => action;
     cancelCoverFinderWarning: () => action;
@@ -117,6 +125,20 @@ const withCover = (state: Readonly<State>, coverFinder: Partial<CoverFinderState
     coverFinder: { ...state.coverFinder, ...coverFinder },
 });
 
+const presetStore: SolverPresetStore<CoverFinderOptions> = {
+    kind: coverFinderPresetKind,
+    load: () => localStorageWrapper.loadCoverFinderPresets(),
+    save: presets => localStorageWrapper.saveCoverFinderPresets(presets),
+};
+
+const withPresets = (state: Readonly<State>, presets: CoverFinderPreset[] | null): NextState => {
+    if (presets === null) {
+        return undefined;
+    }
+    const ui = uiOf(state);
+    return withCover(state, { presets, ui: presets.length === 0 ? { ...ui, presetsEditing: false } : ui });
+};
+
 const isRunning = (state: Readonly<State>): boolean => state.coverFinder.run.status === 'running';
 
 export const coverFinderActions: Readonly<CoverFinderActions> = {
@@ -125,6 +147,10 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
             persistViewSettings(state, { solverTool: 'cover' });
         }
         let ui = uiOf(state);
+        if (ui.presetsEditing) {
+            ui = { ...ui, presetsEditing: false };
+        }
+        const presets = loadSolverPresets(presetStore) ?? state.coverFinder.presets ?? [];
         if (state.coverFinder.run.status === 'idle' && ui.setupCollapsed) {
             ui = { ...ui, setupCollapsed: false };
         }
@@ -139,8 +165,7 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
             ...(state.editorUi !== undefined
                 ? { editorUi: { ...state.editorUi, solverTool: 'cover' as SolverTool } }
                 : {}),
-            ...(loaded !== null ? withCover(state, { ...loaded, warning: null })
-                : ui !== uiOf(state) ? withCover(state, { ui }) : {}),
+            ...withCover(state, loaded !== null ? { ...loaded, presets, warning: null } : { ui, presets }),
         };
     },
     // Closing does not stop a running search; reopening shows its progress or its result
@@ -223,6 +248,32 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
             warning: null,
         });
     },
+    saveCoverFinderPreset: () => (state): NextState => {
+        const { options, input } = state.coverFinder;
+        const preset = isRunning(state) ? null : currentCoverFinderPreset(options, input);
+        return preset === null ? undefined : withPresets(state, addSolverPreset(presetStore, preset));
+    },
+    applyCoverFinderPreset: ({ id }) => (state): NextState => {
+        const preset = (state.coverFinder.presets ?? []).find(item => coverFinderPresetId(item) === id);
+        if (isRunning(state) || preset === undefined) {
+            return undefined;
+        }
+        const options = normalizeCoverFinderOptions({ ...state.coverFinder.options, ...preset.options });
+        persistViewSettings(state, { coverFinderOptions: options });
+        if (preset.queue === undefined) {
+            return withCover(state, { options, warning: null });
+        }
+        return withCover(state, {
+            options,
+            input: withPresetQueue(state.coverFinder.input, preset.queue),
+            // Even the default pattern was chosen for this page: reopening must not load the comment queue over it
+            ui: { ...uiOf(state), inputOriginPageIndex: state.fumen.currentIndex },
+            warning: null,
+        });
+    },
+    deleteCoverFinderPreset: ({ id }) => (state): NextState => (
+        isRunning(state) ? undefined : withPresets(state, removeSolverPreset(presetStore, id))
+    ),
     setCoverFinderUi: changes => (state): NextState => withCover(state, { ui: { ...uiOf(state), ...changes } }),
     startCoverFinderSearch: (data = {}) => (state): NextState => {
         if (isRunning(state)) {

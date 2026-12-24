@@ -24,6 +24,7 @@ import { i18n } from '../../locales/keys';
 import { RotationSystem, SolverTool, UserSettingsTab } from '../../states';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 import { lazyThumbnail } from '../lazy_thumbnail';
+import { CoverFinderPresets } from './cover_finder_presets';
 import { PatternQueue } from './solver_queue';
 import {
     activeQueueTextOf, queueFormatOf, solverInputOriginOf,
@@ -61,6 +62,9 @@ interface CoverFinderModalProps {
         setCoverFinderHoldPiece: (data: { piece: Piece | null }) => void;
         resetCoverFinderHoldPiece: () => void;
         resetCoverFinderInput: () => void;
+        saveCoverFinderPreset: () => void;
+        applyCoverFinderPreset: (data: { id: string }) => void;
+        deleteCoverFinderPreset: (data: { id: string }) => void;
         setCoverFinderUi: (data: Partial<CoverUiState>) => void;
         startCoverFinderSearch: (data?: { confirmed?: boolean }) => void;
         cancelCoverFinderWarning: () => void;
@@ -716,6 +720,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             {setupExpanded ? (
                 <div key="setup-body">
                     {targetSection()}
+                    <CoverFinderPresets coverFinder={coverFinder} running={running} actions={actions}/>
                     {queueSection()}
                     {optionsSection()}
                 </div>

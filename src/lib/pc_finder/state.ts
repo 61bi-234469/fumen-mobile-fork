@@ -5,6 +5,7 @@ import { Field } from '../fumen/field';
 import {
     hasManualQueueInput, initialSolverQueueInput, queueFormatOf, SolverQueueInput, SolverQueueSlot,
 } from '../solver_queue';
+import type { SolverPreset } from '../solver_presets';
 import { PcFinderMinimal } from './minimal';
 import { PcFinderOriginKind } from './start';
 import {
@@ -80,20 +81,8 @@ export const normalizePcFinderOptions = (options: Partial<PcFinderOptions>): PcF
     };
 };
 
-export interface PcFinderPresetQueue {
-    // Pattern text; empty means the page queue
-    text: string;
-    // Left out: follows the page's hold
-    hold?: Piece | null;
-}
-
 // Search conditions saved on this device (see presets.ts)
-export interface PcFinderPreset {
-    // Only the options that have an effect together
-    options: Partial<PcFinderOptions>;
-    // Left out: the queue stays as it is
-    queue?: PcFinderPresetQueue;
-}
+export type PcFinderPreset = SolverPreset<PcFinderOptions>;
 
 // The time limit the search runs with under these options
 export const pcFinderTimeLimitSec = (options: PcFinderOptions): number => (

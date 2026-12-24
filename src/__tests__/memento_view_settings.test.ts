@@ -274,30 +274,34 @@ describe('view settings tree operation scope migration', () => {
     });
 });
 
-describe('PC finder presets', () => {
-    const presets = [{ options: { lines: 2 }, queue: { text: '*p7' } }];
+describe.each([
+    ['pc-finder-presets@1', localStorageWrapper.loadPcFinderPresets, localStorageWrapper.savePcFinderPresets],
+    ['cover-finder-presets@1', localStorageWrapper.loadCoverFinderPresets, localStorageWrapper.saveCoverFinderPresets],
+] as [string, () => unknown[] | null, (presets: any[]) => boolean][])('solver presets at %s', (key, load, save) => {
+    const presets = [{ options: { useHold: false }, queue: { text: '*p7' } }];
 
     beforeEach(() => localStorage.clear());
     afterEach(() => jest.restoreAllMocks());
 
     test('live under their own key, out of reach of builds that rewrite the view settings', () => {
-        expect(localStorageWrapper.savePcFinderPresets(presets)).toBe(true);
+        expect(save(presets)).toBe(true);
         localStorageWrapper.saveViewSettings({} as any);
 
-        expect(localStorageWrapper.loadPcFinderPresets()).toEqual(presets);
+        expect(load()).toEqual(presets);
         expect(localStorage.getItem('view-settings@1')).toBe('{}');
+        expect(Object.keys(localStorage).sort()).toEqual([key, 'view-settings@1']);
     });
 
     test('are an empty list when missing or damaged, and null when the storage cannot be read', () => {
-        expect(localStorageWrapper.loadPcFinderPresets()).toEqual([]);
+        expect(load()).toEqual([]);
         for (const damaged of ['{', 'null', '{"a":1}']) {
-            localStorage.setItem('pc-finder-presets@1', damaged);
-            expect(localStorageWrapper.loadPcFinderPresets()).toEqual([]);
+            localStorage.setItem(key, damaged);
+            expect(load()).toEqual([]);
         }
         jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
             throw new Error('blocked');
         });
-        expect(localStorageWrapper.loadPcFinderPresets()).toBeNull();
+        expect(load()).toBeNull();
     });
 
     test('report a write that failed', () => {
@@ -305,6 +309,6 @@ describe('PC finder presets', () => {
         jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
             throw new Error('quota');
         });
-        expect(localStorageWrapper.savePcFinderPresets(presets)).toBe(false);
+        expect(save(presets)).toBe(false);
     });
 });

@@ -10,9 +10,7 @@ import {
     buildPcFinderOrigin, buildPcFinderRequest, findValidPcFinderLines, PcFinderOriginStatus, PcFinderPlan,
     PcFinderPlanInput, resolvePcFinderNodeId, resolvePcFinderOriginStatus, resolvePcFinderPlan,
 } from '../lib/pc_finder/plan';
-import {
-    currentPcFinderPreset, PC_FINDER_PRESET_LIMIT, pcFinderPresetId, restorePcFinderPresets,
-} from '../lib/pc_finder/presets';
+import { currentPcFinderPreset, pcFinderPresetId, pcFinderPresetKind } from '../lib/pc_finder/presets';
 import { resolvePcFinderOriginKind } from '../lib/pc_finder/start';
 import { clearPcFinderThumbnailPages } from '../lib/pc_finder/solution_pages';
 import {
@@ -28,7 +26,9 @@ import {
     activeQueueTextOf, initialSolverQueueInput, normalizeSolverQueueFormat, queueFormatOf,
     SolverQueueFormat, solverPlanQueueOf, withActiveQueueText, withCommentQueueOnOpen, withSolverInputOrigin,
 } from '../lib/solver_queue';
+import { withPresetQueue } from '../lib/solver_presets';
 import { localStorageWrapper } from '../memento';
+import { addSolverPreset, loadSolverPresets, removeSolverPreset, SolverPresetStore } from './solver_presets';
 import { persistViewSettings } from './view_settings';
 
 export interface PcFinderActions {
@@ -126,22 +126,14 @@ const withPcFinder = (state: Readonly<State>, pcFinder: Partial<PcFinderState>):
     pcFinder: { ...state.pcFinder, ...pcFinder },
 });
 
-// Null when the storage cannot be read
-const loadPresets = (): PcFinderPreset[] | null => {
-    const stored = localStorageWrapper.loadPcFinderPresets();
-    return stored === null ? null : restorePcFinderPresets(stored);
+const presetStore: SolverPresetStore<PcFinderOptions> = {
+    kind: pcFinderPresetKind,
+    load: () => localStorageWrapper.loadPcFinderPresets(),
+    save: presets => localStorageWrapper.savePcFinderPresets(presets),
 };
 
-// Another tab may have changed the list, so a change always starts from the stored one. The state follows only
-// what could be stored: a preset that is shown is also there next time
-const changePresets = (
-    state: Readonly<State>, change: (presets: PcFinderPreset[]) => PcFinderPreset[],
-): NextState => {
-    const stored = loadPresets();
-    const presets = stored !== null ? change(stored) : null;
-    if (stored === null || presets === null
-        || (presets !== stored && !localStorageWrapper.savePcFinderPresets(presets))) {
-        showToast(i18n.PcFinder.Preset.SaveFailed());
+const withPresets = (state: Readonly<State>, presets: PcFinderPreset[] | null): NextState => {
+    if (presets === null) {
         return undefined;
     }
     const ui = uiOf(state);
@@ -159,7 +151,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         if (ui.presetsEditing) {
             ui = { ...ui, presetsEditing: false };
         }
-        const presets = loadPresets() ?? state.pcFinder.presets ?? [];
+        const presets = loadSolverPresets(presetStore) ?? state.pcFinder.presets ?? [];
         if (state.pcFinder.run.status === 'idle' && ui.setupCollapsed) {
             ui = { ...ui, setupCollapsed: false };
         }
@@ -245,20 +237,7 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
     },
     savePcFinderPreset: () => (state): NextState => {
         const preset = isRunning(state) ? null : currentPcFinderPreset(state.pcFinder.options, state.pcFinder.input);
-        if (preset === null) {
-            return undefined;
-        }
-        const id = pcFinderPresetId(preset);
-        return changePresets(state, (presets) => {
-            if (presets.some(item => pcFinderPresetId(item) === id)) {
-                return presets;
-            }
-            if (presets.length >= PC_FINDER_PRESET_LIMIT) {
-                showToast(i18n.PcFinder.Preset.Full(PC_FINDER_PRESET_LIMIT));
-                return presets;
-            }
-            return presets.concat([preset]);
-        });
+        return preset === null ? undefined : withPresets(state, addSolverPreset(presetStore, preset));
     },
     applyPcFinderPreset: ({ id }) => (state): NextState => {
         const preset = (state.pcFinder.presets ?? []).find(item => pcFinderPresetId(item) === id);
@@ -273,23 +252,14 @@ export const pcFinderActions: Readonly<PcFinderActions> = {
         }
         return withPcFinder(state, {
             options,
-            input: {
-                ...state.pcFinder.input,
-                queueFormat: 'pattern',
-                queueText: queue.text,
-                holdPiece: queue.hold ?? null,
-                holdTouched: queue.hold !== undefined,
-            },
+            input: withPresetQueue(state.pcFinder.input, queue),
             // Even the default pattern was chosen for this page: reopening must not load the comment queue over it
             ui: { ...uiOf(state), inputOriginPageIndex: state.fumen.currentIndex },
             warning: null,
         });
     },
     deletePcFinderPreset: ({ id }) => (state): NextState => (
-        isRunning(state) ? undefined : changePresets(state, (presets) => {
-            const rest = presets.filter(item => pcFinderPresetId(item) !== id);
-            return rest.length === presets.length ? presets : rest;
-        })
+        isRunning(state) ? undefined : withPresets(state, removeSolverPreset(presetStore, id))
     ),
     setPcFinderUi: changes => (state): NextState => (
         withPcFinder(state, { ui: { ...uiOf(state), ...changes } })

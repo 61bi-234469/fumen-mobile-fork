@@ -1487,6 +1487,18 @@ export const operations = {
             }
             cy.get(datatest('switch-cover-finder-mirror')).should(enabled ? 'be.checked' : 'not.be.checked');
         },
+        // 条件プリセット。index は保存した順
+        savePreset: () => {
+            cy.get(datatest('btn-cover-finder-preset-save')).should('not.be.disabled').click();
+            cy.get(datatest('btn-cover-finder-preset-save')).should('not.exist');
+        },
+        applyPreset: (index) => {
+            cy.get(datatest(`btn-cover-finder-saved-preset-${index}`)).click()
+                .should('have.attr', 'aria-pressed', 'true');
+        },
+        togglePresetEdit: () => {
+            cy.get(datatest('btn-cover-finder-preset-edit')).click();
+        },
         // 結果の並び順（rate / input）
         setSort: (sort) => {
             cy.get(datatest('select-cover-finder-sort')).select(sort);

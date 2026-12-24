@@ -165,6 +165,17 @@ describe('service_worker', () => {
             expect(settled).toHaveBeenCalledWith('updated');
         });
 
+        test('announces an update that is already being fetched without waiting for the server', async () => {
+            const registration = createRegistration();
+            registration.installing = createWorker('installing');
+            registration.update = jest.fn(() => new Promise(() => undefined));
+            setRegistration(registration);
+            const onUpdateFound = jest.fn();
+
+            expect(await updateServiceWorker({ onUpdateFound, timeoutMs: 10 })).toBe('incomplete');
+            expect(onUpdateFound).toHaveBeenCalledTimes(1);
+        });
+
         test('does not take the first install for an update', async () => {
             const registration = createRegistration();
             registration.active = null;

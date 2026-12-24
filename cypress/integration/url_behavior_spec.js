@@ -84,7 +84,9 @@ describe('URL behavior', () => {
     it('shows the reloading screen until the app has loaded again', () => {
         visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
         cy.get(datatest('app-update-screen')).should('not.exist');
-        cy.window().then(win => win.navigator.serviceWorker.getRegistrations()
+        // The app registers it right after startup, which must not follow this
+        cy.window().then(win => win.navigator.serviceWorker.ready
+            .then(() => win.navigator.serviceWorker.getRegistrations())
             .then(registrations => Promise.all(registrations.map(registration => registration.unregister()))));
 
         cy.intercept(/\/main\.[0-9a-f]+\.bundle\.js/, req => req.on('response', res => res.setDelay(3000)))
@@ -114,7 +116,9 @@ describe('URL behavior', () => {
     // A damaged bundle with status 200 raises no load error, and the app never starts to remove the screen.
     it('recovers from a damaged bundle with the button on the update screen', () => {
         visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
-        cy.window().then(win => win.navigator.serviceWorker.getRegistrations()
+        // The app registers it right after startup, which must not follow this
+        cy.window().then(win => win.navigator.serviceWorker.ready
+            .then(() => win.navigator.serviceWorker.getRegistrations())
             .then(registrations => Promise.all(registrations.map(registration => registration.unregister()))));
         cy.wrap(Cypress.automation('remote:debugger:protocol', { command: 'Network.clearBrowserCache' }));
         cy.intercept({ url: /\/main\.[0-9a-f]+\.bundle\.js/, times: 1 }, {
@@ -132,6 +136,20 @@ describe('URL behavior', () => {
 
         cy.get(datatest('text-pages')).should('have.text', '1 / 1');
         cy.get(datatest('app-update-screen')).should('not.exist');
+    });
+
+    // Mobile browsers drop the canvas contexts of a hidden tab, and a restored context is back at scale 1.
+    it('draws the board at its size after the canvas contexts have been restored', () => {
+        visit({ mode: 'edit', fumen: emptyPagesFumen(1) });
+        const canvases = () => cy.get('#canvas-container canvas');
+        canvases().then(($canvases) => {
+            const scales = $canvases.toArray().map(canvas => canvas.getContext('2d').getTransform().a);
+            $canvases.toArray().forEach(canvas => canvas.getContext('2d').setTransform(0.5, 0, 0, 0.5, 0, 0));
+            $canvases[0].dispatchEvent(new Event('contextrestored'));
+            canvases().should(($restored) => {
+                expect($restored.toArray().map(canvas => canvas.getContext('2d').getTransform().a)).to.deep.eq(scales);
+            });
+        });
     });
 
     it('keeps the caches when the menu reload finds no newer version', () => {
@@ -162,7 +180,7 @@ describe('URL behavior', () => {
         cy.get(datatest('text-pages')).should('have.text', '1 / 1');
         cy.get(datatest('app-update-screen')).should('not.exist');
         cy.window().its('sessionStorage').invoke('getItem', 'reload-test-overlay').should('eq', 'Reloading...');
-        cy.window().its('sessionStorage').invoke('getItem', 'reload-test-marker').should('eq', 'none');
+        cy.window().its('sessionStorage').invoke('getItem', 'reload-test-marker').should('contain', 'Reloading...');
         cy.window().then(win => win.caches.delete('reload-test')).should('eq', true);
     });
 

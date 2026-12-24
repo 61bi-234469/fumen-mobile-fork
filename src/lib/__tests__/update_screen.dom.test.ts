@@ -2,7 +2,15 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { finishAppUpdating, markAppReloading, markAppUpdating, UPDATE_SCREEN_ID, UPDATE_SCREEN_KEY } from '../update_screen';
+import {
+    finishAppUpdating,
+    markAppReloading,
+    markAppUpdating,
+    saveScreenSnapshot,
+    UPDATE_SCREEN_ID,
+    UPDATE_SCREEN_KEY,
+    UPDATE_SCREEN_SNAPSHOT_KEY,
+} from '../update_screen';
 
 jest.mock('../../locales/keys', () => ({
     i18n: {
@@ -64,6 +72,76 @@ describe('update screen', () => {
         loadPage();
 
         expect(updateScreen()!.textContent).toBe('reloading');
+    });
+
+    describe('snapshot', () => {
+        const drawImage = jest.fn();
+        let getContext: jest.SpyInstance;
+        let toDataURL: jest.SpyInstance;
+
+        beforeEach(() => {
+            drawImage.mockClear();
+            getContext = jest.spyOn(HTMLCanvasElement.prototype, 'getContext')
+                .mockReturnValue({ drawImage, fillRect: jest.fn() } as any);
+            toDataURL = jest.spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+                .mockReturnValue('data:image/jpeg;base64,AAAA');
+        });
+
+        afterEach(() => {
+            getContext.mockRestore();
+            toDataURL.mockRestore();
+        });
+
+        const addCanvas = (left: number, width: number) => {
+            const canvas = document.body.appendChild(document.createElement('canvas'));
+            canvas.getBoundingClientRect = () => ({ left, width, top: 10, height: 200 }) as any;
+            return canvas;
+        };
+
+        test('shows the last board behind the text after the reload and is used only once', () => {
+            const board = addCanvas(20, 100);
+            addCanvas(20, 0);
+            addCanvas(window.innerWidth, 100);
+            const modal = document.body.appendChild(document.createElement('div'));
+            modal.className = 'modal';
+            modal.appendChild(addCanvas(20, 100));
+            markAppReloading();
+            saveScreenSnapshot();
+            expect(drawImage.mock.calls).toEqual([[board, 20, 10, 100, 200]]);
+
+            loadPage();
+            expect(updateScreen()!.querySelector('img')!.src).toBe('data:image/jpeg;base64,AAAA');
+            // The app may fail to start, and the next load may be of another fumen
+            expect(sessionStorage.getItem(UPDATE_SCREEN_SNAPSHOT_KEY)).toBeNull();
+
+            finishAppUpdating();
+            expect(updateScreen()).toBeNull();
+        });
+
+        test('never shows the picture of an earlier reload', () => {
+            sessionStorage.setItem(UPDATE_SCREEN_SNAPSHOT_KEY, 'data:image/jpeg;base64,OLD');
+            markAppUpdating();
+            expect(sessionStorage.getItem(UPDATE_SCREEN_SNAPSHOT_KEY)).toBeNull();
+
+            sessionStorage.setItem(UPDATE_SCREEN_SNAPSHOT_KEY, 'data:image/jpeg;base64,OLD');
+            toDataURL.mockImplementation(() => {
+                throw new Error('tainted');
+            });
+            saveScreenSnapshot();
+            expect(sessionStorage.getItem(UPDATE_SCREEN_SNAPSHOT_KEY)).toBeNull();
+        });
+
+        test('leaves the screen without a picture when the board cannot be read', () => {
+            toDataURL.mockImplementation(() => {
+                throw new Error('tainted');
+            });
+            markAppReloading();
+            saveScreenSnapshot();
+            loadPage();
+
+            expect(updateScreen()!.querySelector('img')).toBeNull();
+            expect(updateScreen()!.textContent).toBe('reloading');
+        });
     });
 
     test('keeps announcing an update that is already waiting for the next load', () => {

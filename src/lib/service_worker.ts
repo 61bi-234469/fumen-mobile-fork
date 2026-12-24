@@ -134,11 +134,16 @@ const updateOwnServiceWorker = async (
         return 'unregistered';
     }
     const currentWorker = registration.active;
+    // 裏で取得中の更新があれば、サーバーの応答を待たずに分かる
+    const alreadyFound = Boolean(currentWorker && (registration.installing || registration.waiting));
+    if (alreadyFound) {
+        onUpdateFound?.();
+    }
     await registration.update();
     const newestWorker = registration.installing ?? registration.waiting ?? registration.active;
     // 稼働中のものがなければ初回インストールの途中なので、更新とは扱わない
     const isUpdate = Boolean(currentWorker) && newestWorker !== currentWorker;
-    if (isUpdate) {
+    if (isUpdate && !alreadyFound) {
         onUpdateFound?.();
     }
     if (newestWorker) {

@@ -2,13 +2,14 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { finishAppUpdating, markAppUpdating, UPDATE_SCREEN_ID, UPDATE_SCREEN_KEY } from '../update_screen';
+import { finishAppUpdating, markAppReloading, markAppUpdating, UPDATE_SCREEN_ID, UPDATE_SCREEN_KEY } from '../update_screen';
 
 jest.mock('../../locales/keys', () => ({
     i18n: {
         AppUpdate: {
             Title: () => 'title',
             Detail: () => 'detail',
+            Reloading: () => 'reloading',
             Slow: () => 'slow',
             Failed: () => 'failed',
             Retry: () => 'retry',
@@ -56,6 +57,21 @@ describe('update screen', () => {
         finishAppUpdating();
         expect(updateScreen()).toBeNull();
         expect(sessionStorage.getItem(UPDATE_SCREEN_KEY)).toBeNull();
+    });
+
+    test('does not mention an update when none was confirmed', () => {
+        markAppReloading();
+        loadPage();
+
+        expect(updateScreen()!.textContent).toBe('reloading');
+    });
+
+    test('keeps announcing an update that is already waiting for the next load', () => {
+        markAppUpdating();
+        markAppReloading();
+        loadPage();
+
+        expect(updateScreen()!.textContent).toBe('titledetail');
     });
 
     test('ignores the marker of another deployment on the same origin and a broken one', () => {

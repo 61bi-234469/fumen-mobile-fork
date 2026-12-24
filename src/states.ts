@@ -479,6 +479,7 @@ export interface State {
         imageImport: ImageImportState | null;
         listViewImportText: string;
         reloading: boolean;
+        updateFound: boolean;
     };
     handlers: {
         animation?: ReturnType<typeof setInterval>;
@@ -735,6 +736,7 @@ export const initState: Readonly<State> = {
         imageImport: null,
         listViewImportText: '',
         reloading: false,
+        updateFound: false,
     },
     handlers: {
         animation: undefined,

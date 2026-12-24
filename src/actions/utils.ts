@@ -69,6 +69,7 @@ export interface UtilsActions {
     openReceivedInputSnapshot: (data: { index: number, snapshot: InputSnapshot }) => action;
     executeNewFumen: () => action;
     forceReload: () => action;
+    noteUpdateFound: () => action;
     reloadToApplyUpdate: () => action;
     flushAutosave: () => action;
     refresh: () => action;
@@ -219,14 +220,13 @@ export const utilsActions: Readonly<UtilsActions> = {
         return sequence(state, [
             actions.commitCommentText(),
             (newState) => {
-                markAppUpdating();
                 (async () => {
                     try {
                         memento.saveImmediately(toPagesForStorage(newState));
                     } catch (e) {
                         console.error(e);
                     }
-                    await forceReload();
+                    await forceReload(() => main.noteUpdateFound());
                 })();
                 return {
                     temporary: {
@@ -237,6 +237,12 @@ export const utilsActions: Readonly<UtilsActions> = {
             },
         ]);
     },
+    noteUpdateFound: () => (state): NextState => ({
+        temporary: {
+            ...state.temporary,
+            updateFound: true,
+        },
+    }),
     // 新しいService Workerが既に有効な状態での更新適用。キャッシュ破棄は不要で即時再読み込みできる
     reloadToApplyUpdate: () => (state): NextState => {
         if (state.temporary.reloading) {
@@ -256,6 +262,7 @@ export const utilsActions: Readonly<UtilsActions> = {
                     temporary: {
                         ...newState.temporary,
                         reloading: true,
+                        updateFound: true,
                     },
                 };
             },

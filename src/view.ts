@@ -273,8 +273,12 @@ export const view: View<State, Actions> = (state, actions) => {
             'aria-live': 'polite',
         }, [
             div({ className: 'app-update-spinner' }),
-            div({ className: 'app-update-title' }, [i18n.AppUpdate.Title()]),
-            div({ className: 'app-update-detail' }, [i18n.AppUpdate.Detail()]),
+            div({ className: 'app-update-title' }, [
+                state.temporary.updateFound ? i18n.AppUpdate.Title() : i18n.AppUpdate.Reloading(),
+            ]),
+            div({ className: 'app-update-detail' }, [
+                state.temporary.updateFound ? i18n.AppUpdate.Detail() : '',
+            ]),
         ]) : undefined as any,
 
         div({ key: 'view-end' }),

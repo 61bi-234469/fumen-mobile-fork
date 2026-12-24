@@ -293,6 +293,7 @@ const startApp = () => {
             onUpdateReady: () => {
                 // The next load runs the new build even when the browser's own reload is used
                 markAppUpdating();
+                main.noteUpdateFound();
                 // The menu reload is waiting for this very update and reloads by itself
                 if (isForceReloading()) {
                     return;

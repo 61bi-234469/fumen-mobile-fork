@@ -65,6 +65,32 @@ describe('service_worker', () => {
     });
 
     // /preview/ starts under the production worker, whose scope is the parent directory.
+    test.each([
+        ['no worker', null],
+        ['another app\'s worker', { scriptURL: 'https://example.test/sw.js' }],
+    ])('notifies of an update that follows the first install on a page opened with %s', async (_name, controller) => {
+        const listeners: Record<string, () => void> = {};
+        const serviceWorker: any = {
+            controller,
+            register: jest.fn().mockResolvedValue({}),
+            addEventListener: (event: string, listener: () => void) => {
+                listeners[event] = listener;
+            },
+        };
+        globalAny.window = { location: { href: 'https://example.test/app/' } };
+        globalAny.navigator = { serviceWorker };
+        const onUpdateReady = jest.fn();
+
+        await registerServiceWorker({ onUpdateReady });
+        serviceWorker.controller = { scriptURL: 'https://example.test/app/sw.js' };
+        listeners.controllerchange();
+        expect(onUpdateReady).not.toHaveBeenCalled();
+
+        serviceWorker.controller = { scriptURL: 'https://example.test/app/sw.js' };
+        listeners.controllerchange();
+        expect(onUpdateReady).toHaveBeenCalledTimes(1);
+    });
+
     test('does not notify when the prior controller is another app\'s service worker', async () => {
         const listeners: Record<string, () => void> = {};
         const register = jest.fn().mockResolvedValue({});
@@ -124,9 +150,11 @@ describe('service_worker', () => {
             const newWorker = createWorker('installing');
             setRegistration(createRegistration(newWorker));
             const settled = jest.fn();
+            const onUpdateFound = jest.fn();
 
-            const result = updateServiceWorker().then(settled);
+            const result = updateServiceWorker({ onUpdateFound }).then(settled);
             await flush();
+            expect(onUpdateFound).toHaveBeenCalledTimes(1);
             newWorker.changeState('installed');
             newWorker.changeState('activating');
             await flush();
@@ -134,14 +162,28 @@ describe('service_worker', () => {
 
             newWorker.changeState('activated');
             await result;
-            expect(settled).toHaveBeenCalledWith('reload');
+            expect(settled).toHaveBeenCalledWith('updated');
+        });
+
+        test('does not take the first install for an update', async () => {
+            const registration = createRegistration();
+            registration.active = null;
+            registration.installing = createWorker('activated');
+            registration.update = jest.fn();
+            setRegistration(registration);
+            const onUpdateFound = jest.fn();
+
+            expect(await updateServiceWorker({ onUpdateFound })).toBe('reload');
+            expect(onUpdateFound).not.toHaveBeenCalled();
         });
 
         test('succeeds at once when the app is already the latest', async () => {
             const registration = createRegistration();
             setRegistration(registration);
+            const onUpdateFound = jest.fn();
 
-            expect(await updateServiceWorker()).toBe('reload');
+            expect(await updateServiceWorker({ onUpdateFound })).toBe('reload');
+            expect(onUpdateFound).not.toHaveBeenCalled();
             expect(registration.update).toHaveBeenCalledTimes(1);
         });
 
@@ -163,7 +205,7 @@ describe('service_worker', () => {
         test('keeps the running version when the new one cannot be fetched completely', async () => {
             setRegistration(createRegistration(createWorker('redundant')));
 
-            expect(await updateServiceWorker()).toBe('reload');
+            expect(await updateServiceWorker()).toBe('incomplete');
         });
 
         test('reports a rejected update() as broken', async () => {
@@ -188,7 +230,7 @@ describe('service_worker', () => {
         test('stops waiting for an install that takes too long and lets it go on', async () => {
             setRegistration(createRegistration(createWorker('installing')));
 
-            expect(await updateServiceWorker({ timeoutMs: 10 })).toBe('reload');
+            expect(await updateServiceWorker({ timeoutMs: 10 })).toBe('incomplete');
         });
     });
 

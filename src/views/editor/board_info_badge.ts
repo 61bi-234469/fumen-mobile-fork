@@ -2,6 +2,7 @@ import { div, span } from '@hyperapp/html';
 import { BoardInfo, boardInfoOf } from '../../lib/board_info';
 import { BoardRateCondition } from '../../lib/board_rate/conditions';
 import { boardRateSourceOf, resolveBoardRateKeys, visibleBoardRateConditions } from '../../lib/board_rate/key';
+import { planPcRate } from '../../lib/board_rate/plan';
 import { BoardRateOption, boardRateSettingsOf, pcRateLinesOf } from '../../lib/board_rate/settings';
 import {
     BOARD_RATE_KINDS, BoardRateConditions, BoardRateKeys, BoardRateKind, BoardRateLine, boardRateLineOf,
@@ -29,7 +30,7 @@ export interface BoardRateValue {
 export interface BoardRateRow extends BoardRateValue {
     kind: BoardRateKind;
     condition: BoardRateCondition;
-    // The rate for the fewest lines, when they are not the ones of `text`
+    // The rate for the fewest lines, when `text` has another line count
     fewest: BoardRateValue | null;
     // The settings of SOLVE it was calculated with; only the first row of its kind has them
     settings: string;
@@ -123,7 +124,8 @@ const rateRowsOf = (
         const entry = state.boardRate[line];
         return entry !== undefined && entry.key === keys[line] ? entry.result : null;
     };
-    const { queue, changed } = boardRateSettingsOf(boardRateSourceOf(state), board, kind, conditions);
+    const source = boardRateSourceOf(state);
+    const { queue, changed } = boardRateSettingsOf(source, board, kind, conditions);
     // The comment being typed may hold another queue
     const settings = [commentPending ? '' : queue, ...changed.map(optionText)];
     const settingsTextOf = (index: number): string => (index === 0 ? settings.filter(Boolean).join(' · ') : '');
@@ -157,9 +159,27 @@ const rateRowsOf = (
             settings: settingsTextOf(0),
         }];
     }
+    // Known before the calculation, so that a row does not start with two line counts and drop one of them later
+    const isQueueShort = (condition: BoardRateCondition, result: BoardRateResult | null): boolean => {
+        if (result !== null) {
+            return result.status === 'need';
+        }
+        const plan = planPcRate(source, 'pc', condition, 0);
+        return 'result' in plan && plan.result.status === 'need';
+    };
     return conditions.map((condition, index): BoardRateRow => {
         const result = resultOf(boardRateLineOf('pc', condition));
         const fewestResult = resultOf(boardRateLineOf('pcMin', condition));
+        // Lines the queue is too short for say nothing next to fewer lines, whatever came out for those
+        if (fewest !== undefined && isQueueShort(condition, result)) {
+            return {
+                kind, condition,
+                result: fewestResult,
+                text: i18n.BoardInfo.PcRate(fewest, valueTextOf(condition, fewestResult)),
+                fewest: null,
+                settings: settingsTextOf(index),
+            };
+        }
         return {
             kind, condition, result,
             text: i18n.BoardInfo.PcRate(aim, valueTextOf(condition, result)),

@@ -108,7 +108,7 @@
                 + ' with the PC settings and queue in SOLVE each time editing pauses. Each condition picked has a line'
                 + ' of its own and adds to the time this takes. It uses as many lines as the'
                 + ' cell count allows, up to Lines in SOLVE, or MIN on a higher board. The rate for MIN follows when it'
-                + ' differs. Thin letters show the queue and the settings changed from their defaults. NEED 10 means the'
+                + ' differs, or stands alone when the queue is too short for the larger number. Thin letters show the queue and the settings changed from their defaults. NEED 10 means the'
                 + ' queue must have 10 pieces, and — means this cannot be worked out here, such as for a pattern with more than 5,040'
                 + ' queues or more than 8 pieces left.',
         },

@@ -529,8 +529,16 @@ describe('User settings', () => {
         operations.pcFinder.setLines(5);
         operations.pcFinder.setQueue('*p6');
         operations.pcFinder.close();
-        pcRate().should('have.attr', 'data-status', 'need').and('have.text', 'PC 4L NEED 7');
+        // Six pieces are too few for four lines, so only the two lines are rated
+        pcRate().should('have.attr', 'data-status', 'done').and('have.text', 'PC 2L 0.00%');
+        fewestRate().should('not.exist');
         pcSettings().should('have.text', 'LINES 5 · *p6');
+        // Too few for the two lines as well
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setQueue('*p1');
+        operations.pcFinder.close();
+        pcRate().should('have.attr', 'data-status', 'need').and('have.text', 'PC 2L NEED 2');
+        fewestRate().should('not.exist');
 
         visit({ mode: 'edit', reload: true });
         pcRate().should('exist');

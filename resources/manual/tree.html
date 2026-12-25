@@ -105,17 +105,17 @@
       </details>
       <section class="doc-section" id="list-view">
         <h2><a href="#list-view"><span aria-hidden="true">01</span>Listで全ページを整理する</a></h2>
-        <p>Edit画面左下のリストアイコンから開きます。</p>
+        <p>下部バー左端の<strong>List</strong>から開きます。</p>
           <figure class="shot">
     <div class="shot-frame">
-      <img src="./images/list-view.png" width="1280" height="768" alt="PCのList画面。7ページの盤面とコメントがカード形式で横に並び、下部バーにEditへ戻る、ツリーモード切替、リスト・ツリー切替、UTILS、取り込み、書き出し、設定、メニューのボタンがあります。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · PCのList画面。7ページの盤面とコメントがカード形式で横に並び、下部バーにEditへ戻る、ツリーモード切替、リスト・ツリー切替、UTILS、取り込み、書き出し、設定、メニューのボタンがあります。">
+      <img src="./images/list-view.png" width="1280" height="768" alt="PCのList画面。7ページの盤面とコメントがカード形式で横に並び、下部バーにField・List・Treeの切り替え、UTILS、Import、Export、設定、メニューのボタンがあります。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · PCのList画面。7ページの盤面とコメントがカード形式で横に並び、下部バーにField・List・Treeの切り替え、UTILS、Import、Export、設定、メニューのボタンがあります。">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>List画面。盤面とコメントを一覧で見渡し、並べ替えや一括操作を行えます。</figcaption>
   </figure>
         <ol class="steps">
           <li>カードを1回選ぶとアクティブになり、アクティブなカードをもう一度選ぶとそのページのEditへ移動します（<strong>#ページ番号</strong>からも移動可能）。</li>
-          <li>カードをドラッグ（タッチでは長押しから）してページ順を並べ替えます（ツリーモード中は並べ替え無効）。</li>
+          <li>カードをドラッグ（タッチでは長押しから）してページ順を並べ替えます（ツリー管理がオンのときは並べ替え無効）。</li>
           <li>コメント欄はその場で直接編集でき、同じカードへの連続入力はUndoでまとめて戻せます。</li>
           <li>下部バーの<strong>UTILS</strong>から、Listを離れずに反転・グレー化・クリア・全ページコメント置換／リセット・ページ削除・TETR.IO Replayを実行できます。</li>
           <li>右下の<strong>表示設定</strong>で、<strong>上部の空白行を省略</strong>と<strong>ズーム</strong>（100%付近でスナップ、%表示タップで100%に戻す）を調整できます。<kbd>Ctrl</kbd>+ホイールやピンチ操作でも拡大縮小できます。</li>
@@ -125,17 +125,17 @@
       <section class="doc-section" id="tree-view">
         <h2><a href="#tree-view"><span aria-hidden="true">02</span>Treeで手順を分岐管理する</a></h2>
         <ol class="steps">
-          <li>List下部バーのツリーアイコン横のスイッチをオンにする（リストアイコンの長押しでもツリーを有効にしてTreeへ移動できます）。</li>
-          <li>下部バーのツリー表示ボタンを選び、Treeへ切り替える。</li>
+          <li>下部バーの<strong>Tree</strong>を選ぶ（幅の狭いEditでは<strong>List</strong>ボタンを長押し）。</li>
+          <li>「ツリー管理はOFFです」と表示されたら、<strong>ツリー管理をONにする</strong>を押す。</li>
           <li>起点にしたいノードに付いている色付きボタンで、続きや分岐を作る。</li>
         </ol>
           <figure class="shot" data-annotated="true">
     <div class="shot-frame">
       <img src="./images/tree-view.png" width="1440" height="900" alt="Treeの3ページ目から本線と別の手順に分かれる6ページの例。左下で操作範囲を選べます。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · Treeの3ページ目から本線と別の手順に分かれる6ページの例。左下で操作範囲を選べます。">
       <button type="button" class="pin" data-pin="1" style="left:11%;top:4%;" aria-label="1. ノード上端の帯">1</button>
-      <button type="button" class="pin" data-pin="2" style="left:16%;top:22%;" aria-label="2. 続き追加（緑）・分岐（オレンジ）">2</button>
-      <button type="button" class="pin" data-pin="3" style="left:10%;top:38%;" aria-label="3. 複製（青）">3</button>
-      <button type="button" class="pin" data-pin="4" style="left:9%;top:83%;" aria-label="4. 移動/削除スコープ &amp; Undo/Redo">4</button>
+      <button type="button" class="pin" data-pin="2" style="left:11.5%;top:29.5%;" aria-label="2. 続き追加（緑）・分岐（オレンジ）">2</button>
+      <button type="button" class="pin" data-pin="3" style="left:9%;top:38%;" aria-label="3. 複製（青）">3</button>
+      <button type="button" class="pin" data-pin="4" style="left:15.8%;top:86%;" aria-label="4. 移動/削除スコープ &amp; Undo/Redo">4</button>
       <button type="button" class="pin" data-pin="5" style="left:92%;top:82%;" aria-label="5. 電球ボタン &amp; 表示設定">5</button>
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
@@ -164,10 +164,10 @@
         <ul>
           <li><strong>ドラッグの開始：</strong>ノード上端の帯をドラッグします（タッチ操作ではカードの長押しからも開始可能）。帯のクリックはノード選択だけでEditへ移動せず、<strong>#ページ番号</strong>、または選択中のノードの本体をもう一度押すとEditへ移動します。</li>
           <li><strong>分岐の順番を入れ替える：</strong>ノードを上下にドラッグすると、同じ分岐点から出ている分岐の間にガイド線が表示されます。線の上で離すと、親子関係を保ったまま分岐の順番だけを入れ替えられます。「ノードのみ」「ノードと配下」では左へたどって最も近い分岐点の分岐を、「配下のみ」ではつかんだノード以降で最初の分岐点の一番上の分岐を動かします。</li>
-          <li><strong>移動/削除スコープ：</strong>左下のチップで<strong>ノードのみ</strong>・<strong>ノードと配下</strong>・<strong>配下のみ</strong>を選びます。「配下のみ」ではノードを残して子孫だけを移動・削除します（緑ボタンは直下の子が1つのとき、または移動先が葉ノードのときに複数サブツリーを順序保持のまま移動可能）。</li>
+          <li><strong>移動/削除スコープ：</strong>左下の<strong>移動/削除</strong>チップで<strong>ノードのみ</strong>・<strong>ノードと配下</strong>・<strong>配下のみ</strong>を選びます。「配下のみ」ではノードを残して子孫だけを移動・削除します（緑ボタンは直下の子が1つのとき、または移動先が葉ノードのときに複数サブツリーを順序保持のまま移動可能）。</li>
           <li><strong>親ツリー追加：</strong>点線の+カードで独立した別ルートを作成できます。別セットや別巡目を同じテト譜で整理したいときに使います。ノードをこのカードへドラッグすると、独立したルートにできます。</li>
-          <li><strong>削除の保護と解除：</strong>すべてのページが消える削除はできません（「配下のみ」では子のないノードを削除・移動できません）。ツリーモードの解除時は確認ダイアログが表示され、解除後もUndoで復元できます。</li>
-          <li><strong>表示設定：</strong>右下のボタンで、上部の空白行の省略、<strong>+ボタンでグレー化</strong>（TreeやEditの+・INSERTで作るページの、ライン消去後のブロックをグレー化）、ズームを切り替えられます。</li>
+          <li><strong>削除の保護と解除：</strong>すべてのページが消える削除はできません（「配下のみ」では子のないノードを削除・移動できません）。<strong>表示設定</strong>の<strong>ツリー管理</strong>をオフにすると、確認のうえでツリー構造を削除します。オフにしたあともUndoで復元できます。</li>
+          <li><strong>表示設定：</strong>右下のボタンで、<strong>ツリー管理</strong>、上部の空白行の省略、<strong>+ボタンでグレー化</strong>（TreeやEditの+・INSERTで作るページの、ライン消去後のブロックをグレー化）、ズームを切り替えられます。</li>
         </ul>
         <div class="callout danger">
           <span class="callout-title">重要：ツリーデータの保存形式（#TREE=）</span>
@@ -187,12 +187,12 @@
   </figure>
         <ol class="steps">
           <li>画面最上部の <strong>サイドパネルを表示</strong> を選ぶ。</li>
-          <li><strong>List</strong> または <strong>Tree</strong> タブを選ぶ（Treeタブ内から<strong>ツリーモードを有効にする</strong>ことも可能）。</li>
+          <li><strong>List</strong> または <strong>Tree</strong> タブを選ぶ（ツリー管理がオフなら、Treeタブの<strong>ツリー管理をONにする</strong>を押す）。</li>
           <li>カードやノードを選ぶと右側のEditへ即座に同期し、コメントも相互に反映されます。</li>
         </ol>
         <ul>
           <li><strong>幅の変更：</strong>パネル右端の区切り線をドラッグします。区切り線をダブルクリックすると自動幅へ戻ります。</li>
-          <li><strong>パネル内コントロール：</strong>左下にUndo/Redo（Treeタブでは移動/削除チップも）、右下に表示設定（Treeタブのツリーモード中は電球ボタンも）があります。</li>
+          <li><strong>パネル内コントロール：</strong>左下にUndo/Redo（Treeタブでは移動/削除チップも）、右下に表示設定（ツリー管理がオンのTreeタブでは電球ボタンも）があります。</li>
           <li><strong>表示条件：</strong>画面幅が1024px未満になると自動で隠れ、幅を戻すと再表示されます。</li>
         </ul>
       </section>

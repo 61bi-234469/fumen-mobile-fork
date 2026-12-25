@@ -108,13 +108,13 @@
         <h2><a href="#input-overview"><span aria-hidden="true">01</span>INPUT画面の見方と基本操作</a></h2>
   <figure class="shot" data-annotated="true">
     <div class="shot-frame">
-      <img src="./images/input.png" width="1440" height="900" alt="PCのINPUT画面。左にAIガイド、HOLD、B2B・COMBO、盤面の左端にせり上がりゲージ、右にTETR.IOボタン、NEXT、∞ 7bagと7bag gray、RESETと保存ピンボタンがあり、盤面右側にAIガイドの推奨位置が点線枠で表示されています。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · PCのINPUT画面。左にAIガイド、HOLD、B2B・COMBO、盤面の左端にせり上がりゲージ、右にTETR.IOボタン、NEXT、∞ 7bagと7bag gray、RESETと保存ピンボタンがあり、盤面右側にAIガイドの推奨位置が点線枠で表示されています。">
-      <button type="button" class="pin" data-pin="1" style="left:35%;top:8.5%;" aria-label="1. AIガイド &amp; エンジン切替">1</button>
-      <button type="button" class="pin" data-pin="2" style="left:35%;top:24%;" aria-label="2. HOLD &amp; B2B / COMBO">2</button>
+      <img src="./images/input.png" width="1440" height="900" alt="PCのINPUT画面。左にAIガイド、HOLD、B2B・COMBO、盤面の左端にせり上がりゲージ、右にNEXT、∞ 7bagと7bag gray、SOLVE、RESETと保存ピン、Back to Editのボタンがあり、盤面右側にAIガイドの推奨位置が点線枠で表示されています。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · PCのINPUT画面。左にAIガイド、HOLD、B2B・COMBO、盤面の左端にせり上がりゲージ、右にNEXT、∞ 7bagと7bag gray、SOLVE、RESETと保存ピン、Back to Editのボタンがあり、盤面右側にAIガイドの推奨位置が点線枠で表示されています。">
+      <button type="button" class="pin" data-pin="1" style="left:28.5%;top:8.5%;" aria-label="1. AIガイド &amp; エンジン切替">1</button>
+      <button type="button" class="pin" data-pin="2" style="left:28.5%;top:24%;" aria-label="2. HOLD &amp; B2B / COMBO">2</button>
       <button type="button" class="pin" data-pin="3" style="left:40%;top:55%;" aria-label="3. せり上がりゲージ">3</button>
-      <button type="button" class="pin" data-pin="4" style="left:64%;top:20%;" aria-label="4. TETR.IOボタン &amp; NEXT">4</button>
-      <button type="button" class="pin" data-pin="5" style="left:64%;top:71%;" aria-label="5. ∞ 7bag・7bag gray">5</button>
-      <button type="button" class="pin" data-pin="6" style="left:64%;top:88%;" aria-label="6. 保存ピン・RESET">6</button>
+      <button type="button" class="pin" data-pin="4" style="left:71.8%;top:20%;" aria-label="4. NEXT">4</button>
+      <button type="button" class="pin" data-pin="5" style="left:71.8%;top:71%;" aria-label="5. ∞ 7bag・7bag gray">5</button>
+      <button type="button" class="pin" data-pin="6" style="left:71.8%;top:82.5%;" aria-label="6. 保存ピン・RESET">6</button>
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
     <figcaption>INPUT画面。番号をクリックまたはホバーすると各エリアの役割を確認できます。</figcaption>
@@ -122,7 +122,7 @@
       <li data-pin="1"><span class="pin-num">1</span><span><strong>AIガイド &amp; エンジン切替</strong> — 最善手を盤面に点線表示（タップでそのまま配置）</span></li>
       <li data-pin="2"><span class="pin-num">2</span><span><strong>HOLD &amp; B2B / COMBO</strong> — クリックでINPUTウィンドウの該当タブを開く</span></li>
       <li data-pin="3"><span class="pin-num">3</span><span><strong>せり上がりゲージ</strong> — 待機中の攻撃段数を表示（クリックで編集）</span></li>
-      <li data-pin="4"><span class="pin-num">4</span><span><strong>TETR.IOボタン &amp; NEXT</strong> — リプレイ画面の起動とNEXTキューの確認・編集</span></li>
+      <li data-pin="4"><span class="pin-num">4</span><span><strong>NEXT</strong> — クリックでINPUTウィンドウのピースキュータブを開く</span></li>
       <li data-pin="5"><span class="pin-num">5</span><span><strong>∞ 7bag・7bag gray</strong> — ランダムなキューの自動補充と、7個ごとのグレー化</span></li>
       <li data-pin="6"><span class="pin-num">6</span><span><strong>保存ピン・RESET</strong> — ステートの一時記憶と、盤面リセット</span></li>
     </ol>
@@ -131,7 +131,7 @@
           <li><strong>開始方法：</strong>Editの操作レールにある<strong>INPUT</strong>を選びます。キューのCURRENTを操作し、ハードドロップすると次のページへ進んで次のCURRENTが出現します。</li>
           <li><strong>Hold：</strong>CURRENTとHOLDを入れ替えます。NEXTとCURRENTを使い切った後でも、HOLDに残ったミノを取り出して置けます。</li>
           <li><strong>HOLD / NEXTの操作：</strong>タップ／クリックすると<a href="#input-window">INPUTウィンドウ</a>の<strong>ピースキュー</strong>タブが開きます。長押しすると、クリップボードの <code>#Q=</code> キューをモーダルを開かずそのまま反映できます（通常のコメントがあるページでは既存コメントを保護します）。</li>
-          <li><strong>TETR.IOボタン：</strong>NEXTの上のボタン（<strong>TETR.IO / Open .ttrm</strong>）から<a href="./replay.html">TETR.IO Replay</a>を開けます。リプレイ読み込み中は <strong>Replay / TETR.IO</strong> 表示に変わり、読み込み中のリプレイへ戻れます。</li>
+          <li><strong>Replayボタン：</strong><a href="./replay.html">TETR.IO Replay</a>でリプレイを読み込んでいる間は、NEXTの上に<strong>Replay / TETR.IO</strong>ボタンが表示され、そのリプレイへ戻れます。</li>
           <li><strong>AIガイド：</strong>HOLDの上のボタンでオン／オフを切り替えます。詳しくは<a href="./ai.html#ai-guide">INPUTのAIガイド</a>を参照してください。</li>
         </ul>
       </section>
@@ -155,7 +155,7 @@
         <h2><a href="#bag-and-pin"><span aria-hidden="true">03</span>∞ 7bag・7bag gray・ステート保存ピン</a></h2>
         <div class="cards">
           <div class="card"><h3>∞ 7bag</h3><p>ランダムな7種1組のキューを自動で補充し続けます。テンプレや掘りの反復練習に便利です。通常のコメントがあるページでオンにすると、コメントはランダムキューに置き換わります。</p></div>
-          <div class="card"><h3>7bag gray</h3><p>∞ 7bagがオンのときだけ切り替えられます。7個ごとにページをまとめ、確定したbagの地形を自動でグレー化します。途中のページから置くと、後続ページを残したまま作業用のページ（ツリーモードでは分岐）を作って続けます。せり上がりを設定したページでは、7個ごとのまとめは行いません。</p></div>
+          <div class="card"><h3>7bag gray</h3><p>∞ 7bagがオンのときだけ切り替えられます。7個ごとにページをまとめ、確定したbagの地形を自動でグレー化します。途中のページから置くと、後続ページを残したまま作業用のページ（ツリー管理がオンのときは分岐）を作って続けます。せり上がりを設定したページでは、7個ごとのまとめは行いません。</p></div>
           <div class="card"><h3>RESET</h3><p>現在ページの盤面とCURRENTを消去します。∞ 7bagオフ時はキュー（<code>#Q=</code>コメント）も消え、オン時は新しいランダムキューで始め直します。保存ピンで記憶したステートがあれば、その状態へ戻します。</p></div>
           <div class="card"><h3>ステート保存ピン</h3><p>RESET横のピンを押すと、現在の盤面・キュー・統計・せり上がりを一時的に記憶します（∞ 7bagオン時、RESETではキューだけ引き直します）。もう一度押すと上書き、長押しで解除します。記憶は再読み込みや別のテト譜の読み込みで消えます。</p></div>
         </div>

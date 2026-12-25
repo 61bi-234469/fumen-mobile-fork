@@ -108,13 +108,13 @@
         <h2><a href="#input-overview"><span aria-hidden="true">01</span>INPUT screen layout and basics</a></h2>
   <figure class="shot" data-annotated="true">
     <div class="shot-frame">
-      <img src="../images/en/input.png" width="1440" height="900" alt="PC INPUT screen showing AI Guide, HOLD, B2B and COMBO on the left, the garbage gauge along the left edge of the field, TETR.IO button, NEXT, ∞ 7bag, 7bag gray, RESET, and save pin on the right, and a dashed AI Guide outline on the field." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · PC INPUT screen showing AI Guide, HOLD, B2B and COMBO on the left, the garbage gauge along the left edge of the field, TETR.IO button, NEXT, ∞ 7bag, 7bag gray, RESET, and save pin on the right, and a dashed AI Guide outline on the field.">
-      <button type="button" class="pin" data-pin="1" style="left:35%;top:8.5%;" aria-label="1. AI Guide &amp; engine switch">1</button>
-      <button type="button" class="pin" data-pin="2" style="left:35%;top:24%;" aria-label="2. HOLD &amp; B2B / COMBO">2</button>
+      <img src="../images/en/input.png" width="1440" height="900" alt="PC INPUT screen showing AI Guide, HOLD, B2B and COMBO on the left, the garbage gauge along the left edge of the field, NEXT, ∞ 7bag, 7bag gray, SOLVE, RESET with the save pin, and Back to Edit on the right, and a dashed AI Guide outline on the field." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · PC INPUT screen showing AI Guide, HOLD, B2B and COMBO on the left, the garbage gauge along the left edge of the field, NEXT, ∞ 7bag, 7bag gray, SOLVE, RESET with the save pin, and Back to Edit on the right, and a dashed AI Guide outline on the field.">
+      <button type="button" class="pin" data-pin="1" style="left:28.5%;top:8.5%;" aria-label="1. AI Guide &amp; engine switch">1</button>
+      <button type="button" class="pin" data-pin="2" style="left:28.5%;top:24%;" aria-label="2. HOLD &amp; B2B / COMBO">2</button>
       <button type="button" class="pin" data-pin="3" style="left:40%;top:55%;" aria-label="3. Garbage gauge">3</button>
-      <button type="button" class="pin" data-pin="4" style="left:64%;top:20%;" aria-label="4. TETR.IO button &amp; NEXT">4</button>
-      <button type="button" class="pin" data-pin="5" style="left:64%;top:71%;" aria-label="5. ∞ 7bag &amp; 7bag gray">5</button>
-      <button type="button" class="pin" data-pin="6" style="left:64%;top:88%;" aria-label="6. Save pin &amp; RESET">6</button>
+      <button type="button" class="pin" data-pin="4" style="left:71.8%;top:20%;" aria-label="4. NEXT">4</button>
+      <button type="button" class="pin" data-pin="5" style="left:71.8%;top:71%;" aria-label="5. ∞ 7bag &amp; 7bag gray">5</button>
+      <button type="button" class="pin" data-pin="6" style="left:71.8%;top:82.5%;" aria-label="6. Save pin &amp; RESET">6</button>
       <span class="shot-zoom-hint">Click to zoom</span>
     </div>
     <figcaption>INPUT screen. Click or hover a numbered pin to see each control area.</figcaption>
@@ -122,7 +122,7 @@
       <li data-pin="1"><span class="pin-num">1</span><span><strong>AI Guide &amp; engine switch</strong> — Shows the AI best move on the board (tap to place)</span></li>
       <li data-pin="2"><span class="pin-num">2</span><span><strong>HOLD &amp; B2B / COMBO</strong> — Click to open the corresponding tab in the INPUT window</span></li>
       <li data-pin="3"><span class="pin-num">3</span><span><strong>Garbage gauge</strong> — Shows queued incoming garbage lines (click to edit)</span></li>
-      <li data-pin="4"><span class="pin-num">4</span><span><strong>TETR.IO button &amp; NEXT</strong> — Launch TETR.IO Replay and inspect/edit the NEXT queue</span></li>
+      <li data-pin="4"><span class="pin-num">4</span><span><strong>NEXT</strong> — Click to open the Piece queue tab in the INPUT window</span></li>
       <li data-pin="5"><span class="pin-num">5</span><span><strong>∞ 7bag &amp; 7bag gray</strong> — Auto-refill random bags and gray out every 7 pieces</span></li>
       <li data-pin="6"><span class="pin-num">6</span><span><strong>Save pin &amp; RESET</strong> — Remember a state, or reset the board</span></li>
     </ol>
@@ -131,7 +131,7 @@
           <li><strong>Start INPUT:</strong> Select <strong>INPUT</strong> on the Edit rail. Control the queue's CURRENT piece; hard-dropping advances to the next page and spawns the next piece.</li>
           <li><strong>Hold:</strong> Swaps CURRENT and HOLD. Once NEXT and CURRENT are exhausted, you can still pull out and place the held piece.</li>
           <li><strong>HOLD / NEXT shortcuts:</strong> Tap or click to open the <strong>Piece queue</strong> tab of the <a href="#input-window">INPUT window</a>. Long-press to apply a <code>#Q=</code> queue directly from the clipboard without opening the modal (existing non-queue comments are protected).</li>
-          <li><strong>TETR.IO button:</strong> The button above NEXT (<strong>TETR.IO / Open .ttrm</strong>) opens <a href="./replay.html">TETR.IO Replay</a>. While a replay is loaded, it reads <strong>Replay / TETR.IO</strong> to return directly to it.</li>
+          <li><strong>Replay button:</strong> While a replay is loaded in <a href="./replay.html">TETR.IO Replay</a>, a <strong>Replay / TETR.IO</strong> button appears above NEXT and takes you back to it.</li>
           <li><strong>AI Guide:</strong> Toggle from the button above HOLD. See <a href="./ai.html#ai-guide">INPUT AI Guide</a> for details.</li>
         </ul>
       </section>
@@ -155,7 +155,7 @@
         <h2><a href="#bag-and-pin"><span aria-hidden="true">03</span>∞ 7bag, 7bag gray, and state save pin</a></h2>
         <div class="cards">
           <div class="card"><h3>∞ 7bag</h3><p>Automatically refills the queue with randomized 7-piece bags so you can keep practicing uninterrupted. Turning it on over an ordinary comment replaces the comment with a random queue.</p></div>
-          <div class="card"><h3>7bag gray</h3><p>Available while ∞ 7bag is on. Groups pages every 7 pieces and grays out completed bags automatically. Playing from an earlier page continues on a working copy (a branch in Tree mode) and leaves later pages intact. Pages with garbage set are not grouped.</p></div>
+          <div class="card"><h3>7bag gray</h3><p>Available while ∞ 7bag is on. Groups pages every 7 pieces and grays out completed bags automatically. Playing from an earlier page continues on a working copy (a branch while tree management is on) and leaves later pages intact. Pages with garbage set are not grouped.</p></div>
           <div class="card"><h3>RESET</h3><p>Clears the current page's field and CURRENT piece. With ∞ 7bag off, the queue (<code>#Q=</code> comment) is cleared too; with it on, a fresh random queue is dealt. If the save pin holds a state, RESET restores it instead.</p></div>
           <div class="card"><h3>State save pin</h3><p>Tap the pin beside RESET to remember the current board, queue, stats, and incoming garbage (with ∞ 7bag on, RESET re-deals only the queue). Tap again to overwrite; long-press to clear. The state is lost on reload or when another fumen is loaded.</p></div>
         </div>

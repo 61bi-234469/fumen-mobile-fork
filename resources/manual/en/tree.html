@@ -105,17 +105,17 @@
       </details>
       <section class="doc-section" id="list-view">
         <h2><a href="#list-view"><span aria-hidden="true">01</span>Organize all pages in List</a></h2>
-        <p>Open List from the list icon at the bottom left of Edit.</p>
+        <p>Open it with <strong>List</strong> at the left of the bottom bar.</p>
           <figure class="shot">
     <div class="shot-frame">
-      <img src="../images/en/list-view.png" width="1280" height="768" alt="PC List view showing seven page cards horizontally with comments, and the bottom bar with back to Edit, tree mode switch, List/Tree switch, UTILS, Import, Export, Settings, and Menu." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · PC List view showing seven page cards horizontally with comments, and the bottom bar with back to Edit, tree mode switch, List/Tree switch, UTILS, Import, Export, Settings, and Menu.">
+      <img src="../images/en/list-view.png" width="1280" height="768" alt="PC List view showing seven page cards horizontally with comments, and the bottom bar with the Field, List, and Tree tabs, UTILS, Import, Export, Settings, and Menu." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · PC List view showing seven page cards horizontally with comments, and the bottom bar with the Field, List, and Tree tabs, UTILS, Import, Export, Settings, and Menu.">
       <span class="shot-zoom-hint">Click to zoom</span>
     </div>
     <figcaption>List view. Review boards and comments side by side, reorder pages, or run UTILS actions.</figcaption>
   </figure>
         <ol class="steps">
           <li>Select a card once to make it active; select the active card again (or click <strong>#page</strong>) to open that page in Edit.</li>
-          <li>Drag cards (long-press first on touch) to reorder pages (disabled while Tree mode is enabled).</li>
+          <li>Drag cards (long-press first on touch) to reorder pages (disabled while tree management is on).</li>
           <li>Edit comments directly on each card. Consecutive edits on the same card group into one Undo step.</li>
           <li>Use <strong>UTILS</strong> in the bottom bar to mirror, gray out, clear, batch-replace or reset comments, delete pages, or open TETR.IO Replay without leaving List.</li>
           <li>Open <strong>View settings</strong> (bottom right) to toggle <strong>Trim top blank</strong> and adjust <strong>Zoom</strong> (snaps near 100%; tap the percentage to reset). <kbd>Ctrl</kbd>+wheel or pinching also zooms.</li>
@@ -125,17 +125,17 @@
       <section class="doc-section" id="tree-view">
         <h2><a href="#tree-view"><span aria-hidden="true">02</span>Manage branches in Tree</a></h2>
         <ol class="steps">
-          <li>Turn on the tree switch in the List bottom bar (or long-press the list icon to enable Tree mode and jump straight to Tree).</li>
-          <li>Use the tree view button in the bottom bar to switch to Tree.</li>
+          <li>Choose <strong>Tree</strong> in the bottom bar (in a narrow Edit, long-press the <strong>List</strong> button).</li>
+          <li>If it says "Tree management is off", press <strong>Turn on tree management</strong>.</li>
           <li>Use the colored buttons attached to a node to extend or branch from it.</li>
         </ol>
           <figure class="shot" data-annotated="true">
     <div class="shot-frame">
       <img src="../images/en/tree-view.png" width="1440" height="900" alt="Six pages in Tree with a branch from page 3 and scope controls at bottom left." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · Six pages in Tree with a branch from page 3 and scope controls at bottom left.">
       <button type="button" class="pin" data-pin="1" style="left:11%;top:4%;" aria-label="1. Node header strip">1</button>
-      <button type="button" class="pin" data-pin="2" style="left:16%;top:22%;" aria-label="2. Continue (green) &amp; Branch (orange)">2</button>
-      <button type="button" class="pin" data-pin="3" style="left:10%;top:38%;" aria-label="3. Duplicate (blue)">3</button>
-      <button type="button" class="pin" data-pin="4" style="left:9%;top:83%;" aria-label="4. Move/Delete scope &amp; Undo/Redo">4</button>
+      <button type="button" class="pin" data-pin="2" style="left:11.5%;top:29.5%;" aria-label="2. Continue (green) &amp; Branch (orange)">2</button>
+      <button type="button" class="pin" data-pin="3" style="left:9%;top:38%;" aria-label="3. Duplicate (blue)">3</button>
+      <button type="button" class="pin" data-pin="4" style="left:15.8%;top:86%;" aria-label="4. Move/Delete scope &amp; Undo/Redo">4</button>
       <button type="button" class="pin" data-pin="5" style="left:92%;top:82%;" aria-label="5. solver button &amp; View settings">5</button>
       <span class="shot-zoom-hint">Click to zoom</span>
     </div>
@@ -164,10 +164,10 @@
         <ul>
           <li><strong>Start dragging:</strong> Drag the node's top header strip (on touch devices, you can also long-press the card). Clicking the strip selects the node without leaving Tree; clicking <strong>#page</strong>, or clicking the selected node's card again, opens that page in Edit.</li>
           <li><strong>Reorder branch lanes:</strong> Drag a node up or down until a guide line appears between sibling branches from the same fork, then release. Only branch order changes; parent-child links stay intact. With <strong>Node only</strong> or <strong>Node &amp; descendants</strong>, the grabbed node's branch at the nearest fork to its left moves; with <strong>Descendants only</strong>, the top branch of the first fork at or after the grabbed node moves.</li>
-          <li><strong>Move/Delete scope:</strong> Use the bottom-left chip to choose <strong>Node only</strong>, <strong>Node &amp; descendants</strong>, or <strong>Descendants only</strong>. <strong>Descendants only</strong> keeps the selected node in place and moves/deletes only its children (green + works with one direct child, or multiple child subtrees onto a leaf target preserving order).</li>
+          <li><strong>Move/Delete scope:</strong> Use the <strong>Move/Delete</strong> chip at the bottom left to choose <strong>Node only</strong>, <strong>Node &amp; descendants</strong>, or <strong>Descendants only</strong>. <strong>Descendants only</strong> keeps the selected node in place and moves/deletes only its children (green + works with one direct child, or multiple child subtrees onto a leaf target preserving order).</li>
           <li><strong>Add root tree:</strong> Use the dashed + card to start an independent root for separate setups or bags in the same fumen. Drop a node on this card to make it an independent root.</li>
-          <li><strong>Protection &amp; disabling:</strong> A delete that would remove every page is refused (in <strong>Descendants only</strong>, nodes without children cannot be deleted or moved). Disabling Tree mode shows a confirmation dialog because it removes the tree structure, and can be undone with Undo.</li>
-          <li><strong>View settings:</strong> Bottom-right settings control <strong>Trim top blank</strong>, <strong>Gray out with + button</strong> (grays remaining blocks after line clears on pages created with + or INSERT in Tree and Edit), and <strong>Zoom</strong>.</li>
+          <li><strong>Protection &amp; disabling:</strong> A delete that would remove every page is refused (in <strong>Descendants only</strong>, nodes without children cannot be deleted or moved). Turning off <strong>Tree management</strong> in <strong>View settings</strong> deletes the tree structure after a confirmation. Undo restores it.</li>
+          <li><strong>View settings:</strong> Bottom-right settings control <strong>Tree management</strong>, <strong>Trim top blank</strong>, <strong>Gray out with + button</strong> (grays remaining blocks after line clears on pages created with + or INSERT in Tree and Edit), and <strong>Zoom</strong>.</li>
         </ul>
         <div class="callout danger">
           <span class="callout-title">Important: how tree data is stored (#TREE=)</span>
@@ -187,12 +187,12 @@
   </figure>
         <ol class="steps">
           <li>Click <strong>Show side panel</strong> at the top of Edit.</li>
-          <li>Choose the <strong>List</strong> or <strong>Tree</strong> tab (you can also click <strong>Enable tree mode</strong> directly inside the Tree tab).</li>
+          <li>Choose the <strong>List</strong> or <strong>Tree</strong> tab (if tree management is off, press <strong>Turn on tree management</strong> in the Tree tab).</li>
           <li>Select any card or node to sync the right-hand editor and comments in real time.</li>
         </ol>
         <ul>
           <li><strong>Resize:</strong> Drag the divider on the right edge of the panel. Double-click the divider to reset to automatic width.</li>
-          <li><strong>Panel controls:</strong> Bottom left has Undo/Redo (plus Move/Delete scope chips in Tree); bottom right has View settings (plus the solver button on the Tree tab in Tree mode).</li>
+          <li><strong>Panel controls:</strong> Bottom left has Undo/Redo (plus Move/Delete scope chips in Tree); bottom right has View settings (plus the solver button on the Tree tab while tree management is on).</li>
           <li><strong>Responsive behavior:</strong> Automatically hides below 1024px width and reappears when the window widens again.</li>
         </ul>
       </section>

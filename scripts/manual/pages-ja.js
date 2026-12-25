@@ -272,6 +272,34 @@ const pages = [
         </ul>`,
       },
       {
+        id: 'board-rate',
+        title: '盤面の情報と成功率を表示する',
+        keywords: '盤面情報 成功率 PC率 カバー率 パフェ 確率 HEIGHT BLOCKS EMPTY MIN NEED 表示する条件 T-SPIN TSD QUAD B2B',
+        html: `        <p>盤面を編集しながら、パフェの成功率（PC）と、色付きミノの形を組める確率（COVER）を確認できます。初期状態では表示されません。<a href="./reference.html#settings">ユーザー設定</a>の<strong>編集</strong>タブで、表示したい項目をオンにします。</p>
+        ${shot({
+          file: 'board-rate.png',
+          alt: 'Edit画面の盤面の上端に、盤面情報、PC成功率2行、COVER成功率が表示された状態。PCは4ラインで22.22%、COVERは66.67%。',
+          caption: 'すべてのミノ順（*p7）で計算した例。4ラインのパフェ成功率は22.22%、この形を組める確率は66.67%です。',
+        })}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>設定</th><th>盤面の上端に出る内容</th></tr></thead>
+            <tbody>
+              <tr><td><strong>盤面情報を表示</strong></td><td>高さ（HEIGHT）・ブロック数（BLOCKS）・空きマス数（EMPTY）。<code>4n</code>は空きマス数が4の倍数、<code>MIN 4L</code>はマス数の上で最少4ラインのパフェが可能という意味です。</td></tr>
+              <tr><td><strong>PC成功率を表示</strong></td><td>今の盤面からパフェできる確率。<a href="./ai.html#pc-finder">PC Finder</a>のキューと設定で計算します。</td></tr>
+              <tr><td><strong>COVER成功率を表示</strong></td><td>現在のページの色付きミノを組める確率。<a href="./ai.html#cover">Cover</a>のキューと設定で計算します。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>タップで探索：</strong>成功率をタップすると、そのライン数と条件をSOLVEにセットして探索します。解や、組めないミノ順をすぐに確認できます。</li>
+          <li><strong>条件ごとに比べる：</strong>スイッチの下の<strong>表示する条件</strong>で、<strong>SOLVEの設定</strong>・<strong>条件なし</strong>・<strong>T-SPIN</strong>・<strong>TSS</strong>・<strong>TSD</strong>・<strong>TST</strong>・<strong>QUAD</strong>・<strong>B2B</strong>から選びます。複数選ぶと1行ずつ表示します。計算時間も条件の数だけ増えます。</li>
+          <li><strong>パフェのライン数：</strong>SOLVEの<strong>Lines</strong>を上限に、マス数の上で可能な最大のライン数を使います。最少ライン数が違うときは、その成功率も並べます。最大のライン数にキューのミノが足りないときは、最少ライン数だけを表示します。</li>
+          <li><strong>右側の細い文字：</strong>計算に使ったキューと、初期値から変えた設定です。</li>
+          <li><strong>数値以外の表示：</strong>ミノ順が1通りなら<code>OK</code>か<code>NG</code>です。<code>NEED 10</code>はキューにミノが10個必要、<code>—</code>は計算の対象外（色付きミノがないときのCOVERなど）という意味です。</li>
+        </ul>`,
+      },
+      {
         id: 'pages-comments',
         title: 'ページとコメントを管理する',
         keywords: 'ページ移動 サムネイル Thumbnails 途中追加 Undo Redo コメント ページローテーション 先頭ページ',
@@ -541,12 +569,13 @@ const pages = [
         })}
         <p><strong>探索できないとき</strong>は、Linesより上のブロックと、消えていない完成行を確認します。範囲内の空きマスは4の倍数にします。キックテーブルは<a href="./reference.html#settings">設定</a>でSRSかSRS+を選びます。</p>
         <p>複数のミノ順で試すときは、成功・失敗と<strong>未判定</strong>を区別します。パターンで探索するときは、探索前に<strong>最小解集合を探索</strong>をオンにすると、解一覧に<strong>最小解</strong>フィルタが出ます。成功したミノ順をすべてカバーする少数の解に絞り込めます。時間内に最小と確認できなかった場合は、さらに少ない組み合わせがあり得ます。</p>
-        <p id="presets"><strong>プリセット：</strong>よく使う条件は<strong>＋ 現在の条件を保存</strong>で12件まで残せます。パターンで入力しているときは、パターンと初期HOLDも一緒に保存します。保存した条件は押すと呼び出せ、<strong>整理</strong>で削除できます。Coverにも同じ機能があり、プリセットは別々に保存されます。</p>`,
+        <p id="presets"><strong>プリセット：</strong>よく使う条件は<strong>＋ 現在の条件を保存</strong>で12件まで残せます。パターンで入力しているときは、パターンと初期HOLDも一緒に保存します。保存した条件は押すと呼び出せ、<strong>整理</strong>で削除できます。Coverにも同じ機能があり、プリセットは別々に保存されます。</p>
+        <p>盤面を編集しながら成功率を見たいときは、<a href="./edit.html#board-rate">盤面の上端に成功率を表示</a>できます。</p>`,
       },
       {
         id: 'cover',
         title: 'Coverでセットアップの成功率を比べる',
-        keywords: 'カバー率 地形 テンプレ 組めない Mirror Condition 現在のページ Multi-page Congruent 割り方 Minimal プリセット',
+        keywords: 'カバー率 地形 テンプレ 組めない Mirror Condition 現在のページ Multi-page Congruent 割り方 Minimal 飛びブロック 分かれたミノ プリセット',
         html: `        <ol class="steps">
           <li><a href="../index.html#/edit?d=${samples.cover}" target="_blank" rel="noopener">Oを横に2個並べた完成図を開く ↗</a>。<strong>SOLVE → Cover</strong>を選びます。</li>
           <li>Sourceが<strong>現在のページ</strong>であることを確認します。グレーが土台、色付きのマスがこれから置くミノです。</li>
@@ -560,8 +589,11 @@ const pages = [
         <h3>複数の候補を比べる</h3>
         <p>同じグレーの土台に色で描いた完成図を複数ページで比べるときは、Sourceを<strong>Multi-page</strong>にします。<strong>全ページ</strong>をオフにすると、<strong>開始</strong>と<strong>終了</strong>のページで範囲を絞れます。</p>
         <p>左右対称の土台では<strong>Mirror</strong>をオンにすると、反転した形も一緒に調べ、<strong>Normal</strong>と<strong>Mirror</strong>の成功率も分けて表示します。<strong>Condition</strong>でT-SpinやQuadを選ぶと、形を組む途中でその消去をした場合だけ成功になります。</p>
+        <h3 id="split-pieces">消える行をまたぐミノ（飛びブロック）</h3>
+        <p>途中でラインを消してから置いたミノは、完成図では消えた行をはさんで上下に分かれます。分かれた形のまま、1つのミノの色で描いてください。間の行が完成図でそろっていれば1つのミノとして読み取り、置けるかどうかとスピンをライン消去後の盤面で判定します。</p>
+        <p><a href="../index.html#/edit?d=${samples.split}" target="_blank" rel="noopener">Tが上下に分かれた完成図を開く ↗</a>。パターン欄に <code>LT</code> を入力して探索し、候補を押すと、Lで1ライン消したあとにTで2ライン消す（TSD）手順を確認できます。</p>
         <h3>形だけで組み方を探す（Congruent）</h3>
-        <p>色のマスがミノの形に分かれない場合や、分け方が複数ある場合は、Sourceを<strong>Congruent</strong>にします。色のマスの形だけを見て、その形をミノで割る組み方をすべて調べます。</p>
+        <p>色のマスがミノの形に分かれない場合や、分け方が複数ある場合は、Sourceを<strong>Congruent</strong>にします。色のマスの形だけを見て、その形をミノで割る組み方を、消える行をまたぐものも含めてすべて調べます。</p>
         <ol class="steps">
           <li><a href="../index.html#/edit?d=${samples.congruent}" target="_blank" rel="noopener">4×4の形を開く ↗</a>。<strong>SOLVE → Cover</strong>でSourceを<strong>Congruent</strong>にします。</li>
           <li>パターン欄に <code>*p4</code> を入力し、<strong>探索する</strong>を押します。</li>
@@ -848,7 +880,7 @@ const pages = [
       {
         id: 'settings',
         title: 'ユーザー設定',
-        keywords: '編集 INPUT キー設定 全般 キックテーブル ゴースト ハンドリング 出現時の先行回転 初期画面 最大ページ数',
+        keywords: '編集 INPUT キー設定 全般 盤面情報 成功率 キックテーブル ゴースト ハンドリング 出現時の先行回転 初期画面 最大ページ数',
         html: `        <p>Reader・Edit・List・Treeの右下の歯車、またはメニューの<strong>Settings</strong>から開き、<strong>保存</strong>で反映します。未保存の変更がある間は、モーダルの外側を押しても閉じません。モーダル上部に<strong>キックテーブル</strong>が常設され、その下に4つのタブが並びます。</p>
         <div class="callout info">
           <span class="callout-title">キックテーブル（クラシック / SRS / SRS+）</span>
@@ -858,7 +890,7 @@ const pages = [
           <table>
             <thead><tr><th>タブ</th><th>設定項目</th></tr></thead>
             <tbody>
-              <tr><td><strong>編集</strong></td><td><strong>消しゴムのドラッグでSPAWNミノも削除する</strong>、<strong>ドラッグで通過したグレーを変更しない</strong>、<strong>PAINTパレットをミノ画像で表示</strong>、<strong>FLAGSを表示</strong>、<strong>ブロック表面のマーク</strong>、<strong>+ボタンでグレー化</strong></td></tr>
+              <tr><td><strong>編集</strong></td><td><strong>消しゴムのドラッグでSPAWNミノも削除する</strong>、<strong>ドラッグで通過したグレーを変更しない</strong>、<strong>PAINTパレットをミノ画像で表示</strong>、<strong>FLAGSを表示</strong>、<a href="./edit.html#board-rate"><strong>盤面情報を表示</strong>・<strong>PC成功率を表示</strong>・<strong>COVER成功率を表示</strong></a>、<strong>ブロック表面のマーク</strong>、<strong>+ボタンでグレー化</strong></td></tr>
               <tr><td><strong>INPUT</strong></td><td><strong>ゴースト表示</strong>、<strong>ハンドリング</strong>（DAS・ARR・DCD・SDF）、<strong>同時押しの優先</strong>（左右／ソフトドロップ）、<strong>出現時の先行回転</strong>（OFF／HOLD）</td></tr>
               <tr><td><strong>キー設定</strong></td><td><strong>ショートカットラベル表示</strong>、<strong>ピースコントロール</strong>（180°回転はSRS+のみ）、<strong>パレットショートカット</strong>、<strong>編集用ショートカット</strong></td></tr>
               <tr><td><strong>全般</strong></td><td><strong>ページ移動のループ</strong>、<strong>初期画面</strong>（Reader／Edit／List／Tree、<strong>ツリーデータ(#TREE)を含むテト譜はTree画面で開く</strong>）、<strong>最大ページ数</strong></td></tr>

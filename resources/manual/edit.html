@@ -103,6 +103,7 @@
         <li><a href="#rail">右側の操作レール</a></li>
         <li><a href="#select">SELECTで範囲選択・パーツ再利用</a></li>
         <li><a href="#utils-flags">UTILSとFLAGS</a></li>
+        <li><a href="#board-rate">盤面の情報と成功率を表示する</a></li>
         <li><a href="#pages-comments">ページとコメントを管理する</a></li>
         </ul>
       </details>
@@ -223,8 +224,37 @@
         </ul>
       </section>
 
+      <section class="doc-section" id="board-rate">
+        <h2><a href="#board-rate"><span aria-hidden="true">06</span>盤面の情報と成功率を表示する</a></h2>
+        <p>盤面を編集しながら、パフェの成功率（PC）と、色付きミノの形を組める確率（COVER）を確認できます。初期状態では表示されません。<a href="./reference.html#settings">ユーザー設定</a>の<strong>編集</strong>タブで、表示したい項目をオンにします。</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/board-rate.png" width="412" height="860" alt="Edit画面の盤面の上端に、盤面情報、PC成功率2行、COVER成功率が表示された状態。PCは4ラインで22.22%、COVERは66.67%。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · Edit画面の盤面の上端に、盤面情報、PC成功率2行、COVER成功率が表示された状態。PCは4ラインで22.22%、COVERは66.67%。">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>すべてのミノ順（*p7）で計算した例。4ラインのパフェ成功率は22.22%、この形を組める確率は66.67%です。</figcaption>
+  </figure>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>設定</th><th>盤面の上端に出る内容</th></tr></thead>
+            <tbody>
+              <tr><td><strong>盤面情報を表示</strong></td><td>高さ（HEIGHT）・ブロック数（BLOCKS）・空きマス数（EMPTY）。<code>4n</code>は空きマス数が4の倍数、<code>MIN 4L</code>はマス数の上で最少4ラインのパフェが可能という意味です。</td></tr>
+              <tr><td><strong>PC成功率を表示</strong></td><td>今の盤面からパフェできる確率。<a href="./ai.html#pc-finder">PC Finder</a>のキューと設定で計算します。</td></tr>
+              <tr><td><strong>COVER成功率を表示</strong></td><td>現在のページの色付きミノを組める確率。<a href="./ai.html#cover">Cover</a>のキューと設定で計算します。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>タップで探索：</strong>成功率をタップすると、そのライン数と条件をSOLVEにセットして探索します。解や、組めないミノ順をすぐに確認できます。</li>
+          <li><strong>条件ごとに比べる：</strong>スイッチの下の<strong>表示する条件</strong>で、<strong>SOLVEの設定</strong>・<strong>条件なし</strong>・<strong>T-SPIN</strong>・<strong>TSS</strong>・<strong>TSD</strong>・<strong>TST</strong>・<strong>QUAD</strong>・<strong>B2B</strong>から選びます。複数選ぶと1行ずつ表示します。計算時間も条件の数だけ増えます。</li>
+          <li><strong>パフェのライン数：</strong>SOLVEの<strong>Lines</strong>を上限に、マス数の上で可能な最大のライン数を使います。最少ライン数が違うときは、その成功率も並べます。最大のライン数にキューのミノが足りないときは、最少ライン数だけを表示します。</li>
+          <li><strong>右側の細い文字：</strong>計算に使ったキューと、初期値から変えた設定です。</li>
+          <li><strong>数値以外の表示：</strong>ミノ順が1通りなら<code>OK</code>か<code>NG</code>です。<code>NEED 10</code>はキューにミノが10個必要、<code>—</code>は計算の対象外（色付きミノがないときのCOVERなど）という意味です。</li>
+        </ul>
+      </section>
+
       <section class="doc-section" id="pages-comments">
-        <h2><a href="#pages-comments"><span aria-hidden="true">06</span>ページとコメントを管理する</a></h2>
+        <h2><a href="#pages-comments"><span aria-hidden="true">07</span>ページとコメントを管理する</a></h2>
         <div class="cards">
           <div class="card"><h3>前後へ移動</h3><p>下部の左右ボタンで移動します。長押しすると最初または最後のページへジャンプします。</p></div>
           <div class="card"><h3>サムネイル一覧</h3><p>ReaderとEditで下部のページ表示（例: <strong>4 / 16</strong>）またはメニューの<strong>Thumbnails</strong>を押すと全ページ一覧が開きます。ツリー管理がオンのときは分岐ごとに段を分けて並びます。ページが1枚だけのときは開きません。</p></div>
@@ -262,6 +292,7 @@
         <li><a href="#rail">右側の操作レール</a></li>
         <li><a href="#select">SELECTで範囲選択・パーツ再利用</a></li>
         <li><a href="#utils-flags">UTILSとFLAGS</a></li>
+        <li><a href="#board-rate">盤面の情報と成功率を表示する</a></li>
         <li><a href="#pages-comments">ページとコメントを管理する</a></li>
     </ul>
   </aside>

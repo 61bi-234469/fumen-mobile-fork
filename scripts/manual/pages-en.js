@@ -272,6 +272,34 @@ const pages = [
         </ul>`,
       },
       {
+        id: 'board-rate',
+        title: 'Show board info and success rates',
+        keywords: 'board info success rate PC rate cover rate perfect clear probability HEIGHT BLOCKS EMPTY MIN NEED Conditions to show T-SPIN TSD QUAD B2B',
+        html: `        <p>While you edit, you can keep an eye on how often the board can be cleared (PC) and how often the shape of the colored minos can be built (COVER). Nothing is shown by default. In <a href="./reference.html#settings">User Settings</a>, turn on what you want to see in the <strong>Edit</strong> tab.</p>
+        ${shot({
+          file: 'board-rate.png',
+          alt: 'Edit screen with board info, two lines of PC success rates, and the COVER success rate at the top of the field. PC is 22.22% in four lines and COVER is 66.67%.',
+          caption: 'Worked out over every order of a bag (*p7). A four-line perfect clear succeeds in 22.22% of them, and this shape can be built in 66.67%.',
+        })}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Setting</th><th>Shown at the top of the field</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Show board info</strong></td><td>Height (HEIGHT), blocks (BLOCKS), and empty cells (EMPTY). <code>4n</code> means the empty cells are a multiple of 4. <code>MIN 4L</code> means the cell count allows a perfect clear in 4 lines at the fewest.</td></tr>
+              <tr><td><strong>Show PC success rate</strong></td><td>How often this board can end in a perfect clear, using the queue and settings of <a href="./ai.html#pc-finder">PC Finder</a>.</td></tr>
+              <tr><td><strong>Show COVER success rate</strong></td><td>How often the colored minos of the current page can be built, using the queue and settings of <a href="./ai.html#cover">Cover</a>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>Tap to search:</strong> Tap a rate to set its lines and condition in SOLVE and start the search. You can go straight to the solutions or to the orders that fail.</li>
+          <li><strong>Compare conditions:</strong> Under each switch, <strong>Conditions to show</strong> offers <strong>As in SOLVE</strong>, <strong>None</strong>, <strong>T-SPIN</strong>, <strong>TSS</strong>, <strong>TSD</strong>, <strong>TST</strong>, <strong>QUAD</strong>, and <strong>B2B</strong>. Each one you pick gets a line of its own and adds to the calculation time.</li>
+          <li><strong>Lines for a perfect clear:</strong> Uses the largest line count the empty cells allow, up to <strong>Lines</strong> in SOLVE. When the minimum line count differs, its rate is shown next to it. When the queue is too short for the largest count, only the minimum is shown.</li>
+          <li><strong>Thin letters on the right:</strong> The queue used and any settings changed from their defaults.</li>
+          <li><strong>Values other than a rate:</strong> A single order shows <code>OK</code> or <code>NG</code>. <code>NEED 10</code> means the queue must have 10 pieces. <code>—</code> means the rate cannot be worked out here, such as COVER without colored minos.</li>
+        </ul>`,
+      },
+      {
         id: 'pages-comments',
         title: 'Pages and comments',
         keywords: 'navigation Thumbnails insert Undo Redo comments max pages first page',
@@ -541,12 +569,13 @@ const pages = [
         })}
         <p><strong>Search unavailable?</strong> Check for blocks above Lines and uncleared rows. The number of empty cells in the region must be divisible by four. Choose SRS or SRS+ in <a href="./reference.html#settings">Settings</a>.</p>
         <p>For multiple queues, keep undecided orders separate from failures. To get the <strong>Minimal</strong> filter, turn on <strong>Find minimal set</strong> before searching a pattern. The filter shows a small set of solutions that covers every successful order. If time ran out before proving minimality, a smaller set may exist.</p>
-        <p id="presets"><strong>Presets:</strong> Keep up to 12 sets of conditions you use often with <strong>+ Save current</strong>. When the queue is entered as a pattern, the pattern and Initial HOLD are saved too. Tap a preset to apply it, and use <strong>Edit</strong> to delete one. Cover has presets of its own.</p>`,
+        <p id="presets"><strong>Presets:</strong> Keep up to 12 sets of conditions you use often with <strong>+ Save current</strong>. When the queue is entered as a pattern, the pattern and Initial HOLD are saved too. Tap a preset to apply it, and use <strong>Edit</strong> to delete one. Cover has presets of its own.</p>
+        <p>To see the rate while you edit, <a href="./edit.html#board-rate">show success rates at the top of the field</a>.</p>`,
       },
       {
         id: 'cover',
         title: 'Compare setups with Cover',
-        keywords: 'coverage build probability Mirror Condition Current page Multi-page Congruent split Minimal Presets',
+        keywords: 'coverage build probability Mirror Condition Current page Multi-page Congruent split Minimal split pieces cleared row floating Presets',
         html: `        <ol class="steps">
           <li><a href="../../index.html#/edit?d=${samples.cover}" target="_blank" rel="noopener">Open two O pieces side by side ↗</a>. Select <strong>SOLVE → Cover</strong>.</li>
           <li>Check that Source is <strong>Current page</strong>. Gray cells are the starting terrain. The colored cells are the pieces to place.</li>
@@ -560,8 +589,11 @@ const pages = [
         <h3>Compare alternatives</h3>
         <p>To compare completed diagrams drawn in color on identical gray terrain across pages, set Source to <strong>Multi-page</strong>. Turn off <strong>All pages</strong> to limit the range with <strong>From</strong> and <strong>To</strong>.</p>
         <p>On symmetric terrain, turn on <strong>Mirror</strong> to test the mirrored builds too and show separate <strong>Normal</strong> and <strong>Mirror</strong> rates. A T-Spin or Quad <strong>Condition</strong> requires that clear during the build itself.</p>
+        <h3 id="split-pieces">Pieces split by a cleared row</h3>
+        <p>A piece placed after a line clear can end up in separate parts, above and below the row that was cleared. Draw it that way, with every part in the color of that one piece. When the rows between the parts are full on the finished diagram, Cover reads the parts as one piece. It judges placement and spins on the board after the clear.</p>
+        <p><a href="../../index.html#/edit?d=${samples.split}" target="_blank" rel="noopener">Open a diagram with a split T ↗</a>. Enter <code>LT</code> as the pattern, press <strong>Search</strong>, and tap the setup. L clears one line first, then T clears two (TSD).</p>
         <h3>Search by shape alone (Congruent)</h3>
-        <p>If the colored cells cannot be split into pieces, or can be split in more than one way, set Source to <strong>Congruent</strong>. It looks only at the shape of the colored cells and tries every way to split it into pieces.</p>
+        <p>If the colored cells cannot be split into pieces, or can be split in more than one way, set Source to <strong>Congruent</strong>. It looks only at the shape of the colored cells and tries every way to split it into pieces, including pieces split by a cleared row.</p>
         <ol class="steps">
           <li><a href="../../index.html#/edit?d=${samples.congruent}" target="_blank" rel="noopener">Open a 4×4 shape ↗</a>. In <strong>SOLVE → Cover</strong>, set Source to <strong>Congruent</strong>.</li>
           <li>Enter <code>*p4</code> as the pattern and press <strong>Search</strong>.</li>
@@ -847,7 +879,7 @@ const pages = [
       {
         id: 'settings',
         title: 'User Settings',
-        keywords: 'Edit Input Keys General Kick table Ghost Handling Spawn rotation Initial screen Max pages',
+        keywords: 'Edit Input Keys General board info success rate Kick table Ghost Handling Spawn rotation Initial screen Max pages',
         html: `        <p>Open User Settings from the bottom-right gear on Reader, Edit, List, or Tree, or from <strong>Settings</strong> in the menu, and press <strong>Save</strong> to apply. With unsaved changes, clicking outside the modal does not close it. <strong>Kick table</strong> stays pinned at the top above four tabs.</p>
         <div class="callout info">
           <span class="callout-title">Kick table (Classic / SRS / SRS+)</span>
@@ -857,7 +889,7 @@ const pages = [
           <table>
             <thead><tr><th>Tab</th><th>Settings</th></tr></thead>
             <tbody>
-              <tr><td><strong>Edit</strong></td><td><strong>Delete spawn mino when an eraser drag passes over it</strong>, <strong>Keep gray blocks that a drag passes over</strong>, <strong>Show PAINT palette as mino images</strong>, <strong>Show FLAGS</strong>, <strong>Block surface marker</strong>, <strong>Gray out with + button</strong></td></tr>
+              <tr><td><strong>Edit</strong></td><td><strong>Delete spawn mino when an eraser drag passes over it</strong>, <strong>Keep gray blocks that a drag passes over</strong>, <strong>Show PAINT palette as mino images</strong>, <strong>Show FLAGS</strong>, <a href="./edit.html#board-rate"><strong>Show board info</strong>, <strong>Show PC success rate</strong>, <strong>Show COVER success rate</strong></a>, <strong>Block surface marker</strong>, <strong>Gray out with + button</strong></td></tr>
               <tr><td><strong>Input</strong></td><td><strong>Show the ghost</strong>, <strong>Handling</strong> (DAS, ARR, DCD, SDF), <strong>Priority on simultaneous press</strong> (Left/Right or Soft drop), <strong>Spawn rotation</strong> (OFF / HOLD)</td></tr>
               <tr><td><strong>Keys</strong></td><td><strong>Show shortcut labels</strong>, <strong>Piece controls</strong> (180° rotation only in SRS+), <strong>Palette shortcuts</strong>, <strong>Edit shortcuts</strong></td></tr>
               <tr><td><strong>General</strong></td><td><strong>Loop on page navigation</strong>, <strong>Initial screen</strong> (Reader / Edit / List / Tree, plus <strong>Open fumen with tree data (#TREE) in Tree screen</strong>), <strong>Max pages</strong></td></tr>

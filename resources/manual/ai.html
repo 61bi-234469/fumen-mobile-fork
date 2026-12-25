@@ -139,6 +139,7 @@
         <p><strong>探索できないとき</strong>は、Linesより上のブロックと、消えていない完成行を確認します。範囲内の空きマスは4の倍数にします。キックテーブルは<a href="./reference.html#settings">設定</a>でSRSかSRS+を選びます。</p>
         <p>複数のミノ順で試すときは、成功・失敗と<strong>未判定</strong>を区別します。パターンで探索するときは、探索前に<strong>最小解集合を探索</strong>をオンにすると、解一覧に<strong>最小解</strong>フィルタが出ます。成功したミノ順をすべてカバーする少数の解に絞り込めます。時間内に最小と確認できなかった場合は、さらに少ない組み合わせがあり得ます。</p>
         <p id="presets"><strong>プリセット：</strong>よく使う条件は<strong>＋ 現在の条件を保存</strong>で12件まで残せます。パターンで入力しているときは、パターンと初期HOLDも一緒に保存します。保存した条件は押すと呼び出せ、<strong>整理</strong>で削除できます。Coverにも同じ機能があり、プリセットは別々に保存されます。</p>
+        <p>盤面を編集しながら成功率を見たいときは、<a href="./edit.html#board-rate">盤面の上端に成功率を表示</a>できます。</p>
       </section>
 
       <section class="doc-section" id="cover">
@@ -158,8 +159,11 @@
         <h3>複数の候補を比べる</h3>
         <p>同じグレーの土台に色で描いた完成図を複数ページで比べるときは、Sourceを<strong>Multi-page</strong>にします。<strong>全ページ</strong>をオフにすると、<strong>開始</strong>と<strong>終了</strong>のページで範囲を絞れます。</p>
         <p>左右対称の土台では<strong>Mirror</strong>をオンにすると、反転した形も一緒に調べ、<strong>Normal</strong>と<strong>Mirror</strong>の成功率も分けて表示します。<strong>Condition</strong>でT-SpinやQuadを選ぶと、形を組む途中でその消去をした場合だけ成功になります。</p>
+        <h3 id="split-pieces">消える行をまたぐミノ（飛びブロック）</h3>
+        <p>途中でラインを消してから置いたミノは、完成図では消えた行をはさんで上下に分かれます。分かれた形のまま、1つのミノの色で描いてください。間の行が完成図でそろっていれば1つのミノとして読み取り、置けるかどうかとスピンをライン消去後の盤面で判定します。</p>
+        <p><a href="../index.html#/edit?d=v115@EhA8BeE8ywG8ilG8glwwC8JeAgH" target="_blank" rel="noopener">Tが上下に分かれた完成図を開く ↗</a>。パターン欄に <code>LT</code> を入力して探索し、候補を押すと、Lで1ライン消したあとにTで2ライン消す（TSD）手順を確認できます。</p>
         <h3>形だけで組み方を探す（Congruent）</h3>
-        <p>色のマスがミノの形に分かれない場合や、分け方が複数ある場合は、Sourceを<strong>Congruent</strong>にします。色のマスの形だけを見て、その形をミノで割る組み方をすべて調べます。</p>
+        <p>色のマスがミノの形に分かれない場合や、分け方が複数ある場合は、Sourceを<strong>Congruent</strong>にします。色のマスの形だけを見て、その形をミノで割る組み方を、消える行をまたぐものも含めてすべて調べます。</p>
         <ol class="steps">
           <li><a href="../index.html#/edit?d=v115@9gzhFezhFezhFezhPeAgl" target="_blank" rel="noopener">4×4の形を開く ↗</a>。<strong>SOLVE → Cover</strong>でSourceを<strong>Congruent</strong>にします。</li>
           <li>パターン欄に <code>*p4</code> を入力し、<strong>探索する</strong>を押します。</li>

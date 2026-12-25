@@ -784,42 +784,53 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                             })}
 
                             {renderSwitch({
-                                key: 'switch-row-board-info',
-                                datatest: 'switch-board-info',
-                                title: i18n.UserSettings.BoardInfo.Title(),
-                                description: i18n.UserSettings.BoardInfo.Description(),
-                                checked: boardInfoVisible,
-                                onChange: checked => actions.keepBoardInfoVisible({ visible: checked }),
-                            })}
-
-                            {renderSwitch({
-                                key: 'switch-row-board-pc-rate',
-                                datatest: 'switch-board-pc-rate',
-                                title: i18n.UserSettings.BoardPcRate.Title(),
-                                description: i18n.UserSettings.BoardPcRate.Description(),
-                                checked: boardPcRateVisible,
-                                onChange: checked => actions.keepBoardPcRateVisible({ visible: checked }),
-                                details: boardPcRateVisible ? renderBoardRateConditions('pc') : undefined,
-                            })}
-
-                            {renderSwitch({
-                                key: 'switch-row-board-cover-rate',
-                                datatest: 'switch-board-cover-rate',
-                                title: i18n.UserSettings.BoardCoverRate.Title(),
-                                description: i18n.UserSettings.BoardCoverRate.Description(),
-                                checked: boardCoverRateVisible,
-                                onChange: checked => actions.keepBoardCoverRateVisible({ visible: checked }),
-                                details: boardCoverRateVisible
-                                    ? [renderBoardCoverRateSource(), renderBoardRateConditions('cover')] : undefined,
-                            })}
-
-                            {renderSwitch({
                                 key: 'switch-row-gray-after-line-clear',
                                 datatest: 'switch-gray-after-line-clear',
                                 title: i18n.TreeView.GrayAfterLineClear(),
                                 checked: grayAfterLineClear,
                                 onChange: checked => actions.keepGrayAfterLineClear({ enable: checked }),
                             })}
+
+                            <details key="details-user-settings-board-overlays"
+                                     datatest="details-user-settings-board-overlays">
+                                <summary datatest="summary-user-settings-board-overlays"
+                                         style={style({ cursor: 'pointer', marginTop: px(10) })}>
+                                    {i18n.UserSettings.BoardOverlays.Title()}
+                                </summary>
+
+                                <div style={style({ marginTop: px(8) })}>
+                                    {renderSwitch({
+                                        key: 'switch-row-board-info',
+                                        datatest: 'switch-board-info',
+                                        title: i18n.UserSettings.BoardInfo.Title(),
+                                        description: i18n.UserSettings.BoardInfo.Description(),
+                                        checked: boardInfoVisible,
+                                        onChange: checked => actions.keepBoardInfoVisible({ visible: checked }),
+                                    })}
+
+                                    {renderSwitch({
+                                        key: 'switch-row-board-pc-rate',
+                                        datatest: 'switch-board-pc-rate',
+                                        title: i18n.UserSettings.BoardPcRate.Title(),
+                                        description: i18n.UserSettings.BoardPcRate.Description(),
+                                        checked: boardPcRateVisible,
+                                        onChange: checked => actions.keepBoardPcRateVisible({ visible: checked }),
+                                        details: boardPcRateVisible ? renderBoardRateConditions('pc') : undefined,
+                                    })}
+
+                                    {renderSwitch({
+                                        key: 'switch-row-board-cover-rate',
+                                        datatest: 'switch-board-cover-rate',
+                                        title: i18n.UserSettings.BoardCoverRate.Title(),
+                                        description: i18n.UserSettings.BoardCoverRate.Description(),
+                                        checked: boardCoverRateVisible,
+                                        onChange: checked => actions.keepBoardCoverRateVisible({ visible: checked }),
+                                        details: boardCoverRateVisible
+                                            ? [renderBoardCoverRateSource(), renderBoardRateConditions('cover')]
+                                            : undefined,
+                                    })}
+                                </div>
+                            </details>
 
                             <details key="details-user-settings-gradient" datatest="details-user-settings-gradient">
                                 <summary datatest="summary-user-settings-gradient"

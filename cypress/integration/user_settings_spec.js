@@ -429,8 +429,14 @@ describe('User settings', () => {
         visit({ mode: 'edit' });
         badge().should('not.exist');
 
-        // Cancel leaves it off
+        // The overlays are folded together by default; Cancel leaves it off
         cy.get(datatest('btn-editor-user-settings')).click();
+        cy.get(datatest('switch-board-info')).parents('.settings-switch-row').should('not.be.visible');
+        operations.menu.expandBoardOverlaySettings();
+        ['info', 'pc-rate', 'cover-rate'].forEach((name) => {
+            cy.get(datatest(`switch-board-${name}`)).parents('.settings-switch-row').scrollIntoView()
+                .should('be.visible');
+        });
         cy.get(datatest('switch-board-info')).should('not.be.checked').check({ force: true });
         cy.get(datatest('btn-cancel')).click();
         badge().should('not.exist');
@@ -481,6 +487,7 @@ describe('User settings', () => {
 
         // Cancel leaves them off
         cy.get(datatest('btn-editor-user-settings')).click();
+        operations.menu.expandBoardOverlaySettings();
         cy.get(datatest('switch-board-pc-rate')).should('not.be.checked').check({ force: true });
         cy.get(datatest('switch-board-cover-rate')).should('not.be.checked').check({ force: true });
         cy.get(datatest('btn-cancel')).click();
@@ -582,6 +589,7 @@ describe('User settings', () => {
         // Gray from x = 4 on the bottom four rows
         visit({ mode: 'edit', fumen: 'v115@BhF8DeF8DeF8DeF8JeAgH' });
         cy.get(datatest('btn-editor-user-settings')).click();
+        operations.menu.expandBoardOverlaySettings();
         // The conditions belong to the switch above them
         cy.get(datatest('group-board-rate-conditions-pc')).should('not.exist');
         cy.get(datatest('switch-board-pc-rate')).check({ force: true });
@@ -639,6 +647,7 @@ describe('User settings', () => {
         // A coloured 4x4 square of I cells, which splits into I pieces in two ways
         visit({ mode: 'edit', fumen: 'v115@9gzhFezhFezhFezhPeAgl' });
         cy.get(datatest('btn-editor-user-settings')).click();
+        operations.menu.expandBoardOverlaySettings();
         cy.get(datatest('group-board-cover-rate-source')).should('not.exist');
         cy.get(datatest('switch-board-cover-rate')).check({ force: true });
         segment('colored').should('have.attr', 'aria-checked', 'true');

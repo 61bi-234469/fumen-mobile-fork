@@ -111,6 +111,9 @@ export const i18n = {
         ShowFlags: {
             Title: () => t('UserSettings.ShowFlags.Title'),
         },
+        BoardOverlays: {
+            Title: () => t('UserSettings.BoardOverlays.Title'),
+        },
         BoardInfo: {
             Title: () => t('UserSettings.BoardInfo.Title'),
             Description: () => t('UserSettings.BoardInfo.Description'),

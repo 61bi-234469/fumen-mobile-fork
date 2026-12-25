@@ -88,7 +88,7 @@ export const settingsCatalog: Record<SettingId, SettingDefinition> = {
 export const tabLayout: Record<UserSettingsTab, SettingId[]> = {
     edit: [
         'delete-spawn-mino-on-paint-drag', 'keep-gray-on-paint-drag', 'paint-palette-mino-design', 'flags-hidden',
-        'board-info', 'board-pc-rate', 'board-cover-rate', 'gradient', 'gray-after-line-clear',
+        'gray-after-line-clear', 'board-info', 'board-pc-rate', 'board-cover-rate', 'gradient',
     ],
     input: [
         'ghost-visible', 'piece-arr', 'piece-das', 'piece-dcd', 'piece-sdf',

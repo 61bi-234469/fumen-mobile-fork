@@ -98,30 +98,20 @@
         ShowFlags: {
             Title: 'Show FLAGS',
         },
+        BoardOverlays: {
+            Title: 'Board overlays',
+        },
         BoardInfo: {
             Title: 'Show board info',
-            Description: 'Shows the height, blocks and empty cells at the top of the field in Edit.'
-                + ' 4n means the empty cells are a multiple of 4. MIN 4L means the cell count allows a perfect clear'
-                + ' in 4 lines at the fewest, and MIN — in none; check with SOLVE whether it can be done.',
+            Description: 'Height, blocks, empty cells and the fewest lines to clear',
         },
         BoardPcRate: {
             Title: 'Show PC success rate',
-            Description: 'Shows the perfect clear rate of the board at the top of the field in Edit. It is worked out'
-                + ' with the PC settings and queue in SOLVE each time editing pauses. Each condition picked has a line'
-                + ' of its own and adds to the time this takes. It uses as many lines as the'
-                + ' cell count allows, up to Lines in SOLVE, or MIN on a higher board. The rate for MIN follows when it'
-                + ' differs, or stands alone when the queue is too short for the larger number. Thin letters show the queue and the settings changed from their defaults. NEED 10 means the'
-                + ' queue must have 10 pieces, and — means this cannot be worked out here, such as for a pattern with more than 5,040'
-                + ' queues or more than 8 pieces left. Tap a rate to set its lines and condition in SOLVE and search.',
+            Description: 'Perfect clear rate of the board. Tap to search in SOLVE',
         },
         BoardCoverRate: {
             Title: 'Show COVER success rate',
-            Description: 'Shows how often the coloured minos of the current page can be built at the top of the field in'
-                + ' Edit. Current page takes them as they are drawn, and Congruent takes every way to build the same'
-                + ' shape. Mirror, the queue and the other settings follow COVER'
-                + ' in SOLVE. Each condition picked has a line of its own. Thin letters show the queue and the settings changed from their defaults. — means this'
-                + ' cannot be worked out here, such as without coloured minos. Tap a rate to set it up in'
-                + ' SOLVE and search.',
+            Description: 'Rate of building the coloured minos. Tap to search in SOLVE',
         },
         BoardCoverRateSource: {
             Title: 'Setups to rate',

@@ -988,10 +988,17 @@ export const operations = {
             }
             cy.get(datatest('btn-save')).click();
         },
+        // 盤面オーバーレイの折りたたみを開く（設定を開くたびに閉じた状態から始まる）
+        expandBoardOverlaySettings: () => {
+            cy.get(datatest('details-user-settings-board-overlays')).should('not.have.attr', 'open');
+            cy.get(datatest('summary-user-settings-board-overlays')).click();
+            cy.get(datatest('details-user-settings-board-overlays')).should('have.attr', 'open');
+        },
         // Edit画面の盤面情報バッジを切り替える (フィールドタブ)
         setBoardInfoVisible: (visible) => {
             operations.menu.openUserSettings();
             operations.menu.selectUserSettingsTab('edit');
+            operations.menu.expandBoardOverlaySettings();
             const target = cy.get(datatest('switch-board-info'));
             if (visible) {
                 target.check({ force: true });
@@ -1004,6 +1011,7 @@ export const operations = {
         setBoardRateVisible: ({ pc, cover }) => {
             operations.menu.openUserSettings();
             operations.menu.selectUserSettingsTab('edit');
+            operations.menu.expandBoardOverlaySettings();
             const set = (name, visible) => {
                 const target = cy.get(datatest(name));
                 if (visible) {
@@ -1016,11 +1024,21 @@ export const operations = {
             set('switch-board-cover-rate', cover);
             cy.get(datatest('btn-save')).click();
         },
+        // COVER成功率の対象（colored / congruent）を選ぶ（スイッチがオンのときだけ選べる）
+        setBoardCoverRateSource: (source) => {
+            operations.menu.openUserSettings();
+            operations.menu.selectUserSettingsTab('edit');
+            operations.menu.expandBoardOverlaySettings();
+            cy.get(datatest(`segment-board-cover-rate-source-${source}`)).click()
+                .should('have.attr', 'aria-checked', 'true');
+            cy.get(datatest('btn-save')).click();
+        },
         // 成功率を出す条件のうち、渡したものを1つずつ切り替える（スイッチがオンのときだけ選べる）
         toggleBoardRateConditions: ({ pc = [], cover = [] }) => {
             const toggle = (kind, name) => cy.get(datatest(`btn-board-rate-condition-${kind}-${name}`)).click();
             operations.menu.openUserSettings();
             operations.menu.selectUserSettingsTab('edit');
+            operations.menu.expandBoardOverlaySettings();
             pc.forEach(name => toggle('pc', name));
             cover.forEach(name => toggle('cover', name));
             cy.get(datatest('btn-save')).click();

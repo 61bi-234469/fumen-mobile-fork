@@ -10,6 +10,7 @@ import { Page } from '../../fumen/types';
 import { initialPcFinderState } from '../../pc_finder/state';
 import { PC_FINDER_MEMO_LIMIT_SMALL, PcFinderRateRequest } from '../../pc_finder/types';
 import { BOARD_RATE_CONDITIONS, resolveBoardRateConditions, withBoardRateCondition } from '../conditions';
+import { BoardCoverRateSource } from '../cover_source';
 import { BOARD_RATE_TIME_LIMIT_MS, planCoverRate, planPcRate } from '../plan';
 
 // SOLVE itself, down to the request its worker gets
@@ -78,7 +79,8 @@ const stateOf = (page: Partial<Page>, part: { pc?: any; cover?: any; more?: any 
     ...part.more,
 });
 
-const sourceOf = (state: any) => ({
+const sourceOf = (state: any, coverSource: BoardCoverRateSource = 'colored') => ({
+    coverSource,
     pages: state.fumen.pages,
     pageIndex: state.fumen.currentIndex,
     rotationSystem: state.mode.rotationSystem,
@@ -157,6 +159,41 @@ describe('board rate plans', () => {
             kinds.push(JSON.stringify(pcPlan.request.condition));
         }
         expect(new Set(kinds).size).toBe(BOARD_RATE_CONDITIONS.length);
+    });
+
+    test('Congruent rates the shape as SOLVE does, without listing its setups', () => {
+        // Eight cells in two colours, neither a whole number of pieces
+        const cells: [number, number][] = [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1]];
+        const field = withCells(withCells(grayBoard(), Piece.O, cells), Piece.T, [[3, 1]]);
+        const options = { condition: 'tspin', tspinLines: 1, mirror: 'off', useHold: false };
+        for (const part of [{}, { options }]) {
+            // The source set in SOLVE makes no difference to the badge
+            const state = stateOf({ field: { obj: field } }, { cover: { ...part, input: { source: 'multiPage' } } });
+            const condition = conditionOf(state.coverFinder.options);
+            expect(planCoverRate(sourceOf(state), condition, 1)).toEqual(NONE);
+            const planned: any = planCoverRate(sourceOf(state, 'congruent'), condition, 1);
+            const solved = solveCover(stateOf(
+                { field: { obj: field } }, { cover: { ...part, input: { source: 'congruent' } } },
+            ));
+            expect(solved.shape.cells).toHaveLength(8);
+            expect(solved.unionOnly).toBeUndefined();
+            expect(planned).toEqual({ request: {
+                ...solved, timeLimitMs: BOARD_RATE_TIME_LIMIT_MS, memoLimit: PC_FINDER_MEMO_LIMIT_SMALL,
+                unionOnly: true,
+            } });
+        }
+    });
+
+    test('Congruent rates nothing without a shape of whole pieces, and names the queue it needs', () => {
+        const congruent = (cells: [number, number][], input: any = {}) => planCoverRate(
+            sourceOf(stateOf({ field: { obj: withCells(grayBoard(), Piece.I, cells) } }, { cover: { input } }), 'congruent'),
+            'none', 1,
+        );
+        expect(congruent([])).toEqual(NONE);
+        expect(congruent([[0, 0], [1, 0], [2, 0]])).toEqual(NONE);
+        expect(congruent([[0, 0], [1, 0], [2, 0], [0, 5]])).toEqual(NONE);
+        const two: [number, number][] = [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1]];
+        expect(congruent(two, { queueText: '*p1' })).toEqual({ result: { status: 'need', required: 2 } });
     });
 
     test('a line count the cells do not allow gives way, and the fewest lines are rated beside it', () => {

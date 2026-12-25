@@ -66,6 +66,7 @@ describe('boardRateSettingsOf', () => {
                 options: { ...defaultCoverFinderOptions, ...options },
                 input: { ...initialCoverFinderInput, ...input }, ui: { ...defaultCoverUiState, ...ui },
             },
+            coverSource: 'colored',
         };
         const board = resolvePcFinderBoard(source.pages, 0);
         return {

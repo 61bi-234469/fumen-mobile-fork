@@ -47,6 +47,7 @@ export const resources = {
         PcFewest: ' · {{lines}}L {{value}}',
         PcNoLines: 'PC {{value}}',
         CoverRate: 'COVER {{value}}',
+        CongruentRate: 'CONGRUENT {{value}}',
         Solve: 'この設定でSOLVEの探索を実行',
         Setting: {
             Lines: 'LINES {{lines}}',
@@ -97,31 +98,23 @@ export const resources = {
         ShowFlags: {
             Title: 'FLAGSを表示',
         },
+        BoardOverlays: {
+            Title: '盤面オーバーレイ',
+        },
         BoardInfo: {
             Title: '盤面情報を表示',
-            Description: 'Edit画面の盤面の上端に、高さ・ブロック数・空きマス数を表示します。'
-                + '4n は空きマス数が4の倍数、MIN 4L はマス数の上で最少4ラインのパフェが可能、MIN — は不可という意味です。'
-                + '実際に消せるかはSOLVEで確認できます。',
+            Description: '高さ・ブロック数・空きマス数と、パフェの最少ライン数',
         },
         BoardPcRate: {
             Title: 'PC成功率を表示',
-            Description: 'Edit画面の盤面の上端に、今の盤面のパフェ成功率を表示します。'
-                + '編集が止まるたびに、SOLVEのPCの設定とツモで計算します。'
-                + '条件を複数選ぶと、条件ごとに1行ずつ表示します。計算の時間も条件の数だけ増えます。'
-                + 'SOLVEのLinesを上限に、マス数の上で可能な最大のライン数を使います（盤面のほうが高ければMIN）。'
-                + 'MINと違うときは、MINの成功率も並べます。最大のライン数にツモが足りなければ、MINだけを表示します。'
-                + '細い文字は、ツモと初期値から変えた設定です。'
-                + 'NEED 10 はツモが10個必要、— は計算の対象外（ツモが複数通りで、5,040通りか残り8ミノを超える盤面など）という意味です。'
-                + '成功率をタップすると、そのライン数と条件をSOLVEにセットして探索します。',
+            Description: '今の盤面のパフェ成功率。タップするとSOLVEで探索',
         },
         BoardCoverRate: {
             Title: 'COVER成功率を表示',
-            Description: 'Edit画面の盤面の上端に、色付きミノの形を組める確率を表示します。'
-                + '対象は現在のページの色付きミノだけです。Mirrorやツモなどは、SOLVEのCOVERの設定に従います。'
-                + '条件を複数選ぶと、条件ごとに1行ずつ表示します。'
-                + '細い文字は、ツモと初期値から変えた設定です。'
-                + '— は計算の対象外（色付きミノがない盤面など）という意味です。'
-                + '成功率をタップすると、その条件をSOLVEにセットして探索します。',
+            Description: '色付きミノを組める確率。タップするとSOLVEで探索',
+        },
+        BoardCoverRateSource: {
+            Title: '計算の対象',
         },
         BoardRateConditions: {
             Title: '表示する条件',

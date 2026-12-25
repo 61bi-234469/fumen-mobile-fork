@@ -59,6 +59,9 @@ export const i18n = {
         ),
         PcNoLines: (value: string) => t('BoardInfo.PcNoLines', { value }),
         CoverRate: (value: string) => t('BoardInfo.CoverRate', { value, interpolation: { escapeValue: false } }),
+        CongruentRate: (value: string) => (
+            t('BoardInfo.CongruentRate', { value, interpolation: { escapeValue: false } })
+        ),
         Solve: () => t('BoardInfo.Solve'),
         Setting: {
             Lines: (lines: number) => t('BoardInfo.Setting.Lines', { lines }),
@@ -108,6 +111,9 @@ export const i18n = {
         ShowFlags: {
             Title: () => t('UserSettings.ShowFlags.Title'),
         },
+        BoardOverlays: {
+            Title: () => t('UserSettings.BoardOverlays.Title'),
+        },
         BoardInfo: {
             Title: () => t('UserSettings.BoardInfo.Title'),
             Description: () => t('UserSettings.BoardInfo.Description'),
@@ -119,6 +125,9 @@ export const i18n = {
         BoardCoverRate: {
             Title: () => t('UserSettings.BoardCoverRate.Title'),
             Description: () => t('UserSettings.BoardCoverRate.Description'),
+        },
+        BoardCoverRateSource: {
+            Title: () => t('UserSettings.BoardCoverRateSource.Title'),
         },
         BoardRateConditions: {
             Title: () => t('UserSettings.BoardRateConditions.Title'),

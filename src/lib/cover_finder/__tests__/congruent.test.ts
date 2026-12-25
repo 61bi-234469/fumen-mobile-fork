@@ -249,6 +249,37 @@ describe('runCoverSearch with a shape', () => {
         expect(examples[0].setup).toBe(-1);
     });
 
+    test('asked for the union alone, gives the same one and lists nothing', () => {
+        const half = shapeOf([0, 1, 2, 12, 3, 4, 5, 13]);
+        const cases: CoverRequest[] = [
+            request(shapeOf(rect(0, 4, 4))),
+            request(shapeOf(rect(3, 4, 4)), { useHold: true, queues: { kind: 'pattern', pattern: '*p5', length: 5 } }),
+            request(shapeOf(rect(0, 4, 4)), { baseRows: rows(1008, 1008, 1008, 1008), condition: { kind: 'b2b' } }),
+            request(shapeOf(half.cells, 'include'), { queues: { kind: 'pattern', pattern: '*p2', length: 2 } }),
+            request(shapeOf([0, 1, 5, 6]), { queues: { kind: 'pattern', pattern: '*p1', length: 1 } }),
+            request(shapeOf([0, 1, 2, 3]), {
+                baseRows: rows(1008), queues: { kind: 'pattern', pattern: '*p1', length: 1 },
+                condition: { kind: 'b2b' },
+            }),
+        ];
+        const unions = cases.map((input) => {
+            const listed = last(run(input));
+            const responses = run({ ...input, unionOnly: true });
+            const { type, processed, unionSuccess, unionFail, plainUnionSuccess, groupSuccess, total } = listed;
+            expect(last(responses)).toMatchObject({
+                type, processed, unionSuccess, unionFail, plainUnionSuccess, groupSuccess, total,
+                setupSuccess: [], newRepresentatives: [],
+            });
+            expect(type).toBe('done');
+            expect((responses[0] as any).congruent.setups).toEqual([]);
+            expect(responses.some((r: any) => r.newUnionRepresentative !== undefined)).toBe(false);
+            return unionSuccess;
+        });
+        expect(unions[0]).toBe(56);
+        expect(unions.slice(0, 4).every(success => success > 0)).toBe(true);
+        expect(unions.slice(4)).toEqual([0, 0]);
+    });
+
     test('cells left over: every queue fails without a walk', () => {
         const responses = run(request(shapeOf([0, 1, 5, 6]), {
             queues: { kind: 'pattern', pattern: '*p1', length: 1 },

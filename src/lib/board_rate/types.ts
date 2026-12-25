@@ -2,6 +2,7 @@ import { Page } from '../fumen/types';
 import { CoverFinderState } from '../cover_finder/state';
 import { PcFinderState } from '../pc_finder/state';
 import { BOARD_RATE_CONDITIONS, BoardRateCondition } from './conditions';
+import type { BoardCoverRateSource } from './cover_source';
 
 // The success rates under the board info: what SOLVE would find on the current page, without opening it
 export type BoardRateKind = 'pc' | 'cover';
@@ -63,4 +64,6 @@ export interface BoardRateSource {
     rotationSystem: 'classic' | 'srs' | 'srsPlus';
     pcFinder: Pick<PcFinderState, 'options' | 'input' | 'ui'>;
     coverFinder: Pick<CoverFinderState, 'options' | 'input' | 'ui'>;
+    // Picked for the badge, whatever source SOLVE is set to
+    coverSource: BoardCoverRateSource;
 }

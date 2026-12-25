@@ -82,7 +82,7 @@ const hasTooManyColoredCells = ({ kind, commandField }: PcFinderOriginKindResult
 export const planCoverRate = (
     source: BoardRateSource, condition: BoardRateCondition, runId: number,
 ): BoardRatePlan<CoverRequest> => {
-    const { pages, pageIndex, rotationSystem } = source;
+    const { pages, pageIndex, rotationSystem, coverSource } = source;
     const { options, ui = defaultCoverUiState } = source.coverFinder;
     const page = resolvePcFinderOriginKind(pages, pageIndex);
     // Cover reads the queue as the page shows it
@@ -92,7 +92,7 @@ export const planCoverRate = (
     }
     const planInput: CoverPlanInput = {
         pages, pageIndex, rotationSystem, options: withBoardRateCondition(options, condition), tree: NO_TREE,
-        input: { ...input, source: 'colored' },
+        input: { ...input, source: coverSource },
     };
     const plan = resolveCoverPlan(planInput);
     if (plan.error !== null) {
@@ -100,5 +100,9 @@ export const planCoverRate = (
     }
     const origin = buildCoverOrigin(plan, planInput);
     const request = origin !== null ? buildCoverRequest(plan, origin, runId, PC_FINDER_MEMO_LIMIT_SMALL) : null;
-    return request !== null ? { request: { ...request, timeLimitMs: BOARD_RATE_TIME_LIMIT_MS } } : NONE;
+    if (request === null) {
+        return NONE;
+    }
+    const rateRequest: CoverRequest = { ...request, timeLimitMs: BOARD_RATE_TIME_LIMIT_MS };
+    return { request: coverSource === 'congruent' ? { ...rateRequest, unionOnly: true } : rateRequest };
 };

@@ -6,6 +6,7 @@ import { initialCoverFinderState } from '../../../lib/cover_finder/state';
 import { Piece } from '../../../lib/enums';
 import { initialPcFinderState } from '../../../lib/pc_finder/state';
 import { defaultBoardRateConditionChoices } from '../../../lib/board_rate/conditions';
+import { defaultBoardCoverRateSource } from '../../../lib/board_rate/cover_source';
 import { BoardRateResult, initialBoardRateState } from '../../../lib/board_rate/types';
 import {
     boardInfoBadge, boardInfoText, BoardRateRow, boardRateValue, resolveBoardInfoBadge,
@@ -27,7 +28,7 @@ const createState = ({ mode, ...overrides }: any = {}): any => ({
     },
     mode: {
         boardInfoVisible: true, boardPcRateVisible: false, boardCoverRateVisible: false, rotationSystem: 'srs',
-        boardRateConditions: defaultBoardRateConditionChoices,
+        boardCoverRateSource: defaultBoardCoverRateSource, boardRateConditions: defaultBoardRateConditionChoices,
         ...mode,
     },
     pcFinder: initialPcFinderState,
@@ -253,10 +254,10 @@ describe('board info badge', () => {
         await i18next.changeLanguage(lng);
         const mode = { boardPcRateVisible: true, boardCoverRateVisible: true };
         const result: BoardRateResult = { status: 'done', success: 1, total: 50000 };
-        const textsOf = (condition: string, tspinLines = 0) => {
+        const textsOf = (condition: string, tspinLines = 0, boardCoverRateSource = 'colored') => {
             const options = { ...initialPcFinderState.options, condition, tspinLines, lines: 2 };
             const state = createState({
-                mode,
+                mode: { ...mode, boardCoverRateSource },
                 pcFinder: { ...initialPcFinderState, options },
                 coverFinder: { ...initialCoverFinderState, options },
             });
@@ -270,6 +271,8 @@ describe('board info badge', () => {
         expect(textsOf('none')).toEqual(['PC 2L <0.01%', 'COVER <0.01%']);
         expect(textsOf('b2b')).toEqual(['PC 2L B2B <0.01%', 'COVER B2B <0.01%']);
         expect(textsOf('quad')).toEqual(['PC 2L QUAD <0.01%', 'COVER QUAD <0.01%']);
+        expect(textsOf('none', 0, 'congruent')).toEqual(['PC 2L <0.01%', 'CONGRUENT <0.01%']);
+        expect(textsOf('b2b', 0, 'congruent')).toEqual(['PC 2L B2B <0.01%', 'CONGRUENT B2B <0.01%']);
         expect([0, 1, 2, 3].map(lines => textsOf('tspin', lines)[0]))
             .toEqual(['T-SPIN', 'TSS', 'TSD', 'TST'].map(name => `PC 2L ${name} <0.01%`));
     });

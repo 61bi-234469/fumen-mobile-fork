@@ -244,7 +244,8 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
 };
 
 // A Congruent run: the shape graph of each group judges the union, and each listed setup's own graph judges
-// it too, but only for queues the union builds (a queue no setup builds fails them all)
+// it too, but only for queues the union builds (a queue no setup builds fails them all). With `unionOnly` no setup is
+// listed, and the shape graphs alone give the same union
 const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void => {
     const { runId } = request;
     const shape = request.shape!;
@@ -328,20 +329,24 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
         } else {
             outcome = conditional && !groupWalkers.some(walker => walker.conditionReachable)
                 ? 'conditionUnreachable' : 'ok';
-            const listed = enumerateCongruentSetups(
-                graphs.map((graph, index) => ({ graph, groups: shapes[index].groups })), shape.mirror,
-                {
-                    enumerationBudget: COVER_ENUMERATION_BUDGET,
-                    tick: steps => budget.tick(steps),
-                    keep: (units) => {
-                        if (!budget.within(COVER_LISTING_SHARE)) return false;
-                        budget.hold(units);
-                        return true;
+            if (request.unionOnly) {
+                count = { kind: 'partial', found: 0 };
+            } else {
+                const listed = enumerateCongruentSetups(
+                    graphs.map((graph, index) => ({ graph, groups: shapes[index].groups })), shape.mirror,
+                    {
+                        enumerationBudget: COVER_ENUMERATION_BUDGET,
+                        tick: steps => budget.tick(steps),
+                        keep: (units) => {
+                            if (!budget.within(COVER_LISTING_SHARE)) return false;
+                            budget.hold(units);
+                            return true;
+                        },
                     },
-                },
-            );
-            count = listed.count;
-            setups = listed.setups;
+                );
+                count = listed.count;
+                setups = listed.setups;
+            }
             // Each listed setup gets its own graph while they fit; the rest are left out of the list
             for (const setup of setups) {
                 if (!budget.within(COVER_SETUP_GRAPH_SHARE)) break;
@@ -443,7 +448,7 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
                     }
                 });
             }
-            if (setups.length === 0 && anyBuilt && !unionShown) {
+            if (setups.length === 0 && anyBuilt && !unionShown && !request.unionOnly) {
                 const g = groupBuilt.indexOf(true);
                 const steps = groupWalkers[g].witness(hold, queue, suffixIds);
                 union = { hold, steps, setup: -1, queue: pcFinderQueueText(draws) };

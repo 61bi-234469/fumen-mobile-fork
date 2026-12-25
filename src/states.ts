@@ -14,6 +14,7 @@ import { DEFAULT_SPAWN_ROTATION, SpawnRotationMode } from './lib/spawn_rotation'
 import { initialPcFinderState, PcFinderState } from './lib/pc_finder/state';
 import { CoverFinderState, initialCoverFinderState } from './lib/cover_finder/state';
 import { BoardRateConditionChoices, defaultBoardRateConditionChoices } from './lib/board_rate/conditions';
+import { BoardCoverRateSource, defaultBoardCoverRateSource } from './lib/board_rate/cover_source';
 import { BoardRateState, initialBoardRateState } from './lib/board_rate/types';
 import type { SolverQueueFormat } from './lib/solver_queue';
 
@@ -471,6 +472,7 @@ export interface State {
             boardInfoVisible: boolean;
             boardPcRateVisible: boolean;
             boardCoverRateVisible: boolean;
+            boardCoverRateSource: BoardCoverRateSource;
             boardRateConditions: BoardRateConditionChoices;
         };
         userSettingsTab: UserSettingsTab;
@@ -525,6 +527,8 @@ export interface State {
         // 同じ場所に、SOLVEの設定で求めたPC / COVERの成功率を出す。boardInfoVisibleとは独立
         boardPcRateVisible: boolean;
         boardCoverRateVisible: boolean;
+        // COVERの対象。現在のページの色付きミノか、同じ形のすべての組み方(Congruent)か
+        boardCoverRateSource: BoardCoverRateSource;
         // 成功率を出す条件。SOLVEのConditionに合わせるものと、固定のもの
         boardRateConditions: BoardRateConditionChoices;
         initialScreen: InitialScreenSetting;
@@ -740,6 +744,7 @@ export const initState: Readonly<State> = {
             boardInfoVisible: false,
             boardPcRateVisible: false,
             boardCoverRateVisible: false,
+            boardCoverRateSource: defaultBoardCoverRateSource,
             boardRateConditions: defaultBoardRateConditionChoices,
         },
         userSettingsTab: 'edit',
@@ -781,6 +786,7 @@ export const initState: Readonly<State> = {
         boardInfoVisible: false,
         boardPcRateVisible: false,
         boardCoverRateVisible: false,
+        boardCoverRateSource: defaultBoardCoverRateSource,
         boardRateConditions: defaultBoardRateConditionChoices,
         initialScreen: 'reader',
         openTreeScreenOnTreeData: true,

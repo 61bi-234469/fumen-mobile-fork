@@ -88,6 +88,21 @@ describe('user settings board rate conditions', () => {
     });
 });
 
+describe('user settings source of the COVER rate', () => {
+    beforeEach(() => {
+        localStorage.clear();
+    });
+
+    test.each<[any, any]>([
+        [undefined, undefined], ['colored', 'colored'], ['congruent', 'congruent'],
+        // A source of SOLVE that the board does not offer
+        ['multiPage', undefined], [1, undefined],
+    ])('loads %j as %j', (stored, expected) => {
+        localStorage.setItem('user-settings@1', JSON.stringify({ boardCoverRateSource: stored }));
+        expect(localStorageWrapper.loadUserSettings().boardCoverRateSource).toBe(expected);
+    });
+});
+
 describe('user settings PAINT palette design', () => {
     beforeEach(() => {
         localStorage.clear();

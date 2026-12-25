@@ -1,8 +1,9 @@
-import { div } from '@hyperapp/html';
+import { div, span } from '@hyperapp/html';
 import { BoardInfo, boardInfoOf } from '../../lib/board_info';
-import { resolveBoardRateKeys, visibleBoardRateLines } from '../../lib/board_rate/key';
-import { BoardRateKeys, BoardRateLine, BoardRateResult } from '../../lib/board_rate/types';
-import { resolvePcFinderBoard } from '../../lib/pc_finder/start';
+import { boardRateSourceOf, resolveBoardRateKeys, visibleBoardRateKinds } from '../../lib/board_rate/key';
+import { BoardRateOption, boardRateSettingsOf, pcRateLinesOf } from '../../lib/board_rate/settings';
+import { BoardRateKeys, BoardRateKind, BoardRateLine, BoardRateResult } from '../../lib/board_rate/types';
+import { PcFinderBoard, resolvePcFinderBoard } from '../../lib/pc_finder/start';
 import { PcFinderOptions } from '../../lib/pc_finder/state';
 import { px, style } from '../../lib/types';
 import { i18n } from '../../locales/keys';
@@ -16,11 +17,19 @@ const BADGE_Z_INDEX = 4;
 const FULL_MIN_WIDTH = 272;
 const SHORT_MIN_WIDTH = 184;
 
-export interface BoardRateRow {
-    line: BoardRateLine;
+export interface BoardRateValue {
     text: string;
     // null: waiting or calculating
     result: BoardRateResult | null;
+}
+
+export interface BoardRateRow extends BoardRateValue {
+    kind: BoardRateKind;
+    // The rate for the fewest lines, when they are not the ones of `text`
+    fewest: BoardRateValue | null;
+    hasCondition: boolean;
+    // The settings of SOLVE it was calculated with
+    settings: string;
 }
 
 export interface BoardInfoBadge {
@@ -84,15 +93,60 @@ const conditionText = (options: Pick<PcFinderOptions, 'condition' | 'tspinLines'
     }
 };
 
-const rateRowOf = (state: Readonly<State>, line: BoardRateLine, key: string | null | undefined): BoardRateRow => {
-    const entry = state.boardRate[line];
+const optionText = (option: BoardRateOption): string => {
+    const { HoldOff, No180, HardDrop, MiniOff, Mirror } = i18n.BoardInfo.Setting;
+    switch (option) {
+    case 'holdOff': return HoldOff();
+    case 'no180': return No180();
+    case 'hardDrop': return HardDrop();
+    case 'miniOff': return MiniOff();
+    default: return Mirror();
+    }
+};
+
+const rateRowOf = (
+    state: Readonly<State>, board: PcFinderBoard, kind: BoardRateKind, keys: BoardRateKeys, commentPending: boolean,
+): BoardRateRow => {
     // A result for another key is of another board, queue or setting
-    const result = entry !== null && entry.key === key ? entry.result : null;
-    const value = boardRateValue(result);
-    const text = line === 'pc'
-        ? i18n.BoardInfo.PcRate(state.pcFinder.options.lines, conditionText(state.pcFinder.options) + value)
-        : i18n.BoardInfo.CoverRate(conditionText(state.coverFinder.options) + value);
-    return { line, text, result };
+    const resultOf = (line: BoardRateLine): BoardRateResult | null => {
+        const entry = state.boardRate[line];
+        return entry !== null && entry.key === keys[line] ? entry.result : null;
+    };
+    const { queue, changed } = boardRateSettingsOf(boardRateSourceOf(state), board, kind);
+    // The comment being typed may hold another queue
+    const settings = [commentPending ? '' : queue, ...changed.map(optionText)];
+    if (kind === 'cover') {
+        const { options } = state.coverFinder;
+        const coverResult = resultOf('cover');
+        return {
+            kind,
+            text: i18n.BoardInfo.CoverRate(conditionText(options) + boardRateValue(coverResult)),
+            result: coverResult,
+            fewest: null,
+            hasCondition: options.condition !== 'none',
+            settings: settings.filter(Boolean).join(' · '),
+        };
+    }
+    const { options } = state.pcFinder;
+    const [aim, fewest]: (number | undefined)[] = pcRateLinesOf(board, options.lines);
+    if (aim !== options.lines) {
+        settings.unshift(i18n.BoardInfo.Setting.Lines(options.lines));
+    }
+    // Without a line count there is nothing to wait for
+    const result: BoardRateResult | null = aim !== undefined ? resultOf('pc') : { status: 'none' };
+    const fewestResult = resultOf('pcMin');
+    return {
+        kind,
+        result,
+        text: aim !== undefined
+            ? i18n.BoardInfo.PcRate(aim, conditionText(options) + boardRateValue(result))
+            : i18n.BoardInfo.PcNoLines(boardRateValue(result)),
+        fewest: fewest !== undefined ? {
+            text: i18n.BoardInfo.PcFewest(fewest, boardRateValue(fewestResult)), result: fewestResult,
+        } : null,
+        hasCondition: options.condition !== 'none',
+        settings: settings.filter(Boolean).join(' · '),
+    };
 };
 
 // undefined when every line is off, or while the screen shows blocks that are not in the page yet: a COMP or PIECE
@@ -101,27 +155,29 @@ export const resolveBoardInfoBadge = (
     state: Readonly<State>, commentPending: boolean,
 ): BoardInfoBadge | undefined => {
     const { pages, currentIndex } = state.fumen;
-    const lines = visibleBoardRateLines(state);
-    if ((!state.mode.boardInfoVisible && lines.length === 0) || pages[currentIndex] === undefined
+    const kinds = visibleBoardRateKinds(state);
+    if ((!state.mode.boardInfoVisible && kinds.length === 0) || pages[currentIndex] === undefined
         || state.events.inferences.length > 0 || state.rectSelect.status === 'floating') {
         return undefined;
     }
     const board = resolvePcFinderBoard(pages, currentIndex);
-    const keys = resolveBoardRateKeys(state, board.commandField, commentPending);
+    const keys = resolveBoardRateKeys(state, board, commentPending);
     return {
         keys,
         info: state.mode.boardInfoVisible ? boardInfoOf(board) : null,
-        rates: lines.map(line => rateRowOf(state, line, keys[line])),
+        rates: kinds.map(kind => rateRowOf(state, board, kind, keys, commentPending)),
     };
 };
 
-const row = (key: string, attributes: { [name: string]: string }, text: string) => div({
+const row = (key: string, attributes: { [name: string]: string }, children: any, maxWidth = 'none') => div({
     key,
     ...attributes,
     style: style({
+        maxWidth,
         background: 'rgba(0, 0, 0, .6)',
         borderRadius: px(3),
         color: '#fff',
+        display: 'flex',
         fontSize: px(10),
         fontVariantNumeric: 'tabular-nums',
         fontWeight: '600',
@@ -129,14 +185,41 @@ const row = (key: string, attributes: { [name: string]: string }, text: string) 
         padding: '0 4px',
         whiteSpace: 'nowrap',
     }),
-}, text);
+}, children);
 
-const rateRow = ({ line, text, result }: BoardRateRow) => row(`board-info-${line}-rate`, {
-    datatest: `board-info-${line}-rate`,
+const resultAttributes = (result: BoardRateResult | null) => ({
     'data-status': result !== null ? result.status : 'pending',
     'data-success': result !== null && result.status === 'done' ? `${result.success}` : '',
     'data-total': result !== null && result.status === 'done' ? `${result.total}` : '',
+});
+
+// The rates keep their size; only the settings are cut off where the field ends
+const valueSpan = ({ text, result }: BoardRateValue, attributes: { datatest: string }) => span({
+    key: attributes.datatest,
+    ...attributes,
+    ...resultAttributes(result),
+    style: style({ flex: '0 0 auto', whiteSpace: 'pre' }),
 }, text);
+
+const rateRow = ({ kind, fewest, hasCondition, settings, ...value }: BoardRateRow, fieldWidth: number) => {
+    const isWide = SHORT_MIN_WIDTH <= fieldWidth;
+    return row(`board-info-${kind}-row`, { datatest: `board-info-${kind}-row` }, [
+        valueSpan(value, { datatest: `board-info-${kind}-rate` }),
+        ...(fewest !== null && (isWide || !hasCondition)
+            ? [valueSpan(fewest, { datatest: 'board-info-pc-fewest-rate' })] : []),
+        ...(isWide && settings !== '' ? [span({
+            key: 'settings',
+            datatest: `board-info-${kind}-settings`,
+            style: style({
+                color: 'rgba(255, 255, 255, .75)',
+                fontWeight: '400',
+                marginLeft: px(6),
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+            }),
+        }, settings)] : []),
+    ], isWide ? '100%' : undefined);
+};
 
 // Sits in the gap above the field, and over its top rows where the gap is too small; further lines go below the
 // first. It never takes a pointer
@@ -176,6 +259,6 @@ export const boardInfoBadge = (
         }),
     }, [
         ...(info !== null ? [row('board-info-text', {}, boardInfoText(info, fieldWidth))] : []),
-        ...rates.map(rateRow),
+        ...rates.map(rate => rateRow(rate, fieldWidth)),
     ]);
 };

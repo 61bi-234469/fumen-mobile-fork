@@ -44,7 +44,17 @@ export const resources = {
         Short: 'H {{height}} · B {{blocks}} · E {{empty}} ({{multiple}}) · MIN {{lines}}',
         Minimal: 'E{{empty}}({{multiple}}) MIN{{lines}}',
         PcRate: 'PC {{lines}}L {{value}}',
+        PcFewest: ' · {{lines}}L {{value}}',
+        PcNoLines: 'PC {{value}}',
         CoverRate: 'COVER {{value}}',
+        Setting: {
+            Lines: 'LINES {{lines}}',
+            HoldOff: 'HOLD OFF',
+            No180: '180° OFF',
+            HardDrop: 'HARD DROP',
+            MiniOff: 'MINI OFF',
+            Mirror: 'MIRROR',
+        },
         Condition: {
             Tspin: 'T-SPIN',
             Tss: 'TSS',
@@ -96,12 +106,16 @@ export const resources = {
             Title: 'PC成功率を表示',
             Description: 'Edit画面の盤面の上端に、今の盤面のパフェ成功率を表示します。'
                 + '編集が止まるたびに、SOLVEのPCの設定とツモで計算します。'
+                + 'SOLVEのLinesを上限に、マス数の上で可能な最大のライン数を使います（盤面のほうが高ければMIN）。'
+                + 'MINと違うときは、MINの成功率も並べます。'
+                + '細い文字は、ツモと初期値から変えた設定です。'
                 + 'NEED 10 はツモが10個必要、— は計算の対象外（ツモが複数通りで、5,040通りか残り8ミノを超える盤面など）という意味です。',
         },
         BoardCoverRate: {
             Title: 'COVER成功率を表示',
             Description: 'Edit画面の盤面の上端に、色付きミノの形を組める確率を表示します。'
                 + '対象は現在のページの色付きミノだけです。Mirrorやツモなどは、SOLVEのCOVERの設定に従います。'
+                + '細い文字は、ツモと初期値から変えた設定です。'
                 + '— は計算の対象外（色付きミノがない盤面など）という意味です。',
         },
         InitialScreen: {

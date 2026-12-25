@@ -3,8 +3,14 @@ import { CoverFinderState } from '../cover_finder/state';
 import { PcFinderState } from '../pc_finder/state';
 
 // The success rates under the board info: what SOLVE would find on the current page, without opening it
-export type BoardRateLine = 'pc' | 'cover';
-export const BOARD_RATE_LINES: BoardRateLine[] = ['pc', 'cover'];
+export type BoardRateKind = 'pc' | 'cover';
+export const BOARD_RATE_KINDS: BoardRateKind[] = ['pc', 'cover'];
+
+// What is calculated for them. A perfect clear can have two line counts (see pcRateLinesOf): `pcMin` is the smaller
+export type PcRateLine = 'pc' | 'pcMin';
+export type BoardRateLine = PcRateLine | 'cover';
+// In the order of calculation: fewer lines take less time
+export const BOARD_RATE_LINES: BoardRateLine[] = ['pcMin', 'pc', 'cover'];
 
 export type BoardRateResult =
     | { status: 'done'; success: number; total: number }
@@ -24,9 +30,9 @@ export interface BoardRateEntry {
 
 export type BoardRateState = { [line in BoardRateLine]: BoardRateEntry | null };
 
-export const initialBoardRateState: BoardRateState = { pc: null, cover: null };
+export const initialBoardRateState: BoardRateState = { pc: null, pcMin: null, cover: null };
 
-// No property: the line is off. null: the line is on, but nothing can be calculated yet
+// No property: there is nothing to calculate. null: there is, but not yet
 export type BoardRateKeys = { [line in BoardRateLine]?: string | null };
 
 // What a rate depends on

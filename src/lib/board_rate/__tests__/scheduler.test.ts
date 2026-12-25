@@ -7,42 +7,49 @@ const setup = () => {
     let keys: BoardRateKeys = {};
     let results: BoardRateState = initialBoardRateState;
     const log: string[] = [];
-    const plans: { [line in BoardRateLine]: BoardRateResult | null } = { pc: null, cover: null };
-    const startErrors: { [line in BoardRateLine]: string | null } = { pc: null, cover: null };
-    const sends: { [line in BoardRateLine]: ((response: any) => void)[] } = { pc: [], cover: [] };
+    const plans: { [line in BoardRateLine]: BoardRateResult | null } = { pc: null, pcMin: null, cover: null };
+    const startErrors: { [line in BoardRateLine]: string | null } = { pc: null, pcMin: null, cover: null };
+    const sends: { [line in BoardRateLine]: ((response: any) => void)[] } = { pc: [], pcMin: [], cover: [] };
     const alive = new Set<BoardRateLine>();
 
     const planOf = (line: BoardRateLine) => (runId: number): BoardRatePlan<any> => {
         const result = plans[line];
-        return result !== null ? { result } : { request: { runId } };
+        return result !== null ? { result } : { request: { runId, line } };
     };
-    const workerOf = (line: BoardRateLine) => () => ({
-        start: (_: any, onMessage: (response: any) => void) => {
-            const error = startErrors[line];
-            if (error !== null) {
-                return error;
-            }
-            log.push(`start ${line}`);
-            alive.add(line);
-            sends[line].push(onMessage);
-            return null;
-        },
-        terminate: () => {
-            if (alive.delete(line)) {
-                log.push(`end ${line}`);
-            }
-        },
-    });
+    const newWorker = () => {
+        let current: BoardRateLine | null = null;
+        return {
+            start: ({ line }: any, onMessage: (response: any) => void) => {
+                const error = startErrors[line as BoardRateLine];
+                if (error !== null) {
+                    return error;
+                }
+                log.push(`start ${line}`);
+                current = line as BoardRateLine;
+                alive.add(current);
+                sends[current].push(onMessage);
+                return null;
+            },
+            terminate: () => {
+                if (current !== null && alive.delete(current)) {
+                    log.push(`end ${current}`);
+                }
+            },
+        };
+    };
+    // One for the PC rates, like the actions keep
+    const pcWorker = newWorker();
+    const coverWorker = newWorker();
     const deps: BoardRateSchedulerDeps = {
         delay: (callback, ms) => {
             const id = setTimeout(callback, ms);
             return () => clearTimeout(id);
         },
         keys: () => keys,
-        planPc: planOf('pc'),
+        planPc: (line, runId) => planOf(line)(runId),
         planCover: planOf('cover'),
-        pcWorker: workerOf('pc'),
-        coverWorker: workerOf('cover'),
+        pcWorker: () => pcWorker,
+        coverWorker: () => coverWorker,
         apply: (line, entry) => {
             results = { ...results, [line]: entry };
             scheduler.sync(keys, results);
@@ -99,6 +106,7 @@ describe('board rate scheduler', () => {
         send('cover', done);
         expect(log).toEqual(['start pc', 'end pc', 'start cover', 'end cover']);
         expect(results()).toEqual({
+            pcMin: null,
             pc: { key: 'b', result: { status: 'done', success: 3, total: 4 } },
             cover: { key: 'b', result: { status: 'done', success: 1, total: 2 } },
         });
@@ -106,6 +114,17 @@ describe('board rate scheduler', () => {
         render({ pc: 'b', cover: 'b' });
         wait();
         expect(log).toHaveLength(4);
+    });
+
+    test('runs both PC rates on one worker, the fewest lines first', () => {
+        const { log, render, send, results } = setup();
+        render({ pc: 'a', pcMin: 'a', cover: 'a' });
+        wait();
+        send('pcMin', rate);
+        send('pc', { ...rate, success: 1 });
+        expect(log).toEqual(['start pcMin', 'end pcMin', 'start pc', 'end pc', 'start cover']);
+        expect([results().pcMin, results().pc].map(entry => (entry!.result as any).success)).toEqual([3, 1]);
+        send('cover', done);
     });
 
     test('calculates only the line whose key changed and lets the other go on', () => {
@@ -143,7 +162,7 @@ describe('board rate scheduler', () => {
     });
 
     test.each<[string, BoardRateKeys]>([
-        ['both lines are off, or it is paused', {}], ['there is no key', { pc: null, cover: null }],
+        ['both lines are off, or it is paused', {}], ['there is no key', { pc: null, pcMin: null, cover: null }],
     ])('stops the wait and the worker while %s, and keeps the results', (_, keys) => {
         const { log, render, send, results, alive } = setup();
         render({ pc: 'a' });
@@ -190,7 +209,7 @@ describe('board rate scheduler', () => {
             wait();
             send('pc', message);
             send('cover', message);
-            expect(results()).toEqual({ pc: { key, result }, cover: { key, result } });
+            expect(results()).toEqual({ pcMin: null, pc: { key, result }, cover: { key, result } });
             const { length } = log;
             render({ pc: key, cover: key });
             wait();

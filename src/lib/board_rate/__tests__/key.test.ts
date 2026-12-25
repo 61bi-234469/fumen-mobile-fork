@@ -7,7 +7,7 @@ import { defaultPcFinderOptions, defaultPcFinderUiState } from '../../pc_finder/
 import { initialSolverQueueInput } from '../../solver_queue';
 import { buildBoardRateKeys } from '../key';
 import { planCoverRate, planPcRate } from '../plan';
-import { BoardRateKeys, BoardRateLine, BoardRateSource } from '../types';
+import { BoardRateKeys, BoardRateKind, BoardRateLine, BoardRateSource } from '../types';
 
 const pageOf = (extra: Partial<Page> = {}): Page => ({
     index: 0,
@@ -30,17 +30,20 @@ const sourceOf = (extra: Partial<BoardRateSource> = {}): BoardRateSource => ({
     ...extra,
 });
 
-const keysOf = (source: BoardRateSource, lines: BoardRateLine[] = ['pc', 'cover']): BoardRateKeys => (
-    buildBoardRateKeys(source, resolvePcFinderBoard(source.pages, source.pageIndex).commandField, lines)
+const keysOf = (source: BoardRateSource, kinds: BoardRateKind[] = ['pc', 'cover']): BoardRateKeys => (
+    buildBoardRateKeys(source, resolvePcFinderBoard(source.pages, source.pageIndex), kinds)
 );
 
-// Which keys a change moves
+const PC: BoardRateLine[] = ['pc', 'pcMin'];
+const ALL: BoardRateLine[] = [...PC, 'cover'];
+
+// Which keys a change moves, from a board that allows 2, 4, 6... lines
 const changedBy = (change: (source: BoardRateSource) => BoardRateSource | void): BoardRateLine[] => {
     const source = sourceOf();
-    source.pages[0].field.obj!.setToPlayField(0, Piece.Gray);
+    [0, 12, 13, 14].forEach(index => source.pages[0].field.obj!.setToPlayField(index, Piece.Gray));
     const before = keysOf(source);
     const after = keysOf(change(source) || source);
-    return (['pc', 'cover'] as BoardRateLine[]).filter(line => before[line] !== after[line]);
+    return ALL.filter(line => before[line] !== after[line]);
 };
 
 describe('buildBoardRateKeys', () => {
@@ -52,21 +55,27 @@ describe('buildBoardRateKeys', () => {
     });
 
     test('changes when the page is edited in place', () => {
-        expect(changedBy(({ pages }) => pages[0].field.obj!.setToPlayField(1, Piece.Gray))).toEqual(['pc', 'cover']);
         expect(changedBy(({ pages }) => {
-            pages[0].commands = { pre: { 'block-1': { type: 'block', x: 1, y: 0, piece: Piece.Gray } } };
-        })).toEqual(['pc', 'cover']);
+            pages[0].field.obj!.setToPlayField(1, Piece.Gray);
+            pages[0].field.obj!.setToPlayField(0, Piece.Empty);
+        })).toEqual(ALL);
+        expect(changedBy(({ pages }) => {
+            pages[0].commands = { pre: {
+                'block-1': { type: 'block', x: 1, y: 0, piece: Piece.Gray },
+                'block-0': { type: 'block', x: 0, y: 0, piece: Piece.Empty },
+            } };
+        })).toEqual(ALL);
         expect(changedBy(({ pages }) => {
             pages[0].piece = { type: Piece.T, rotation: Rotation.Spawn, coordinate: { x: 4, y: 0 } };
-        })).toEqual(['pc', 'cover']);
+        })).toEqual(ALL);
         for (const flag of ['lock', 'rise', 'mirror'] as const) {
             expect(changedBy(({ pages }) => {
                 pages[0].flags[flag] = !pages[0].flags[flag];
-            })).toEqual(['pc', 'cover']);
+            })).toEqual(ALL);
         }
         expect(changedBy(({ pages }) => {
             pages[0].comment = { text: '#Q=[](I)TO' };
-        })).toEqual(['pc', 'cover']);
+        })).toEqual(ALL);
     });
 
     test('follows a comment and a board kept on an earlier page', () => {
@@ -89,7 +98,9 @@ describe('buildBoardRateKeys', () => {
             }
         }
         [1, 2, 11, 12].forEach(index => source.pages[0].field.obj!.setToPlayField(index, Piece.O));
-        const resultOf = () => ({ keys: keysOf(source), pc: planPcRate(source, 1), cover: planCoverRate(source, 1) });
+        const resultOf = () => ({
+            keys: keysOf(source), pc: planPcRate(source, 'pc', 1), cover: planCoverRate(source, 1),
+        });
         const empty = resultOf();
         expect('request' in empty.pc && 'request' in empty.cover).toBe(true);
         for (const text of ['a note', 'I:TO', 'Q=[](I)TO']) {
@@ -107,9 +118,9 @@ describe('buildBoardRateKeys', () => {
     });
 
     test('a page index or a rotation system changes both', () => {
-        expect(changedBy(source => ({ ...source, rotationSystem: 'srsPlus' }))).toEqual(['pc', 'cover']);
+        expect(changedBy(source => ({ ...source, rotationSystem: 'srsPlus' }))).toEqual(ALL);
         expect(changedBy(source => ({ ...source, pages: [source.pages[0], source.pages[0]], pageIndex: 1 })))
-            .toEqual(['pc', 'cover']);
+            .toEqual(ALL);
     });
 
     test('the settings and the input of one solver leave the other alone', () => {
@@ -119,15 +130,28 @@ describe('buildBoardRateKeys', () => {
         const cover = (part: Partial<BoardRateSource['coverFinder']>) => changedBy(source => (
             { ...source, coverFinder: { ...source.coverFinder, ...part } }
         ));
-        expect(pc({ options: { ...defaultPcFinderOptions, lines: 3 } })).toEqual(['pc']);
-        expect(pc({ options: { ...defaultPcFinderOptions, condition: 'b2b' } })).toEqual(['pc']);
-        expect(pc({ input: { ...initialSolverQueueInput, queueText: '*p6' } })).toEqual(['pc']);
-        expect(pc({ ui: { ...defaultPcFinderUiState, inputOriginPageIndex: 0 } })).toEqual(['pc']);
-        expect(pc({ ui: { ...defaultPcFinderUiState, quizInputOriginPageIndex: 0 } })).toEqual(['pc']);
-        expect(pc({ ui: { ...defaultPcFinderUiState, commentQueueText: '#Q=[](I)' } })).toEqual(['pc']);
+        expect(pc({ options: { ...defaultPcFinderOptions, condition: 'b2b' } })).toEqual(PC);
+        expect(pc({ input: { ...initialSolverQueueInput, queueText: '*p6' } })).toEqual(PC);
+        expect(pc({ ui: { ...defaultPcFinderUiState, inputOriginPageIndex: 0 } })).toEqual(PC);
+        expect(pc({ ui: { ...defaultPcFinderUiState, quizInputOriginPageIndex: 0 } })).toEqual(PC);
+        expect(pc({ ui: { ...defaultPcFinderUiState, commentQueueText: '#Q=[](I)' } })).toEqual(PC);
         expect(cover({ options: { ...defaultCoverFinderOptions, mirror: 'include' } })).toEqual(['cover']);
         expect(cover({ input: { ...initialCoverFinderInput, holdPiece: Piece.I, holdTouched: true } }))
             .toEqual(['cover']);
+    });
+
+    test('the lines count as they are rated, not as they are set', () => {
+        const linesTo = (lines: number) => changedBy(source => ({
+            ...source, pcFinder: { ...source.pcFinder, options: { ...defaultPcFinderOptions, lines } },
+        }));
+        // Four either way
+        expect(linesTo(5)).toEqual([]);
+        expect(linesTo(6)).toEqual(['pc']);
+        // Two, which are the fewest too
+        expect(linesTo(3)).toEqual(PC);
+        const source = sourceOf();
+        source.pages[0].field.obj!.setToPlayField(0, Piece.Gray);
+        expect(Object.keys(keysOf(source))).toEqual(['cover']);
     });
 
     test('settings without an effect on the rate change nothing', () => {

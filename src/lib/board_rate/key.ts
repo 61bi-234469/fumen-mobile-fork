@@ -2,15 +2,18 @@ import { CoverFinderInput, CoverFinderOptions } from '../cover_finder/state';
 import { FieldConstants, Piece } from '../enums';
 import { Field } from '../fumen/field';
 import { resolvePageCommentText } from '../pages';
-import { readPageQueue } from '../pc_finder/start';
+import { PcFinderBoard, readPageQueue } from '../pc_finder/start';
 import { PcFinderOptions } from '../pc_finder/state';
 import { SolverCommentQueueUi } from '../solver_queue';
 import { State } from '../../states';
-import { BOARD_RATE_LINES, BoardRateKeys, BoardRateLine, BoardRateSource } from './types';
+import { pcRateLinesOf } from './settings';
+import { BOARD_RATE_KINDS, BoardRateKeys, BoardRateKind, BoardRateSource } from './types';
 
 // Settings that change what SOLVE lists or how long it runs, but not the rate. A setting added later is part of the
 // key until it is named here
 const PC_OPTIONS_LEFT_OUT: (keyof PcFinderOptions)[] = [
+    // The lines are in the key as they are rated
+    'lines',
     'solutionLimit', 'findMinimal', 'timeLimitSec', 'conditionTimeLimitSec',
 ];
 const COVER_OPTIONS_LEFT_OUT: (keyof CoverFinderOptions)[] = ['timeLimitSec'];
@@ -39,13 +42,13 @@ const originOf = (ui: SolverCommentQueueUi | undefined) => (
 );
 
 /**
- * One string per line that is on, equal while its rate stays the same. The values are read out rather than compared
- * by reference: pages are edited in place. `commandField` is the page's board before its piece.
+ * One string per rate, equal while the rate stays the same. The values are read out rather than compared by reference:
+ * pages are edited in place.
  */
 export const buildBoardRateKeys = (
-    source: BoardRateSource, commandField: Field, lines: BoardRateLine[],
+    source: BoardRateSource, board: PcFinderBoard, kinds: BoardRateKind[],
 ): BoardRateKeys => {
-    if (lines.length === 0) {
+    if (kinds.length === 0) {
         return {};
     }
     const { pages, pageIndex, rotationSystem, pcFinder, coverFinder } = source;
@@ -61,20 +64,26 @@ export const buildBoardRateKeys = (
         rotationSystem,
     ];
     const keys: BoardRateKeys = {};
-    if (lines.indexOf('pc') !== -1) {
-        keys.pc = JSON.stringify([
+    const pcLines = kinds.indexOf('pc') !== -1 ? pcRateLinesOf(board, pcFinder.options.lines) : [];
+    if (pcLines.length > 0) {
+        const pc = [
             ...shared,
             // A perfect clear only needs to know which cells are filled
-            cellsOf(commandField, cell => (cell !== Piece.Empty ? 1 : 0)),
+            cellsOf(board.commandField, cell => (cell !== Piece.Empty ? 1 : 0)),
             entriesOf(pcFinder.options, PC_OPTIONS_LEFT_OUT),
             entriesOf(pcFinder.input),
             originOf(pcFinder.ui),
-        ]);
+        ];
+        const [aim, fewest] = pcLines.map(lines => JSON.stringify([lines, ...pc]));
+        keys.pc = aim;
+        if (fewest !== undefined) {
+            keys.pcMin = fewest;
+        }
     }
-    if (lines.indexOf('cover') !== -1) {
+    if (kinds.indexOf('cover') !== -1) {
         keys.cover = JSON.stringify([
             ...shared,
-            cellsOf(commandField, cell => cell),
+            cellsOf(board.commandField, cell => cell),
             entriesOf(coverFinder.options, COVER_OPTIONS_LEFT_OUT),
             entriesOf(coverFinder.input, COVER_INPUT_LEFT_OUT),
             originOf(coverFinder.ui),
@@ -83,8 +92,8 @@ export const buildBoardRateKeys = (
     return keys;
 };
 
-export const visibleBoardRateLines = (state: Readonly<State>): BoardRateLine[] => BOARD_RATE_LINES.filter(line => (
-    line === 'pc' ? state.mode.boardPcRateVisible : state.mode.boardCoverRateVisible
+export const visibleBoardRateKinds = (state: Readonly<State>): BoardRateKind[] => BOARD_RATE_KINDS.filter(kind => (
+    kind === 'pc' ? state.mode.boardPcRateVisible : state.mode.boardCoverRateVisible
 ));
 
 export const boardRateSourceOf = (state: Readonly<State>): BoardRateSource => ({
@@ -96,15 +105,15 @@ export const boardRateSourceOf = (state: Readonly<State>): BoardRateSource => ({
 });
 
 /**
- * The keys of the lines that are on. While a comment is being typed there are none: the typed text is not in the page
+ * The keys of the rates that are on. While a comment is being typed there are none: the typed text is not in the page
  * yet, and only the first change renders.
  */
 export const resolveBoardRateKeys = (
-    state: Readonly<State>, commandField: Field, commentPending: boolean,
+    state: Readonly<State>, board: PcFinderBoard, commentPending: boolean,
 ): BoardRateKeys => {
-    const lines = visibleBoardRateLines(state);
+    const kinds = visibleBoardRateKinds(state);
     if (commentPending) {
-        return lines.reduce((keys, line): BoardRateKeys => ({ ...keys, [line]: null }), {} as BoardRateKeys);
+        return kinds.reduce((keys, kind): BoardRateKeys => ({ ...keys, [kind]: null }), {} as BoardRateKeys);
     }
-    return buildBoardRateKeys(boardRateSourceOf(state), commandField, lines);
+    return buildBoardRateKeys(boardRateSourceOf(state), board, kinds);
 };

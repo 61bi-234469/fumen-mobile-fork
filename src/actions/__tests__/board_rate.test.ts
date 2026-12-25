@@ -29,7 +29,7 @@ jest.mock('../../lib/cover_finder/CoverFinderWorkerWrapper', () => ({
 const { boardRateActions, isBoardCommentPending } = require('../board_rate');
 
 // Six gray columns and an O: one more piece for PC, one setup for COVER
-const board = (): Field => {
+const newField = (): Field => {
     const field = new Field({});
     for (let y = 0; y < 2; y += 1) {
         for (let x = 4; x < 10; x += 1) {
@@ -44,7 +44,7 @@ const board = (): Field => {
 const createState = (): any => ({
     fumen: {
         pages: [{
-            index: 0, field: { obj: board() }, comment: { text: '' },
+            index: 0, field: { obj: newField() }, comment: { text: '' },
             flags: { lock: true, mirror: false, colorize: true, rise: false, quiz: false },
         }],
         currentIndex: 0,
@@ -61,8 +61,8 @@ const createState = (): any => ({
 // What the badge does on every render
 const render = (changes: any = {}): any => {
     mockState = { ...mockState, ...changes };
-    const { commandField } = resolvePcFinderBoard(mockState.fumen.pages, 0);
-    const keys = resolveBoardRateKeys(mockState, commandField, isBoardCommentPending(mockState));
+    const board = resolvePcFinderBoard(mockState.fumen.pages, 0);
+    const keys = resolveBoardRateKeys(mockState, board, isBoardCommentPending(mockState));
     expect(boardRateActions.syncBoardRate({ keys })(mockState)).toBeUndefined();
     return keys;
 };
@@ -94,6 +94,7 @@ describe('board rate actions', () => {
         onCover({ type: 'done', runId: coverRequest.runId, unionSuccess: 2, total: 7 });
         expect(mockState.boardRate).toEqual({
             pc: { key: keys.pc, result: { status: 'done', success: 1, total: 7 } },
+            pcMin: null,
             cover: { key: keys.cover, result: { status: 'done', success: 2, total: 7 } },
         });
         render();
@@ -127,6 +128,21 @@ describe('board rate actions', () => {
         expect(mockPcWorker.start).toHaveBeenCalledTimes(2);
     });
 
+    test('rates the fewest lines first when the setting is for more', () => {
+        const options = { ...initialPcFinderState.options, lines: 4 };
+        const keys = render({ pcFinder: { ...initialPcFinderState, options } });
+        jest.advanceTimersByTime(300);
+        for (const [line, rows] of [['pcMin', 2], ['pc', 4]] as const) {
+            const [request, onMessage] = mockPcWorker.start.mock.calls[mockPcWorker.start.mock.calls.length - 1];
+            expect(request.rows).toHaveLength(rows);
+            onMessage({ type: 'rate', runId: request.runId, success: rows, total: 9 });
+            expect(mockState.boardRate[line])
+                .toEqual({ key: keys[line], result: { status: 'done', success: rows, total: 9 } });
+        }
+        expect(mockPcWorker.start).toHaveBeenCalledTimes(2);
+        expect(mockCoverWorker.start).toHaveBeenCalledTimes(1);
+    });
+
     test('waits while a comment is being typed on this page', () => {
         mockResources.comment = { pageIndex: 0, text: '#Q=' };
         expect(render()).toEqual({ pc: null, cover: null });
@@ -146,7 +162,8 @@ describe('board rate actions', () => {
         expect(mockCoverWorker.start).not.toHaveBeenCalled();
         render();
         jest.advanceTimersByTime(300);
-        expect(mockState.boardRate.pc.result).toEqual({ status: 'none' });
+        // An odd number of cells allows no perfect clear, so only COVER is left
+        expect(mockPcWorker.start).not.toHaveBeenCalled();
         expect(mockCoverWorker.start).toHaveBeenCalledTimes(1);
     });
 });

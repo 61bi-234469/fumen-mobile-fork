@@ -5,16 +5,16 @@ import { isMinoPiece } from '../enums';
 import {
     buildPcFinderOrigin, buildPcFinderRequest, PcFinderPlanInput, PcFinderTreeRef, resolvePcFinderPlan,
 } from '../pc_finder/plan';
-import { PcFinderOriginKindResult, PcFinderPageQueue, resolvePcFinderOriginKind } from '../pc_finder/start';
+import {
+    PcFinderOriginKindResult, resolvePcFinderBoard, resolvePcFinderOriginKind, resolvePcFinderPageQueues,
+} from '../pc_finder/start';
 import { defaultPcFinderUiState } from '../pc_finder/state';
 import {
     PC_FINDER_MEMO_LIMIT_SMALL, PC_FINDER_RATE_MAX_PIECES, PC_FINDER_RATE_QUEUE_LIMIT, PcFinderRateRequest,
 } from '../pc_finder/types';
-import {
-    activeQueueTextOf, isFixedQueueFormat, queueFormatOf, SolverCommentQueueUi, solverInputOriginOf,
-    solverPlanQueueOf, SolverQueueInput, withCommentQueueOnOpen,
-} from '../solver_queue';
-import { BoardRateResult, BoardRateSource } from './types';
+import { solverPlanQueueOf } from '../solver_queue';
+import { boardRateInputOf, pcRateLinesOf } from './settings';
+import { BoardRateResult, BoardRateSource, PcRateLine } from './types';
 
 export const BOARD_RATE_TIME_LIMIT_MS = 10000;
 
@@ -29,40 +29,21 @@ const resultOfError = (error: { code: string } | { code: 'short'; required: numb
     'required' in error ? { result: { status: 'need', required: error.required } } : NONE
 );
 
-// A fixed queue that is not this page's: typed on another page, or loaded from this page's comment, which has no
-// queue left. SOLVE shows such a queue in its input, but the badge would show a rate for pieces nobody can see
-const isLeftoverQueue = (
-    input: SolverQueueInput, ui: SolverCommentQueueUi, pageIndex: number, pageQueue: PcFinderPageQueue | null,
-): boolean => {
-    if (!isFixedQueueFormat(queueFormatOf(input))) {
-        return false;
-    }
-    const origin = solverInputOriginOf(ui, input);
-    if (origin === null) {
-        return false;
-    }
-    const queueIsEmpty = pageQueue === null || (pageQueue.hold === null && pageQueue.draws.length === 0);
-    return origin !== pageIndex || (queueIsEmpty && activeQueueTextOf(input).trim() === ui.commentQueueText);
-};
-
-// The input SOLVE would show after opening on this page; null when it is a leftover
-const inputOnOpen = <I extends SolverQueueInput>(
-    input: I, ui: SolverCommentQueueUi, pageIndex: number, pageQueue: PcFinderPageQueue | null,
-): I | null => {
-    const opened = withCommentQueueOnOpen(input, ui, pageIndex, pageQueue) ?? { input, ui };
-    return isLeftoverQueue(opened.input, opened.ui, pageIndex, pageQueue) ? null : opened.input;
-};
-
-export const planPcRate = (source: BoardRateSource, runId: number): BoardRatePlan<PcFinderRateRequest> => {
+export const planPcRate = (
+    source: BoardRateSource, line: PcRateLine, runId: number,
+): BoardRatePlan<PcFinderRateRequest> => {
     const { pages, pageIndex, rotationSystem } = source;
     const { options, ui = defaultPcFinderUiState } = source.pcFinder;
-    const { queueAfter } = resolvePcFinderOriginKind(pages, pageIndex);
-    const input = inputOnOpen(source.pcFinder.input, ui, pageIndex, queueAfter);
-    if (input === null) {
+    const board = resolvePcFinderBoard(pages, pageIndex);
+    const [aim, fewest]: (number | undefined)[] = pcRateLinesOf(board, options.lines);
+    const lines = line === 'pc' ? aim : fewest;
+    const { queueAfter } = resolvePcFinderPageQueues(pages, pageIndex, board);
+    const input = boardRateInputOf(source.pcFinder.input, ui, pageIndex, queueAfter);
+    if (lines === undefined || input === null) {
         return NONE;
     }
     const planInput: PcFinderPlanInput = {
-        pages, pageIndex, rotationSystem, options, nodeId: null, ...solverPlanQueueOf(input),
+        pages, pageIndex, rotationSystem, nodeId: null, options: { ...options, lines }, ...solverPlanQueueOf(input),
     };
     const plan = resolvePcFinderPlan(planInput);
     if (plan.error !== null) {
@@ -101,7 +82,7 @@ export const planCoverRate = (source: BoardRateSource, runId: number): BoardRate
     const { options, ui = defaultCoverUiState } = source.coverFinder;
     const page = resolvePcFinderOriginKind(pages, pageIndex);
     // Cover reads the queue as the page shows it
-    const input = inputOnOpen(source.coverFinder.input, ui, pageIndex, page.queueBefore);
+    const input = boardRateInputOf(source.coverFinder.input, ui, pageIndex, page.queueBefore);
     if (input === null || hasTooManyColoredCells(page)) {
         return NONE;
     }

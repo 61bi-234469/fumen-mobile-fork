@@ -84,7 +84,7 @@ const sourceOf = (state: any) => ({
     pcFinder: state.pcFinder,
     coverFinder: state.coverFinder,
 });
-const pc = (state: any) => planPcRate(sourceOf(state), 1);
+const pc = (state: any) => planPcRate(sourceOf(state), 'pc', 1);
 const cover = (state: any) => planCoverRate(sourceOf(state), 1);
 
 const solve = (state: any, group: any, open: string, start: string): any => {
@@ -135,6 +135,35 @@ describe('board rate plans', () => {
         expect(requests.pc).toMatchObject({ use180: false, softdrop: false, useHold: false, hold: Piece.I });
         expect(requests.pc.condition).toEqual({ kind: 'b2b' });
         expect(requests.cover.queues).toMatchObject({ pattern: '[OI]P1,*P7' });
+    });
+
+    test('a line count the cells do not allow gives way, and the fewest lines are rated beside it', () => {
+        const linesOf = (rows: number, lines: number) => {
+            const state = (setting: number) => stateOf(
+                { field: { obj: grayBoard(rows) } }, { pc: { options: { lines: setting } } },
+            );
+            const solveAt = (setting: number) => {
+                const { solutionLimit, findMinimal, enumerateTimeLimitMs, timeLimitMs, memoLimit, ...rest }
+                    = solvePc(state(setting));
+                return rest;
+            };
+            return (['pc', 'pcMin'] as const).map((line) => {
+                const planned: any = planPcRate(sourceOf(state(lines)), line, 1);
+                if ('result' in planned) {
+                    return planned.result.status;
+                }
+                // The request SOLVE sends once its Lines is set to this count
+                expect(planned.request).toMatchObject(solveAt(planned.request.rows.length));
+                return planned.request.rows.length;
+            });
+        };
+        // Three rows left of four
+        expect(linesOf(3, 4)).toEqual([3, 'none']);
+        expect(linesOf(4, 5)).toEqual([4, 'none']);
+        // Higher than the setting
+        expect(linesOf(4, 2)).toEqual([4, 'none']);
+        // The last two of four lines, or their start
+        expect(linesOf(2, 4)).toEqual([4, 2]);
     });
 
     test('a placed piece leaves the queue for PC only', () => {

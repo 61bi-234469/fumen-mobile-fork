@@ -176,18 +176,22 @@ const resolveOriginPiece = (
     return { kind, piece, commandField };
 };
 
-// Whether the page has no piece, a piece not placed yet, or a placed one; and its page queue before and after
-// that piece. Shared by the PC finder and the Cover finder, which reads its own boards
-export const resolvePcFinderOriginKind = (pages: Page[], pageIndex: number): PcFinderOriginKindResult => {
-    const { kind, piece, commandField } = resolveOriginPiece(pages, pageIndex);
+// The page queue before and after the page's own piece
+export const resolvePcFinderPageQueues = (
+    pages: Page[], pageIndex: number, { kind, piece }: Pick<PcFinderOriginKindResult, 'kind' | 'piece'>,
+): Pick<PcFinderOriginKindResult, 'queueBefore' | 'queueAfter'> => {
     const comment = resolvePageCommentText(pages, pageIndex);
     return {
-        kind,
-        piece,
-        commandField,
         queueBefore: readPageQueue(comment),
         queueAfter: resolvePageQueue(comment, kind, piece !== null ? piece.type : null),
     };
+};
+
+// Whether the page has no piece, a piece not placed yet, or a placed one; and its page queue before and after
+// that piece. Shared by the PC finder and the Cover finder, which reads its own boards
+export const resolvePcFinderOriginKind = (pages: Page[], pageIndex: number): PcFinderOriginKindResult => {
+    const origin = resolveOriginPiece(pages, pageIndex);
+    return { ...origin, ...resolvePcFinderPageQueues(pages, pageIndex, origin) };
 };
 
 // The board after the page's own lock step. The same as PageFieldOperation.All, which would follow the page

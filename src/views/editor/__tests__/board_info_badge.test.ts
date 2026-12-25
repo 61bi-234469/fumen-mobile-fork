@@ -5,8 +5,10 @@ import { resources as resourcesJa } from '../../../locales/ja/translation';
 import { initialCoverFinderState } from '../../../lib/cover_finder/state';
 import { Piece } from '../../../lib/enums';
 import { initialPcFinderState } from '../../../lib/pc_finder/state';
-import { BoardRateResult } from '../../../lib/board_rate/types';
-import { boardInfoBadge, boardInfoText, boardRateValue, resolveBoardInfoBadge } from '../board_info_badge';
+import { BoardRateResult, initialBoardRateState } from '../../../lib/board_rate/types';
+import {
+    boardInfoBadge, boardInfoText, BoardRateRow, boardRateValue, resolveBoardInfoBadge,
+} from '../board_info_badge';
 
 const info = { height: 4, blocks: 12, empty: 28, pcLines: 4 };
 
@@ -24,7 +26,7 @@ const createState = ({ mode, ...overrides }: any = {}): any => ({
     },
     pcFinder: initialPcFinderState,
     coverFinder: initialCoverFinderState,
-    boardRate: { pc: null, cover: null },
+    boardRate: initialBoardRateState,
     events: { inferences: [] },
     rectSelect: { status: 'none' },
     ...overrides,
@@ -57,8 +59,11 @@ describe('board info badge', () => {
         expect(badgeOf({ mode: { boardInfoVisible: false } })).toBeUndefined();
         const linesOf = (mode: any) => {
             const badge = badgeOf({ mode })!;
-            expect(Object.keys(badge.keys)).toEqual(badge.rates.map(rate => rate.line));
-            return [badge.info !== null, ...badge.rates.map(rate => rate.line)];
+            // An empty board has the four lines of the setting and the fewest
+            expect(Object.keys(badge.keys)).toEqual(badge.rates.flatMap(
+                ({ kind }) => (kind === 'pc' ? ['pc', 'pcMin'] : [kind]),
+            ));
+            return [badge.info !== null, ...badge.rates.map(rate => rate.kind)];
         };
         const on = { boardPcRateVisible: true, boardCoverRateVisible: true };
         expect(linesOf(on)).toEqual([true, 'pc', 'cover']);
@@ -80,16 +85,45 @@ describe('board info badge', () => {
         const state = createState({ mode });
         const keys = resolveBoardInfoBadge(state, false)!.keys;
         const textsOf = (commentPending = false) => (
-            resolveBoardInfoBadge(state, commentPending)!.rates.map(rate => rate.text)
+            resolveBoardInfoBadge(state, commentPending)!.rates.map(
+                ({ text, fewest, settings }) => `${text}${fewest !== null ? fewest.text : ''} | ${settings}`,
+            )
         );
-        expect(textsOf()).toEqual(['PC 4L …', 'COVER …']);
-        state.boardRate = { pc: { result, key: keys.pc }, cover: { result, key: keys.cover } };
-        expect(textsOf()).toEqual(['PC 4L 83.0%', 'COVER 83.0%']);
-        // A comment being typed is not in the page yet; without a change the result comes back
-        expect(textsOf(true)).toEqual(['PC 4L …', 'COVER …']);
-        expect(textsOf()).toEqual(['PC 4L 83.0%', 'COVER 83.0%']);
-        state.fumen.pages[0].field.obj.setToPlayField(0, Piece.Gray);
-        expect(textsOf()).toEqual(['PC 4L …', 'COVER …']);
+        const waiting = ['PC 4L … · 2L … | *p7', 'COVER … | *p7'];
+        expect(textsOf()).toEqual(waiting);
+        const entryOf = (key: any, success: number) => ({ key, result: { ...result, success } });
+        state.boardRate = {
+            pc: entryOf(keys.pc, 83), pcMin: entryOf(keys.pcMin, 20), cover: entryOf(keys.cover, 66),
+        };
+        const rated = ['PC 4L 83.0% · 2L 20.0% | *p7', 'COVER 66.0% | *p7'];
+        expect(textsOf()).toEqual(rated);
+        // A comment being typed is not in the page yet, and may hold another queue; without a change the result
+        // comes back
+        expect(textsOf(true)).toEqual(['PC 4L … · 2L … | ', 'COVER … | ']);
+        expect(textsOf()).toEqual(rated);
+        [0, 1, 2, 3].forEach(index => state.fumen.pages[0].field.obj.setToPlayField(index, Piece.Gray));
+        expect(textsOf()).toEqual(waiting);
+        // Two lines fewer blocks: only an odd number of lines is left, then none
+        [4, 5].forEach(index => state.fumen.pages[0].field.obj.setToPlayField(index, Piece.Gray));
+        expect(textsOf()[0]).toBe('PC 3L … · 1L … | LINES 4 · *p7');
+        state.fumen.pages[0].field.obj.setToPlayField(6, Piece.Gray);
+        expect(textsOf()[0]).toBe('PC — | LINES 4 · *p7');
+    });
+
+    it.each(['en', 'ja'])('writes the settings in English (%s)', async (lng) => {
+        await i18next.changeLanguage(lng);
+        const options = { useHold: false, use180: false, dropMode: 'hard', condition: 'tspin', tspinMini: false };
+        const state = createState({
+            mode: { boardPcRateVisible: true, boardCoverRateVisible: true, rotationSystem: 'srsPlus' },
+            pcFinder: { ...initialPcFinderState, options: { ...initialPcFinderState.options, ...options, lines: 5 } },
+            coverFinder: {
+                ...initialCoverFinderState,
+                options: { ...initialCoverFinderState.options, ...options, mirror: 'include' },
+            },
+        });
+        const changed = '*p7 · HOLD OFF · 180° OFF · HARD DROP · MINI OFF';
+        expect(resolveBoardInfoBadge(state, false)!.rates.map(rate => rate.settings))
+            .toEqual([`LINES 5 · ${changed}`, `${changed} · MIRROR`]);
     });
 
     test.each<[BoardRateResult | null, string]>([
@@ -122,7 +156,9 @@ describe('board info badge', () => {
                 coverFinder: { ...initialCoverFinderState, options },
             });
             const { keys } = resolveBoardInfoBadge(state, false)!;
-            state.boardRate = { pc: { result, key: keys.pc }, cover: { result, key: keys.cover } };
+            state.boardRate = {
+                pc: { result, key: keys.pc }, pcMin: null, cover: { result, key: keys.cover },
+            };
             return resolveBoardInfoBadge(state, false)!.rates.map(rate => rate.text);
         };
         expect(textsOf('none')).toEqual(['PC 2L <0.1%', 'COVER <0.1%']);
@@ -144,22 +180,38 @@ describe('board info badge', () => {
 
     test('stacks the lines and tells the scheduler about every render', () => {
         const actions = { syncBoardRate: jest.fn(), stopBoardRate: jest.fn() };
-        const keys = { pc: 'a', cover: null };
-        const node = boardInfoBadge({
-            info, keys,
-            rates: [
-                { line: 'pc', text: 'PC 4L 41.9%', result: { status: 'done', success: 352, total: 840 } },
-                { line: 'cover', text: 'COVER …', result: null },
-            ],
-        }, { actions, fieldTop: 30, fieldWidth: 200 }) as any;
-        expect(node.children.map((child: any) => child.children[0]))
-            .toEqual(['H 4 · B 12 · E 28 (4n) · MIN 4L', 'PC 4L 41.9%', 'COVER …']);
-        expect(node.children[1].attributes).toMatchObject({
-            datatest: 'board-info-pc-rate', 'data-status': 'done', 'data-success': '352', 'data-total': '840',
+        const keys = { pc: 'a', pcMin: 'b', cover: null };
+        const pcRow = (hasCondition: boolean): BoardRateRow => ({
+            hasCondition, kind: 'pc', text: 'PC 4L 0.0%', result: { status: 'done', success: 0, total: 5040 },
+            fewest: { text: ' · 2L 28.6%', result: { status: 'done', success: 12, total: 42 } }, settings: '*p7',
         });
-        expect(node.children[2].attributes).toMatchObject({
+        const coverRow: BoardRateRow = {
+            kind: 'cover', text: 'COVER …', result: null, fewest: null, hasCondition: false, settings: '',
+        };
+        const nodeOf = (fieldWidth: number, hasCondition = false) => boardInfoBadge(
+            { info, keys, rates: [pcRow(hasCondition), coverRow] }, { actions, fieldWidth, fieldTop: 30 },
+        ) as any;
+        const textsOf = (node: any): string[][] => node.children.slice(1).map(
+            (row: any) => row.children.map((child: any) => child.children[0]),
+        );
+        const node = nodeOf(200);
+        expect(node.children[0].children[0]).toBe('H 4 · B 12 · E 28 (4n) · MIN 4L');
+        expect(textsOf(node)).toEqual([['PC 4L 0.0%', ' · 2L 28.6%', '*p7'], ['COVER …']]);
+        expect(node.children[1].children.map((child: any) => child.attributes)).toMatchObject([
+            { datatest: 'board-info-pc-rate', 'data-status': 'done', 'data-success': '0', 'data-total': '5040' },
+            {
+                datatest: 'board-info-pc-fewest-rate', 'data-status': 'done', 'data-success': '12', 'data-total': '42',
+            },
+            { datatest: 'board-info-pc-settings' },
+        ]);
+        expect(node.children[2].children[0].attributes).toMatchObject({
             datatest: 'board-info-cover-rate', 'data-status': 'pending', 'data-success': '', 'data-total': '',
         });
+        // A narrow field has no room for the settings, nor for a second rate behind a condition
+        expect(textsOf(nodeOf(183))[0]).toEqual(['PC 4L 0.0%', ' · 2L 28.6%']);
+        expect(textsOf(nodeOf(183, true))[0]).toEqual(['PC 4L 0.0%']);
+        expect(textsOf(nodeOf(184, true))[0]).toHaveLength(3);
+
         node.attributes.oncreate();
         node.attributes.onupdate();
         expect(actions.syncBoardRate.mock.calls).toEqual([[{ keys }], [{ keys }]]);

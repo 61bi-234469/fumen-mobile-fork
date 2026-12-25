@@ -3,6 +3,7 @@ import { PcFinderRateRequest, PcFinderRateResponse } from '../pc_finder/types';
 import { BoardRatePlan } from './plan';
 import {
     BOARD_RATE_LINES, BoardRateEntry, BoardRateKeys, BoardRateLine, BoardRateResult, BoardRateState,
+    initialBoardRateState, PcRateLine,
 } from './types';
 
 export const BOARD_RATE_DELAY_MS = 300;
@@ -18,7 +19,7 @@ export interface BoardRateSchedulerDeps {
     delay: (callback: () => void, ms: number) => () => void;
     // The keys of the board as it is now
     keys: () => BoardRateKeys;
-    planPc: (runId: number) => BoardRatePlan<PcFinderRateRequest>;
+    planPc: (line: PcRateLine, runId: number) => BoardRatePlan<PcFinderRateRequest>;
     planCover: (runId: number) => BoardRatePlan<CoverRequest>;
     pcWorker: () => BoardRateWorker<PcFinderRateRequest, PcFinderRateResponse>;
     coverWorker: () => BoardRateWorker<CoverRequest, CoverResponse>;
@@ -114,10 +115,11 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
             ready = ready.slice(1);
             // Pages are edited in place, so the board can be another one before the next render tells
             if (deps.keys()[job.line] === job.key) {
-                if (job.line === 'pc') {
-                    run(job, deps.planPc, deps.pcWorker, pcResultOf);
-                } else {
+                const { line } = job;
+                if (line === 'cover') {
                     run(job, deps.planCover, deps.coverWorker, coverResultOf);
+                } else {
+                    run(job, runId => deps.planPc(line, runId), deps.pcWorker, pcResultOf);
                 }
             }
         }
@@ -165,5 +167,5 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
         runNext();
     };
 
-    return { sync, stop: () => sync({}, { pc: null, cover: null }) };
+    return { sync, stop: () => sync({}, initialBoardRateState) };
 };

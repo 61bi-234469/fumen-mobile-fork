@@ -54,7 +54,19 @@ export const i18n = {
         PcRate: (lines: number, value: string) => (
             t('BoardInfo.PcRate', { lines, value, interpolation: { escapeValue: false } })
         ),
+        PcFewest: (lines: number, value: string) => (
+            t('BoardInfo.PcFewest', { lines, value, interpolation: { escapeValue: false } })
+        ),
+        PcNoLines: (value: string) => t('BoardInfo.PcNoLines', { value }),
         CoverRate: (value: string) => t('BoardInfo.CoverRate', { value, interpolation: { escapeValue: false } }),
+        Setting: {
+            Lines: (lines: number) => t('BoardInfo.Setting.Lines', { lines }),
+            HoldOff: () => t('BoardInfo.Setting.HoldOff'),
+            No180: () => t('BoardInfo.Setting.No180'),
+            HardDrop: () => t('BoardInfo.Setting.HardDrop'),
+            MiniOff: () => t('BoardInfo.Setting.MiniOff'),
+            Mirror: () => t('BoardInfo.Setting.Mirror'),
+        },
         Condition: {
             Tspin: () => t('BoardInfo.Condition.Tspin'),
             Tss: () => t('BoardInfo.Condition.Tss'),

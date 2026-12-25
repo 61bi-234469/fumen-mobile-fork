@@ -7,7 +7,7 @@ import { BoardRateScheduler, createBoardRateScheduler } from '../lib/board_rate/
 import { BoardRateEntry, BoardRateKeys, BoardRateLine } from '../lib/board_rate/types';
 import type { CoverFinderWorkerWrapper } from '../lib/cover_finder/CoverFinderWorkerWrapper';
 import type { PcFinderWorkerWrapper } from '../lib/pc_finder/PcFinderWorkerWrapper';
-import { resolvePcFinderOriginKind } from '../lib/pc_finder/start';
+import { resolvePcFinderBoard } from '../lib/pc_finder/start';
 import { PcFinderRateRequest, PcFinderRateResponse } from '../lib/pc_finder/types';
 
 export interface BoardRateActions {
@@ -61,7 +61,7 @@ const latestKeys = (): BoardRateKeys => {
         return {};
     }
     return resolveBoardRateKeys(
-        latest, resolvePcFinderOriginKind(pages, currentIndex).commandField, isBoardCommentPending(latest),
+        latest, resolvePcFinderBoard(pages, currentIndex), isBoardCommentPending(latest),
     );
 };
 
@@ -71,7 +71,7 @@ const scheduler: BoardRateScheduler = createBoardRateScheduler({
         return () => clearTimeout(id);
     },
     keys: latestKeys,
-    planPc: runId => planPcRate(boardRateSourceOf(latest), runId),
+    planPc: (line, runId) => planPcRate(boardRateSourceOf(latest), line, runId),
     planCover: runId => planCoverRate(boardRateSourceOf(latest), runId),
     pcWorker: getPcWorker,
     coverWorker: getCoverWorker,

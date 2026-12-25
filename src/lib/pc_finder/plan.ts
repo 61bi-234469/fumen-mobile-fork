@@ -100,7 +100,7 @@ export const pcFinderConditionOf = (
     }
 };
 
-const formatQueue = (hold: Piece | null, text: string): string => (
+export const formatPcFinderQueue = (hold: Piece | null, text: string): string => (
     hold !== null ? `[${pcFinderPieceLetter(hold)}] ${text}` : text
 );
 
@@ -155,7 +155,7 @@ export const resolvePcFinderPlan = (input: PcFinderPlanInput): PcFinderPlan => {
     plan.required = required;
     if (parsed.kind === 'pattern') {
         plan.available = patternDrawLength(parsed.elements);
-        plan.queueLabel = formatQueue(options.useHold ? plan.hold : null, parsed.pattern);
+        plan.queueLabel = formatPcFinderQueue(options.useHold ? plan.hold : null, parsed.pattern);
         if (plan.available < required) {
             return fail({ required, code: 'short', available: plan.available });
         }
@@ -170,7 +170,7 @@ export const resolvePcFinderPlan = (input: PcFinderPlanInput): PcFinderPlan => {
 
     const draws = parsed.kind === 'fixed' ? parsed.draws : start.pageQueue!.draws;
     plan.available = draws.length;
-    plan.queueLabel = formatQueue(options.useHold ? plan.hold : null, pcFinderQueueText(draws));
+    plan.queueLabel = formatPcFinderQueue(options.useHold ? plan.hold : null, pcFinderQueueText(draws));
     if (draws.length < required) {
         return fail({ required, code: 'short', available: draws.length });
     }

@@ -471,6 +471,8 @@ describe('User settings', () => {
     it('shows the PC and COVER success rates of the board with their settings on, the same as SOLVE', () => {
         const pcRate = () => cy.get(datatest('board-info-pc-rate'));
         const coverRate = () => cy.get(datatest('board-info-cover-rate'));
+        const fewestRate = () => cy.get(datatest('board-info-pc-fewest-rate'));
+        const pcSettings = () => cy.get(datatest('board-info-pc-settings'));
         cy.clearLocalStorage();
         // Gray from x = 3 on the bottom four rows
         visit({ mode: 'edit', fumen: 'v115@AhG8CeG8CeG8CeG8JeAgH' });
@@ -488,6 +490,9 @@ describe('User settings', () => {
         pcRate().should('have.attr', 'data-status', 'done')
             .and('have.attr', 'data-success', '352').and('have.attr', 'data-total', '840')
             .and('have.text', 'PC 4L 41.9%');
+        // Four lines are the fewest too
+        fewestRate().should('not.exist');
+        pcSettings().should('have.text', '*p7');
         // No coloured mino to build
         coverRate().should('have.attr', 'data-status', 'none').and('have.text', 'COVER —');
 
@@ -514,6 +519,18 @@ describe('User settings', () => {
         operations.coverFinder.waitDone();
         cy.get(datatest('cover-finder-rate')).should('contain.text', '12 / 42');
         operations.coverFinder.close();
+
+        // The last two of four lines, with six gray columns
+        visit({ mode: 'edit', fumen: 'v115@VhF8DeF8JeAgH' });
+        pcRate().should('have.attr', 'data-status', 'done').and('have.text', 'PC 4L 19.0%');
+        fewestRate().should('have.attr', 'data-status', 'done').and('have.text', ' · 2L 0.0%');
+        // Five lines cannot be cleared from here, so four stay; the settings say what was asked for
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setLines(5);
+        operations.pcFinder.setQueue('*p6');
+        operations.pcFinder.close();
+        pcRate().should('have.attr', 'data-status', 'need').and('have.text', 'PC 4L NEED 7');
+        pcSettings().should('have.text', 'LINES 5 · *p6');
 
         visit({ mode: 'edit', reload: true });
         pcRate().should('exist');

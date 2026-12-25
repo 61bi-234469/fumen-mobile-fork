@@ -41,6 +41,7 @@ const baseUserSettings = {
     boardInfoVisible: false,
     boardPcRateVisible: false,
     boardCoverRateVisible: false,
+    boardRateConditions: { pc: ['solve'], cover: ['solve'] },
     initialScreen: 'reader',
     openTreeScreenOnTreeData: true,
     utilsMenuPinned: false,
@@ -72,6 +73,7 @@ const createState = (override: any = {}) => ({
         boardInfoVisible: false,
         boardPcRateVisible: false,
         boardCoverRateVisible: false,
+        boardRateConditions: { pc: ['solve'], cover: ['solve'] },
         initialScreen: 'reader',
         openTreeScreenOnTreeData: true,
         utilsMenuPinned: false,
@@ -438,7 +440,10 @@ describe('userSettingsActions', () => {
     });
 
     describe('board rate lines', () => {
-        const on = { boardPcRateVisible: true, boardCoverRateVisible: true };
+        const on = {
+            boardPcRateVisible: true, boardCoverRateVisible: true,
+            boardRateConditions: { pc: ['none', 'b2b'], cover: ['tsd'] },
+        };
 
         test('are kept in the modal, each on its own', () => {
             const state = createState();
@@ -446,6 +451,18 @@ describe('userSettingsActions', () => {
             expect(pc.temporary.userSettings).toEqual({ ...baseUserSettings, boardPcRateVisible: true });
             const cover = userSettingsActions.keepBoardCoverRateVisible({ visible: true })(state);
             expect(cover.temporary.userSettings).toEqual({ ...baseUserSettings, boardCoverRateVisible: true });
+        });
+
+        test('toggle their conditions one by one, each kind on its own', () => {
+            let state = createState();
+            const toggle = (kind: string, condition: string) => {
+                state = { ...state, ...userSettingsActions.toggleBoardRateCondition({ kind, condition })(state) };
+                return state.temporary.userSettings.boardRateConditions;
+            };
+            expect(toggle('pc', 'b2b')).toEqual({ pc: ['solve', 'b2b'], cover: ['solve'] });
+            expect(toggle('pc', 'none')).toEqual({ pc: ['solve', 'none', 'b2b'], cover: ['solve'] });
+            expect(toggle('cover', 'solve')).toEqual({ pc: ['solve', 'none', 'b2b'], cover: [] });
+            expect(state.mode.boardRateConditions).toEqual({ pc: ['solve'], cover: ['solve'] });
         });
 
         test('open in the modal as they are', () => {
@@ -476,6 +493,7 @@ describe('userSettingsActions', () => {
                 'changeDeleteSpawnMinoOnPaintDrag', 'changePaintPaletteMinoDesign', 'changeKeepGrayOnPaintDrag',
                 'changeFlagsHidden',
                 'changeBoardInfoVisible', 'changeBoardPcRateVisible', 'changeBoardCoverRateVisible',
+                'changeBoardRateConditions',
                 'changeInitialScreen',
                 'changeOpenTreeScreenOnTreeData', 'changeUtilsMenuPinned',
                 'changePaletteShortcuts', 'changeEditShortcuts', 'changePieceShortcuts',
@@ -513,6 +531,7 @@ describe('userSettingsActions', () => {
                 boardInfoVisible: true,
                 boardPcRateVisible: true,
                 boardCoverRateVisible: true,
+                boardRateConditions: { pc: ['none', 'tsd'], cover: [] },
                 paintPaletteMinoDesign: true,
                 keepGrayOnPaintDrag: true,
                 utilsMenuPinned: true,
@@ -538,10 +557,13 @@ describe('userSettingsActions', () => {
                 boardInfoVisible: false,
                 boardPcRateVisible: false,
                 boardCoverRateVisible: false,
+                boardRateConditions: { pc: ['solve'], cover: ['solve'] },
             }));
             expect(mockActions.changeBoardInfoVisible).toHaveBeenCalledWith({ visible: true });
             expect(mockActions.changeBoardPcRateVisible).toHaveBeenCalledWith({ visible: true });
             expect(mockActions.changeBoardCoverRateVisible).toHaveBeenCalledWith({ visible: true });
+            expect(mockActions.changeBoardRateConditions)
+                .toHaveBeenCalledWith({ conditions: { pc: ['none', 'tsd'], cover: [] } });
             expect(mockActions.changeFlagsHidden).toHaveBeenCalledWith({ hidden: false });
             expect(mockActions.changePaintPaletteMinoDesign).toHaveBeenCalledWith({ enable: true });
             expect(mockActions.changeKeepGrayOnPaintDrag).toHaveBeenCalledWith({ enable: true });

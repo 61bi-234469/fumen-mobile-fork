@@ -6,17 +6,20 @@ import { PcFinderBoard, readPageQueue } from '../pc_finder/start';
 import { PcFinderOptions } from '../pc_finder/state';
 import { SolverCommentQueueUi } from '../solver_queue';
 import { State } from '../../states';
+import { resolveBoardRateConditions } from './conditions';
 import { pcRateLinesOf } from './settings';
-import { BOARD_RATE_KINDS, BoardRateKeys, BoardRateKind, BoardRateSource } from './types';
+import { BoardRateConditions, BoardRateKeys, boardRateLineOf, BoardRateSource } from './types';
 
 // Settings that change what SOLVE lists or how long it runs, but not the rate. A setting added later is part of the
 // key until it is named here
 const PC_OPTIONS_LEFT_OUT: (keyof PcFinderOptions)[] = [
     // The lines are in the key as they are rated
     'lines',
+    // So is the condition, which need not be the one set in SOLVE
+    'condition', 'tspinLines',
     'solutionLimit', 'findMinimal', 'timeLimitSec', 'conditionTimeLimitSec',
 ];
-const COVER_OPTIONS_LEFT_OUT: (keyof CoverFinderOptions)[] = ['timeLimitSec'];
+const COVER_OPTIONS_LEFT_OUT: (keyof CoverFinderOptions)[] = ['condition', 'tspinLines', 'timeLimitSec'];
 // The badge always rates the coloured minos of the current page
 const COVER_INPUT_LEFT_OUT: (keyof CoverFinderInput)[] = [
     'source', 'pagesEnd', 'rangeAll', 'rangeStart', 'rangeEnd',
@@ -46,9 +49,9 @@ const originOf = (ui: SolverCommentQueueUi | undefined) => (
  * pages are edited in place.
  */
 export const buildBoardRateKeys = (
-    source: BoardRateSource, board: PcFinderBoard, kinds: BoardRateKind[],
+    source: BoardRateSource, board: PcFinderBoard, conditions: BoardRateConditions,
 ): BoardRateKeys => {
-    if (kinds.length === 0) {
+    if (conditions.pc.length === 0 && conditions.cover.length === 0) {
         return {};
     }
     const { pages, pageIndex, rotationSystem, pcFinder, coverFinder } = source;
@@ -64,37 +67,48 @@ export const buildBoardRateKeys = (
         rotationSystem,
     ];
     const keys: BoardRateKeys = {};
-    const pcLines = kinds.indexOf('pc') !== -1 ? pcRateLinesOf(board, pcFinder.options.lines) : [];
+    const pcLines = conditions.pc.length > 0 ? pcRateLinesOf(board, pcFinder.options.lines) : [];
     if (pcLines.length > 0) {
-        const pc = [
+        const pc = JSON.stringify([
             ...shared,
             // A perfect clear only needs to know which cells are filled
             cellsOf(board.commandField, cell => (cell !== Piece.Empty ? 1 : 0)),
             entriesOf(pcFinder.options, PC_OPTIONS_LEFT_OUT),
             entriesOf(pcFinder.input),
             originOf(pcFinder.ui),
-        ];
-        const [aim, fewest] = pcLines.map(lines => JSON.stringify([lines, ...pc]));
-        keys.pc = aim;
-        if (fewest !== undefined) {
-            keys.pcMin = fewest;
+        ]);
+        const [aim, fewest]: (number | undefined)[] = pcLines;
+        for (const condition of conditions.pc) {
+            keys[boardRateLineOf('pc', condition)] = `${aim}:${pc}`;
+            if (fewest !== undefined) {
+                keys[boardRateLineOf('pcMin', condition)] = `${fewest}:${pc}`;
+            }
         }
     }
-    if (kinds.indexOf('cover') !== -1) {
-        keys.cover = JSON.stringify([
+    if (conditions.cover.length > 0) {
+        const cover = JSON.stringify([
             ...shared,
             cellsOf(board.commandField, cell => cell),
             entriesOf(coverFinder.options, COVER_OPTIONS_LEFT_OUT),
             entriesOf(coverFinder.input, COVER_INPUT_LEFT_OUT),
             originOf(coverFinder.ui),
         ]);
+        for (const condition of conditions.cover) {
+            keys[boardRateLineOf('cover', condition)] = cover;
+        }
     }
     return keys;
 };
 
-export const visibleBoardRateKinds = (state: Readonly<State>): BoardRateKind[] => BOARD_RATE_KINDS.filter(kind => (
-    kind === 'pc' ? state.mode.boardPcRateVisible : state.mode.boardCoverRateVisible
-));
+export const visibleBoardRateConditions = (state: Readonly<State>): BoardRateConditions => {
+    const { boardPcRateVisible, boardCoverRateVisible, boardRateConditions } = state.mode;
+    return {
+        pc: boardPcRateVisible
+            ? resolveBoardRateConditions(boardRateConditions.pc, state.pcFinder.options) : [],
+        cover: boardCoverRateVisible
+            ? resolveBoardRateConditions(boardRateConditions.cover, state.coverFinder.options) : [],
+    };
+};
 
 export const boardRateSourceOf = (state: Readonly<State>): BoardRateSource => ({
     pages: state.fumen.pages,
@@ -111,9 +125,12 @@ export const boardRateSourceOf = (state: Readonly<State>): BoardRateSource => ({
 export const resolveBoardRateKeys = (
     state: Readonly<State>, board: PcFinderBoard, commentPending: boolean,
 ): BoardRateKeys => {
-    const kinds = visibleBoardRateKinds(state);
+    const conditions = visibleBoardRateConditions(state);
     if (commentPending) {
-        return kinds.reduce((keys, kind): BoardRateKeys => ({ ...keys, [kind]: null }), {} as BoardRateKeys);
+        const keys: BoardRateKeys = {};
+        conditions.pc.forEach((condition) => { keys[boardRateLineOf('pc', condition)] = null; });
+        conditions.cover.forEach((condition) => { keys[boardRateLineOf('cover', condition)] = null; });
+        return keys;
     }
-    return buildBoardRateKeys(boardRateSourceOf(state), board, kinds);
+    return buildBoardRateKeys(boardRateSourceOf(state), board, conditions);
 };

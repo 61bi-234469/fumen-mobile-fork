@@ -71,8 +71,8 @@ const scheduler: BoardRateScheduler = createBoardRateScheduler({
         return () => clearTimeout(id);
     },
     keys: latestKeys,
-    planPc: (line, runId) => planPcRate(boardRateSourceOf(latest), line, runId),
-    planCover: runId => planCoverRate(boardRateSourceOf(latest), runId),
+    planPc: (part, condition, runId) => planPcRate(boardRateSourceOf(latest), part, condition, runId),
+    planCover: (condition, runId) => planCoverRate(boardRateSourceOf(latest), condition, runId),
     pcWorker: getPcWorker,
     coverWorker: getCoverWorker,
     apply: (line, entry) => main.applyBoardRate({ line, entry }),

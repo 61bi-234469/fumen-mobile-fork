@@ -7,7 +7,7 @@ import { defaultPcFinderOptions, defaultPcFinderUiState } from '../../pc_finder/
 import { initialSolverQueueInput } from '../../solver_queue';
 import { buildBoardRateKeys } from '../key';
 import { planCoverRate, planPcRate } from '../plan';
-import { BoardRateKeys, BoardRateKind, BoardRateLine, BoardRateSource } from '../types';
+import { BoardRateConditions, BoardRateKeys, BoardRateLine, BoardRateSource } from '../types';
 
 const pageOf = (extra: Partial<Page> = {}): Page => ({
     index: 0,
@@ -30,12 +30,16 @@ const sourceOf = (extra: Partial<BoardRateSource> = {}): BoardRateSource => ({
     ...extra,
 });
 
-const keysOf = (source: BoardRateSource, kinds: BoardRateKind[] = ['pc', 'cover']): BoardRateKeys => (
-    buildBoardRateKeys(source, resolvePcFinderBoard(source.pages, source.pageIndex), kinds)
+const keysOf = (
+    source: BoardRateSource, conditions: Partial<BoardRateConditions> = { pc: ['none'], cover: ['none'] },
+): BoardRateKeys => (
+    buildBoardRateKeys(
+        source, resolvePcFinderBoard(source.pages, source.pageIndex), { pc: [], cover: [], ...conditions },
+    )
 );
 
-const PC: BoardRateLine[] = ['pc', 'pcMin'];
-const ALL: BoardRateLine[] = [...PC, 'cover'];
+const PC: BoardRateLine[] = ['pc:none', 'pcMin:none'];
+const ALL: BoardRateLine[] = [...PC, 'cover:none'];
 
 // Which keys a change moves, from a board that allows 2, 4, 6... lines
 const changedBy = (change: (source: BoardRateSource) => BoardRateSource | void): BoardRateLine[] => {
@@ -48,8 +52,8 @@ const changedBy = (change: (source: BoardRateSource) => BoardRateSource | void):
 
 describe('buildBoardRateKeys', () => {
     test('has a key only for the lines that are on, and the same key for the same board', () => {
-        expect(keysOf(sourceOf(), [])).toEqual({});
-        expect(Object.keys(keysOf(sourceOf(), ['cover']))).toEqual(['cover']);
+        expect(keysOf(sourceOf(), {})).toEqual({});
+        expect(Object.keys(keysOf(sourceOf(), { cover: ['none'] }))).toEqual(['cover:none']);
         expect(keysOf(sourceOf())).toEqual(keysOf(sourceOf()));
         expect(changedBy(() => undefined)).toEqual([]);
     });
@@ -84,9 +88,9 @@ describe('buildBoardRateKeys', () => {
         const first = keysOf(source);
         pages[0].comment = { text: '#Q=[](I)O' };
         const second = keysOf(source);
-        expect(second.pc).not.toBe(first.pc);
+        expect(second['pc:none']).not.toBe(first['pc:none']);
         pages[0].field.obj!.setToPlayField(5, Piece.I);
-        expect(keysOf(source).cover).not.toBe(second.cover);
+        expect(keysOf(source)['cover:none']).not.toBe(second['cover:none']);
     });
 
     test('a comment without a queue changes neither the keys nor what is calculated', () => {
@@ -99,7 +103,7 @@ describe('buildBoardRateKeys', () => {
         }
         [1, 2, 11, 12].forEach(index => source.pages[0].field.obj!.setToPlayField(index, Piece.O));
         const resultOf = () => ({
-            keys: keysOf(source), pc: planPcRate(source, 'pc', 1), cover: planCoverRate(source, 1),
+            keys: keysOf(source), pc: planPcRate(source, 'pc', 'none', 1), cover: planCoverRate(source, 'none', 1),
         });
         const empty = resultOf();
         expect('request' in empty.pc && 'request' in empty.cover).toBe(true);
@@ -109,12 +113,12 @@ describe('buildBoardRateKeys', () => {
         }
         source.pages[0].comment = { text: '#Q=[](I)TO' };
         const queued = resultOf();
-        expect(queued.keys.pc).not.toBe(empty.keys.pc);
-        expect(queued.keys.cover).not.toBe(empty.keys.cover);
+        expect(queued.keys['pc:none']).not.toBe(empty.keys['pc:none']);
+        expect(queued.keys['cover:none']).not.toBe(empty.keys['cover:none']);
     });
 
     test('a colour only matters to COVER', () => {
-        expect(changedBy(({ pages }) => pages[0].field.obj!.setToPlayField(0, Piece.T))).toEqual(['cover']);
+        expect(changedBy(({ pages }) => pages[0].field.obj!.setToPlayField(0, Piece.T))).toEqual(['cover:none']);
     });
 
     test('a page index or a rotation system changes both', () => {
@@ -130,14 +134,26 @@ describe('buildBoardRateKeys', () => {
         const cover = (part: Partial<BoardRateSource['coverFinder']>) => changedBy(source => (
             { ...source, coverFinder: { ...source.coverFinder, ...part } }
         ));
-        expect(pc({ options: { ...defaultPcFinderOptions, condition: 'b2b' } })).toEqual(PC);
+        expect(pc({ options: { ...defaultPcFinderOptions, useHold: false } })).toEqual(PC);
         expect(pc({ input: { ...initialSolverQueueInput, queueText: '*p6' } })).toEqual(PC);
         expect(pc({ ui: { ...defaultPcFinderUiState, inputOriginPageIndex: 0 } })).toEqual(PC);
         expect(pc({ ui: { ...defaultPcFinderUiState, quizInputOriginPageIndex: 0 } })).toEqual(PC);
         expect(pc({ ui: { ...defaultPcFinderUiState, commentQueueText: '#Q=[](I)' } })).toEqual(PC);
-        expect(cover({ options: { ...defaultCoverFinderOptions, mirror: 'include' } })).toEqual(['cover']);
+        expect(cover({ options: { ...defaultCoverFinderOptions, mirror: 'include' } })).toEqual(['cover:none']);
         expect(cover({ input: { ...initialCoverFinderInput, holdPiece: Piece.I, holdTouched: true } }))
-            .toEqual(['cover']);
+            .toEqual(['cover:none']);
+    });
+
+    test('has a key for every condition, which stays when SOLVE is set to another', () => {
+        const conditions: BoardRateConditions = { pc: ['none', 'tsd'], cover: ['b2b'] };
+        const source = sourceOf();
+        const keys = keysOf(source, conditions);
+        expect(Object.keys(keys).sort()).toEqual(['cover:b2b', 'pc:none', 'pc:tsd', 'pcMin:none', 'pcMin:tsd']);
+        const options = { condition: 'tspin' as const, tspinLines: 3 as const };
+        expect(keysOf(sourceOf({
+            pcFinder: { ...source.pcFinder, options: { ...source.pcFinder.options, ...options } },
+            coverFinder: { ...source.coverFinder, options: { ...source.coverFinder.options, ...options } },
+        }), conditions)).toEqual(keys);
     });
 
     test('the lines count as they are rated, not as they are set', () => {
@@ -146,12 +162,12 @@ describe('buildBoardRateKeys', () => {
         }));
         // Four either way
         expect(linesTo(5)).toEqual([]);
-        expect(linesTo(6)).toEqual(['pc']);
+        expect(linesTo(6)).toEqual(['pc:none']);
         // Two, which are the fewest too
         expect(linesTo(3)).toEqual(PC);
         const source = sourceOf();
         source.pages[0].field.obj!.setToPlayField(0, Piece.Gray);
-        expect(Object.keys(keysOf(source))).toEqual(['cover']);
+        expect(Object.keys(keysOf(source))).toEqual(['cover:none']);
     });
 
     test('settings without an effect on the rate change nothing', () => {

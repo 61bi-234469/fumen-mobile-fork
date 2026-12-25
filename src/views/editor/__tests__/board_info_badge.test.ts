@@ -5,6 +5,7 @@ import { resources as resourcesJa } from '../../../locales/ja/translation';
 import { initialCoverFinderState } from '../../../lib/cover_finder/state';
 import { Piece } from '../../../lib/enums';
 import { initialPcFinderState } from '../../../lib/pc_finder/state';
+import { defaultBoardRateConditionChoices } from '../../../lib/board_rate/conditions';
 import { BoardRateResult, initialBoardRateState } from '../../../lib/board_rate/types';
 import {
     boardInfoBadge, boardInfoText, BoardRateRow, boardRateValue, resolveBoardInfoBadge,
@@ -22,6 +23,7 @@ const createState = ({ mode, ...overrides }: any = {}): any => ({
     },
     mode: {
         boardInfoVisible: true, boardPcRateVisible: false, boardCoverRateVisible: false, rotationSystem: 'srs',
+        boardRateConditions: defaultBoardRateConditionChoices,
         ...mode,
     },
     pcFinder: initialPcFinderState,
@@ -61,7 +63,7 @@ describe('board info badge', () => {
             const badge = badgeOf({ mode })!;
             // An empty board has the four lines of the setting and the fewest
             expect(Object.keys(badge.keys)).toEqual(badge.rates.flatMap(
-                ({ kind }) => (kind === 'pc' ? ['pc', 'pcMin'] : [kind]),
+                ({ kind }) => (kind === 'pc' ? ['pc:none', 'pcMin:none'] : ['cover:none']),
             ));
             return [badge.info !== null, ...badge.rates.map(rate => rate.kind)];
         };
@@ -93,7 +95,8 @@ describe('board info badge', () => {
         expect(textsOf()).toEqual(waiting);
         const entryOf = (key: any, success: number) => ({ key, result: { ...result, success } });
         state.boardRate = {
-            pc: entryOf(keys.pc, 83), pcMin: entryOf(keys.pcMin, 20), cover: entryOf(keys.cover, 66),
+            'pc:none': entryOf(keys['pc:none'], 83), 'pcMin:none': entryOf(keys['pcMin:none'], 20),
+            'cover:none': entryOf(keys['cover:none'], 66),
         };
         const rated = ['PC 4L 83.00% · 2L 20.00% | *p7', 'COVER 66.00% | *p7'];
         expect(textsOf()).toEqual(rated);
@@ -158,9 +161,10 @@ describe('board info badge', () => {
                 coverFinder: { ...initialCoverFinderState, options },
             });
             const { keys } = resolveBoardInfoBadge(state, false)!;
-            state.boardRate = {
-                pc: { result, key: keys.pc }, pcMin: null, cover: { result, key: keys.cover },
-            };
+            state.boardRate = {};
+            Object.keys(keys).forEach((line) => {
+                state.boardRate[line] = { result, key: (keys as any)[line] };
+            });
             return resolveBoardInfoBadge(state, false)!.rates.map(rate => rate.text);
         };
         expect(textsOf('none')).toEqual(['PC 2L <0.01%', 'COVER <0.01%']);
@@ -168,6 +172,34 @@ describe('board info badge', () => {
         expect(textsOf('quad')).toEqual(['PC 2L QUAD <0.01%', 'COVER QUAD <0.01%']);
         expect([0, 1, 2, 3].map(lines => textsOf('tspin', lines)[0]))
             .toEqual(['T-SPIN', 'TSS', 'TSD', 'TST'].map(name => `PC 2L ${name} <0.01%`));
+    });
+
+    test('has a row for every condition picked, with the settings on the first of each kind', () => {
+        const state = createState({
+            mode: {
+                boardPcRateVisible: true, boardCoverRateVisible: true,
+                boardRateConditions: { pc: ['solve', 'none', 'tsd'], cover: ['b2b', 'quad'] },
+            },
+            pcFinder: { ...initialPcFinderState, options: { ...initialPcFinderState.options, lines: 2 } },
+        });
+        const rowsOf = () => resolveBoardInfoBadge(state, false)!.rates.map(({ text, settings }) => [text, settings]);
+        const cover = [['COVER QUAD …', '*p7'], ['COVER B2B …', '']];
+        // SOLVE has no condition, which is picked as well
+        expect(rowsOf()).toEqual([['PC 2L …', '*p7'], ['PC 2L TSD …', ''], ...cover]);
+        state.pcFinder.options = { ...state.pcFinder.options, condition: 'b2b' };
+        expect(rowsOf()).toEqual([['PC 2L …', '*p7'], ['PC 2L TSD …', ''], ['PC 2L B2B …', ''], ...cover]);
+        const { keys } = resolveBoardInfoBadge(state, false)!;
+        state.boardRate = {
+            'pc:tsd': { key: keys['pc:tsd'], result: { status: 'done', success: 1, total: 4 } },
+        };
+        expect(rowsOf()[1]).toEqual(['PC 2L TSD 25.00%', '']);
+        // No perfect clear is possible under any condition
+        state.fumen.pages[0].field.obj.setToPlayField(0, Piece.Gray);
+        expect(rowsOf()).toEqual([['PC —', 'LINES 2 · *p7'], ...cover]);
+        state.mode.boardRateConditions = { pc: [], cover: [] };
+        expect(resolveBoardInfoBadge(state, false)!.rates).toEqual([]);
+        state.mode.boardInfoVisible = false;
+        expect(resolveBoardInfoBadge(state, false)).toBeUndefined();
     });
 
     test('sits in the gap above the field, never above the canvas, and takes no pointer', () => {
@@ -182,16 +214,16 @@ describe('board info badge', () => {
 
     test('stacks the lines and tells the scheduler about every render', () => {
         const actions = { syncBoardRate: jest.fn(), stopBoardRate: jest.fn() };
-        const keys = { pc: 'a', pcMin: 'b', cover: null };
-        const pcRow = (hasCondition: boolean): BoardRateRow => ({
-            hasCondition, kind: 'pc', text: 'PC 4L 0.00%', result: { status: 'done', success: 0, total: 5040 },
+        const keys = { 'pc:none': 'a', 'pcMin:none': 'b', 'cover:none': null };
+        const pcRow = (condition: BoardRateRow['condition']): BoardRateRow => ({
+            condition, kind: 'pc', text: 'PC 4L 0.00%', result: { status: 'done', success: 0, total: 5040 },
             fewest: { text: ' · 2L 28.57%', result: { status: 'done', success: 12, total: 42 } }, settings: '*p7',
         });
         const coverRow: BoardRateRow = {
-            kind: 'cover', text: 'COVER …', result: null, fewest: null, hasCondition: false, settings: '',
+            kind: 'cover', text: 'COVER …', result: null, fewest: null, condition: 'none', settings: '',
         };
-        const nodeOf = (fieldWidth: number, hasCondition = false) => boardInfoBadge(
-            { info, keys, rates: [pcRow(hasCondition), coverRow] }, { actions, fieldWidth, fieldTop: 30 },
+        const nodeOf = (fieldWidth: number, condition: BoardRateRow['condition'] = 'none') => boardInfoBadge(
+            { info, keys, rates: [pcRow(condition), coverRow] }, { actions, fieldWidth, fieldTop: 30 },
         ) as any;
         const textsOf = (node: any): string[][] => node.children.slice(1).map(
             (row: any) => row.children.map((child: any) => child.children[0]),
@@ -211,8 +243,8 @@ describe('board info badge', () => {
         });
         // A narrow field has no room for the settings, nor for a second rate behind a condition
         expect(textsOf(nodeOf(183))[0]).toEqual(['PC 4L 0.00%', ' · 2L 28.57%']);
-        expect(textsOf(nodeOf(183, true))[0]).toEqual(['PC 4L 0.00%']);
-        expect(textsOf(nodeOf(184, true))[0]).toHaveLength(3);
+        expect(textsOf(nodeOf(183, 'b2b'))[0]).toEqual(['PC 4L 0.00%']);
+        expect(textsOf(nodeOf(184, 'b2b'))[0]).toHaveLength(3);
 
         node.attributes.oncreate();
         node.attributes.onupdate();

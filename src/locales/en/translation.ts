@@ -105,7 +105,8 @@
         BoardPcRate: {
             Title: 'Show PC success rate',
             Description: 'Shows the perfect clear rate of the board at the top of the field in Edit. It is worked out'
-                + ' with the PC settings and queue in SOLVE each time editing pauses. It uses as many lines as the'
+                + ' with the PC settings and queue in SOLVE each time editing pauses. Each condition picked has a line'
+                + ' of its own and adds to the time this takes. It uses as many lines as the'
                 + ' cell count allows, up to Lines in SOLVE, or MIN on a higher board. The rate for MIN follows when it'
                 + ' differs. Thin letters show the queue and the settings changed from their defaults. NEED 10 means the'
                 + ' queue must have 10 pieces, and — means this cannot be worked out here, such as for a pattern with more than 5,040'
@@ -115,8 +116,14 @@
             Title: 'Show COVER success rate',
             Description: 'Shows how often the coloured minos can be built at the top of the field in Edit. Only the'
                 + ' coloured minos of the current page count. Mirror, the queue and the other settings follow COVER'
-                + ' in SOLVE. Thin letters show the queue and the settings changed from their defaults. — means this'
+                + ' in SOLVE. Each condition picked has a line of its own. Thin letters show the queue and the settings changed from their defaults. — means this'
                 + ' cannot be worked out here, such as without coloured minos.',
+        },
+        BoardRateConditions: {
+            Title: 'Conditions to show',
+            Solve: 'As in SOLVE',
+            None: 'None',
+            Empty: 'Pick at least one condition to show the rate.',
         },
         InitialScreen: {
             Title: 'Initial screen',

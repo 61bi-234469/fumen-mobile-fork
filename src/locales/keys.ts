@@ -119,6 +119,12 @@ export const i18n = {
             Title: () => t('UserSettings.BoardCoverRate.Title'),
             Description: () => t('UserSettings.BoardCoverRate.Description'),
         },
+        BoardRateConditions: {
+            Title: () => t('UserSettings.BoardRateConditions.Title'),
+            Solve: () => t('UserSettings.BoardRateConditions.Solve'),
+            None: () => t('UserSettings.BoardRateConditions.None'),
+            Empty: () => t('UserSettings.BoardRateConditions.Empty'),
+        },
         InitialScreen: {
             Title: () => t('UserSettings.InitialScreen.Title'),
             Reader: () => t('UserSettings.InitialScreen.Reader'),

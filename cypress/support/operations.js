@@ -1016,6 +1016,15 @@ export const operations = {
             set('switch-board-cover-rate', cover);
             cy.get(datatest('btn-save')).click();
         },
+        // 成功率を出す条件のうち、渡したものを1つずつ切り替える（スイッチがオンのときだけ選べる）
+        toggleBoardRateConditions: ({ pc = [], cover = [] }) => {
+            const toggle = (kind, name) => cy.get(datatest(`btn-board-rate-condition-${kind}-${name}`)).click();
+            operations.menu.openUserSettings();
+            operations.menu.selectUserSettingsTab('edit');
+            pc.forEach(name => toggle('pc', name));
+            cover.forEach(name => toggle('cover', name));
+            cy.get(datatest('btn-save')).click();
+        },
         // 0を渡すと上限なし。
         setPageRotationLimit: (limit) => {
             operations.menu.openUserSettings();

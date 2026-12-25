@@ -9,6 +9,7 @@ import { Field } from '../../fumen/field';
 import { Page } from '../../fumen/types';
 import { initialPcFinderState } from '../../pc_finder/state';
 import { PC_FINDER_MEMO_LIMIT_SMALL, PcFinderRateRequest } from '../../pc_finder/types';
+import { BOARD_RATE_CONDITIONS, resolveBoardRateConditions, withBoardRateCondition } from '../conditions';
 import { BOARD_RATE_TIME_LIMIT_MS, planCoverRate, planPcRate } from '../plan';
 
 // SOLVE itself, down to the request its worker gets
@@ -84,8 +85,10 @@ const sourceOf = (state: any) => ({
     pcFinder: state.pcFinder,
     coverFinder: state.coverFinder,
 });
-const pc = (state: any) => planPcRate(sourceOf(state), 'pc', 1);
-const cover = (state: any) => planCoverRate(sourceOf(state), 1);
+// Under the condition set in SOLVE, as the badge does unless others are picked
+const conditionOf = (options: any) => resolveBoardRateConditions(['solve'], options)[0];
+const pc = (state: any) => planPcRate(sourceOf(state), 'pc', conditionOf(state.pcFinder.options), 1);
+const cover = (state: any) => planCoverRate(sourceOf(state), conditionOf(state.coverFinder.options), 1);
 
 const solve = (state: any, group: any, open: string, start: string): any => {
     mockStart.mockClear();
@@ -137,6 +140,25 @@ describe('board rate plans', () => {
         expect(requests.cover.queues).toMatchObject({ pattern: '[OI]P1,*P7' });
     });
 
+    test('a picked condition is rated as SOLVE does once it is set there, whatever is set now', () => {
+        const colored = { field: { obj: withCells(grayBoard(4), Piece.T, [[0, 0], [1, 0], [2, 0], [1, 1]]) } };
+        const kinds: string[] = [];
+        for (const condition of BOARD_RATE_CONDITIONS) {
+            const partOf = (options: any) => {
+                const part = { options, input: { queueText: '*p7' } };
+                return stateOf(colored, { pc: { ...part, options: { ...options, lines: 4 } }, cover: part });
+            };
+            const picked = partOf({ condition: 'tspin', tspinLines: 3 });
+            const set = partOf(withBoardRateCondition({ condition: 'none', tspinLines: 0 }, condition));
+            const pcPlan: any = planPcRate(sourceOf(picked), 'pc', condition, 1);
+            expect(pcPlan).toEqual(pc(set));
+            expect(pcPlan.request.condition).toEqual(solvePc(set).condition);
+            expect(planCoverRate(sourceOf(picked), condition, 1)).toEqual(cover(set));
+            kinds.push(JSON.stringify(pcPlan.request.condition));
+        }
+        expect(new Set(kinds).size).toBe(BOARD_RATE_CONDITIONS.length);
+    });
+
     test('a line count the cells do not allow gives way, and the fewest lines are rated beside it', () => {
         const linesOf = (rows: number, lines: number) => {
             const state = (setting: number) => stateOf(
@@ -148,7 +170,7 @@ describe('board rate plans', () => {
                 return rest;
             };
             return (['pc', 'pcMin'] as const).map((line) => {
-                const planned: any = planPcRate(sourceOf(state(lines)), line, 1);
+                const planned: any = planPcRate(sourceOf(state(lines)), line, 'none', 1);
                 if ('result' in planned) {
                     return planned.result.status;
                 }

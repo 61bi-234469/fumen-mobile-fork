@@ -13,6 +13,7 @@ import isNumber from 'lodash/isNumber';
 import isString from 'lodash/isString';
 import type { PcFinderConditionKind, PcFinderDropMode, PcFinderPreset } from './lib/pc_finder/state';
 import type { CoverFinderPreset } from './lib/cover_finder/state';
+import { BoardRateConditionChoices, boardRateConditionChoicesFrom } from './lib/board_rate/conditions';
 import type { CoverMirror } from './lib/cover_finder/targets';
 import { showToast } from './lib/toast';
 import { i18n } from './locales/keys';
@@ -372,6 +373,7 @@ interface UserSettings {
     boardInfoVisible: boolean;
     boardPcRateVisible: boolean;
     boardCoverRateVisible: boolean;
+    boardRateConditions: BoardRateConditionChoices;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
     utilsMenuPinned: boolean;
@@ -589,6 +591,7 @@ export const localStorageWrapper = {
             boardInfoVisible: safer.boolean(obj.boardInfoVisible),
             boardPcRateVisible: safer.boolean(obj.boardPcRateVisible),
             boardCoverRateVisible: safer.boolean(obj.boardCoverRateVisible),
+            boardRateConditions: boardRateConditionChoicesFrom(obj.boardRateConditions),
             initialScreen: initialScreenSettingFrom(obj),
             openTreeScreenOnTreeData: safer.boolean(obj.openTreeScreenOnTreeData),
             utilsMenuPinned: safer.boolean(obj.utilsMenuPinned),

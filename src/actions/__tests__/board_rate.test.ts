@@ -1,3 +1,4 @@
+import { defaultBoardRateConditionChoices } from '../../lib/board_rate/conditions';
 import { initialBoardRateState } from '../../lib/board_rate/types';
 import { initialCoverFinderState } from '../../lib/cover_finder/state';
 import { Piece } from '../../lib/enums';
@@ -49,7 +50,10 @@ const createState = (): any => ({
         }],
         currentIndex: 0,
     },
-    mode: { rotationSystem: 'srs', boardPcRateVisible: true, boardCoverRateVisible: true },
+    mode: {
+        rotationSystem: 'srs', boardPcRateVisible: true, boardCoverRateVisible: true,
+        boardRateConditions: defaultBoardRateConditionChoices,
+    },
     modal: { userSettings: false, pcFinder: false },
     coldClear: { isRunning: false, inputGuide: { status: 'idle' } },
     replay: { analysis: { status: 'idle' } },
@@ -93,9 +97,8 @@ describe('board rate actions', () => {
         expect(coverRequest.setups).toHaveLength(1);
         onCover({ type: 'done', runId: coverRequest.runId, unionSuccess: 2, total: 7 });
         expect(mockState.boardRate).toEqual({
-            pc: { key: keys.pc, result: { status: 'done', success: 1, total: 7 } },
-            pcMin: null,
-            cover: { key: keys.cover, result: { status: 'done', success: 2, total: 7 } },
+            'pc:none': { key: keys['pc:none'], result: { status: 'done', success: 1, total: 7 } },
+            'cover:none': { key: keys['cover:none'], result: { status: 'done', success: 2, total: 7 } },
         });
         render();
         expect(jest.getTimerCount()).toBe(0);
@@ -132,7 +135,7 @@ describe('board rate actions', () => {
         const options = { ...initialPcFinderState.options, lines: 4 };
         const keys = render({ pcFinder: { ...initialPcFinderState, options } });
         jest.advanceTimersByTime(300);
-        for (const [line, rows] of [['pcMin', 2], ['pc', 4]] as const) {
+        for (const [line, rows] of [['pcMin:none', 2], ['pc:none', 4]] as const) {
             const [request, onMessage] = mockPcWorker.start.mock.calls[mockPcWorker.start.mock.calls.length - 1];
             expect(request.rows).toHaveLength(rows);
             onMessage({ type: 'rate', runId: request.runId, success: rows, total: 9 });
@@ -143,9 +146,21 @@ describe('board rate actions', () => {
         expect(mockCoverWorker.start).toHaveBeenCalledTimes(1);
     });
 
+    test('rates the picked conditions with a request each', () => {
+        render({ mode: { ...mockState.mode, boardRateConditions: { pc: ['none', 'b2b'], cover: [] } } });
+        jest.advanceTimersByTime(300);
+        for (const kind of ['none', 'b2b']) {
+            const [request, onMessage] = mockPcWorker.start.mock.calls[mockPcWorker.start.mock.calls.length - 1];
+            expect(request.condition).toEqual({ kind });
+            onMessage({ type: 'rate', runId: request.runId, success: 1, total: 7 });
+        }
+        expect(Object.keys(mockState.boardRate)).toEqual(['pc:none', 'pc:b2b']);
+        expect(mockCoverWorker.start).not.toHaveBeenCalled();
+    });
+
     test('waits while a comment is being typed on this page', () => {
         mockResources.comment = { pageIndex: 0, text: '#Q=' };
-        expect(render()).toEqual({ pc: null, cover: null });
+        expect(render()).toEqual({ 'pc:none': null, 'cover:none': null });
         jest.advanceTimersByTime(1000);
         expect(mockPcWorker.start).not.toHaveBeenCalled();
         mockResources.comment = { pageIndex: 1, text: '#Q=' };

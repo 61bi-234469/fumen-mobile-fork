@@ -11,7 +11,12 @@ import { GradientPattern, parsePieceName } from '../../lib/enums';
 import { displayShortcut, isModifierKey, normalizeShortcutFromEvent } from '../../lib/shortcuts';
 import { SDF_MAX, SDF_MIN } from '../../lib/piece_das';
 import type { SpawnRotationMode } from '../../lib/spawn_rotation';
+import {
+    BOARD_RATE_CONDITION_CHOICES, BoardRateConditionChoice, BoardRateConditionChoices,
+} from '../../lib/board_rate/conditions';
+import type { BoardRateKind } from '../../lib/board_rate/types';
 import { tabLayout } from './user_settings_catalog';
+import { boardRateConditionName } from '../../views/editor/board_info_badge';
 import { EDITOR_ACTIVE_COLOR } from '../../views/editor/editor_control_style';
 
 declare const M: any;
@@ -25,6 +30,7 @@ interface UserSettingsModalProps {
     boardInfoVisible: boolean;
     boardPcRateVisible: boolean;
     boardCoverRateVisible: boolean;
+    boardRateConditions: BoardRateConditionChoices;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
     loop: boolean;
@@ -56,6 +62,7 @@ interface UserSettingsModalProps {
         keepBoardInfoVisible: (data: { visible: boolean }) => void;
         keepBoardPcRateVisible: (data: { visible: boolean }) => void;
         keepBoardCoverRateVisible: (data: { visible: boolean }) => void;
+        toggleBoardRateCondition: (data: { kind: BoardRateKind, condition: BoardRateConditionChoice }) => void;
         keepInitialScreen: (data: { initialScreen: InitialScreenSetting }) => void;
         keepOpenTreeScreenOnTreeData: (data: { enable: boolean }) => void;
         keepLoop: (data: { enable: boolean }) => void;
@@ -160,6 +167,7 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
         boardInfoVisible,
         boardPcRateVisible,
         boardCoverRateVisible,
+        boardRateConditions,
         initialScreen,
         openTreeScreenOnTreeData,
         loop,
@@ -235,7 +243,7 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
     // 名前を左、スイッチを右に置く。行全体を1つのlabelにして、どこを押しても切り替わるようにする
     // （名前とスイッチが離れていても対応が分かるよう、行のホバー表示と区切り線は index.html の CSS）
     const renderSwitch = ({
-        key, datatest, title, description, checked, onChange, disabled = false,
+        key, datatest, title, description, checked, onChange, disabled = false, details,
     }: {
         key: string;
         datatest: string;
@@ -244,6 +252,8 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
         checked: boolean;
         onChange: (checked: boolean) => void;
         disabled?: boolean;
+        // スイッチの下に置く、そのスイッチの詳しい設定
+        details?: any;
     }) => {
         const onupdate = (e: HTMLInputElement) => {
             if (e.checked !== checked) {
@@ -291,6 +301,7 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                         <span class="lever"/>
                     </span>
                 </label>
+                {details}
             </div>
         );
     };
@@ -462,6 +473,52 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
             {label}
         </button>
     );
+
+    // 成功率を出す条件。複数選べる。選んだものだけ強調色で塗る
+    const renderBoardRateConditions = (kind: BoardRateKind) => {
+        const { Title, Solve, None, Empty } = i18n.UserSettings.BoardRateConditions;
+        const labelOf = (choice: BoardRateConditionChoice): string => {
+            switch (choice) {
+            case 'solve': return Solve();
+            case 'none': return None();
+            default: return boardRateConditionName(choice);
+            }
+        };
+        const selected = boardRateConditions[kind];
+        return (
+            <div key={`board-rate-conditions-${kind}`} datatest={`group-board-rate-conditions-${kind}`} role="group"
+                 aria-label={Title()} style={style({ padding: '0 8px 10px' })}>
+                <div key="title" style={style({ color: '#333', fontSize: px(13) })}>{Title()}</div>
+                <div key="choices" style={style({
+                    display: 'flex', flexWrap: 'wrap', gap: px(6), marginTop: px(6),
+                })}>
+                    {BOARD_RATE_CONDITION_CHOICES.map((choice) => {
+                        const active = selected.indexOf(choice) !== -1;
+                        return <button type="button" key={choice}
+                                       datatest={`btn-board-rate-condition-${kind}-${choice}`}
+                                       aria-pressed={active ? 'true' : 'false'}
+                                       onclick={() => actions.toggleBoardRateCondition({ kind, condition: choice })}
+                                       style={style({
+                                           background: active ? EDITOR_ACTIVE_COLOR : '#fff',
+                                           border: `solid 1px ${active ? EDITOR_ACTIVE_COLOR : '#bbb'}`,
+                                           borderRadius: px(4),
+                                           color: active ? '#fff' : '#333',
+                                           cursor: 'pointer',
+                                           fontSize: px(13),
+                                           fontWeight: active ? 'bold' : 'normal',
+                                           padding: '7px 10px',
+                                       })}>
+                            {labelOf(choice)}
+                        </button>;
+                    })}
+                </div>
+                {selected.length === 0 && <div key="empty" datatest={`note-board-rate-conditions-${kind}`}
+                                               style={style({ color: '#666', fontSize: px(12), marginTop: px(6) })}>
+                    {Empty()}
+                </div>}
+            </div>
+        );
+    };
 
     const onchangeGradient = (index: number, value: string) => {
         const replaced = gradient.substring(0, index) + value + gradient.substring(index + 1, gradient.length);
@@ -711,6 +768,7 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                                 description: i18n.UserSettings.BoardPcRate.Description(),
                                 checked: boardPcRateVisible,
                                 onChange: checked => actions.keepBoardPcRateVisible({ visible: checked }),
+                                details: boardPcRateVisible ? renderBoardRateConditions('pc') : undefined,
                             })}
 
                             {renderSwitch({
@@ -720,6 +778,7 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                                 description: i18n.UserSettings.BoardCoverRate.Description(),
                                 checked: boardCoverRateVisible,
                                 onChange: checked => actions.keepBoardCoverRateVisible({ visible: checked }),
+                                details: boardCoverRateVisible ? renderBoardRateConditions('cover') : undefined,
                             })}
 
                             {renderSwitch({

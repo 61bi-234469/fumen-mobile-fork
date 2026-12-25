@@ -1,10 +1,13 @@
 import { div, span } from '@hyperapp/html';
 import { BoardInfo, boardInfoOf } from '../../lib/board_info';
-import { boardRateSourceOf, resolveBoardRateKeys, visibleBoardRateKinds } from '../../lib/board_rate/key';
+import { BoardRateCondition } from '../../lib/board_rate/conditions';
+import { boardRateSourceOf, resolveBoardRateKeys, visibleBoardRateConditions } from '../../lib/board_rate/key';
 import { BoardRateOption, boardRateSettingsOf, pcRateLinesOf } from '../../lib/board_rate/settings';
-import { BoardRateKeys, BoardRateKind, BoardRateLine, BoardRateResult } from '../../lib/board_rate/types';
+import {
+    BOARD_RATE_KINDS, BoardRateConditions, BoardRateKeys, BoardRateKind, BoardRateLine, boardRateLineOf,
+    BoardRateResult,
+} from '../../lib/board_rate/types';
 import { PcFinderBoard, resolvePcFinderBoard } from '../../lib/pc_finder/start';
-import { PcFinderOptions } from '../../lib/pc_finder/state';
 import { px, style } from '../../lib/types';
 import { i18n } from '../../locales/keys';
 import { State } from '../../states';
@@ -25,10 +28,10 @@ export interface BoardRateValue {
 
 export interface BoardRateRow extends BoardRateValue {
     kind: BoardRateKind;
+    condition: BoardRateCondition;
     // The rate for the fewest lines, when they are not the ones of `text`
     fewest: BoardRateValue | null;
-    hasCondition: boolean;
-    // The settings of SOLVE it was calculated with
+    // The settings of SOLVE it was calculated with; only the first row of its kind has them
     settings: string;
 }
 
@@ -83,12 +86,16 @@ export const boardRateValue = (result: BoardRateResult | null): string => {
     }
 };
 
-const conditionText = (options: Pick<PcFinderOptions, 'condition' | 'tspinLines'>): string => {
+// '' without a condition
+export const boardRateConditionName = (condition: BoardRateCondition): string => {
     const { Tspin, Tss, Tsd, Tst, Quad, B2b } = i18n.BoardInfo.Condition;
-    switch (options.condition) {
-    case 'tspin': return `${[Tspin, Tss, Tsd, Tst][options.tspinLines]()} `;
-    case 'quad': return `${Quad()} `;
-    case 'b2b': return `${B2b()} `;
+    switch (condition) {
+    case 'tspin': return Tspin();
+    case 'tss': return Tss();
+    case 'tsd': return Tsd();
+    case 'tst': return Tst();
+    case 'quad': return Quad();
+    case 'b2b': return B2b();
     default: return '';
     }
 };
@@ -104,49 +111,64 @@ const optionText = (option: BoardRateOption): string => {
     }
 };
 
-const rateRowOf = (
-    state: Readonly<State>, board: PcFinderBoard, kind: BoardRateKind, keys: BoardRateKeys, commentPending: boolean,
-): BoardRateRow => {
+const rateRowsOf = (
+    state: Readonly<State>, board: PcFinderBoard, kind: BoardRateKind, conditions: BoardRateCondition[],
+    keys: BoardRateKeys, commentPending: boolean,
+): BoardRateRow[] => {
+    if (conditions.length === 0) {
+        return [];
+    }
     // A result for another key is of another board, queue or setting
     const resultOf = (line: BoardRateLine): BoardRateResult | null => {
         const entry = state.boardRate[line];
-        return entry !== null && entry.key === keys[line] ? entry.result : null;
+        return entry !== undefined && entry.key === keys[line] ? entry.result : null;
     };
-    const { queue, changed } = boardRateSettingsOf(boardRateSourceOf(state), board, kind);
+    const { queue, changed } = boardRateSettingsOf(boardRateSourceOf(state), board, kind, conditions);
     // The comment being typed may hold another queue
     const settings = [commentPending ? '' : queue, ...changed.map(optionText)];
+    const settingsTextOf = (index: number): string => (index === 0 ? settings.filter(Boolean).join(' · ') : '');
+    const valueTextOf = (condition: BoardRateCondition, result: BoardRateResult | null): string => (
+        [boardRateConditionName(condition), boardRateValue(result)].filter(Boolean).join(' ')
+    );
     if (kind === 'cover') {
-        const { options } = state.coverFinder;
-        const coverResult = resultOf('cover');
-        return {
-            kind,
-            text: i18n.BoardInfo.CoverRate(conditionText(options) + boardRateValue(coverResult)),
-            result: coverResult,
-            fewest: null,
-            hasCondition: options.condition !== 'none',
-            settings: settings.filter(Boolean).join(' · '),
-        };
+        return conditions.map((condition, index): BoardRateRow => {
+            const result = resultOf(boardRateLineOf('cover', condition));
+            return {
+                kind, condition, result,
+                text: i18n.BoardInfo.CoverRate(valueTextOf(condition, result)),
+                fewest: null,
+                settings: settingsTextOf(index),
+            };
+        });
     }
     const { options } = state.pcFinder;
     const [aim, fewest]: (number | undefined)[] = pcRateLinesOf(board, options.lines);
     if (aim !== options.lines) {
         settings.unshift(i18n.BoardInfo.Setting.Lines(options.lines));
     }
-    // Without a line count there is nothing to wait for
-    const result: BoardRateResult | null = aim !== undefined ? resultOf('pc') : { status: 'none' };
-    const fewestResult = resultOf('pcMin');
-    return {
-        kind,
-        result,
-        text: aim !== undefined
-            ? i18n.BoardInfo.PcRate(aim, conditionText(options) + boardRateValue(result))
-            : i18n.BoardInfo.PcNoLines(boardRateValue(result)),
-        fewest: fewest !== undefined ? {
-            text: i18n.BoardInfo.PcFewest(fewest, boardRateValue(fewestResult)), result: fewestResult,
-        } : null,
-        hasCondition: options.condition !== 'none',
-        settings: settings.filter(Boolean).join(' · '),
-    };
+    if (aim === undefined) {
+        // Without a line count there is nothing to wait for, under any condition
+        const result: BoardRateResult = { status: 'none' };
+        return [{
+            kind, result,
+            condition: conditions[0],
+            text: i18n.BoardInfo.PcNoLines(boardRateValue(result)),
+            fewest: null,
+            settings: settingsTextOf(0),
+        }];
+    }
+    return conditions.map((condition, index): BoardRateRow => {
+        const result = resultOf(boardRateLineOf('pc', condition));
+        const fewestResult = resultOf(boardRateLineOf('pcMin', condition));
+        return {
+            kind, condition, result,
+            text: i18n.BoardInfo.PcRate(aim, valueTextOf(condition, result)),
+            fewest: fewest !== undefined ? {
+                text: i18n.BoardInfo.PcFewest(fewest, boardRateValue(fewestResult)), result: fewestResult,
+            } : null,
+            settings: settingsTextOf(index),
+        };
+    });
 };
 
 // undefined when every line is off, or while the screen shows blocks that are not in the page yet: a COMP or PIECE
@@ -155,8 +177,9 @@ export const resolveBoardInfoBadge = (
     state: Readonly<State>, commentPending: boolean,
 ): BoardInfoBadge | undefined => {
     const { pages, currentIndex } = state.fumen;
-    const kinds = visibleBoardRateKinds(state);
-    if ((!state.mode.boardInfoVisible && kinds.length === 0) || pages[currentIndex] === undefined
+    const conditions: BoardRateConditions = visibleBoardRateConditions(state);
+    const hasRates = BOARD_RATE_KINDS.some(kind => conditions[kind].length > 0);
+    if ((!state.mode.boardInfoVisible && !hasRates) || pages[currentIndex] === undefined
         || state.events.inferences.length > 0 || state.rectSelect.status === 'floating') {
         return undefined;
     }
@@ -165,7 +188,9 @@ export const resolveBoardInfoBadge = (
     return {
         keys,
         info: state.mode.boardInfoVisible ? boardInfoOf(board) : null,
-        rates: kinds.map(kind => rateRowOf(state, board, kind, keys, commentPending)),
+        rates: BOARD_RATE_KINDS.flatMap(kind => (
+            rateRowsOf(state, board, kind, conditions[kind], keys, commentPending)
+        )),
     };
 };
 
@@ -203,11 +228,13 @@ const valueSpan = ({ text, result }: BoardRateValue, attributes: { datatest: str
     style: style({ flex: '0 0 auto', whiteSpace: 'pre' }),
 }, text);
 
-const rateRow = ({ kind, fewest, hasCondition, settings, ...value }: BoardRateRow, fieldWidth: number) => {
+const rateRow = ({ kind, condition, fewest, settings, ...value }: BoardRateRow, fieldWidth: number) => {
     const isWide = SHORT_MIN_WIDTH <= fieldWidth;
-    return row(`board-info-${kind}-row`, { datatest: `board-info-${kind}-row` }, [
+    return row(`board-info-${kind}-row-${condition}`, {
+        datatest: `board-info-${kind}-row`, 'data-condition': condition,
+    }, [
         valueSpan(value, { datatest: `board-info-${kind}-rate` }),
-        ...(fewest !== null && (isWide || !hasCondition)
+        ...(fewest !== null && (isWide || condition === 'none')
             ? [valueSpan(fewest, { datatest: 'board-info-pc-fewest-rate' })] : []),
         ...(isWide && settings !== '' ? [span({
             key: 'settings',

@@ -1,13 +1,17 @@
-import { action, main } from '../actions';
-import { NextState } from './commons';
+import { action, actions, main } from '../actions';
+import { NextState, sequence } from './commons';
 import { resources, State } from '../states';
+import { BoardRateCondition, withBoardRateCondition } from '../lib/board_rate/conditions';
 import { boardRateSourceOf, resolveBoardRateKeys } from '../lib/board_rate/key';
 import { planCoverRate, planPcRate } from '../lib/board_rate/plan';
 import { BoardRateScheduler, createBoardRateScheduler } from '../lib/board_rate/scheduler';
-import { BoardRateEntry, BoardRateKeys, BoardRateLine } from '../lib/board_rate/types';
+import { boardRateInputOf } from '../lib/board_rate/settings';
+import { BoardRateEntry, BoardRateKeys, BoardRateKind, BoardRateLine } from '../lib/board_rate/types';
+import { defaultCoverUiState } from '../lib/cover_finder/state';
 import type { CoverFinderWorkerWrapper } from '../lib/cover_finder/CoverFinderWorkerWrapper';
 import type { PcFinderWorkerWrapper } from '../lib/pc_finder/PcFinderWorkerWrapper';
-import { resolvePcFinderBoard } from '../lib/pc_finder/start';
+import { resolvePcFinderBoard, resolvePcFinderOriginKind } from '../lib/pc_finder/start';
+import { defaultPcFinderUiState } from '../lib/pc_finder/state';
 import { PcFinderRateRequest, PcFinderRateResponse } from '../lib/pc_finder/types';
 
 export interface BoardRateActions {
@@ -15,6 +19,15 @@ export interface BoardRateActions {
     syncBoardRate: (data: { keys: BoardRateKeys }) => action;
     stopBoardRate: () => action;
     applyBoardRate: (data: { line: BoardRateLine; entry: BoardRateEntry }) => action;
+    // Opens SOLVE with the settings of a rate on the board and starts the search
+    solveBoardRate: (data: BoardRateTarget) => action;
+}
+
+export interface BoardRateTarget {
+    kind: BoardRateKind;
+    condition: BoardRateCondition;
+    // The line count of a PC rate; null when it has none, which leaves the one of SOLVE
+    lines: number | null;
 }
 
 type PcRateWorker = PcFinderWorkerWrapper<PcFinderRateRequest, PcFinderRateResponse>;
@@ -92,4 +105,42 @@ export const boardRateActions: Readonly<BoardRateActions> = {
     applyBoardRate: ({ line, entry }) => (state): NextState => ({
         boardRate: { ...state.boardRate, [line]: entry },
     }),
+    // A search already running in the tool is only shown: its settings cannot be changed. When the board or the queue
+    // allows no search, SOLVE says why in its settings, which an earlier result may have folded
+    solveBoardRate: ({ kind, condition, lines }) => (state): NextState => {
+        const { pages, currentIndex } = state.fumen;
+        if (pages[currentIndex] === undefined) {
+            return undefined;
+        }
+        const { queueBefore, queueAfter } = resolvePcFinderOriginKind(pages, currentIndex);
+        if (kind === 'pc') {
+            const { options, input, ui = defaultPcFinderUiState, run } = state.pcFinder;
+            if (run.status === 'running') {
+                return sequence(state, [actions.openPcFinderModal()]);
+            }
+            // A leftover queue has no rate either: the user has to see it before a search uses it
+            const hasQueue = boardRateInputOf(input, ui, currentIndex, queueAfter) !== null;
+            return sequence(state, [
+                actions.openPcFinderModal(),
+                actions.setPcFinderOptions(withBoardRateCondition(
+                    { ...options, lines: lines ?? options.lines }, condition,
+                )),
+                actions.setPcFinderUi({ setupCollapsed: false }),
+                hasQueue ? actions.startPcFinderSearch() : undefined,
+            ]);
+        }
+        const { options, input, ui = defaultCoverUiState, run } = state.coverFinder;
+        if (run.status === 'running') {
+            return sequence(state, [actions.openCoverFinderModal()]);
+        }
+        const hasQueue = boardRateInputOf(input, ui, currentIndex, queueBefore) !== null;
+        return sequence(state, [
+            actions.openCoverFinderModal(),
+            actions.setCoverFinderOptions(withBoardRateCondition(options, condition)),
+            // The badge rates the coloured minos of the current page, whatever SOLVE was set to
+            actions.setCoverFinderInput({ source: 'colored' }),
+            actions.setCoverFinderUi({ setupCollapsed: false }),
+            hasQueue ? actions.startCoverFinderSearch() : undefined,
+        ]);
+    },
 };

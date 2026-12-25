@@ -1,4 +1,5 @@
 import { div, span } from '@hyperapp/html';
+import type { BoardRateTarget } from '../../actions/board_rate';
 import { BoardInfo, boardInfoOf } from '../../lib/board_info';
 import { BoardRateCondition } from '../../lib/board_rate/conditions';
 import { boardRateSourceOf, resolveBoardRateKeys, visibleBoardRateConditions } from '../../lib/board_rate/key';
@@ -25,6 +26,8 @@ export interface BoardRateValue {
     text: string;
     // null: waiting or calculating
     result: BoardRateResult | null;
+    // The line count it is for; null for COVER, and for PC when the cells allow none
+    lines: number | null;
 }
 
 export interface BoardRateRow extends BoardRateValue {
@@ -41,6 +44,8 @@ export interface BoardInfoBadge {
     info: BoardInfo | null;
     rates: BoardRateRow[];
     keys: BoardRateKeys;
+    // Whether the rates take a tap. They do not while a stroke goes on, which can pass under them
+    tappable: boolean;
 }
 
 export const boardInfoText = (info: BoardInfo, fieldWidth: number): string => {
@@ -137,6 +142,7 @@ const rateRowsOf = (
             const result = resultOf(boardRateLineOf('cover', condition));
             return {
                 kind, condition, result,
+                lines: null,
                 text: i18n.BoardInfo.CoverRate(valueTextOf(condition, result)),
                 fewest: null,
                 settings: settingsTextOf(index),
@@ -154,6 +160,7 @@ const rateRowsOf = (
         return [{
             kind, result,
             condition: conditions[0],
+            lines: null,
             text: i18n.BoardInfo.PcNoLines(boardRateValue(result)),
             fewest: null,
             settings: settingsTextOf(0),
@@ -175,6 +182,7 @@ const rateRowsOf = (
             return {
                 kind, condition,
                 result: fewestResult,
+                lines: fewest,
                 text: i18n.BoardInfo.PcRate(fewest, valueTextOf(condition, fewestResult)),
                 fewest: null,
                 settings: settingsTextOf(index),
@@ -182,14 +190,22 @@ const rateRowsOf = (
         }
         return {
             kind, condition, result,
+            lines: aim,
             text: i18n.BoardInfo.PcRate(aim, valueTextOf(condition, result)),
             fewest: fewest !== undefined ? {
                 text: i18n.BoardInfo.PcFewest(fewest, boardRateValue(fewestResult)), result: fewestResult,
+                lines: fewest,
             } : null,
             settings: settingsTextOf(index),
         };
     });
 };
+
+// A mouse drag goes on where the badge is; it must not take the pointer from the field then
+const isStrokeGoingOn = ({ events, rectSelect }: Readonly<State>): boolean => (
+    events.drawing || events.piece !== undefined || events.rightStroke !== undefined
+    || rectSelect.status === 'selecting'
+);
 
 // undefined when every line is off, or while the screen shows blocks that are not in the page yet: a COMP or PIECE
 // mino being drawn, or a floating selection. SOLVE would start from another board then
@@ -207,6 +223,7 @@ export const resolveBoardInfoBadge = (
     const keys = resolveBoardRateKeys(state, board, commentPending);
     return {
         keys,
+        tappable: !isStrokeGoingOn(state),
         info: state.mode.boardInfoVisible ? boardInfoOf(board) : null,
         rates: BOARD_RATE_KINDS.flatMap(kind => (
             rateRowsOf(state, board, kind, conditions[kind], keys, commentPending)
@@ -241,30 +258,65 @@ const resultAttributes = (result: BoardRateResult | null) => ({
     'data-total': result !== null && result.status === 'done' ? `${result.total}` : '',
 });
 
-const valueSpan = ({ text, result }: BoardRateValue, attributes: { datatest: string }) => span({
+const tapStyle = (tappable: boolean) => (
+    tappable ? { cursor: 'pointer', pointerEvents: 'auto' as const } : { pointerEvents: 'none' as const }
+);
+
+const valueSpan = (
+    { text, result }: BoardRateValue, attributes: { datatest: string }, solve: () => void, tappable: boolean,
+) => span({
     key: attributes.datatest,
     ...attributes,
     ...resultAttributes(result),
-    style: style({ flex: '0 0 auto', whiteSpace: 'pre' }),
+    role: 'button',
+    tabindex: 0,
+    title: i18n.BoardInfo.Solve(),
+    onclick: (event: MouseEvent) => {
+        solve();
+        event.preventDefault();
+        event.stopPropagation();
+    },
+    onkeydown: (event: KeyboardEvent) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            solve();
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    },
+    style: style({ flex: '0 0 auto', whiteSpace: 'pre', ...tapStyle(tappable) }),
 }, text);
 
-const rateRow = ({ kind, condition, fewest, settings, ...value }: BoardRateRow, fieldWidth: number) => {
+const rateRow = (
+    { kind, condition, fewest, settings, ...value }: BoardRateRow, fieldWidth: number, tappable: boolean,
+    solve: (target: BoardRateTarget) => void,
+) => {
     const isWide = SHORT_MIN_WIDTH <= fieldWidth;
+    const solveValue = () => solve({ kind, condition, lines: value.lines });
     return row(`board-info-${kind}-row-${condition}`, {
         datatest: `board-info-${kind}-row`, 'data-condition': condition,
     }, [
-        valueSpan(value, { datatest: `board-info-${kind}-rate` }),
+        valueSpan(value, { datatest: `board-info-${kind}-rate` }, solveValue, tappable),
         ...(fewest !== null && (isWide || condition === 'none')
-            ? [valueSpan(fewest, { datatest: 'board-info-pc-fewest-rate' })] : []),
+            ? [valueSpan(
+                fewest, { datatest: 'board-info-pc-fewest-rate' },
+                () => solve({ kind, condition, lines: fewest.lines }), tappable,
+            )] : []),
         ...(isWide && settings !== '' ? [span({
             key: 'settings',
             datatest: `board-info-${kind}-settings`,
+            // More room to tap; the rate itself is the button for the keyboard
+            onclick: (event: MouseEvent) => {
+                solveValue();
+                event.preventDefault();
+                event.stopPropagation();
+            },
             style: style({
                 color: 'rgba(255, 255, 255, .75)',
                 fontWeight: '400',
-                marginLeft: px(6),
                 overflow: 'hidden',
+                paddingLeft: px(6),
                 textOverflow: 'ellipsis',
+                ...tapStyle(tappable),
             }),
         }, settings)] : []),
     // The rates keep their size; only the settings are cut off where the field ends. Two rates fill a narrow field
@@ -272,17 +324,27 @@ const rateRow = ({ kind, condition, fewest, settings, ...value }: BoardRateRow, 
 };
 
 // Sits in the gap above the field, and over its top rows where the gap is too small; further lines go below the
-// first. It never takes a pointer
+// first. Only the rates take a pointer: a tap opens SOLVE with what they stand for
 export const boardInfoBadge = (
-    { info, rates, keys }: BoardInfoBadge,
+    { info, rates, keys, tappable }: BoardInfoBadge,
     { fieldTop, fieldWidth, actions }: {
         fieldTop: number;
         fieldWidth: number;
-        actions: { syncBoardRate: (data: { keys: BoardRateKeys }) => void; stopBoardRate: () => void };
+        actions: {
+            syncBoardRate: (data: { keys: BoardRateKeys }) => void;
+            stopBoardRate: () => void;
+            commitCommentText: () => void;
+            solveBoardRate: (data: BoardRateTarget) => void;
+        };
     },
 ) => {
     const sync = () => {
         actions.syncBoardRate({ keys });
+    };
+    const solve = (target: BoardRateTarget) => {
+        // The queue may still be in the comment being typed
+        actions.commitCommentText();
+        actions.solveBoardRate(target);
     };
     return div({
         key: 'board-info-badge',
@@ -309,6 +371,6 @@ export const boardInfoBadge = (
         }),
     }, [
         ...(info !== null ? [row('board-info-text', {}, boardInfoText(info, fieldWidth))] : []),
-        ...rates.map(rate => rateRow(rate, fieldWidth)),
+        ...rates.map(rate => rateRow(rate, fieldWidth, tappable, solve)),
     ]);
 };

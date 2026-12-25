@@ -520,10 +520,32 @@ describe('User settings', () => {
         cy.get(datatest('cover-finder-rate')).should('contain.text', '12 / 42');
         operations.coverFinder.close();
 
+        // A tap on a rate searches the same in SOLVE at once
+        pcRate().click();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('contain.text', '50 / 210');
+        operations.pcFinder.close();
+        coverRate().click();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('contain.text', '12 / 42');
+        operations.coverFinder.close();
+
         // The last two of four lines, with six gray columns
         visit({ mode: 'edit', fumen: 'v115@VhF8DeF8JeAgH' });
         pcRate().should('have.attr', 'data-status', 'done').and('have.text', 'PC 4L 19.05%');
         fewestRate().should('have.attr', 'data-status', 'done').and('have.text', ' · 2L 0.00%');
+        // Each line count is searched as such, and becomes the setting of SOLVE
+        fewestRate().click();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('btn-pc-finder-toggle-setup')).click();
+        cy.get(datatest('select-pc-finder-lines')).should('have.value', '2');
+        operations.pcFinder.close();
+        fewestRate().should('not.exist');
+        pcRate().should('have.text', 'PC 2L 0.00%');
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setLines(4);
+        operations.pcFinder.close();
+        fewestRate().should('have.attr', 'data-status', 'done');
         // Five lines cannot be cleared from here, so four stay; the settings say what was asked for
         operations.mode.utils.openPcFinder();
         operations.pcFinder.setLines(5);
@@ -588,6 +610,16 @@ describe('User settings', () => {
         cy.get(datatest('pc-finder-rate')).should('contain.text', '252 / 2,520');
         operations.pcFinder.close();
         pcRate().should('have.length', 2);
+
+        // A tap sets the condition of its line in SOLVE
+        pcRow('none').should('have.attr', 'data-status', 'done').click();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('contain.text', '70.48%');
+        operations.pcFinder.close();
+        pcRow('b2b').click();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('contain.text', '252 / 2,520');
+        operations.pcFinder.close();
 
         // Kept after a reload, and another condition can be added
         visit({ mode: 'edit', reload: true });

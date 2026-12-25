@@ -13,6 +13,10 @@ import {
 
 const info = { height: 4, blocks: 12, empty: 28, pcLines: 4 };
 
+const createActions = () => ({
+    syncBoardRate: jest.fn(), stopBoardRate: jest.fn(), commitCommentText: jest.fn(), solveBoardRate: jest.fn(),
+});
+
 const createState = ({ mode, ...overrides }: any = {}): any => ({
     fumen: {
         currentIndex: 0,
@@ -57,7 +61,7 @@ describe('board info badge', () => {
 
     test('is shown with any of the settings on, each with its own line', () => {
         const info0 = { height: 0, blocks: 0, empty: 0, pcLines: 2 };
-        expect(badgeOf()).toEqual({ info: info0, rates: [], keys: {} });
+        expect(badgeOf()).toEqual({ info: info0, rates: [], keys: {}, tappable: true });
         expect(badgeOf({ mode: { boardInfoVisible: false } })).toBeUndefined();
         const linesOf = (mode: any) => {
             const badge = badgeOf({ mode })!;
@@ -197,7 +201,7 @@ describe('board info badge', () => {
             const state = stateOf({ conditions: ['none', 'tspin'] });
             apply(state, 'pcMin:none', done(5040, 5040));
             apply(state, 'pcMin:tspin', done(3842, 5040));
-            const actions = { syncBoardRate: jest.fn(), stopBoardRate: jest.fn() };
+            const actions = createActions();
             const node = boardInfoBadge(
                 resolveBoardInfoBadge(state, false)!, { actions, fieldWidth: 183, fieldTop: 30 },
             ) as any;
@@ -298,9 +302,9 @@ describe('board info badge', () => {
         expect(resolveBoardInfoBadge(state, false)).toBeUndefined();
     });
 
-    test('sits in the gap above the field, never above the canvas, and takes no pointer', () => {
-        const actions = { syncBoardRate: jest.fn(), stopBoardRate: jest.fn() };
-        const badge = { info, rates: [], keys: {} };
+    test('sits in the gap above the field, never above the canvas, and leaves the pointer to it', () => {
+        const actions = createActions();
+        const badge = { info, rates: [], keys: {}, tappable: true };
         const styleOf = (fieldTop: number) => (
             (boardInfoBadge(badge, { actions, fieldTop, fieldWidth: 200 }) as any).attributes.style
         );
@@ -309,17 +313,19 @@ describe('board info badge', () => {
     });
 
     test('stacks the lines and tells the scheduler about every render', () => {
-        const actions = { syncBoardRate: jest.fn(), stopBoardRate: jest.fn() };
+        const actions = createActions();
         const keys = { 'pc:none': 'a', 'pcMin:none': 'b', 'cover:none': null };
         const pcRow = (condition: BoardRateRow['condition']): BoardRateRow => ({
             condition, kind: 'pc', text: 'PC 4L 0.00%', result: { status: 'done', success: 0, total: 5040 },
-            fewest: { text: ' · 2L 28.57%', result: { status: 'done', success: 12, total: 42 } }, settings: '*p7',
+            fewest: { text: ' · 2L 28.57%', result: { status: 'done', success: 12, total: 42 }, lines: 2 },
+            lines: 4, settings: '*p7',
         });
         const coverRow: BoardRateRow = {
             kind: 'cover', text: 'COVER …', result: null, fewest: null, condition: 'none', settings: '',
+            lines: null,
         };
         const nodeOf = (fieldWidth: number, condition: BoardRateRow['condition'] = 'none') => boardInfoBadge(
-            { info, keys, rates: [pcRow(condition), coverRow] }, { actions, fieldWidth, fieldTop: 30 },
+            { info, keys, rates: [pcRow(condition), coverRow], tappable: true }, { actions, fieldWidth, fieldTop: 30 },
         ) as any;
         const textsOf = (node: any): string[][] => node.children.slice(1).map(
             (row: any) => row.children.map((child: any) => child.children[0]),
@@ -347,5 +353,71 @@ describe('board info badge', () => {
         expect(actions.syncBoardRate.mock.calls).toEqual([[{ keys }], [{ keys }]]);
         node.attributes.ondestroy();
         expect(actions.stopBoardRate).toHaveBeenCalledTimes(1);
+    });
+
+    describe('tapping a rate', () => {
+        const createRatedState = () => createState({
+            mode: { boardPcRateVisible: true, boardCoverRateVisible: true },
+            pcFinder: {
+                ...initialPcFinderState,
+                options: { ...initialPcFinderState.options, condition: 'tspin', tspinLines: 2, lines: 4 },
+                input: { ...initialPcFinderState.input, queueText: '*p7,*p4' },
+            },
+        });
+        const nodeOf = (state: any, actions = createActions()) => boardInfoBadge(
+            resolveBoardInfoBadge(state, false)!, { actions, fieldWidth: 300, fieldTop: 30 },
+        ) as any;
+        const clickEvent = () => ({ preventDefault: jest.fn(), stopPropagation: jest.fn() });
+
+        test('solves with its lines and condition, after the comment being typed', () => {
+            const state = createRatedState();
+            // Two rows of six blocks: four lines, and two at the fewest
+            for (let index = 0; index < 20; index += 1) {
+                if (4 <= index % 10) {
+                    state.fumen.pages[0].field.obj.setToPlayField(index, Piece.Gray);
+                }
+            }
+            const actions = createActions();
+            const [, pcRow, coverRow] = nodeOf(state, actions).children;
+            const [aim, fewest, settings] = pcRow.children;
+            for (const [target, lines] of [[aim, 4], [fewest, 2], [settings, 4]] as const) {
+                const event = clickEvent();
+                target.attributes.onclick(event);
+                expect(actions.solveBoardRate).toHaveBeenLastCalledWith({ lines, kind: 'pc', condition: 'tsd' });
+                // The field must not take the focus back from SOLVE
+                expect(event.stopPropagation).toHaveBeenCalledTimes(1);
+            }
+            coverRow.children[0].attributes.onclick(clickEvent());
+            expect(actions.solveBoardRate).toHaveBeenLastCalledWith({ kind: 'cover', condition: 'none', lines: null });
+            expect(actions.commitCommentText).toHaveBeenCalledTimes(4);
+            expect(actions.commitCommentText.mock.invocationCallOrder[3])
+                .toBeLessThan(actions.solveBoardRate.mock.invocationCallOrder[3]);
+        });
+
+        test('works from the keyboard', () => {
+            const actions = createActions();
+            const [, pcRow] = nodeOf(createRatedState(), actions).children;
+            const { onkeydown, role, tabindex } = pcRow.children[0].attributes;
+            expect([role, tabindex]).toEqual(['button', 0]);
+            onkeydown({ ...clickEvent(), key: 'a' });
+            expect(actions.solveBoardRate).not.toHaveBeenCalled();
+            onkeydown({ ...clickEvent(), key: 'Enter' });
+            onkeydown({ ...clickEvent(), key: ' ' });
+            expect(actions.solveBoardRate).toHaveBeenCalledTimes(2);
+        });
+
+        test.each<[string, any]>([
+            ['a stroke', { events: { inferences: [], piece: Piece.Empty } }],
+            ['a drag of the piece', { events: { inferences: [], drawing: true } }],
+            ['a right-click stroke', { events: { inferences: [], rightStroke: 'erase' } }],
+            ['a selection being drawn', { rectSelect: { status: 'selecting' } }],
+        ])('leaves the pointer to the field during %s', (_, changes) => {
+            const pointersOf = (state: any): string[] => nodeOf(state).children.slice(1).flatMap((row: any) => (
+                row.children.map((child: any) => child.attributes.style.pointerEvents)
+            ));
+            const state = createRatedState();
+            expect(new Set(pointersOf(state))).toEqual(new Set(['auto']));
+            expect(new Set(pointersOf({ ...state, ...changes }))).toEqual(new Set(['none']));
+        });
     });
 });

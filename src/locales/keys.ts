@@ -59,6 +59,7 @@ export const i18n = {
         ),
         PcNoLines: (value: string) => t('BoardInfo.PcNoLines', { value }),
         CoverRate: (value: string) => t('BoardInfo.CoverRate', { value, interpolation: { escapeValue: false } }),
+        Solve: () => t('BoardInfo.Solve'),
         Setting: {
             Lines: (lines: number) => t('BoardInfo.Setting.Lines', { lines }),
             HoldOff: () => t('BoardInfo.Setting.HoldOff'),

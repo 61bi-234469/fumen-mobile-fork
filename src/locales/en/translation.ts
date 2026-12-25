@@ -47,6 +47,7 @@
         PcFewest: ' · {{lines}}L {{value}}',
         PcNoLines: 'PC {{value}}',
         CoverRate: 'COVER {{value}}',
+        Solve: 'Search with these settings in SOLVE',
         Setting: {
             Lines: 'LINES {{lines}}',
             HoldOff: 'HOLD OFF',
@@ -110,14 +111,15 @@
                 + ' cell count allows, up to Lines in SOLVE, or MIN on a higher board. The rate for MIN follows when it'
                 + ' differs, or stands alone when the queue is too short for the larger number. Thin letters show the queue and the settings changed from their defaults. NEED 10 means the'
                 + ' queue must have 10 pieces, and — means this cannot be worked out here, such as for a pattern with more than 5,040'
-                + ' queues or more than 8 pieces left.',
+                + ' queues or more than 8 pieces left. Tap a rate to set its lines and condition in SOLVE and search.',
         },
         BoardCoverRate: {
             Title: 'Show COVER success rate',
             Description: 'Shows how often the coloured minos can be built at the top of the field in Edit. Only the'
                 + ' coloured minos of the current page count. Mirror, the queue and the other settings follow COVER'
                 + ' in SOLVE. Each condition picked has a line of its own. Thin letters show the queue and the settings changed from their defaults. — means this'
-                + ' cannot be worked out here, such as without coloured minos.',
+                + ' cannot be worked out here, such as without coloured minos. Tap a rate to set its condition in'
+                + ' SOLVE and search.',
         },
         BoardRateConditions: {
             Title: 'Conditions to show',

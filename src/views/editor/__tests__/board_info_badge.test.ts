@@ -95,7 +95,7 @@ describe('board info badge', () => {
         state.boardRate = {
             pc: entryOf(keys.pc, 83), pcMin: entryOf(keys.pcMin, 20), cover: entryOf(keys.cover, 66),
         };
-        const rated = ['PC 4L 83.0% · 2L 20.0% | *p7', 'COVER 66.0% | *p7'];
+        const rated = ['PC 4L 83.00% · 2L 20.00% | *p7', 'COVER 66.00% | *p7'];
         expect(textsOf()).toEqual(rated);
         // A comment being typed is not in the page yet, and may hold another queue; without a change the result
         // comes back
@@ -128,11 +128,13 @@ describe('board info badge', () => {
 
     test.each<[BoardRateResult | null, string]>([
         [null, '…'],
-        [{ status: 'done', success: 352, total: 840 }, '41.9%'],
-        [{ status: 'done', success: 0, total: 5040 }, '0.0%'],
-        [{ status: 'done', success: 2, total: 5040 }, '<0.1%'],
-        [{ status: 'done', success: 5038, total: 5040 }, '>99.9%'],
-        [{ status: 'done', success: 5040, total: 5040 }, '100.0%'],
+        [{ status: 'done', success: 352, total: 840 }, '41.90%'],
+        [{ status: 'done', success: 0, total: 5040 }, '0.00%'],
+        [{ status: 'done', success: 1, total: 5040 }, '0.02%'],
+        [{ status: 'done', success: 5039, total: 5040 }, '99.98%'],
+        [{ status: 'done', success: 2, total: 50000 }, '<0.01%'],
+        [{ status: 'done', success: 49998, total: 50000 }, '>99.99%'],
+        [{ status: 'done', success: 5040, total: 5040 }, '100.00%'],
         [{ status: 'done', success: 1, total: 1 }, 'OK'],
         [{ status: 'done', success: 0, total: 1 }, 'NG'],
         [{ status: 'need', required: 10 }, 'NEED 10'],
@@ -147,7 +149,7 @@ describe('board info badge', () => {
     it.each(['en', 'ja'])('names the lines and the condition, unescaped (%s)', async (lng) => {
         await i18next.changeLanguage(lng);
         const mode = { boardPcRateVisible: true, boardCoverRateVisible: true };
-        const result: BoardRateResult = { status: 'done', success: 1, total: 5040 };
+        const result: BoardRateResult = { status: 'done', success: 1, total: 50000 };
         const textsOf = (condition: string, tspinLines = 0) => {
             const options = { ...initialPcFinderState.options, condition, tspinLines, lines: 2 };
             const state = createState({
@@ -161,11 +163,11 @@ describe('board info badge', () => {
             };
             return resolveBoardInfoBadge(state, false)!.rates.map(rate => rate.text);
         };
-        expect(textsOf('none')).toEqual(['PC 2L <0.1%', 'COVER <0.1%']);
-        expect(textsOf('b2b')).toEqual(['PC 2L B2B <0.1%', 'COVER B2B <0.1%']);
-        expect(textsOf('quad')).toEqual(['PC 2L QUAD <0.1%', 'COVER QUAD <0.1%']);
+        expect(textsOf('none')).toEqual(['PC 2L <0.01%', 'COVER <0.01%']);
+        expect(textsOf('b2b')).toEqual(['PC 2L B2B <0.01%', 'COVER B2B <0.01%']);
+        expect(textsOf('quad')).toEqual(['PC 2L QUAD <0.01%', 'COVER QUAD <0.01%']);
         expect([0, 1, 2, 3].map(lines => textsOf('tspin', lines)[0]))
-            .toEqual(['T-SPIN', 'TSS', 'TSD', 'TST'].map(name => `PC 2L ${name} <0.1%`));
+            .toEqual(['T-SPIN', 'TSS', 'TSD', 'TST'].map(name => `PC 2L ${name} <0.01%`));
     });
 
     test('sits in the gap above the field, never above the canvas, and takes no pointer', () => {
@@ -182,8 +184,8 @@ describe('board info badge', () => {
         const actions = { syncBoardRate: jest.fn(), stopBoardRate: jest.fn() };
         const keys = { pc: 'a', pcMin: 'b', cover: null };
         const pcRow = (hasCondition: boolean): BoardRateRow => ({
-            hasCondition, kind: 'pc', text: 'PC 4L 0.0%', result: { status: 'done', success: 0, total: 5040 },
-            fewest: { text: ' · 2L 28.6%', result: { status: 'done', success: 12, total: 42 } }, settings: '*p7',
+            hasCondition, kind: 'pc', text: 'PC 4L 0.00%', result: { status: 'done', success: 0, total: 5040 },
+            fewest: { text: ' · 2L 28.57%', result: { status: 'done', success: 12, total: 42 } }, settings: '*p7',
         });
         const coverRow: BoardRateRow = {
             kind: 'cover', text: 'COVER …', result: null, fewest: null, hasCondition: false, settings: '',
@@ -196,7 +198,7 @@ describe('board info badge', () => {
         );
         const node = nodeOf(200);
         expect(node.children[0].children[0]).toBe('H 4 · B 12 · E 28 (4n) · MIN 4L');
-        expect(textsOf(node)).toEqual([['PC 4L 0.0%', ' · 2L 28.6%', '*p7'], ['COVER …']]);
+        expect(textsOf(node)).toEqual([['PC 4L 0.00%', ' · 2L 28.57%', '*p7'], ['COVER …']]);
         expect(node.children[1].children.map((child: any) => child.attributes)).toMatchObject([
             { datatest: 'board-info-pc-rate', 'data-status': 'done', 'data-success': '0', 'data-total': '5040' },
             {
@@ -208,8 +210,8 @@ describe('board info badge', () => {
             datatest: 'board-info-cover-rate', 'data-status': 'pending', 'data-success': '', 'data-total': '',
         });
         // A narrow field has no room for the settings, nor for a second rate behind a condition
-        expect(textsOf(nodeOf(183))[0]).toEqual(['PC 4L 0.0%', ' · 2L 28.6%']);
-        expect(textsOf(nodeOf(183, true))[0]).toEqual(['PC 4L 0.0%']);
+        expect(textsOf(nodeOf(183))[0]).toEqual(['PC 4L 0.00%', ' · 2L 28.57%']);
+        expect(textsOf(nodeOf(183, true))[0]).toEqual(['PC 4L 0.00%']);
         expect(textsOf(nodeOf(184, true))[0]).toHaveLength(3);
 
         node.attributes.oncreate();

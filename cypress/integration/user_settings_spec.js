@@ -489,7 +489,7 @@ describe('User settings', () => {
         operations.menu.setBoardRateVisible({ pc: true, cover: true });
         pcRate().should('have.attr', 'data-status', 'done')
             .and('have.attr', 'data-success', '352').and('have.attr', 'data-total', '840')
-            .and('have.text', 'PC 4L 41.9%');
+            .and('have.text', 'PC 4L 41.90%');
         // Four lines are the fewest too
         fewestRate().should('not.exist');
         pcSettings().should('have.text', '*p7');
@@ -504,10 +504,10 @@ describe('User settings', () => {
         operations.mode.block.click(2, 1);
         pcRate().should('have.attr', 'data-status', 'done')
             .and('have.attr', 'data-success', '50').and('have.attr', 'data-total', '210')
-            .and('have.text', 'PC 4L 23.8%');
+            .and('have.text', 'PC 4L 23.81%');
         coverRate().should('have.attr', 'data-status', 'done')
             .and('have.attr', 'data-success', '12').and('have.attr', 'data-total', '42')
-            .and('have.text', 'COVER 28.6%');
+            .and('have.text', 'COVER 28.57%');
 
         operations.mode.utils.openPcFinder();
         operations.pcFinder.run();
@@ -522,8 +522,8 @@ describe('User settings', () => {
 
         // The last two of four lines, with six gray columns
         visit({ mode: 'edit', fumen: 'v115@VhF8DeF8JeAgH' });
-        pcRate().should('have.attr', 'data-status', 'done').and('have.text', 'PC 4L 19.0%');
-        fewestRate().should('have.attr', 'data-status', 'done').and('have.text', ' · 2L 0.0%');
+        pcRate().should('have.attr', 'data-status', 'done').and('have.text', 'PC 4L 19.05%');
+        fewestRate().should('have.attr', 'data-status', 'done').and('have.text', ' · 2L 0.00%');
         // Five lines cannot be cleared from here, so four stay; the settings say what was asked for
         operations.mode.utils.openPcFinder();
         operations.pcFinder.setLines(5);

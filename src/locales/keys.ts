@@ -50,7 +50,7 @@ export const i18n = {
         Short: (height: number, blocks: number, empty: number, multiple: string, lines: string) =>
             t('BoardInfo.Short', { height, blocks, empty, multiple, lines }),
         Minimal: (empty: number, multiple: string, lines: string) => t('BoardInfo.Minimal', { empty, multiple, lines }),
-        // The value can be `<0.1%`: escaping would show it as &lt;0.1%
+        // The value can be `<0.01%`: escaping would show it as &lt;0.01%
         PcRate: (lines: number, value: string) => (
             t('BoardInfo.PcRate', { lines, value, interpolation: { escapeValue: false } })
         ),

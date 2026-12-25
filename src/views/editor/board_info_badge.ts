@@ -53,14 +53,14 @@ export const boardInfoText = (info: BoardInfo, fieldWidth: number): string => {
     return i18n.BoardInfo.Minimal(empty, multiple, lines);
 };
 
-// One decimal, without showing a rate that is not 0% or 100% as one
+// Two decimals like SOLVE, without showing a rate that is not 0% or 100% as one
 const percentOf = (success: number, total: number): string => {
-    const text = (success / total * 100).toFixed(1);
-    if (text === '0.0' && 0 < success) {
-        return '<0.1%';
+    const text = (success / total * 100).toFixed(2);
+    if (text === '0.00' && 0 < success) {
+        return '<0.01%';
     }
-    if (text === '100.0' && success < total) {
-        return '>99.9%';
+    if (text === '100.00' && success < total) {
+        return '>99.99%';
     }
     return `${text}%`;
 };
@@ -169,11 +169,15 @@ export const resolveBoardInfoBadge = (
     };
 };
 
-const row = (key: string, attributes: { [name: string]: string }, children: any, maxWidth = 'none') => div({
+const row = (
+    key: string, attributes: { [name: string]: string }, children: any,
+    { maxWidth, padding } = { maxWidth: 'none', padding: '0 4px' },
+) => div({
     key,
     ...attributes,
     style: style({
         maxWidth,
+        padding,
         background: 'rgba(0, 0, 0, .6)',
         borderRadius: px(3),
         color: '#fff',
@@ -182,7 +186,6 @@ const row = (key: string, attributes: { [name: string]: string }, children: any,
         fontVariantNumeric: 'tabular-nums',
         fontWeight: '600',
         lineHeight: px(LINE_HEIGHT),
-        padding: '0 4px',
         whiteSpace: 'nowrap',
     }),
 }, children);
@@ -193,7 +196,6 @@ const resultAttributes = (result: BoardRateResult | null) => ({
     'data-total': result !== null && result.status === 'done' ? `${result.total}` : '',
 });
 
-// The rates keep their size; only the settings are cut off where the field ends
 const valueSpan = ({ text, result }: BoardRateValue, attributes: { datatest: string }) => span({
     key: attributes.datatest,
     ...attributes,
@@ -218,7 +220,8 @@ const rateRow = ({ kind, fewest, hasCondition, settings, ...value }: BoardRateRo
                 textOverflow: 'ellipsis',
             }),
         }, settings)] : []),
-    ], isWide ? '100%' : undefined);
+    // The rates keep their size; only the settings are cut off where the field ends. Two rates fill a narrow field
+    ], isWide ? { maxWidth: '100%', padding: '0 4px' } : { maxWidth: 'none', padding: '0 2px' });
 };
 
 // Sits in the gap above the field, and over its top rows where the gap is too small; further lines go below the

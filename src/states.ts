@@ -13,6 +13,7 @@ import type { DetectedGrid } from './lib/clipboard_parser/types';
 import { DEFAULT_SPAWN_ROTATION, SpawnRotationMode } from './lib/spawn_rotation';
 import { initialPcFinderState, PcFinderState } from './lib/pc_finder/state';
 import { CoverFinderState, initialCoverFinderState } from './lib/cover_finder/state';
+import { BoardRateConditionChoices, defaultBoardRateConditionChoices } from './lib/board_rate/conditions';
 import { BoardRateState, initialBoardRateState } from './lib/board_rate/types';
 import type { SolverQueueFormat } from './lib/solver_queue';
 
@@ -470,6 +471,7 @@ export interface State {
             boardInfoVisible: boolean;
             boardPcRateVisible: boolean;
             boardCoverRateVisible: boolean;
+            boardRateConditions: BoardRateConditionChoices;
         };
         userSettingsTab: UserSettingsTab;
         inputWindowTab: InputWindowTab;
@@ -523,6 +525,8 @@ export interface State {
         // 同じ場所に、SOLVEの設定で求めたPC / COVERの成功率を出す。boardInfoVisibleとは独立
         boardPcRateVisible: boolean;
         boardCoverRateVisible: boolean;
+        // 成功率を出す条件。SOLVEのConditionに合わせるものと、固定のもの
+        boardRateConditions: BoardRateConditionChoices;
         initialScreen: InitialScreenSetting;
         openTreeScreenOnTreeData: boolean;
         // UTILSメニューを選択後も閉じず、背景の暗転とクリック遮断も行わない
@@ -736,6 +740,7 @@ export const initState: Readonly<State> = {
             boardInfoVisible: false,
             boardPcRateVisible: false,
             boardCoverRateVisible: false,
+            boardRateConditions: defaultBoardRateConditionChoices,
         },
         userSettingsTab: 'edit',
         inputWindowTab: 'state',
@@ -776,6 +781,7 @@ export const initState: Readonly<State> = {
         boardInfoVisible: false,
         boardPcRateVisible: false,
         boardCoverRateVisible: false,
+        boardRateConditions: defaultBoardRateConditionChoices,
         initialScreen: 'reader',
         openTreeScreenOnTreeData: true,
         utilsMenuPinned: false,

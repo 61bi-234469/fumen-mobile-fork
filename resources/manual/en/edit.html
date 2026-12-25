@@ -103,6 +103,7 @@
         <li><a href="#rail">The right-side rail</a></li>
         <li><a href="#select">Rectangle selection &amp; reusable parts (SELECT)</a></li>
         <li><a href="#utils-flags">UTILS and FLAGS</a></li>
+        <li><a href="#board-rate">Show board info and success rates</a></li>
         <li><a href="#pages-comments">Pages and comments</a></li>
         </ul>
       </details>
@@ -111,9 +112,9 @@
   <figure class="shot" data-annotated="true">
     <div class="shot-frame">
       <img src="../images/en/editor.png" width="412" height="860" alt="Edit screen at phone width. To the right of the field are Import and Export, ADD, INSERT, COPY, CUT, UTILS, INPUT, SOLVE, PIECE, SELECT, PAINT, and the palette; the PAINT context tools are below the field." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · Edit screen at phone width. To the right of the field are Import and Export, ADD, INSERT, COPY, CUT, UTILS, INPUT, SOLVE, PIECE, SELECT, PAINT, and the palette; the PAINT context tools are below the field.">
-      <button type="button" class="pin" data-pin="1" style="left:88%;top:7%;" aria-label="1. Import &amp; Export">1</button>
-      <button type="button" class="pin" data-pin="2" style="left:88%;top:42%;" aria-label="2. Right rail &amp; palette">2</button>
-      <button type="button" class="pin" data-pin="3" style="left:42%;top:87%;" aria-label="3. Context tool tray">3</button>
+      <button type="button" class="pin" data-pin="1" style="left:78.5%;top:5%;" aria-label="1. Import &amp; Export">1</button>
+      <button type="button" class="pin" data-pin="2" style="left:78.5%;top:42%;" aria-label="2. Right rail &amp; palette">2</button>
+      <button type="button" class="pin" data-pin="3" style="left:42%;top:88%;" aria-label="3. Context tool tray">3</button>
       <button type="button" class="pin" data-pin="4" style="left:49%;top:97%;" aria-label="4. Bottom page bar">4</button>
       <span class="shot-zoom-hint">Click to zoom</span>
     </div>
@@ -122,7 +123,7 @@
       <li data-pin="1"><span class="pin-num">1</span><span><strong>Import &amp; Export</strong> — Down arrow opens Import; up arrow opens Export</span></li>
       <li data-pin="2"><span class="pin-num">2</span><span><strong>Right rail &amp; palette</strong> — Page actions, UTILS, INPUT/SOLVE, editing modes, and color palette</span></li>
       <li data-pin="3"><span class="pin-num">3</span><span><strong>Context tool tray</strong> — Mode-specific tools below the field (tap active PAINT or SELECT again to hide)</span></li>
-      <li data-pin="4"><span class="pin-num">4</span><span><strong>Bottom page bar</strong> — List/Tree, Undo/Redo, page indicator &amp; Thumbnails, +, Settings, Menu</span></li>
+      <li data-pin="4"><span class="pin-num">4</span><span><strong>Bottom page bar</strong> — List (long-press for Tree), Undo/Redo, page indicator &amp; Thumbnails, +, Settings, Menu</span></li>
     </ol>
   </figure>
         <h3>Four editing modes</h3>
@@ -168,8 +169,8 @@
           <table>
             <thead><tr><th>Button</th><th>Tap / Click</th><th>Long press</th></tr></thead>
             <tbody>
-              <tr><td>Import (↓)</td><td>Open the <strong>Import</strong> modal (clipboard, image crop, text)</td><td>—</td></tr>
-              <tr><td>Export (↑)</td><td>Open the <strong>Export</strong> modal (share URL, fumen, image, other sites)</td><td>—</td></tr>
+              <tr><td><strong>Import</strong> (↓)</td><td>Open the <strong>Import</strong> modal (clipboard, image crop, text)</td><td>—</td></tr>
+              <tr><td><strong>Export</strong> (↑)</td><td>Open the <strong>Export</strong> modal (share URL, fumen, image, other sites)</td><td>—</td></tr>
               <tr><td><strong>ADD</strong></td><td>Insert a blank page after the current page (use the bottom <strong>+</strong> to carry the field over)</td><td>—</td></tr>
               <tr><td><strong>INSERT</strong></td><td>Insert a clipboard fumen, URL, text field, or field image as the next page</td><td>Replace all pages with the loaded data</td></tr>
               <tr><td><strong>COPY</strong></td><td>Copy the current page in fumen v115 format</td><td>Copy all pages</td></tr>
@@ -216,18 +217,47 @@
         <ul>
           <li><strong>Apply to this page:</strong> Mirror, Convert to gray, Delete non-gray (also removes SPAWN minos), Spawn mino / blocks, Clear.</li>
           <li><strong>Apply to all pages:</strong> Mirror, Replace comments, Reset comments (preserves tree data and supports Undo).</li>
-          <li><strong>Delete:</strong> <strong>Pages before this</strong>, <strong>Pages after this</strong>, <strong>All other pages</strong>, <strong>Reset all</strong>.</li>
+          <li><strong>Delete:</strong> <strong>This page</strong> (choose <strong>Undo</strong> in the notice right after to restore it), <strong>Pages before this</strong>, <strong>Pages after this</strong>, <strong>All other pages</strong>, <strong>Reset all</strong>.</li>
           <li><strong>Editing modes:</strong> <strong>Slide</strong> opens the board shift tray (Up + gray, Up, Left, Right, Down, Done); <strong>Comment</strong> opens Blank / Inherit controls.</li>
           <li>Under <strong>Tools</strong>, open <a href="./ai.html#pc-finder">PC Finder</a> or <a href="./replay.html">TETR.IO Replay</a>.</li>
-          <li><strong>FLAGS:</strong> Toggle <strong>Key page</strong> / <strong>Reference page</strong>, <strong>Lock</strong>, <strong>Rise</strong>, and <strong>Mirror flag</strong>. With Lock on, line clears apply when moving to the next page. The first page, and in Tree mode a page that starts a branch (its parent is not the previous page), cannot be a Reference page.</li>
+          <li><strong>FLAGS:</strong> Toggle <strong>Key page</strong> / <strong>Reference page</strong>, <strong>Lock</strong>, <strong>Rise</strong>, and <strong>Mirror flag</strong>. With Lock on, line clears apply when moving to the next page. The first page, and while tree management is on a page that starts a branch (its parent is not the previous page), cannot be a Reference page.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="board-rate">
+        <h2><a href="#board-rate"><span aria-hidden="true">06</span>Show board info and success rates</a></h2>
+        <p>While you edit, you can keep an eye on how often the board can be cleared (PC) and how often the shape of the colored minos can be built (COVER). Nothing is shown by default. In <a href="./reference.html#settings">User Settings</a>, turn on what you want to see in the <strong>Edit</strong> tab.</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="../images/en/board-rate.png" width="412" height="860" alt="Edit screen with board info, two lines of PC success rates, and the COVER success rate at the top of the field. PC is 22.22% in four lines and COVER is 66.67%." loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Click to zoom · Edit screen with board info, two lines of PC success rates, and the COVER success rate at the top of the field. PC is 22.22% in four lines and COVER is 66.67%.">
+      <span class="shot-zoom-hint">Click to zoom</span>
+    </div>
+    <figcaption>Worked out over every order of a bag (*p7). A four-line perfect clear succeeds in 22.22% of them, and this shape can be built in 66.67%.</figcaption>
+  </figure>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Setting</th><th>Shown at the top of the field</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Show board info</strong></td><td>Height (HEIGHT), blocks (BLOCKS), and empty cells (EMPTY). <code>4n</code> means the empty cells are a multiple of 4. <code>MIN 4L</code> means the cell count allows a perfect clear in 4 lines at the fewest.</td></tr>
+              <tr><td><strong>Show PC success rate</strong></td><td>How often this board can end in a perfect clear, using the queue and settings of <a href="./ai.html#pc-finder">PC Finder</a>.</td></tr>
+              <tr><td><strong>Show COVER success rate</strong></td><td>How often the colored minos of the current page can be built, using the queue and settings of <a href="./ai.html#cover">Cover</a>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>Tap to search:</strong> Tap a rate to set its lines and condition in SOLVE and start the search. You can go straight to the solutions or to the orders that fail.</li>
+          <li><strong>Compare conditions:</strong> Under each switch, <strong>Conditions to show</strong> offers <strong>As in SOLVE</strong>, <strong>None</strong>, <strong>T-SPIN</strong>, <strong>TSS</strong>, <strong>TSD</strong>, <strong>TST</strong>, <strong>QUAD</strong>, and <strong>B2B</strong>. Each one you pick gets a line of its own and adds to the calculation time.</li>
+          <li><strong>Lines for a perfect clear:</strong> Uses the largest line count the empty cells allow, up to <strong>Lines</strong> in SOLVE. When the minimum line count differs, its rate is shown next to it. When the queue is too short for the largest count, only the minimum is shown.</li>
+          <li><strong>Thin letters on the right:</strong> The queue used and any settings changed from their defaults.</li>
+          <li><strong>Values other than a rate:</strong> A single order shows <code>OK</code> or <code>NG</code>. <code>NEED 10</code> means the queue must have 10 pieces. <code>—</code> means the rate cannot be worked out here, such as COVER without colored minos.</li>
         </ul>
       </section>
 
       <section class="doc-section" id="pages-comments">
-        <h2><a href="#pages-comments"><span aria-hidden="true">06</span>Pages and comments</a></h2>
+        <h2><a href="#pages-comments"><span aria-hidden="true">07</span>Pages and comments</a></h2>
         <div class="cards">
           <div class="card"><h3>Move between pages</h3><p>Use the bottom left/right arrows. Long-press to jump to the first or last page.</p></div>
-          <div class="card"><h3>Page thumbnails</h3><p>In Reader and Edit, tap the page counter (e.g. <strong>4 / 16</strong>) or <strong>Thumbnails</strong> in the menu to open a visual grid of all pages. In Tree mode, branches align on separate rows. Unavailable on single-page fumens.</p></div>
+          <div class="card"><h3>Page thumbnails</h3><p>In Reader and Edit, tap the page counter (e.g. <strong>4 / 16</strong>) or <strong>Thumbnails</strong> in the menu to open a visual grid of all pages. While tree management is on, branches align on separate rows. Unavailable on single-page fumens.</p></div>
           <div class="card"><h3>Insert in the middle</h3><p><strong>+</strong> and <strong>INSERT</strong> insert between the current and next page even when later pages already exist.</p></div>
           <div class="card"><h3>Undo / Redo</h3><p>Use the bottom Undo/Redo buttons. In INPUT mode, piece placements undo/redo as whole moves, and history persists across screen switches.</p></div>
           <div class="card"><h3>Comments</h3><p>Write notes or <code>#Q=</code> queues in the comment field below the board. Edit inline across pages in List or batch-replace from UTILS.</p></div>
@@ -262,6 +292,7 @@
         <li><a href="#rail">The right-side rail</a></li>
         <li><a href="#select">Rectangle selection &amp; reusable parts (SELECT)</a></li>
         <li><a href="#utils-flags">UTILS and FLAGS</a></li>
+        <li><a href="#board-rate">Show board info and success rates</a></li>
         <li><a href="#pages-comments">Pages and comments</a></li>
     </ul>
   </aside>

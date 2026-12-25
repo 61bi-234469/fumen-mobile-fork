@@ -79,6 +79,35 @@ describe('Cover engine with a condition', () => {
         }
     });
 
+    test('the spin of a split T is judged on the board after the clear, not on the diagram', () => {
+        // Row 1 fills first and is cleared; the T then has its stem in row 0 and its other cells in row 2, under
+        // the overhang at (7, 3). On the diagram both cells beside the stem are in the full row 1 either way
+        const T: CoverPlacement = { piece: Piece.T, cells: [6, 25, 26, 27] };
+        const boardOf = (row0: number): number[] => {
+            const rows = emptyRows();
+            rows[0] = row0;
+            rows[1] = 1023 & ~(0b111 << 5);
+            rows[2] = 1023 & ~(0b111 << 5);
+            rows[3] = 1 << 7;
+            return rows;
+        };
+        // The J leaves (5, 0) empty: after the clear only two corners of the T are filled
+        const j: CoverPlacement = { piece: Piece.J, cells: [7, 15, 16, 17] };
+        const open = boardOf(1023 & ~(0b111 << 5));
+        expect(judge(walkerOf(open, [j, T], SRS, TSPIN_ANY), [Piece.J, Piece.T], 0, true)).toBe(true);
+        expect(walkerOf(open, [j, T], SRS, TSPIN_ANY).conditionReachable).toBe(false);
+        expect(refCanBuild(open, [j, T], 0, [Piece.J, Piece.T], true, SRS, TSPIN_ANY)).toBe(false);
+        // The L fills (5, 0), beside a filled (7, 0): three corners
+        const l: CoverPlacement = { piece: Piece.L, cells: [5, 15, 16, 17] };
+        const closed = boardOf(1023 & ~(0b11 << 5));
+        const draws = [Piece.L, Piece.T];
+        const walker = walkerOf(closed, [l, T], SRS, TSD);
+        expect(judge(walker, draws)).toBe(true);
+        expect(refCanBuild(closed, [l, T], 0, draws, true, SRS, TSD)).toBe(true);
+        const steps = walker.witness(0, draws, new CoverSuffixes(16).intern(draws));
+        expect(steps.map(({ spin, cleared }) => [spin, cleared])).toEqual([['none', 1], ['full', 2]]);
+    });
+
     test('a Quad setup meets Quad and B2B, and no T-Spin condition', () => {
         const base = wellBase();
         expect(judge(walkerOf(base, [WELL_I], SRS, QUAD), [Piece.I])).toBe(true);

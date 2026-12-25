@@ -105,7 +105,7 @@
       </details>
       <section class="doc-section" id="settings">
         <h2><a href="#settings"><span aria-hidden="true">01</span>ユーザー設定</a></h2>
-        <p>Reader・Edit・List・Treeの右下の歯車、またはメニューの<strong>Settings</strong>から開き、<strong>保存</strong>で反映します。モーダル上部に<strong>キックテーブル</strong>が常設され、その下に4つのタブが並びます。</p>
+        <p>Reader・Edit・List・Treeの右下の歯車、またはメニューの<strong>Settings</strong>から開き、<strong>保存</strong>で反映します。未保存の変更がある間は、モーダルの外側を押しても閉じません。モーダル上部に<strong>キックテーブル</strong>が常設され、その下に4つのタブが並びます。</p>
         <div class="callout info">
           <span class="callout-title">キックテーブル（クラシック / SRS / SRS+）</span>
           配色・Spin判定・B2Bルール・180°回転の有無がこの設定に従います。<strong>SRS+</strong>はTETR.IO S2ルール（180°回転・All-Mini+・B2B連鎖・Sold Slear）に対応します。
@@ -114,7 +114,7 @@
           <table>
             <thead><tr><th>タブ</th><th>設定項目</th></tr></thead>
             <tbody>
-              <tr><td><strong>編集</strong></td><td><strong>消しゴムのドラッグでSPAWNミノも削除する</strong>、<strong>ドラッグで通過したグレーを変更しない</strong>、<strong>PAINTパレットをミノ画像で表示</strong>、<strong>FLAGSを表示</strong>、<strong>ブロック表面のマーク</strong>、<strong>+ボタンでグレー化</strong></td></tr>
+              <tr><td><strong>編集</strong></td><td><strong>消しゴムのドラッグでSPAWNミノも削除する</strong>、<strong>ドラッグで通過したグレーを変更しない</strong>、<strong>PAINTパレットをミノ画像で表示</strong>、<strong>FLAGSを表示</strong>、<a href="./edit.html#board-rate"><strong>盤面情報を表示</strong>・<strong>PC成功率を表示</strong>・<strong>COVER成功率を表示</strong></a>、<strong>ブロック表面のマーク</strong>、<strong>+ボタンでグレー化</strong></td></tr>
               <tr><td><strong>INPUT</strong></td><td><strong>ゴースト表示</strong>、<strong>ハンドリング</strong>（DAS・ARR・DCD・SDF）、<strong>同時押しの優先</strong>（左右／ソフトドロップ）、<strong>出現時の先行回転</strong>（OFF／HOLD）</td></tr>
               <tr><td><strong>キー設定</strong></td><td><strong>ショートカットラベル表示</strong>、<strong>ピースコントロール</strong>（180°回転はSRS+のみ）、<strong>パレットショートカット</strong>、<strong>編集用ショートカット</strong></td></tr>
               <tr><td><strong>全般</strong></td><td><strong>ページ移動のループ</strong>、<strong>初期画面</strong>（Reader／Edit／List／Tree、<strong>ツリーデータ(#TREE)を含むテト譜はTree画面で開く</strong>）、<strong>最大ページ数</strong></td></tr>
@@ -127,6 +127,7 @@
             <ul>
               <li><strong>ハンドリング（DAS・ARR・DCD・SDF）：</strong>PIECEとINPUTでの移動・落下の感度を調整します。ARRを0にすると端まで即移動します。</li>
               <li><strong>出現時の先行回転：</strong>HOLDにすると、回転キー・ボタンを押したまま出現したミノがその向きに回った状態で出現します。</li>
+              <li><strong>初期画面：</strong>表示するテト譜がないときは、Readerを選んでいてもEditで開きます。</li>
               <li><strong>キー設定の変更：</strong>対象欄を選んで割り当てたいキーを押します。×ボタンで割り当てをクリアでき、<strong>ショートカットラベル表示</strong>をオンにすると各ボタン右下に割り当てキーが表示されます。</li>
               <li><strong>AIの設定と保存先：</strong>AIエンジンや思考時間などはSOLVEのAIタブで設定します。すべての設定はブラウザ内に保存され、サイトデータを削除すると初期化されます。</li>
             </ul>
@@ -149,7 +150,7 @@
             <thead><tr><th>種別</th><th>操作</th><th>結果</th></tr></thead>
             <tbody>
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>前・次ページを長押し</td><td>最初・最後のページへ移動</td></tr>
-              <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>リストアイコンを長押し</td><td>ツリーモードを有効にしてTreeへ移動</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>Listボタンを長押し（幅の狭いEdit）</td><td>Treeを開く</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>PIECEボタンを長押し</td><td>盤面上のSPAWNミノを削除（INPUT中はRESETと同じ）</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>HOLD・NEXTを長押し（Edit）</td><td>クリップボードの <code>#Q=</code> キューをそのまま貼り付け（通常コメント保護）</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">長押し</span></td><td>色を長押し（PAINT）</td><td>対応ミノをSPAWNしてPIECEへ切り替え</td></tr>
@@ -170,7 +171,7 @@
               <tr data-cat="key"><td><span class="tag key">キーボード</span></td><td><kbd>Ctrl</kbd>+ホイール（List / Tree）</td><td>表示倍率を拡大・縮小</td></tr>
               <tr data-cat="menu"><td><span class="tag menu">トレイ</span></td><td>選択中のPAINT・SELECTを再タップ</td><td>盤面下の操作トレイを表示／非表示（非表示中はせり上がり行を編集可）</td></tr>
               <tr data-cat="menu"><td><span class="tag menu">メニュー</span></td><td>メニューの<strong>Image</strong>・<strong>Thumbnails</strong></td><td>各画面から画像プレビューを開く／Reader・Editでサムネイル一覧を開く（2ページ以上）</td></tr>
-              <tr data-cat="menu"><td><span class="tag menu">メニュー</span></td><td>メニューの<strong>Reload</strong></td><td>キャッシュを消去して最新のアセットを読み直す</td></tr>
+              <tr data-cat="menu"><td><span class="tag menu">メニュー</span></td><td>メニューの<strong>Reload</strong></td><td>アプリを読み込み直す。更新があれば、変更されたファイルだけを取得</td></tr>
             </tbody>
           </table>
         </div>
@@ -180,7 +181,7 @@
         <h2><a href="#trouble"><span aria-hidden="true">03</span>困ったとき（FAQ）</a></h2>
         <details id="faq-list" class="fold" open>
           <summary>Listでページを並べ替えられない</summary>
-          <div class="fold-body">ツリーモードがオンの間は、Listでのドラッグ並べ替えが無効になります。ツリー構造を保ったままTree画面でノードを移動するか、ツリーモードを解除してください。</div>
+          <div class="fold-body">ツリー管理がオンの間は、Listでのドラッグ並べ替えが無効になります。ツリー構造を保ったままTree画面でノードを移動するか、右下の<strong>表示設定</strong>で<strong>ツリー管理</strong>をオフにしてください。</div>
         </details>
         <details id="faq-ai" class="fold">
           <summary>AIを実行できない／AIガイドが表示されない</summary>
@@ -200,7 +201,7 @@
         </details>
         <details id="faq-settings" class="fold">
           <summary>設定が初期状態に戻った／共有相手と見え方が違う</summary>
-          <div class="fold-body">設定はブラウザ内に保存されるため、サイトデータ削除や別端末では引き継がれません。共有相手と見え方が違う場合は、キックテーブル、「上部の空白行を省略」、ツリーモードなどの設定を確認してください。</div>
+          <div class="fold-body">設定はブラウザ内に保存されるため、サイトデータ削除や別端末では引き継がれません。共有相手と見え方が違う場合は、キックテーブル、「上部の空白行を省略」、ツリー管理などの設定を確認してください。</div>
         </details>
       </section>
       <nav class="pager" aria-label="前後のページ">

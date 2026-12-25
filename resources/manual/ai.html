@@ -126,18 +126,20 @@
         <ol class="steps">
           <li><a href="../index.html#/edit?d=v115@/gH8BeH8BeH8BeH8JeAgWVAFLDmClcJSAVDEHBEooRBPoAVBvAAAA" target="_blank" rel="noopener">左に2列空いた盤面を開く ↗</a>。<strong>SOLVE → PC Finder</strong>を選びます。UTILSの<strong>パフェ探索</strong>からも開けます。</li>
           <li><strong>Lines</strong>を4にして、パターン欄を <code>OO</code> に書き換えます。空きは8マスなので、必要なミノは2個です。</li>
-          <li><strong>探索する</strong>を押し、「PC 可能」「成功 1」を確認します。解の図を押して手順を確認し、残す解のチェックを入れます。</li>
-          <li>完成図だけならそのまま、1手ずつ見たいときは<strong>取り込みオプション → 途中経過も含める</strong>をオンにして<strong>取り込む</strong>を押します。</li>
+          <li><strong>探索する</strong>を押し、「PC 可能」「成功 1」を確認します。解の図を押すと手順を確認できます。</li>
+          <li>一覧の全件が取り込み対象です。一部だけ残すときは<strong>個別選択</strong>に切り替えて解を選びます。完成図だけならそのまま、1手ずつ見たいときは<strong>取り込みオプション → 途中経過も含める</strong>をオンにして<strong>取り込む</strong>を押します。</li>
         </ol>
           <figure class="shot">
     <div class="shot-frame">
-      <img src="./images/pc-finder.png" width="412" height="860" alt="OOの探索結果。左2列を埋める解が1件あり、チェック前の取り込み件数は0件。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · OOの探索結果。左2列を埋める解が1件あり、チェック前の取り込み件数は0件。">
+      <img src="./images/pc-finder.png" width="412" height="860" alt="OOの探索結果。左2列を埋める解が1件あり、全件が取り込み対象になっている。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · OOの探索結果。左2列を埋める解が1件あり、全件が取り込み対象になっている。">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
-    <figcaption>図を押すとプレビュー。右上のチェックで取り込み対象にします。</figcaption>
+    <figcaption>図を押すとプレビュー。一部の解だけを取り込むときは「個別選択」に切り替えます。</figcaption>
   </figure>
         <p><strong>探索できないとき</strong>は、Linesより上のブロックと、消えていない完成行を確認します。範囲内の空きマスは4の倍数にします。キックテーブルは<a href="./reference.html#settings">設定</a>でSRSかSRS+を選びます。</p>
         <p>複数のミノ順で試すときは、成功・失敗と<strong>未判定</strong>を区別します。パターンで探索するときは、探索前に<strong>最小解集合を探索</strong>をオンにすると、解一覧に<strong>最小解</strong>フィルタが出ます。成功したミノ順をすべてカバーする少数の解に絞り込めます。時間内に最小と確認できなかった場合は、さらに少ない組み合わせがあり得ます。</p>
+        <p id="presets"><strong>プリセット：</strong>よく使う条件は<strong>＋ 現在の条件を保存</strong>で12件まで残せます。パターンで入力しているときは、パターンと初期HOLDも一緒に保存します。保存した条件は押すと呼び出せ、<strong>整理</strong>で削除できます。Coverにも同じ機能があり、プリセットは別々に保存されます。</p>
+        <p>盤面を編集しながら成功率を見たいときは、<a href="./edit.html#board-rate">盤面の上端に成功率を表示</a>できます。</p>
       </section>
 
       <section class="doc-section" id="cover">
@@ -157,8 +159,11 @@
         <h3>複数の候補を比べる</h3>
         <p>同じグレーの土台に色で描いた完成図を複数ページで比べるときは、Sourceを<strong>Multi-page</strong>にします。<strong>全ページ</strong>をオフにすると、<strong>開始</strong>と<strong>終了</strong>のページで範囲を絞れます。</p>
         <p>左右対称の土台では<strong>Mirror</strong>をオンにすると、反転した形も一緒に調べ、<strong>Normal</strong>と<strong>Mirror</strong>の成功率も分けて表示します。<strong>Condition</strong>でT-SpinやQuadを選ぶと、形を組む途中でその消去をした場合だけ成功になります。</p>
+        <h3 id="split-pieces">消える行をまたぐミノ（飛びブロック）</h3>
+        <p>途中でラインを消してから置いたミノは、完成図では消えた行をはさんで上下に分かれます。分かれた形のまま、1つのミノの色で描いてください。間の行が完成図でそろっていれば1つのミノとして読み取り、置けるかどうかとスピンをライン消去後の盤面で判定します。</p>
+        <p><a href="../index.html#/edit?d=v115@EhA8BeE8ywG8ilG8glwwC8JeAgH" target="_blank" rel="noopener">Tが上下に分かれた完成図を開く ↗</a>。パターン欄に <code>LT</code> を入力して探索し、候補を押すと、Lで1ライン消したあとにTで2ライン消す（TSD）手順を確認できます。</p>
         <h3>形だけで組み方を探す（Congruent）</h3>
-        <p>色のマスがミノの形に分かれない場合や、分け方が複数ある場合は、Sourceを<strong>Congruent</strong>にします。色のマスの形だけを見て、その形をミノで割る組み方をすべて調べます。</p>
+        <p>色のマスがミノの形に分かれない場合や、分け方が複数ある場合は、Sourceを<strong>Congruent</strong>にします。色のマスの形だけを見て、その形をミノで割る組み方を、消える行をまたぐものも含めてすべて調べます。</p>
         <ol class="steps">
           <li><a href="../index.html#/edit?d=v115@9gzhFezhFezhFezhPeAgl" target="_blank" rel="noopener">4×4の形を開く ↗</a>。<strong>SOLVE → Cover</strong>でSourceを<strong>Congruent</strong>にします。</li>
           <li>パターン欄に <code>*p4</code> を入力し、<strong>探索する</strong>を押します。</li>
@@ -173,12 +178,12 @@
   </figure>
         <p><strong>Minimal</strong>を押すと、成功するミノ順をすべてカバーできる最も少ない割り方の組み合わせだけを表示します。<strong>Minimal を選択</strong>でその割り方をまとめて取り込み対象にできます。</p>
         <p>全体の成功率はどれか1つでも組めたミノ順の割合です。同じミノ順で複数の候補が組めても1回と数えます。どの候補でも組めないミノ順をコピーして、別の形を探してみましょう。</p>
-        <div class="callout info"><strong>PC Finder・Coverの取り込み</strong><br>Treeがオフのときは、選んだ結果を選んだ順に起点の直後へ並べて取り込みます。どの結果も起点の盤面から始まります。<a href="./tree.html#tree-view">Tree</a>がオンのときは、完成図だけなら同じレーンに並べ、<strong>分岐として取り込む</strong>をオンにすると起点からの分岐にします。<strong>途中経過も含める</strong>では、結果ごとに起点から分岐します。起点が変わったら元のページに戻るか、もう一度探索します。</div>
+        <div class="callout info"><strong>PC Finder・Coverの取り込み</strong><br>Treeがオフのときは、取り込む結果を起点の直後へ並べます（<strong>個別選択</strong>では選んだ順）。どの結果も起点の盤面から始まります。<a href="./tree.html#tree-view">Tree</a>がオンのときは、完成図だけなら同じレーンに並べ、<strong>分岐として取り込む</strong>をオンにすると起点からの分岐にします。<strong>途中経過も含める</strong>では、結果ごとに起点から分岐します。起点が変わったら元のページに戻るか、もう一度探索します。</div>
       </section>
 
       <section class="doc-section" id="ai-engines">
         <h2><a href="#ai-engines"><span aria-hidden="true">04</span>2つのAIエンジンの使い分け</a></h2>
-        <p>Editの<strong>SOLVE</strong>（電球）、またはTree・サイドパネルの電球ボタンから<strong>AI</strong>を開きます。<strong>AIエンジン</strong>の選択はINPUTのAIガイドとReplayの解析にも反映されます。</p>
+        <p>Editの<strong>SOLVE</strong>（電球）、またはTree・サイドパネルの電球ボタンから<strong>AI</strong>を開きます。<strong>詳細設定</strong>にある<strong>AIエンジン</strong>の選択はINPUTのAIガイドとReplayの解析にも反映されます。</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>項目</th><th>Cold Clear</th><th>Sold Slear 1.4</th></tr></thead>
@@ -195,10 +200,10 @@
         <p class="note">キックテーブルが合わないときは、警告の<strong>キックテーブルを変更</strong>から設定を開けます。</p>
           <figure class="shot">
     <div class="shot-frame">
-      <img src="./images/cold-clear.png" width="412" height="860" alt="スマートフォン幅のSOLVEのAIタブ上部。AIエンジンの選択欄、連続探索、分岐探索、スコア取得、Queueが表示されています。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · スマートフォン幅のSOLVEのAIタブ上部。AIエンジンの選択欄、連続探索、分岐探索、スコア取得、Queueが表示されています。">
+      <img src="./images/cold-clear.png" width="412" height="860" alt="スマートフォン幅のSOLVEのAIタブ。連続探索、分岐探索、スコア取得、Queue、思考時間、折りたたまれた詳細設定が表示されています。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · スマートフォン幅のSOLVEのAIタブ。連続探索、分岐探索、スコア取得、Queue、思考時間、折りたたまれた詳細設定が表示されています。">
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
-    <figcaption>SOLVEのAIタブ。AIエンジン欄でエンジンを切り替え、目的の探索を選びます。下へスクロールするとキューと探索設定を調整できます。</figcaption>
+    <figcaption>SOLVEのAIタブ。目的の探索を選び、キューと思考時間を確認します。エンジンや細かい設定は「詳細設定」を開いて変えます。</figcaption>
   </figure>
       </section>
 
@@ -216,13 +221,14 @@
           <li>HOLD・CURRENT・NEXTの欄を選び、<strong>I O T L J S Z</strong> ボタンで入力します。<strong>クイズ (#Q=)</strong>を選ぶとテキスト形式の直接入力に切り替わり、カーソル位置に合わせてミノボタンで入力・上書きできます。CURRENTを変更すると盤面のミノも出し直されます。</li>
           <li><strong>Paste</strong>・<strong>Copy</strong>で <code>#Q=</code> 形式やピース文字列をクリップボードとやり取りできます。</li>
           <li><strong>Clear</strong>は選択中の欄（<strong>#Q=</strong>モードではキュー全体）を消去し、<strong>+1bag</strong>はNEXTへランダムな7種1組を追加します（枠入力ではNEXT欄の選択時）。</li>
-          <li><strong>B2B</strong>・<strong>Combo</strong>で現在の状態を指定します。入力内容は<strong>閉じる</strong>または探索開始時にページコメントへ保存され、Undoできます。</li>
+          <li><strong>詳細設定</strong>の<strong>B2B</strong>・<strong>Combo</strong>で現在の状態を指定します。入力内容は<strong>閉じる</strong>または探索開始時にページコメントへ保存され、Undoできます。</li>
           <li>通常コメントがあるページでは、<strong>コメントを削除してキューを編集する</strong>か<strong>クリップボードの #Q= でコメントを置き換える</strong>を選びます。</li>
         </ul>
       </section>
 
       <section class="doc-section" id="ai-settings">
         <h2><a href="#ai-settings"><span aria-hidden="true">06</span>探索設定の目安</a></h2>
+        <p>Hold使用・NEXTの個数・評価戦略・Speculateは<strong>詳細設定</strong>の中にあります。</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>設定</th><th>意味</th><th>おすすめの目安</th></tr></thead>

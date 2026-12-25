@@ -105,7 +105,7 @@
       </details>
       <section class="doc-section" id="settings">
         <h2><a href="#settings"><span aria-hidden="true">01</span>User Settings</a></h2>
-        <p>Open User Settings from the bottom-right gear on Reader, Edit, List, or Tree, or from <strong>Settings</strong> in the menu, and press <strong>Save</strong> to apply. <strong>Kick table</strong> stays pinned at the top above four tabs.</p>
+        <p>Open User Settings from the bottom-right gear on Reader, Edit, List, or Tree, or from <strong>Settings</strong> in the menu, and press <strong>Save</strong> to apply. With unsaved changes, clicking outside the modal does not close it. <strong>Kick table</strong> stays pinned at the top above four tabs.</p>
         <div class="callout info">
           <span class="callout-title">Kick table (Classic / SRS / SRS+)</span>
           Controls piece colors, spin detection, B2B rules, and 180° rotation. <strong>SRS+</strong> enables TETR.IO S2 rules (180° rotation, All-Mini+, B2B chains, and Sold Slear support).
@@ -114,7 +114,7 @@
           <table>
             <thead><tr><th>Tab</th><th>Settings</th></tr></thead>
             <tbody>
-              <tr><td><strong>Edit</strong></td><td><strong>Delete spawn mino when an eraser drag passes over it</strong>, <strong>Keep gray blocks that a drag passes over</strong>, <strong>Show PAINT palette as mino images</strong>, <strong>Show FLAGS</strong>, <strong>Block surface marker</strong>, <strong>Gray out with + button</strong></td></tr>
+              <tr><td><strong>Edit</strong></td><td><strong>Delete spawn mino when an eraser drag passes over it</strong>, <strong>Keep gray blocks that a drag passes over</strong>, <strong>Show PAINT palette as mino images</strong>, <strong>Show FLAGS</strong>, <a href="./edit.html#board-rate"><strong>Show board info</strong>, <strong>Show PC success rate</strong>, <strong>Show COVER success rate</strong></a>, <strong>Block surface marker</strong>, <strong>Gray out with + button</strong></td></tr>
               <tr><td><strong>Input</strong></td><td><strong>Show the ghost</strong>, <strong>Handling</strong> (DAS, ARR, DCD, SDF), <strong>Priority on simultaneous press</strong> (Left/Right or Soft drop), <strong>Spawn rotation</strong> (OFF / HOLD)</td></tr>
               <tr><td><strong>Keys</strong></td><td><strong>Show shortcut labels</strong>, <strong>Piece controls</strong> (180° rotation only in SRS+), <strong>Palette shortcuts</strong>, <strong>Edit shortcuts</strong></td></tr>
               <tr><td><strong>General</strong></td><td><strong>Loop on page navigation</strong>, <strong>Initial screen</strong> (Reader / Edit / List / Tree, plus <strong>Open fumen with tree data (#TREE) in Tree screen</strong>), <strong>Max pages</strong></td></tr>
@@ -127,6 +127,7 @@
             <ul>
               <li><strong>Handling (DAS, ARR, DCD, SDF):</strong> Tunes movement and soft-drop feel in PIECE and INPUT. Setting ARR to 0 snaps instantly to the wall.</li>
               <li><strong>Spawn rotation:</strong> When set to HOLD, a piece that spawns while a rotate key or button is held spawns already rotated.</li>
+              <li><strong>Initial screen:</strong> With no fumen to show, the app opens in Edit even when Reader is selected.</li>
               <li><strong>Rebinding keys:</strong> Select a field and press the desired key; click × to clear. Enable <strong>Show shortcut labels</strong> to show bound keys in the corner of buttons.</li>
               <li><strong>AI settings &amp; persistence:</strong> AI engine and search options are configured in the AI tab in SOLVE. All settings are stored locally in your browser and reset if site data is cleared.</li>
             </ul>
@@ -149,7 +150,7 @@
             <thead><tr><th>Type</th><th>Action</th><th>Result</th></tr></thead>
             <tbody>
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press prev / next page</td><td>Jump to the first or last page</td></tr>
-              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press the list icon</td><td>Enable Tree mode and open Tree view</td></tr>
+              <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press the List button (narrow Edit)</td><td>Open Tree</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press PIECE</td><td>Delete the SPAWN mino (in INPUT, same as RESET)</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press HOLD or NEXT (Edit)</td><td>Apply a clipboard <code>#Q=</code> queue directly (protects normal comments)</td></tr>
               <tr data-cat="touch"><td><span class="tag touch">Long press</span></td><td>Long-press a color (PAINT)</td><td>Spawn the matching piece and switch to PIECE</td></tr>
@@ -170,7 +171,7 @@
               <tr data-cat="key"><td><span class="tag key">Keyboard</span></td><td><kbd>Ctrl</kbd>+wheel (List / Tree)</td><td>Zoom in or out</td></tr>
               <tr data-cat="menu"><td><span class="tag menu">Tray</span></td><td>Tap active PAINT or SELECT again</td><td>Show or hide the context tray (reveals the rise row when hidden)</td></tr>
               <tr data-cat="menu"><td><span class="tag menu">Menu</span></td><td><strong>Image</strong> &amp; <strong>Thumbnails</strong> in Menu</td><td>Open Image preview from any screen / open Thumbnails in Reader or Edit (2+ pages)</td></tr>
-              <tr data-cat="menu"><td><span class="tag menu">Menu</span></td><td><strong>Reload</strong> in Menu</td><td>Clear cached assets and reload the latest app version</td></tr>
+              <tr data-cat="menu"><td><span class="tag menu">Menu</span></td><td><strong>Reload</strong> in Menu</td><td>Reload the app. If there is an update, only the changed files are downloaded</td></tr>
             </tbody>
           </table>
         </div>
@@ -180,7 +181,7 @@
         <h2><a href="#trouble"><span aria-hidden="true">03</span>Troubleshooting (FAQ)</a></h2>
         <details id="faq-list" class="fold" open>
           <summary>Cannot reorder pages in List</summary>
-          <div class="fold-body">Drag reordering in List is disabled while Tree mode is on. Move nodes in Tree to keep the tree structure, or disable Tree mode first.</div>
+          <div class="fold-body">Drag reordering in List is disabled while tree management is on. Move nodes in Tree to keep the tree structure, or turn off <strong>Tree management</strong> in <strong>View settings</strong> at the bottom right.</div>
         </details>
         <details id="faq-ai" class="fold">
           <summary>Cannot run AI or AI Guide does not appear</summary>
@@ -200,7 +201,7 @@
         </details>
         <details id="faq-settings" class="fold">
           <summary>Settings reset or shared view looks different</summary>
-          <div class="fold-body">Settings are stored locally in your browser and do not sync across devices or survive clearing site data. If a shared link looks different, check Kick table, Trim top blank, and Tree mode settings.</div>
+          <div class="fold-body">Settings are stored locally in your browser and do not sync across devices or survive clearing site data. If a shared link looks different, check Kick table, Trim top blank, and Tree management settings.</div>
         </details>
       </section>
       <nav class="pager" aria-label="Page navigation">

@@ -421,6 +421,11 @@ const loadUserSettings = () => {
         updated = true;
     }
 
+    if (settings.boardRateConditions !== undefined) {
+        main.changeBoardRateConditions({ conditions: settings.boardRateConditions });
+        updated = true;
+    }
+
     if (settings.initialScreen !== undefined) {
         main.changeInitialScreen({ initialScreen: settings.initialScreen });
         updated = true;

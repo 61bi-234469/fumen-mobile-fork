@@ -1,33 +1,35 @@
 import { BoardRatePlan } from '../plan';
 import { BOARD_RATE_DELAY_MS, BoardRateSchedulerDeps, createBoardRateScheduler } from '../scheduler';
-import { BoardRateKeys, BoardRateLine, BoardRateResult, BoardRateState, initialBoardRateState } from '../types';
+import {
+    BoardRateKeys, BoardRateLine, boardRateLineOf, BoardRateResult, BoardRateState, initialBoardRateState,
+} from '../types';
 
 // Runs the scheduler as the badge does: every result comes back with the next render
 const setup = () => {
     let keys: BoardRateKeys = {};
     let results: BoardRateState = initialBoardRateState;
     const log: string[] = [];
-    const plans: { [line in BoardRateLine]: BoardRateResult | null } = { pc: null, pcMin: null, cover: null };
-    const startErrors: { [line in BoardRateLine]: string | null } = { pc: null, pcMin: null, cover: null };
-    const sends: { [line in BoardRateLine]: ((response: any) => void)[] } = { pc: [], pcMin: [], cover: [] };
+    const plans: { [line in BoardRateLine]?: BoardRateResult } = {};
+    const startErrors: { [line in BoardRateLine]?: string } = {};
+    const sends: { [line in BoardRateLine]?: ((response: any) => void)[] } = {};
     const alive = new Set<BoardRateLine>();
 
     const planOf = (line: BoardRateLine) => (runId: number): BoardRatePlan<any> => {
         const result = plans[line];
-        return result !== null ? { result } : { request: { runId, line } };
+        return result !== undefined ? { result } : { request: { runId, line } };
     };
     const newWorker = () => {
         let current: BoardRateLine | null = null;
         return {
             start: ({ line }: any, onMessage: (response: any) => void) => {
                 const error = startErrors[line as BoardRateLine];
-                if (error !== null) {
+                if (error !== undefined) {
                     return error;
                 }
                 log.push(`start ${line}`);
                 current = line as BoardRateLine;
                 alive.add(current);
-                sends[current].push(onMessage);
+                sends[current] = [...sends[current] ?? [], onMessage];
                 return null;
             },
             terminate: () => {
@@ -46,8 +48,8 @@ const setup = () => {
             return () => clearTimeout(id);
         },
         keys: () => keys,
-        planPc: (line, runId) => planOf(line)(runId),
-        planCover: planOf('cover'),
+        planPc: (part, condition, runId) => planOf(boardRateLineOf(part, condition))(runId),
+        planCover: (condition, runId) => planOf(boardRateLineOf('cover', condition))(runId),
         pcWorker: () => pcWorker,
         coverWorker: () => coverWorker,
         apply: (line, entry) => {
@@ -67,7 +69,9 @@ const setup = () => {
             keys = next;
         },
         stop: () => scheduler.stop(),
-        send: (line: BoardRateLine, response: any, run = sends[line].length - 1) => sends[line][run](response),
+        send: (line: BoardRateLine, response: any, run = sends[line]!.length - 1) => (
+            sends[line]![run](response)
+        ),
         results: () => results,
     };
 };
@@ -88,111 +92,130 @@ describe('board rate scheduler', () => {
 
     test('waits until the keys rest, then runs PC and after it COVER', () => {
         const { log, render, send, results, alive } = setup();
-        render({ pc: 'a', cover: 'a' });
+        render({ 'pc:none': 'a', 'cover:none': 'a' });
         wait(200);
-        render({ pc: 'b', cover: 'b' });
+        render({ 'pc:none': 'b', 'cover:none': 'b' });
         wait(200);
         // The same keys again, as on any other render, do not start the wait over
-        render({ pc: 'b', cover: 'b' });
+        render({ 'pc:none': 'b', 'cover:none': 'b' });
         expect(log).toEqual([]);
         wait(100);
-        expect(log).toEqual(['start pc']);
-        send('pc', rate);
-        expect(log).toEqual(['start pc', 'end pc', 'start cover']);
+        expect(log).toEqual(['start pc:none']);
+        send('pc:none', rate);
+        expect(log).toEqual(['start pc:none', 'end pc:none', 'start cover:none']);
         // Neither message ends a COVER run, and the render the PC result caused did not restart it
-        send('cover', { type: 'prepared', runId: 0 });
-        send('cover', { type: 'progress', runId: 0, unionSuccess: 0, total: 2 });
-        expect(results().cover).toBeNull();
-        send('cover', done);
-        expect(log).toEqual(['start pc', 'end pc', 'start cover', 'end cover']);
+        send('cover:none', { type: 'prepared', runId: 0 });
+        send('cover:none', { type: 'progress', runId: 0, unionSuccess: 0, total: 2 });
+        expect(results()['cover:none']).toBeUndefined();
+        send('cover:none', done);
+        expect(log).toEqual(['start pc:none', 'end pc:none', 'start cover:none', 'end cover:none']);
         expect(results()).toEqual({
-            pcMin: null,
-            pc: { key: 'b', result: { status: 'done', success: 3, total: 4 } },
-            cover: { key: 'b', result: { status: 'done', success: 1, total: 2 } },
+            'pc:none': { key: 'b', result: { status: 'done', success: 3, total: 4 } },
+            'cover:none': { key: 'b', result: { status: 'done', success: 1, total: 2 } },
         });
         expect(alive.size).toBe(0);
-        render({ pc: 'b', cover: 'b' });
+        render({ 'pc:none': 'b', 'cover:none': 'b' });
         wait();
         expect(log).toHaveLength(4);
     });
 
     test('runs both PC rates on one worker, the fewest lines first', () => {
         const { log, render, send, results } = setup();
-        render({ pc: 'a', pcMin: 'a', cover: 'a' });
+        render({ 'pc:none': 'a', 'pcMin:none': 'a', 'cover:none': 'a' });
         wait();
-        send('pcMin', rate);
-        send('pc', { ...rate, success: 1 });
-        expect(log).toEqual(['start pcMin', 'end pcMin', 'start pc', 'end pc', 'start cover']);
-        expect([results().pcMin, results().pc].map(entry => (entry!.result as any).success)).toEqual([3, 1]);
-        send('cover', done);
+        send('pcMin:none', rate);
+        send('pc:none', { ...rate, success: 1 });
+        expect(log).toEqual(['start pcMin:none', 'end pcMin:none', 'start pc:none', 'end pc:none', 'start cover:none']);
+        const entries = [results()['pcMin:none'], results()['pc:none']];
+        expect(entries.map(entry => (entry!.result as any).success)).toEqual([3, 1]);
+        send('cover:none', done);
+    });
+
+    test('runs every condition, one after the other, and COVER before the next condition of PC', () => {
+        const { log, render, send, results } = setup();
+        const keys: BoardRateKeys = { 'cover:b2b': 'a', 'pc:tsd': 'a', 'pc:none': 'a', 'cover:none': 'a' };
+        render(keys);
+        wait();
+        send('pc:none', rate);
+        send('cover:none', done);
+        send('pc:tsd', { ...rate, success: 1 });
+        expect(log.filter(entry => entry.startsWith('start')))
+            .toEqual(['start pc:none', 'start cover:none', 'start pc:tsd', 'start cover:b2b']);
+        send('cover:b2b', done);
+        expect(results()['pc:tsd']).toEqual({ key: 'a', result: { status: 'done', success: 1, total: 4 } });
+        // One condition more leaves the others as they are
+        render({ ...keys, 'pc:b2b': 'a' });
+        wait();
+        expect(log.slice(8)).toEqual(['start pc:b2b']);
+        send('pc:b2b', rate);
     });
 
     test('calculates only the line whose key changed and lets the other go on', () => {
         const { log, render, send, results } = setup();
-        render({ pc: 'a', cover: 'a' });
+        render({ 'pc:none': 'a', 'cover:none': 'a' });
         wait();
-        render({ pc: 'a', cover: 'b' });
+        render({ 'pc:none': 'a', 'cover:none': 'b' });
         wait();
-        expect(log).toEqual(['start pc']);
-        send('pc', rate);
-        expect(log).toEqual(['start pc', 'end pc', 'start cover']);
-        render({ pc: 'c', cover: 'b' });
+        expect(log).toEqual(['start pc:none']);
+        send('pc:none', rate);
+        expect(log).toEqual(['start pc:none', 'end pc:none', 'start cover:none']);
+        render({ 'pc:none': 'c', 'cover:none': 'b' });
         wait();
         expect(log).toHaveLength(3);
-        send('cover', done);
-        expect(log.slice(3)).toEqual(['end cover', 'start pc']);
-        send('pc', { ...rate, success: 0 });
-        expect(results().pc).toEqual({ key: 'c', result: { status: 'done', success: 0, total: 4 } });
-        expect(results().cover!.key).toBe('b');
+        send('cover:none', done);
+        expect(log.slice(3)).toEqual(['end cover:none', 'start pc:none']);
+        send('pc:none', { ...rate, success: 0 });
+        expect(results()['pc:none']).toEqual({ key: 'c', result: { status: 'done', success: 0, total: 4 } });
+        expect(results()['cover:none']!.key).toBe('b');
     });
 
     test('drops a run whose key changed, along with its late messages', () => {
         const { log, render, send, results } = setup();
-        render({ pc: 'a' });
+        render({ 'pc:none': 'a' });
         wait();
-        render({ pc: 'b' });
-        expect(log).toEqual(['start pc', 'end pc']);
-        send('pc', rate, 0);
-        expect(results().pc).toBeNull();
+        render({ 'pc:none': 'b' });
+        expect(log).toEqual(['start pc:none', 'end pc:none']);
+        send('pc:none', rate, 0);
+        expect(results()['pc:none']).toBeUndefined();
         wait();
-        send('pc', rate, 0);
-        expect(results().pc).toBeNull();
-        send('pc', rate, 1);
-        expect(results().pc!.key).toBe('b');
+        send('pc:none', rate, 0);
+        expect(results()['pc:none']).toBeUndefined();
+        send('pc:none', rate, 1);
+        expect(results()['pc:none']!.key).toBe('b');
     });
 
     test.each<[string, BoardRateKeys]>([
-        ['both lines are off, or it is paused', {}], ['there is no key', { pc: null, pcMin: null, cover: null }],
+        ['both lines are off, or it is paused', {}], ['there is no key', { 'pc:none': null, 'pcMin:none': null, 'cover:none': null }],
     ])('stops the wait and the worker while %s, and keeps the results', (_, keys) => {
         const { log, render, send, results, alive } = setup();
-        render({ pc: 'a' });
+        render({ 'pc:none': 'a' });
         render(keys);
         wait();
         expect(log).toEqual([]);
-        render({ pc: 'a', cover: 'a' });
+        render({ 'pc:none': 'a', 'cover:none': 'a' });
         wait();
-        send('pc', rate);
-        expect(alive.has('cover')).toBe(true);
+        send('pc:none', rate);
+        expect(alive.has('cover:none')).toBe(true);
         render(keys);
         expect(alive.size).toBe(0);
         wait();
         // Only the run cut short starts again
-        render({ pc: 'a', cover: 'a' });
-        expect(results().pc!.key).toBe('a');
+        render({ 'pc:none': 'a', 'cover:none': 'a' });
+        expect(results()['pc:none']!.key).toBe('a');
         wait();
-        expect(log).toEqual(['start pc', 'end pc', 'start cover', 'end cover', 'start cover']);
-        send('cover', done);
+        expect(log).toEqual(['start pc:none', 'end pc:none', 'start cover:none', 'end cover:none', 'start cover:none']);
+        send('cover:none', done);
     });
 
     test('stop leaves neither a timer nor a worker', () => {
         const { render, stop, alive, results, send } = setup();
-        render({ pc: 'a', cover: 'a' });
+        render({ 'pc:none': 'a', 'cover:none': 'a' });
         wait();
-        render({ pc: 'a', cover: 'b' });
+        render({ 'pc:none': 'a', 'cover:none': 'b' });
         stop();
         expect(alive.size).toBe(0);
         expect(jest.getTimerCount()).toBe(0);
-        send('pc', rate);
+        send('pc:none', rate);
         expect(results()).toEqual(initialBoardRateState);
     });
 
@@ -205,13 +228,13 @@ describe('board rate scheduler', () => {
         ];
         closings.forEach(([message, result], index) => {
             const key = `${index}`;
-            render({ pc: key, cover: key });
+            render({ 'pc:none': key, 'cover:none': key });
             wait();
-            send('pc', message);
-            send('cover', message);
-            expect(results()).toEqual({ pcMin: null, pc: { key, result }, cover: { key, result } });
+            send('pc:none', message);
+            send('cover:none', message);
+            expect(results()).toEqual({ 'pc:none': { key, result }, 'cover:none': { key, result } });
             const { length } = log;
-            render({ pc: key, cover: key });
+            render({ 'pc:none': key, 'cover:none': key });
             wait();
             expect(log).toHaveLength(length);
         });
@@ -219,31 +242,31 @@ describe('board rate scheduler', () => {
 
     test('goes on to COVER when PC has nothing to run or cannot start', () => {
         const { log, plans, startErrors, render, send, results } = setup();
-        plans.pc = { status: 'need', required: 9 };
-        render({ pc: 'a', cover: 'a' });
+        plans['pc:none'] = { status: 'need', required: 9 };
+        render({ 'pc:none': 'a', 'cover:none': 'a' });
         wait();
-        expect(results().pc).toEqual({ key: 'a', result: { status: 'need', required: 9 } });
-        expect(log).toEqual(['start cover']);
-        send('cover', done);
-        plans.pc = null;
-        startErrors.pc = 'no worker';
-        render({ pc: 'b', cover: 'b' });
+        expect(results()['pc:none']).toEqual({ key: 'a', result: { status: 'need', required: 9 } });
+        expect(log).toEqual(['start cover:none']);
+        send('cover:none', done);
+        delete plans['pc:none'];
+        startErrors['pc:none'] = 'no worker';
+        render({ 'pc:none': 'b', 'cover:none': 'b' });
         wait();
-        expect(results().pc).toEqual({ key: 'b', result: { status: 'error' } });
-        expect(log.slice(2)).toEqual(['start cover']);
-        send('cover', done);
+        expect(results()['pc:none']).toEqual({ key: 'b', result: { status: 'error' } });
+        expect(log.slice(2)).toEqual(['start cover:none']);
+        send('cover:none', done);
     });
 
     test('leaves out a board edited since the last render', () => {
         const { log, render, edit, send } = setup();
-        render({ pc: 'a', cover: 'a' });
-        edit({ pc: 'b', cover: 'a' });
+        render({ 'pc:none': 'a', 'cover:none': 'a' });
+        edit({ 'pc:none': 'b', 'cover:none': 'a' });
         wait();
-        expect(log).toEqual(['start cover']);
-        render({ pc: 'b', cover: 'a' });
-        send('cover', done);
+        expect(log).toEqual(['start cover:none']);
+        render({ 'pc:none': 'b', 'cover:none': 'a' });
+        send('cover:none', done);
         wait();
-        expect(log).toEqual(['start cover', 'end cover', 'start pc']);
-        send('pc', rate);
+        expect(log).toEqual(['start cover:none', 'end cover:none', 'start pc:none']);
+        send('pc:none', rate);
     });
 });

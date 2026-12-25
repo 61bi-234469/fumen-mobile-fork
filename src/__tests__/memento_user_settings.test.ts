@@ -70,6 +70,24 @@ describe('user settings board info', () => {
     });
 });
 
+describe('user settings board rate conditions', () => {
+    beforeEach(() => {
+        localStorage.clear();
+    });
+
+    test.each<[string, any, any]>([
+        ['nothing', undefined, undefined],
+        ['another type', 'solve', undefined],
+        ['the conditions, in order and each once', { pc: ['b2b', 'none', 'none'], cover: [] }, {
+            pc: ['none', 'b2b'], cover: [],
+        }],
+        ['unknown conditions and a missing kind', { pc: ['tsd', 'x', 1] }, { pc: ['tsd'], cover: ['solve'] }],
+    ])('loads %s', (_, stored, expected) => {
+        localStorage.setItem('user-settings@1', JSON.stringify({ boardRateConditions: stored }));
+        expect(localStorageWrapper.loadUserSettings().boardRateConditions).toEqual(expected);
+    });
+});
+
 describe('user settings PAINT palette design', () => {
     beforeEach(() => {
         localStorage.clear();

@@ -103,6 +103,7 @@
         <li><a href="#rail">右側の操作レール</a></li>
         <li><a href="#select">SELECTで範囲選択・パーツ再利用</a></li>
         <li><a href="#utils-flags">UTILSとFLAGS</a></li>
+        <li><a href="#board-rate">盤面の情報と成功率を表示する</a></li>
         <li><a href="#pages-comments">ページとコメントを管理する</a></li>
         </ul>
       </details>
@@ -111,9 +112,9 @@
   <figure class="shot" data-annotated="true">
     <div class="shot-frame">
       <img src="./images/editor.png" width="412" height="860" alt="スマートフォン幅のEdit画面。盤面の右に取り込み・書き出し、ADD、INSERT、COPY、CUT、UTILS、INPUT、SOLVE、PIECE、SELECT、PAINT、パレットが並び、盤面下にPAINTの操作トレイがあります。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · スマートフォン幅のEdit画面。盤面の右に取り込み・書き出し、ADD、INSERT、COPY、CUT、UTILS、INPUT、SOLVE、PIECE、SELECT、PAINT、パレットが並び、盤面下にPAINTの操作トレイがあります。">
-      <button type="button" class="pin" data-pin="1" style="left:88%;top:7%;" aria-label="1. 取り込み・書き出し">1</button>
-      <button type="button" class="pin" data-pin="2" style="left:88%;top:42%;" aria-label="2. 右側の操作レールとパレット">2</button>
-      <button type="button" class="pin" data-pin="3" style="left:42%;top:87%;" aria-label="3. モード別操作トレイ">3</button>
+      <button type="button" class="pin" data-pin="1" style="left:78.5%;top:5%;" aria-label="1. 取り込み・書き出し">1</button>
+      <button type="button" class="pin" data-pin="2" style="left:78.5%;top:42%;" aria-label="2. 右側の操作レールとパレット">2</button>
+      <button type="button" class="pin" data-pin="3" style="left:42%;top:88%;" aria-label="3. モード別操作トレイ">3</button>
       <button type="button" class="pin" data-pin="4" style="left:49%;top:97%;" aria-label="4. 下部ページバー">4</button>
       <span class="shot-zoom-hint">クリックで拡大</span>
     </div>
@@ -122,7 +123,7 @@
       <li data-pin="1"><span class="pin-num">1</span><span><strong>取り込み・書き出し</strong> — 下向き矢印で取り込み、上向き矢印で書き出しを開く</span></li>
       <li data-pin="2"><span class="pin-num">2</span><span><strong>右側の操作レールとパレット</strong> — ページ操作、UTILS、INPUT・SOLVE、モード切替、色パレット</span></li>
       <li data-pin="3"><span class="pin-num">3</span><span><strong>モード別操作トレイ</strong> — 選択中のモードに応じたツールが並ぶ（PAINT・SELECTの再タップで表示切替）</span></li>
-      <li data-pin="4"><span class="pin-num">4</span><span><strong>下部ページバー</strong> — List/Tree、Undo/Redo、ページ移動・サムネイル、+、設定、メニュー</span></li>
+      <li data-pin="4"><span class="pin-num">4</span><span><strong>下部ページバー</strong> — List（長押しでTree）、Undo/Redo、ページ移動・サムネイル、+、設定、メニュー</span></li>
     </ol>
   </figure>
         <h3>4つの編集モード</h3>
@@ -168,8 +169,8 @@
           <table>
             <thead><tr><th>ボタン</th><th>タップ／クリック</th><th>長押し</th></tr></thead>
             <tbody>
-              <tr><td>取り込み（↓）</td><td><strong>取り込み</strong>モーダルを開く（クリップボード・画像確認・テキスト）</td><td>—</td></tr>
-              <tr><td>書き出し（↑）</td><td><strong>書き出し</strong>モーダルを開く（共有URL・テト譜・画像・他サイト）</td><td>—</td></tr>
+              <tr><td><strong>Import</strong>（↓）</td><td><strong>取り込み</strong>モーダルを開く（クリップボード・画像確認・テキスト）</td><td>—</td></tr>
+              <tr><td><strong>Export</strong>（↑）</td><td><strong>書き出し</strong>モーダルを開く（共有URL・テト譜・画像・他サイト）</td><td>—</td></tr>
               <tr><td><strong>ADD</strong></td><td>現在ページの直後に空白のページを追加（盤面を引き継ぐときは下部の <strong>+</strong>）</td><td>—</td></tr>
               <tr><td><strong>INSERT</strong></td><td>クリップボードのテト譜・URL・テキスト盤面・盤面画像を次ページへ挿入</td><td>全ページを読み込み内容で置き換え</td></tr>
               <tr><td><strong>COPY</strong></td><td>現在ページをfumen v115形式でコピー</td><td>全ページをコピー</td></tr>
@@ -216,18 +217,47 @@
         <ul>
           <li><strong>このページに適用：</strong>左右反転、グレー化、グレー以外を削除（SPAWNミノも消去）、SPAWNミノ ⇄ ブロック、フィールドをクリア。</li>
           <li><strong>全ページに適用：</strong>左右反転、コメントを置換、コメントをリセット（ツリーデータは維持され、Undo可能）。</li>
-          <li><strong>削除：</strong><strong>このページより前</strong>、<strong>このページより後</strong>、<strong>このページ以外</strong>、<strong>すべてリセット</strong>。</li>
+          <li><strong>削除：</strong><strong>このページ</strong>（直後の通知から<strong>元に戻す</strong>可能）、<strong>このページより前</strong>、<strong>このページより後</strong>、<strong>このページ以外</strong>、<strong>すべてリセット</strong>。</li>
           <li><strong>編集モード：</strong><strong>Slide</strong>は盤面を上下左右へ動かすトレイ（Up + gray、Up、Left、Right、Down、Done）を、<strong>Comment</strong>はBlank・Inheritのトレイを開きます。</li>
           <li><strong>ツール</strong>から<a href="./ai.html#pc-finder">パフェ探索</a>と<a href="./replay.html">TETR.IO Replay</a>を開けます。</li>
           <li><strong>FLAGS：</strong><strong>Key page</strong>／<strong>Reference page</strong>、<strong>Lock</strong>、<strong>Rise</strong>、<strong>Mirror flag</strong>を切り替えます。Lockがオンのページでは次ページへ進むときにライン消去を反映します。先頭ページと、Treeで分岐の始まりになるページ（親ノードが直前ページでないページ）はReference pageにできません。</li>
         </ul>
       </section>
 
+      <section class="doc-section" id="board-rate">
+        <h2><a href="#board-rate"><span aria-hidden="true">06</span>盤面の情報と成功率を表示する</a></h2>
+        <p>盤面を編集しながら、パフェの成功率（PC）と、色付きミノの形を組める確率（COVER）を確認できます。初期状態では表示されません。<a href="./reference.html#settings">ユーザー設定</a>の<strong>編集</strong>タブで、表示したい項目をオンにします。</p>
+          <figure class="shot">
+    <div class="shot-frame">
+      <img src="./images/board-rate.png" width="412" height="860" alt="Edit画面の盤面の上端に、盤面情報、PC成功率2行、COVER成功率が表示された状態。PCは4ラインで22.22%、COVERは66.67%。" loading="lazy" tabindex="0" role="button" aria-haspopup="dialog" aria-label="クリックで拡大 · Edit画面の盤面の上端に、盤面情報、PC成功率2行、COVER成功率が表示された状態。PCは4ラインで22.22%、COVERは66.67%。">
+      <span class="shot-zoom-hint">クリックで拡大</span>
+    </div>
+    <figcaption>すべてのミノ順（*p7）で計算した例。4ラインのパフェ成功率は22.22%、この形を組める確率は66.67%です。</figcaption>
+  </figure>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>設定</th><th>盤面の上端に出る内容</th></tr></thead>
+            <tbody>
+              <tr><td><strong>盤面情報を表示</strong></td><td>高さ（HEIGHT）・ブロック数（BLOCKS）・空きマス数（EMPTY）。<code>4n</code>は空きマス数が4の倍数、<code>MIN 4L</code>はマス数の上で最少4ラインのパフェが可能という意味です。</td></tr>
+              <tr><td><strong>PC成功率を表示</strong></td><td>今の盤面からパフェできる確率。<a href="./ai.html#pc-finder">PC Finder</a>のキューと設定で計算します。</td></tr>
+              <tr><td><strong>COVER成功率を表示</strong></td><td>現在のページの色付きミノを組める確率。<a href="./ai.html#cover">Cover</a>のキューと設定で計算します。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>タップで探索：</strong>成功率をタップすると、そのライン数と条件をSOLVEにセットして探索します。解や、組めないミノ順をすぐに確認できます。</li>
+          <li><strong>条件ごとに比べる：</strong>スイッチの下の<strong>表示する条件</strong>で、<strong>SOLVEの設定</strong>・<strong>条件なし</strong>・<strong>T-SPIN</strong>・<strong>TSS</strong>・<strong>TSD</strong>・<strong>TST</strong>・<strong>QUAD</strong>・<strong>B2B</strong>から選びます。複数選ぶと1行ずつ表示します。計算時間も条件の数だけ増えます。</li>
+          <li><strong>パフェのライン数：</strong>SOLVEの<strong>Lines</strong>を上限に、マス数の上で可能な最大のライン数を使います。最少ライン数が違うときは、その成功率も並べます。最大のライン数にキューのミノが足りないときは、最少ライン数だけを表示します。</li>
+          <li><strong>右側の細い文字：</strong>計算に使ったキューと、初期値から変えた設定です。</li>
+          <li><strong>数値以外の表示：</strong>ミノ順が1通りなら<code>OK</code>か<code>NG</code>です。<code>NEED 10</code>はキューにミノが10個必要、<code>—</code>は計算の対象外（色付きミノがないときのCOVERなど）という意味です。</li>
+        </ul>
+      </section>
+
       <section class="doc-section" id="pages-comments">
-        <h2><a href="#pages-comments"><span aria-hidden="true">06</span>ページとコメントを管理する</a></h2>
+        <h2><a href="#pages-comments"><span aria-hidden="true">07</span>ページとコメントを管理する</a></h2>
         <div class="cards">
           <div class="card"><h3>前後へ移動</h3><p>下部の左右ボタンで移動します。長押しすると最初または最後のページへジャンプします。</p></div>
-          <div class="card"><h3>サムネイル一覧</h3><p>ReaderとEditで下部のページ表示（例: <strong>4 / 16</strong>）またはメニューの<strong>Thumbnails</strong>を押すと全ページ一覧が開きます。ツリーモード中は分岐ごとに段を分けて並びます。ページが1枚だけのときは開きません。</p></div>
+          <div class="card"><h3>サムネイル一覧</h3><p>ReaderとEditで下部のページ表示（例: <strong>4 / 16</strong>）またはメニューの<strong>Thumbnails</strong>を押すと全ページ一覧が開きます。ツリー管理がオンのときは分岐ごとに段を分けて並びます。ページが1枚だけのときは開きません。</p></div>
           <div class="card"><h3>途中へ追加</h3><p>次ページがある状態でも <strong>+</strong> や <strong>INSERT</strong> を使え、現在ページと次ページの間に挿入されます。</p></div>
           <div class="card"><h3>Undo / Redo</h3><p>下部のUndo/Redoで直前の編集を戻せます。INPUTでキューを操作しているときはミノ1個分の操作がまとまり、画面モードをまたぐ編集でも履歴が維持されます。</p></div>
           <div class="card"><h3>コメント</h3><p>盤面下の欄へ説明や <code>#Q=</code> キューを書けます。Listで全ページを見ながら編集したり、UTILSで一括置換できます。</p></div>
@@ -262,6 +292,7 @@
         <li><a href="#rail">右側の操作レール</a></li>
         <li><a href="#select">SELECTで範囲選択・パーツ再利用</a></li>
         <li><a href="#utils-flags">UTILSとFLAGS</a></li>
+        <li><a href="#board-rate">盤面の情報と成功率を表示する</a></li>
         <li><a href="#pages-comments">ページとコメントを管理する</a></li>
     </ul>
   </aside>

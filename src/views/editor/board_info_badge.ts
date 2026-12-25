@@ -1,10 +1,15 @@
 import { div, span } from '@hyperapp/html';
+import type { BoardRateTarget } from '../../actions/board_rate';
 import { BoardInfo, boardInfoOf } from '../../lib/board_info';
-import { boardRateSourceOf, resolveBoardRateKeys, visibleBoardRateKinds } from '../../lib/board_rate/key';
+import { BoardRateCondition } from '../../lib/board_rate/conditions';
+import { boardRateSourceOf, resolveBoardRateKeys, visibleBoardRateConditions } from '../../lib/board_rate/key';
+import { planPcRate } from '../../lib/board_rate/plan';
 import { BoardRateOption, boardRateSettingsOf, pcRateLinesOf } from '../../lib/board_rate/settings';
-import { BoardRateKeys, BoardRateKind, BoardRateLine, BoardRateResult } from '../../lib/board_rate/types';
+import {
+    BOARD_RATE_KINDS, BoardRateConditions, BoardRateKeys, BoardRateKind, BoardRateLine, boardRateLineOf,
+    BoardRateResult,
+} from '../../lib/board_rate/types';
 import { PcFinderBoard, resolvePcFinderBoard } from '../../lib/pc_finder/start';
-import { PcFinderOptions } from '../../lib/pc_finder/state';
 import { px, style } from '../../lib/types';
 import { i18n } from '../../locales/keys';
 import { State } from '../../states';
@@ -21,14 +26,16 @@ export interface BoardRateValue {
     text: string;
     // null: waiting or calculating
     result: BoardRateResult | null;
+    // The line count it is for; null for COVER, and for PC when the cells allow none
+    lines: number | null;
 }
 
 export interface BoardRateRow extends BoardRateValue {
     kind: BoardRateKind;
-    // The rate for the fewest lines, when they are not the ones of `text`
+    condition: BoardRateCondition;
+    // The rate for the fewest lines, when `text` has another line count
     fewest: BoardRateValue | null;
-    hasCondition: boolean;
-    // The settings of SOLVE it was calculated with
+    // The settings of SOLVE it was calculated with; only the first row of its kind has them
     settings: string;
 }
 
@@ -37,6 +44,8 @@ export interface BoardInfoBadge {
     info: BoardInfo | null;
     rates: BoardRateRow[];
     keys: BoardRateKeys;
+    // Whether the rates take a tap. They do not while a stroke goes on, which can pass under them
+    tappable: boolean;
 }
 
 export const boardInfoText = (info: BoardInfo, fieldWidth: number): string => {
@@ -83,12 +92,16 @@ export const boardRateValue = (result: BoardRateResult | null): string => {
     }
 };
 
-const conditionText = (options: Pick<PcFinderOptions, 'condition' | 'tspinLines'>): string => {
+// '' without a condition
+export const boardRateConditionName = (condition: BoardRateCondition): string => {
     const { Tspin, Tss, Tsd, Tst, Quad, B2b } = i18n.BoardInfo.Condition;
-    switch (options.condition) {
-    case 'tspin': return `${[Tspin, Tss, Tsd, Tst][options.tspinLines]()} `;
-    case 'quad': return `${Quad()} `;
-    case 'b2b': return `${B2b()} `;
+    switch (condition) {
+    case 'tspin': return Tspin();
+    case 'tss': return Tss();
+    case 'tsd': return Tsd();
+    case 'tst': return Tst();
+    case 'quad': return Quad();
+    case 'b2b': return B2b();
     default: return '';
     }
 };
@@ -104,50 +117,95 @@ const optionText = (option: BoardRateOption): string => {
     }
 };
 
-const rateRowOf = (
-    state: Readonly<State>, board: PcFinderBoard, kind: BoardRateKind, keys: BoardRateKeys, commentPending: boolean,
-): BoardRateRow => {
+const rateRowsOf = (
+    state: Readonly<State>, board: PcFinderBoard, kind: BoardRateKind, conditions: BoardRateCondition[],
+    keys: BoardRateKeys, commentPending: boolean,
+): BoardRateRow[] => {
+    if (conditions.length === 0) {
+        return [];
+    }
     // A result for another key is of another board, queue or setting
     const resultOf = (line: BoardRateLine): BoardRateResult | null => {
         const entry = state.boardRate[line];
-        return entry !== null && entry.key === keys[line] ? entry.result : null;
+        return entry !== undefined && entry.key === keys[line] ? entry.result : null;
     };
-    const { queue, changed } = boardRateSettingsOf(boardRateSourceOf(state), board, kind);
+    const source = boardRateSourceOf(state);
+    const { queue, changed } = boardRateSettingsOf(source, board, kind, conditions);
     // The comment being typed may hold another queue
     const settings = [commentPending ? '' : queue, ...changed.map(optionText)];
+    const settingsTextOf = (index: number): string => (index === 0 ? settings.filter(Boolean).join(' · ') : '');
+    const valueTextOf = (condition: BoardRateCondition, result: BoardRateResult | null): string => (
+        [boardRateConditionName(condition), boardRateValue(result)].filter(Boolean).join(' ')
+    );
     if (kind === 'cover') {
-        const { options } = state.coverFinder;
-        const coverResult = resultOf('cover');
-        return {
-            kind,
-            text: i18n.BoardInfo.CoverRate(conditionText(options) + boardRateValue(coverResult)),
-            result: coverResult,
-            fewest: null,
-            hasCondition: options.condition !== 'none',
-            settings: settings.filter(Boolean).join(' · '),
-        };
+        return conditions.map((condition, index): BoardRateRow => {
+            const result = resultOf(boardRateLineOf('cover', condition));
+            return {
+                kind, condition, result,
+                lines: null,
+                text: i18n.BoardInfo.CoverRate(valueTextOf(condition, result)),
+                fewest: null,
+                settings: settingsTextOf(index),
+            };
+        });
     }
     const { options } = state.pcFinder;
     const [aim, fewest]: (number | undefined)[] = pcRateLinesOf(board, options.lines);
     if (aim !== options.lines) {
         settings.unshift(i18n.BoardInfo.Setting.Lines(options.lines));
     }
-    // Without a line count there is nothing to wait for
-    const result: BoardRateResult | null = aim !== undefined ? resultOf('pc') : { status: 'none' };
-    const fewestResult = resultOf('pcMin');
-    return {
-        kind,
-        result,
-        text: aim !== undefined
-            ? i18n.BoardInfo.PcRate(aim, conditionText(options) + boardRateValue(result))
-            : i18n.BoardInfo.PcNoLines(boardRateValue(result)),
-        fewest: fewest !== undefined ? {
-            text: i18n.BoardInfo.PcFewest(fewest, boardRateValue(fewestResult)), result: fewestResult,
-        } : null,
-        hasCondition: options.condition !== 'none',
-        settings: settings.filter(Boolean).join(' · '),
+    if (aim === undefined) {
+        // Without a line count there is nothing to wait for, under any condition
+        const result: BoardRateResult = { status: 'none' };
+        return [{
+            kind, result,
+            condition: conditions[0],
+            lines: null,
+            text: i18n.BoardInfo.PcNoLines(boardRateValue(result)),
+            fewest: null,
+            settings: settingsTextOf(0),
+        }];
+    }
+    // Known before the calculation, so that a row does not start with two line counts and drop one of them later
+    const isQueueShort = (condition: BoardRateCondition, result: BoardRateResult | null): boolean => {
+        if (result !== null) {
+            return result.status === 'need';
+        }
+        const plan = planPcRate(source, 'pc', condition, 0);
+        return 'result' in plan && plan.result.status === 'need';
     };
+    return conditions.map((condition, index): BoardRateRow => {
+        const result = resultOf(boardRateLineOf('pc', condition));
+        const fewestResult = resultOf(boardRateLineOf('pcMin', condition));
+        // Lines the queue is too short for say nothing next to fewer lines, whatever came out for those
+        if (fewest !== undefined && isQueueShort(condition, result)) {
+            return {
+                kind, condition,
+                result: fewestResult,
+                lines: fewest,
+                text: i18n.BoardInfo.PcRate(fewest, valueTextOf(condition, fewestResult)),
+                fewest: null,
+                settings: settingsTextOf(index),
+            };
+        }
+        return {
+            kind, condition, result,
+            lines: aim,
+            text: i18n.BoardInfo.PcRate(aim, valueTextOf(condition, result)),
+            fewest: fewest !== undefined ? {
+                text: i18n.BoardInfo.PcFewest(fewest, boardRateValue(fewestResult)), result: fewestResult,
+                lines: fewest,
+            } : null,
+            settings: settingsTextOf(index),
+        };
+    });
 };
+
+// A mouse drag goes on where the badge is; it must not take the pointer from the field then
+const isStrokeGoingOn = ({ events, rectSelect }: Readonly<State>): boolean => (
+    events.drawing || events.piece !== undefined || events.rightStroke !== undefined
+    || rectSelect.status === 'selecting'
+);
 
 // undefined when every line is off, or while the screen shows blocks that are not in the page yet: a COMP or PIECE
 // mino being drawn, or a floating selection. SOLVE would start from another board then
@@ -155,8 +213,9 @@ export const resolveBoardInfoBadge = (
     state: Readonly<State>, commentPending: boolean,
 ): BoardInfoBadge | undefined => {
     const { pages, currentIndex } = state.fumen;
-    const kinds = visibleBoardRateKinds(state);
-    if ((!state.mode.boardInfoVisible && kinds.length === 0) || pages[currentIndex] === undefined
+    const conditions: BoardRateConditions = visibleBoardRateConditions(state);
+    const hasRates = BOARD_RATE_KINDS.some(kind => conditions[kind].length > 0);
+    if ((!state.mode.boardInfoVisible && !hasRates) || pages[currentIndex] === undefined
         || state.events.inferences.length > 0 || state.rectSelect.status === 'floating') {
         return undefined;
     }
@@ -164,8 +223,11 @@ export const resolveBoardInfoBadge = (
     const keys = resolveBoardRateKeys(state, board, commentPending);
     return {
         keys,
+        tappable: !isStrokeGoingOn(state),
         info: state.mode.boardInfoVisible ? boardInfoOf(board) : null,
-        rates: kinds.map(kind => rateRowOf(state, board, kind, keys, commentPending)),
+        rates: BOARD_RATE_KINDS.flatMap(kind => (
+            rateRowsOf(state, board, kind, conditions[kind], keys, commentPending)
+        )),
     };
 };
 
@@ -196,28 +258,65 @@ const resultAttributes = (result: BoardRateResult | null) => ({
     'data-total': result !== null && result.status === 'done' ? `${result.total}` : '',
 });
 
-const valueSpan = ({ text, result }: BoardRateValue, attributes: { datatest: string }) => span({
+const tapStyle = (tappable: boolean) => (
+    tappable ? { cursor: 'pointer', pointerEvents: 'auto' as const } : { pointerEvents: 'none' as const }
+);
+
+const valueSpan = (
+    { text, result }: BoardRateValue, attributes: { datatest: string }, solve: () => void, tappable: boolean,
+) => span({
     key: attributes.datatest,
     ...attributes,
     ...resultAttributes(result),
-    style: style({ flex: '0 0 auto', whiteSpace: 'pre' }),
+    role: 'button',
+    tabindex: 0,
+    title: i18n.BoardInfo.Solve(),
+    onclick: (event: MouseEvent) => {
+        solve();
+        event.preventDefault();
+        event.stopPropagation();
+    },
+    onkeydown: (event: KeyboardEvent) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+            solve();
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    },
+    style: style({ flex: '0 0 auto', whiteSpace: 'pre', ...tapStyle(tappable) }),
 }, text);
 
-const rateRow = ({ kind, fewest, hasCondition, settings, ...value }: BoardRateRow, fieldWidth: number) => {
+const rateRow = (
+    { kind, condition, fewest, settings, ...value }: BoardRateRow, fieldWidth: number, tappable: boolean,
+    solve: (target: BoardRateTarget) => void,
+) => {
     const isWide = SHORT_MIN_WIDTH <= fieldWidth;
-    return row(`board-info-${kind}-row`, { datatest: `board-info-${kind}-row` }, [
-        valueSpan(value, { datatest: `board-info-${kind}-rate` }),
-        ...(fewest !== null && (isWide || !hasCondition)
-            ? [valueSpan(fewest, { datatest: 'board-info-pc-fewest-rate' })] : []),
+    const solveValue = () => solve({ kind, condition, lines: value.lines });
+    return row(`board-info-${kind}-row-${condition}`, {
+        datatest: `board-info-${kind}-row`, 'data-condition': condition,
+    }, [
+        valueSpan(value, { datatest: `board-info-${kind}-rate` }, solveValue, tappable),
+        ...(fewest !== null && (isWide || condition === 'none')
+            ? [valueSpan(
+                fewest, { datatest: 'board-info-pc-fewest-rate' },
+                () => solve({ kind, condition, lines: fewest.lines }), tappable,
+            )] : []),
         ...(isWide && settings !== '' ? [span({
             key: 'settings',
             datatest: `board-info-${kind}-settings`,
+            // More room to tap; the rate itself is the button for the keyboard
+            onclick: (event: MouseEvent) => {
+                solveValue();
+                event.preventDefault();
+                event.stopPropagation();
+            },
             style: style({
                 color: 'rgba(255, 255, 255, .75)',
                 fontWeight: '400',
-                marginLeft: px(6),
                 overflow: 'hidden',
+                paddingLeft: px(6),
                 textOverflow: 'ellipsis',
+                ...tapStyle(tappable),
             }),
         }, settings)] : []),
     // The rates keep their size; only the settings are cut off where the field ends. Two rates fill a narrow field
@@ -225,17 +324,27 @@ const rateRow = ({ kind, fewest, hasCondition, settings, ...value }: BoardRateRo
 };
 
 // Sits in the gap above the field, and over its top rows where the gap is too small; further lines go below the
-// first. It never takes a pointer
+// first. Only the rates take a pointer: a tap opens SOLVE with what they stand for
 export const boardInfoBadge = (
-    { info, rates, keys }: BoardInfoBadge,
+    { info, rates, keys, tappable }: BoardInfoBadge,
     { fieldTop, fieldWidth, actions }: {
         fieldTop: number;
         fieldWidth: number;
-        actions: { syncBoardRate: (data: { keys: BoardRateKeys }) => void; stopBoardRate: () => void };
+        actions: {
+            syncBoardRate: (data: { keys: BoardRateKeys }) => void;
+            stopBoardRate: () => void;
+            commitCommentText: () => void;
+            solveBoardRate: (data: BoardRateTarget) => void;
+        };
     },
 ) => {
     const sync = () => {
         actions.syncBoardRate({ keys });
+    };
+    const solve = (target: BoardRateTarget) => {
+        // The queue may still be in the comment being typed
+        actions.commitCommentText();
+        actions.solveBoardRate(target);
     };
     return div({
         key: 'board-info-badge',
@@ -262,6 +371,6 @@ export const boardInfoBadge = (
         }),
     }, [
         ...(info !== null ? [row('board-info-text', {}, boardInfoText(info, fieldWidth))] : []),
-        ...rates.map(rate => rateRow(rate, fieldWidth)),
+        ...rates.map(rate => rateRow(rate, fieldWidth, tappable, solve)),
     ]);
 };

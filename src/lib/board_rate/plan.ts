@@ -13,8 +13,9 @@ import {
     PC_FINDER_MEMO_LIMIT_SMALL, PC_FINDER_RATE_MAX_PIECES, PC_FINDER_RATE_QUEUE_LIMIT, PcFinderRateRequest,
 } from '../pc_finder/types';
 import { solverPlanQueueOf } from '../solver_queue';
+import { BoardRateCondition, withBoardRateCondition } from './conditions';
 import { boardRateInputOf, pcRateLinesOf } from './settings';
-import { BoardRateResult, BoardRateSource, PcRateLine } from './types';
+import { BoardRateResult, BoardRateSource, PcRatePart } from './types';
 
 export const BOARD_RATE_TIME_LIMIT_MS = 10000;
 
@@ -30,20 +31,21 @@ const resultOfError = (error: { code: string } | { code: 'short'; required: numb
 );
 
 export const planPcRate = (
-    source: BoardRateSource, line: PcRateLine, runId: number,
+    source: BoardRateSource, part: PcRatePart, condition: BoardRateCondition, runId: number,
 ): BoardRatePlan<PcFinderRateRequest> => {
     const { pages, pageIndex, rotationSystem } = source;
     const { options, ui = defaultPcFinderUiState } = source.pcFinder;
     const board = resolvePcFinderBoard(pages, pageIndex);
     const [aim, fewest]: (number | undefined)[] = pcRateLinesOf(board, options.lines);
-    const lines = line === 'pc' ? aim : fewest;
+    const lines = part === 'pc' ? aim : fewest;
     const { queueAfter } = resolvePcFinderPageQueues(pages, pageIndex, board);
     const input = boardRateInputOf(source.pcFinder.input, ui, pageIndex, queueAfter);
     if (lines === undefined || input === null) {
         return NONE;
     }
     const planInput: PcFinderPlanInput = {
-        pages, pageIndex, rotationSystem, nodeId: null, options: { ...options, lines }, ...solverPlanQueueOf(input),
+        pages, pageIndex, rotationSystem, nodeId: null,
+        options: { ...withBoardRateCondition(options, condition), lines }, ...solverPlanQueueOf(input),
     };
     const plan = resolvePcFinderPlan(planInput);
     if (plan.error !== null) {
@@ -77,7 +79,9 @@ const hasTooManyColoredCells = ({ kind, commandField }: PcFinderOriginKindResult
     return 4 * COVER_MAX_PIECES < count;
 };
 
-export const planCoverRate = (source: BoardRateSource, runId: number): BoardRatePlan<CoverRequest> => {
+export const planCoverRate = (
+    source: BoardRateSource, condition: BoardRateCondition, runId: number,
+): BoardRatePlan<CoverRequest> => {
     const { pages, pageIndex, rotationSystem } = source;
     const { options, ui = defaultCoverUiState } = source.coverFinder;
     const page = resolvePcFinderOriginKind(pages, pageIndex);
@@ -87,7 +91,8 @@ export const planCoverRate = (source: BoardRateSource, runId: number): BoardRate
         return NONE;
     }
     const planInput: CoverPlanInput = {
-        pages, pageIndex, rotationSystem, options, tree: NO_TREE, input: { ...input, source: 'colored' },
+        pages, pageIndex, rotationSystem, options: withBoardRateCondition(options, condition), tree: NO_TREE,
+        input: { ...input, source: 'colored' },
     };
     const plan = resolveCoverPlan(planInput);
     if (plan.error !== null) {

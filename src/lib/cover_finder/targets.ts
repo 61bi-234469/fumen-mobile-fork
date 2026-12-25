@@ -9,6 +9,7 @@ import { PageFieldOperation, Pages } from '../pages';
 import { getBlockPositions, getBlocks } from '../piece';
 import { PcFinderTreeRef, resolvePcFinderNodeId } from '../pc_finder/plan';
 import { PcFinderPageQueue, resolvePcFinderOriginKind } from '../pc_finder/start';
+import { coverFullRows, coverPieceRows } from './split_rows';
 import {
     COVER_FULL_ROW, COVER_HEIGHT, COVER_MAX_PIECES, COVER_MAX_SETUPS, COVER_WIDTH, CoverPlacement, coverSetupId,
     COVER_GROUP_MIRROR, COVER_GROUP_NORMAL,
@@ -145,43 +146,60 @@ const mirrorRow = (row: number): number => {
     return result;
 };
 
-// Exact covers of `cells` (screen ids) by tiles of `piece`, up to two: enough to tell none, one and many
-const tilings = (cells: number[], piece: Piece): number[][][] => {
-    const remaining = new Set(cells);
-    const found: number[][][] = [];
-    const chosen: number[][] = [];
-    const search = (): void => {
-        if (found.length >= 2) return;
-        if (remaining.size === 0) {
-            found.push(chosen.map(tile => tile.slice()));
-            return;
-        }
+interface Tiling {
+    // 0 none, 1 one, 2 more than one
+    ways: number;
+    // One of them
+    tiles: number[][];
+}
+
+const NO_TILING: Tiling = { ways: 0, tiles: [] };
+// Tiles tried to read one colour with split pieces. The modal reads the page on every render, and a board with
+// many full rows has far more ways to split a piece than a drawn setup needs
+const SPLIT_TILE_BUDGET = 10000;
+
+// The cells of one colour (tracked ids, ascending) as pieces: whole ones when they can be, otherwise with the
+// fewest pieces split by full rows. Past the budget the cells are not read
+const tileCells = (cells: number[], piece: Piece, fullRows: boolean[]): Tiling => {
+    const memo = new Map<string, Tiling>();
+    let tried = 0;
+    // Exact covers of `left` with at most `splits` split tiles, up to two
+    const solve = (left: number[], splits: number): Tiling => {
+        if (left.length === 0) return { ways: 1, tiles: [] };
+        const key = `${splits}:${left.join('.')}`;
+        const known = memo.get(key);
+        if (known !== undefined) return known;
+        let found = NO_TILING;
         // The lowest, then leftmost, uncovered cell must be the lowest-leftmost cell of its tile
-        let first = Infinity;
-        remaining.forEach((cell) => { if (cell < first) first = cell; });
-        const fx = first % COVER_WIDTH;
-        const fy = Math.floor(first / COVER_WIDTH);
+        const fx = left[0] % COVER_WIDTH;
+        const fy = Math.floor(left[0] / COVER_WIDTH);
         for (const shape of TILES[piece]) {
-            const [ax, ay] = shape[0];
-            const tile: number[] = [];
-            for (const [dx, dy] of shape) {
-                const x = fx + dx - ax;
-                const y = fy + dy - ay;
-                if (x < 0 || x >= COVER_WIDTH) break;
-                const cell = y * COVER_WIDTH + x;
-                if (!remaining.has(cell)) break;
-                tile.push(cell);
+            for (const rows of coverPieceRows(fy, shape[3][1] + 1, splits > 0 ? fullRows : [])) {
+                if (splits > 0) tried += 1;
+                if (found.ways > 1 || tried > SPLIT_TILE_BUDGET) break;
+                const tile = shape
+                    .filter(([dx]) => fx + dx - shape[0][0] >= 0 && fx + dx - shape[0][0] < COVER_WIDTH)
+                    .map(([dx, dy]) => rows[dy] * COVER_WIDTH + fx + dx - shape[0][0]);
+                if (tile.length !== 4 || tile.some(cell => left.indexOf(cell) === -1)) continue;
+                const split = rows[rows.length - 1] - rows[0] >= rows.length ? 1 : 0;
+                const rest = solve(left.filter(cell => tile.indexOf(cell) === -1), splits - split);
+                if (rest.ways === 0) continue;
+                found = found.ways > 0 ? { ...found, ways: 2 } : { ways: rest.ways, tiles: [tile, ...rest.tiles] };
             }
-            if (tile.length !== 4) continue;
-            tile.forEach(cell => remaining.delete(cell));
-            chosen.push(tile.sort((a, b) => a - b));
-            search();
-            chosen.pop();
-            tile.forEach(cell => remaining.add(cell));
         }
+        memo.set(key, found);
+        return found;
     };
-    search();
-    return found;
+    const whole = solve(cells, 0);
+    const pieces = cells.length / 4;
+    if (whole.ways > 0 || fullRows.indexOf(true) === -1 || pieces > COVER_MAX_PIECES) return whole;
+    // Fewer splits had no cover, so the first ones found have the fewest
+    for (let splits = 1; splits <= pieces; splits += 1) {
+        const found = solve(cells, splits);
+        if (tried > SPLIT_TILE_BUDGET) break;
+        if (found.ways > 0) return found;
+    }
+    return NO_TILING;
 };
 
 const emptyField = (): Field => new Field({});
@@ -247,15 +265,16 @@ const decomposeColored = (field: Field, page: number): { base: Field; placements
     }
     if (byPiece.size === 0) return { base, placements: [] };
     if (rowsOf(base).some(row => row === COVER_FULL_ROW)) return { error: { page, code: 'baseFilledLine' } };
+    const fullRows = rowsOf(field).map(row => row === COVER_FULL_ROW);
     const placements: CoverPlacement[] = [];
     for (const piece of MINOS) {
         const cells = byPiece.get(piece);
         if (cells === undefined) continue;
         if (cells.length % 4 !== 0) return { error: { page, piece, code: 'notMultipleOfFour' } };
-        const found = tilings(cells, piece);
-        if (found.length === 0) return { error: { page, piece, code: 'shape' } };
-        if (found.length > 1) return { error: { page, piece, code: 'ambiguous' } };
-        for (const tile of found[0]) placements.push({ piece, cells: tile });
+        const { ways, tiles } = tileCells(cells, piece, fullRows);
+        if (ways === 0) return { error: { page, piece, code: 'shape' } };
+        if (ways > 1) return { error: { page, piece, code: 'ambiguous' } };
+        for (const tile of tiles) placements.push({ piece, cells: tile });
     }
     return { base, placements };
 };
@@ -540,7 +559,7 @@ const readCongruent = (field: Field, page: number): CongruentRead => {
         read.error = { page, code: 'shapeNotMultipleOfFour', count: cells.length };
     } else if (cells.length / 4 > COVER_MAX_PIECES) {
         read.error = { page, code: 'tooManyPieces', count: cells.length / 4 };
-    } else if (!partsFit(cells)) {
+    } else if (!partsFit(cells, coverFullRows(baseRows, cells))) {
         read.error = { page, code: 'shapeUntileable' };
     } else {
         const mirrorCells = cells
@@ -556,9 +575,9 @@ const readCongruent = (field: Field, page: number): CongruentRead => {
     return read;
 };
 
-// Every 4-connected part of the cells has a multiple of four cells: the shape test that is sure and cheap.
-// Whether it splits into tetrominoes is decided by the worker
-const partsFit = (cells: number[]): boolean => {
+// Every connected part of the cells has a multiple of four cells, cells with only full rows between them counted
+// as neighbours: the shape test that is sure and cheap. Whether it splits into tetrominoes is decided by the worker
+const partsFit = (cells: number[], fullRows: boolean[]): boolean => {
     const left = new Set(cells);
     for (const start of cells) {
         if (!left.has(start)) continue;
@@ -569,8 +588,15 @@ const partsFit = (cells: number[]): boolean => {
             const cell = stack.pop()!;
             size += 1;
             const x = cell % COVER_WIDTH;
-            const near = [x > 0 ? cell - 1 : -1, x < COVER_WIDTH - 1 ? cell + 1 : -1, cell - COVER_WIDTH,
-                cell + COVER_WIDTH];
+            const near = [x > 0 ? cell - 1 : -1, x < COVER_WIDTH - 1 ? cell + 1 : -1];
+            for (const step of [-1, 1]) {
+                let r = Math.floor(cell / COVER_WIDTH) + step;
+                near.push(r * COVER_WIDTH + x);
+                while (fullRows[r]) {
+                    r += step;
+                    near.push(r * COVER_WIDTH + x);
+                }
+            }
             for (const other of near) {
                 if (left.has(other)) {
                     left.delete(other);

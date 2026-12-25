@@ -13,6 +13,7 @@ import { clearThumbnailCache } from '../lib/thumbnail';
 import { guideLineColorFromRotationSystem, synchronizeFirstPageColorize } from '../lib/rotation_system';
 import { inspectorAfterToolChange } from '../lib/editor_interaction';
 import { Page } from '../lib/fumen/types';
+import type { BoardRateConditionChoices } from '../lib/board_rate/conditions';
 import type { SpawnRotationMode } from '../lib/spawn_rotation';
 import { readerViewFromEditing, resetReaderState } from '../lib/reader_browse';
 
@@ -55,6 +56,7 @@ export interface ScreenActions {
     changeBoardInfoVisible: (data: { visible: boolean }) => action;
     changeBoardPcRateVisible: (data: { visible: boolean }) => action;
     changeBoardCoverRateVisible: (data: { visible: boolean }) => action;
+    changeBoardRateConditions: (data: { conditions: BoardRateConditionChoices }) => action;
     changeKeepGrayOnPaintDrag: (data: { enable: boolean }) => action;
     changeFlagsHidden: (data: { hidden: boolean }) => action;
     changeInitialScreen: (data: { initialScreen: InitialScreenSetting }) => action;
@@ -331,6 +333,12 @@ export const modeActions: Readonly<ScreenActions> = {
             },
         };
     },
+    changeBoardRateConditions: ({ conditions }) => (state): NextState => ({
+        mode: {
+            ...state.mode,
+            boardRateConditions: conditions,
+        },
+    }),
     changeKeepGrayOnPaintDrag: ({ enable }) => (state): NextState => {
         if (state.mode.keepGrayOnPaintDrag === enable) {
             return undefined;

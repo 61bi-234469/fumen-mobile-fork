@@ -1,9 +1,10 @@
 import { CoverRequest, CoverResponse } from '../cover_finder/types';
 import { PcFinderRateRequest, PcFinderRateResponse } from '../pc_finder/types';
+import { BoardRateCondition } from './conditions';
 import { BoardRatePlan } from './plan';
 import {
-    BOARD_RATE_LINES, BoardRateEntry, BoardRateKeys, BoardRateLine, BoardRateResult, BoardRateState,
-    initialBoardRateState, PcRateLine,
+    BOARD_RATE_TASKS, BoardRateEntry, BoardRateKeys, BoardRateLine, BoardRateResult, BoardRateState, BoardRateTask,
+    initialBoardRateState, PcRatePart,
 } from './types';
 
 export const BOARD_RATE_DELAY_MS = 300;
@@ -19,8 +20,8 @@ export interface BoardRateSchedulerDeps {
     delay: (callback: () => void, ms: number) => () => void;
     // The keys of the board as it is now
     keys: () => BoardRateKeys;
-    planPc: (line: PcRateLine, runId: number) => BoardRatePlan<PcFinderRateRequest>;
-    planCover: (runId: number) => BoardRatePlan<CoverRequest>;
+    planPc: (part: PcRatePart, condition: BoardRateCondition, runId: number) => BoardRatePlan<PcFinderRateRequest>;
+    planCover: (condition: BoardRateCondition, runId: number) => BoardRatePlan<CoverRequest>;
     pcWorker: () => BoardRateWorker<PcFinderRateRequest, PcFinderRateResponse>;
     coverWorker: () => BoardRateWorker<CoverRequest, CoverResponse>;
     apply: (line: BoardRateLine, entry: BoardRateEntry) => void;
@@ -32,8 +33,7 @@ export interface BoardRateScheduler {
     stop: () => void;
 }
 
-interface Job {
-    line: BoardRateLine;
+interface Job extends BoardRateTask {
     key: string;
 }
 
@@ -63,7 +63,7 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
     let cancelDelay: (() => void) | null = null;
     // Past the delay, waiting for the one before
     let ready: Job[] = [];
-    let running: (Job & { runId: number; terminate: () => void }) | null = null;
+    let running: { job: Job; runId: number; terminate: () => void } | null = null;
     let lastRunId = 0;
 
     const stopRunning = (): void => {
@@ -97,7 +97,7 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
             deps.apply(line, { key, result });
             runNext();
         };
-        running = { line, key, runId, terminate: () => worker.terminate() };
+        running = { job, runId, terminate: () => worker.terminate() };
         const startError = worker.start(planned.request, (response) => {
             const result = resultOf(response);
             if (result !== undefined) {
@@ -115,11 +115,11 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
             ready = ready.slice(1);
             // Pages are edited in place, so the board can be another one before the next render tells
             if (deps.keys()[job.line] === job.key) {
-                const { line } = job;
-                if (line === 'cover') {
-                    run(job, deps.planCover, deps.coverWorker, coverResultOf);
+                const { part, condition } = job;
+                if (part === 'cover') {
+                    run(job, runId => deps.planCover(condition, runId), deps.coverWorker, coverResultOf);
                 } else {
-                    run(job, runId => deps.planPc(line, runId), deps.pcWorker, pcResultOf);
+                    run(job, runId => deps.planPc(part, condition, runId), deps.pcWorker, pcResultOf);
                 }
             }
         }
@@ -141,26 +141,26 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
             cancelDelay = null;
             const due = ready.concat(waiting);
             waiting = [];
-            ready = BOARD_RATE_LINES.flatMap(line => due.filter(job => job.line === line));
+            ready = BOARD_RATE_TASKS.flatMap(({ line }) => due.filter(job => job.line === line));
             runNext();
         }, BOARD_RATE_DELAY_MS);
     };
 
     const sync = (keys: BoardRateKeys, results: BoardRateState): void => {
         const wanted: Job[] = [];
-        for (const line of BOARD_RATE_LINES) {
-            const key = keys[line];
-            const known = results[line];
-            if (typeof key === 'string' && (known === null || known.key !== key)) {
-                wanted.push({ line, key });
+        for (const task of BOARD_RATE_TASKS) {
+            const key = keys[task.line];
+            const known = results[task.line];
+            if (typeof key === 'string' && (known === undefined || known.key !== key)) {
+                wanted.push({ ...task, key });
             }
         }
         const isWanted = (job: Job): boolean => wanted.some(other => isSameJob(job, other));
         ready = ready.filter(isWanted);
-        if (running !== null && !isWanted(running)) {
+        if (running !== null && !isWanted(running.job)) {
             stopRunning();
         }
-        const current = running;
+        const current = running !== null ? running.job : null;
         setWaiting(wanted.filter(job => (
             !(current !== null && isSameJob(job, current)) && !ready.some(other => isSameJob(job, other))
         )));

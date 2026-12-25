@@ -9,6 +9,7 @@ import {
     activeQueueTextOf, isFixedQueueFormat, queueFormatOf, SolverCommentQueueUi, solverInputOriginOf,
     solverPlanQueueOf, SolverQueueInput, withCommentQueueOnOpen,
 } from '../solver_queue';
+import { BoardRateCondition, isTspinCondition } from './conditions';
 import { BoardRateKind, BoardRateSource } from './types';
 
 /**
@@ -70,12 +71,13 @@ export type BoardRateOption = 'holdOff' | 'no180' | 'hardDrop' | 'miniOff' | 'mi
 
 const changedOptionsOf = (
     options: PcFinderOptions | CoverFinderOptions, rotationSystem: BoardRateSource['rotationSystem'],
+    conditions: BoardRateCondition[],
 ): BoardRateOption[] => {
     const changed: [BoardRateOption, boolean][] = [
         ['holdOff', !options.useHold],
         ['no180', !options.use180 && rotationSystem === 'srsPlus'],
         ['hardDrop', options.dropMode === 'hard'],
-        ['miniOff', !options.tspinMini && options.condition === 'tspin'],
+        ['miniOff', !options.tspinMini && conditions.some(isTspinCondition)],
         ['mirror', 'mirror' in options && options.mirror === 'include'],
     ];
     return changed.filter(([, isChanged]) => isChanged).map(([option]) => option);
@@ -84,12 +86,12 @@ const changedOptionsOf = (
 export interface BoardRateSettings {
     // '' when there is none to show
     queue: string;
-    // Settings that change the rate and are not at their default. The condition stands beside the rate itself
+    // Settings that change a rate and are not at their default. The conditions stand beside the rates themselves
     changed: BoardRateOption[];
 }
 
 export const boardRateSettingsOf = (
-    source: BoardRateSource, board: PcFinderBoard, kind: BoardRateKind,
+    source: BoardRateSource, board: PcFinderBoard, kind: BoardRateKind, conditions: BoardRateCondition[],
 ): BoardRateSettings => {
     const { pages, pageIndex, rotationSystem } = source;
     const { queueBefore, queueAfter } = resolvePcFinderPageQueues(pages, pageIndex, board);
@@ -101,6 +103,6 @@ export const boardRateSettingsOf = (
     );
     return {
         queue: input !== null ? queueTextOf(input, pageQueue, options.useHold) : '',
-        changed: changedOptionsOf(options, rotationSystem),
+        changed: changedOptionsOf(options, rotationSystem, conditions),
     };
 };

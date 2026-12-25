@@ -7,6 +7,7 @@ import { resolvePcFinderPlan } from '../../pc_finder/plan';
 import { resolvePcFinderBoard } from '../../pc_finder/start';
 import { defaultPcFinderOptions, defaultPcFinderUiState } from '../../pc_finder/state';
 import { initialSolverQueueInput, solverPlanQueueOf, SolverQueueInput } from '../../solver_queue';
+import { BoardRateCondition } from '../conditions';
 import { boardRateSettingsOf, pcRateLinesOf } from '../settings';
 import { BoardRateSource } from '../types';
 
@@ -46,9 +47,11 @@ describe('pcRateLinesOf', () => {
 
 describe('boardRateSettingsOf', () => {
     const settingsOf = (
-        { page = pageOf([2, 2]), input = {}, ui = {}, options = {}, rotationSystem = 'srsPlus' as const }: {
+        {
+            page = pageOf([2, 2]), input = {}, ui = {}, options = {}, rotationSystem = 'srsPlus' as const, conditions,
+        }: {
             page?: Page; input?: Partial<SolverQueueInput>; ui?: any; options?: any;
-            rotationSystem?: BoardRateSource['rotationSystem'];
+            rotationSystem?: BoardRateSource['rotationSystem']; conditions?: BoardRateCondition[];
         },
     ) => {
         const source: BoardRateSource = {
@@ -66,7 +69,9 @@ describe('boardRateSettingsOf', () => {
         };
         const board = resolvePcFinderBoard(source.pages, 0);
         return {
-            source, pc: boardRateSettingsOf(source, board, 'pc'), cover: boardRateSettingsOf(source, board, 'cover'),
+            source,
+            pc: boardRateSettingsOf(source, board, 'pc', conditions ?? [source.pcFinder.options.condition]),
+            cover: boardRateSettingsOf(source, board, 'cover', conditions ?? [source.coverFinder.options.condition]),
         };
     };
 
@@ -124,6 +129,9 @@ describe('boardRateSettingsOf', () => {
         // SRS has no 180° spin, and minis only matter to a T-spin
         expect(settingsOf({ options: { ...options, condition: 'b2b' }, rotationSystem: 'srs' }).pc.changed)
             .toEqual(['holdOff', 'hardDrop']);
+        // The conditions shown count, not the one set in SOLVE
+        expect(settingsOf({ options: { tspinMini: false }, conditions: ['none', 'tsd'] }).pc.changed)
+            .toEqual(['miniOff']);
         expect(settingsOf({ options: { solutionLimit: 100, findMinimal: true, timeLimitSec: 30 } }).pc.changed)
             .toEqual([]);
     });

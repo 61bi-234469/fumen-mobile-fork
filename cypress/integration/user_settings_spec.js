@@ -520,17 +520,47 @@ describe('User settings', () => {
         cy.get(datatest('cover-finder-rate')).should('contain.text', '12 / 42');
         operations.coverFinder.close();
 
+        // A tap on a rate searches the same in SOLVE at once
+        pcRate().click();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('contain.text', '50 / 210');
+        operations.pcFinder.close();
+        coverRate().click();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('contain.text', '12 / 42');
+        operations.coverFinder.close();
+
         // The last two of four lines, with six gray columns
         visit({ mode: 'edit', fumen: 'v115@VhF8DeF8JeAgH' });
         pcRate().should('have.attr', 'data-status', 'done').and('have.text', 'PC 4L 19.05%');
         fewestRate().should('have.attr', 'data-status', 'done').and('have.text', ' · 2L 0.00%');
+        // Each line count is searched as such, and becomes the setting of SOLVE
+        fewestRate().click();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('btn-pc-finder-toggle-setup')).click();
+        cy.get(datatest('select-pc-finder-lines')).should('have.value', '2');
+        operations.pcFinder.close();
+        fewestRate().should('not.exist');
+        pcRate().should('have.text', 'PC 2L 0.00%');
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setLines(4);
+        operations.pcFinder.close();
+        fewestRate().should('have.attr', 'data-status', 'done');
         // Five lines cannot be cleared from here, so four stay; the settings say what was asked for
         operations.mode.utils.openPcFinder();
         operations.pcFinder.setLines(5);
         operations.pcFinder.setQueue('*p6');
         operations.pcFinder.close();
-        pcRate().should('have.attr', 'data-status', 'need').and('have.text', 'PC 4L NEED 7');
+        // Six pieces are too few for four lines, so only the two lines are rated
+        pcRate().should('have.attr', 'data-status', 'done').and('have.text', 'PC 2L 0.00%');
+        fewestRate().should('not.exist');
         pcSettings().should('have.text', 'LINES 5 · *p6');
+        // Too few for the two lines as well
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setQueue('*p1');
+        operations.pcFinder.close();
+        pcRate().should('have.attr', 'data-status', 'need').and('have.text', 'PC 2L NEED 2');
+        fewestRate().should('not.exist');
 
         visit({ mode: 'edit', reload: true });
         pcRate().should('exist');
@@ -539,6 +569,65 @@ describe('User settings', () => {
         operations.menu.setBoardRateVisible({ pc: false, cover: true });
         pcRate().should('not.exist');
         coverRate().should('exist');
+        operations.menu.setBoardRateVisible({ pc: false, cover: false });
+        cy.get(datatest('board-info-badge')).should('not.exist');
+    });
+
+    it('shows a success rate for every condition picked in the settings, the same as SOLVE', () => {
+        const pcRate = () => cy.get(datatest('board-info-pc-rate'));
+        const coverRate = () => cy.get(datatest('board-info-cover-rate'));
+        const pcRow = condition => cy.get(`${datatest('board-info-pc-row')}[data-condition="${condition}"]`)
+            .find(datatest('board-info-pc-rate'));
+        cy.clearLocalStorage();
+        // Gray from x = 4 on the bottom four rows
+        visit({ mode: 'edit', fumen: 'v115@BhF8DeF8DeF8DeF8JeAgH' });
+        cy.get(datatest('btn-editor-user-settings')).click();
+        // The conditions belong to the switch above them
+        cy.get(datatest('group-board-rate-conditions-pc')).should('not.exist');
+        cy.get(datatest('switch-board-pc-rate')).check({ force: true });
+        cy.get(datatest('group-board-rate-conditions-cover')).should('not.exist');
+        cy.get(datatest('btn-board-rate-condition-pc-solve')).should('have.attr', 'aria-pressed', 'true').click()
+            .should('have.attr', 'aria-pressed', 'false');
+        cy.get(datatest('note-board-rate-conditions-pc')).should('be.visible');
+        cy.get(datatest('btn-board-rate-condition-pc-none')).click();
+        cy.get(datatest('note-board-rate-conditions-pc')).should('not.exist');
+        cy.get(datatest('btn-board-rate-condition-pc-b2b')).click();
+        cy.get(datatest('btn-save')).click();
+
+        pcRate().should('have.length', 2);
+        pcRow('none').should('have.attr', 'data-status', 'done').and('have.text', 'PC 4L 70.48%');
+        pcRow('b2b').should('have.attr', 'data-status', 'done').and('have.attr', 'data-success', '252')
+            .and('have.attr', 'data-total', '2520').and('have.text', 'PC 4L B2B 10.00%');
+        // The queue is written once
+        cy.get(datatest('board-info-pc-settings')).should('have.length', 1);
+        coverRate().should('not.exist');
+
+        // The condition of SOLVE does not move the rates of fixed conditions
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setCondition('b2b');
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('contain.text', '252 / 2,520');
+        operations.pcFinder.close();
+        pcRate().should('have.length', 2);
+
+        // A tap sets the condition of its line in SOLVE
+        pcRow('none').should('have.attr', 'data-status', 'done').click();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('contain.text', '70.48%');
+        operations.pcFinder.close();
+        pcRow('b2b').click();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('contain.text', '252 / 2,520');
+        operations.pcFinder.close();
+
+        // Kept after a reload, and another condition can be added
+        visit({ mode: 'edit', reload: true });
+        pcRate().should('have.length', 2);
+        operations.menu.toggleBoardRateConditions({ pc: ['none', 'solve', 'tsd'] });
+        // SOLVE stands for B2B now, which is picked already
+        pcRate().should('have.length', 2);
+        pcRow('tsd').should('contain.text', 'PC 4L TSD ');
         operations.menu.setBoardRateVisible({ pc: false, cover: false });
         cy.get(datatest('board-info-badge')).should('not.exist');
     });

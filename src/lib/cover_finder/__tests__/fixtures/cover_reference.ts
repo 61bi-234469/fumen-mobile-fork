@@ -117,6 +117,23 @@ export const refLandings = (field: Field, piece: Piece, rules: RefRules): Map<st
     return out;
 };
 
+// The same landings kept per filled cells: refCanBuild comes to the same board from many queues
+const landingsOf = new Map<string, Map<string, RefLanding>>();
+const cachedLandings = (field: Field, piece: Piece, rules: RefRules): Map<string, RefLanding> => {
+    let key = `${piece},${rules.rotationSystem},${rules.use180},${rules.softdrop}:`;
+    for (let y = 0; y < 23; y += 1) {
+        let row = 0;
+        for (let x = 0; x < 10; x += 1) if (field.get(x, y) !== Piece.Empty) row |= 1 << x;
+        key += `${row.toString(32)}.`;
+    }
+    let landings = landingsOf.get(key);
+    if (landings === undefined) {
+        landings = refLandings(field, piece, rules);
+        landingsOf.set(key, landings);
+    }
+    return landings;
+};
+
 // The condition as INPUT would judge the sequence: a T-spin or Quad among its placements (evaluatePlacement),
 // or B2B never broken (advanceStats, from an active B2B)
 interface RefConditionState { met: boolean; stats: InputStats; }
@@ -170,7 +187,7 @@ export const refCanBuild = (
             if (h !== 0 && i >= draws.length) options.push({ i, piece: h, hold: 0 });
         }
         for (const option of options) {
-            const landings = refLandings(field, option.piece, rules);
+            const landings = cachedLandings(field, option.piece, rules);
             for (let j = 0; j < n; j += 1) {
                 if ((mask >> j) & 1 || placements[j].piece !== option.piece) continue;
                 const screen: number[] = [];

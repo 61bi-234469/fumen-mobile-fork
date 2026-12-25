@@ -57,14 +57,16 @@ describe('user settings board info', () => {
         localStorage.clear();
     });
 
-    test('loads a boolean and rejects anything else', () => {
-        expect(localStorageWrapper.loadUserSettings().boardInfoVisible).toBeUndefined();
+    test.each<'boardInfoVisible' | 'boardPcRateVisible' | 'boardCoverRateVisible'>([
+        'boardInfoVisible', 'boardPcRateVisible', 'boardCoverRateVisible',
+    ])('loads a boolean and rejects anything else: %s', (name) => {
+        expect(localStorageWrapper.loadUserSettings()[name]).toBeUndefined();
 
-        localStorage.setItem('user-settings@1', JSON.stringify({ boardInfoVisible: true }));
-        expect(localStorageWrapper.loadUserSettings().boardInfoVisible).toBe(true);
+        localStorage.setItem('user-settings@1', JSON.stringify({ [name]: true }));
+        expect(localStorageWrapper.loadUserSettings()[name]).toBe(true);
 
-        localStorage.setItem('user-settings@1', JSON.stringify({ boardInfoVisible: 'true' }));
-        expect(localStorageWrapper.loadUserSettings().boardInfoVisible).toBeUndefined();
+        localStorage.setItem('user-settings@1', JSON.stringify({ [name]: 'true' }));
+        expect(localStorageWrapper.loadUserSettings()[name]).toBeUndefined();
     });
 });
 

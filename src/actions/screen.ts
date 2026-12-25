@@ -53,6 +53,8 @@ export interface ScreenActions {
     changeDeleteSpawnMinoOnPaintDrag: (data: { enable: boolean }) => action;
     changePaintPaletteMinoDesign: (data: { enable: boolean }) => action;
     changeBoardInfoVisible: (data: { visible: boolean }) => action;
+    changeBoardPcRateVisible: (data: { visible: boolean }) => action;
+    changeBoardCoverRateVisible: (data: { visible: boolean }) => action;
     changeKeepGrayOnPaintDrag: (data: { enable: boolean }) => action;
     changeFlagsHidden: (data: { hidden: boolean }) => action;
     changeInitialScreen: (data: { initialScreen: InitialScreenSetting }) => action;
@@ -304,6 +306,28 @@ export const modeActions: Readonly<ScreenActions> = {
             mode: {
                 ...state.mode,
                 boardInfoVisible: visible,
+            },
+        };
+    },
+    changeBoardPcRateVisible: ({ visible }) => (state): NextState => {
+        if (state.mode.boardPcRateVisible === visible) {
+            return undefined;
+        }
+        return {
+            mode: {
+                ...state.mode,
+                boardPcRateVisible: visible,
+            },
+        };
+    },
+    changeBoardCoverRateVisible: ({ visible }) => (state): NextState => {
+        if (state.mode.boardCoverRateVisible === visible) {
+            return undefined;
+        }
+        return {
+            mode: {
+                ...state.mode,
+                boardCoverRateVisible: visible,
             },
         };
     },

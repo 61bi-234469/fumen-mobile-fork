@@ -23,6 +23,8 @@ interface UserSettingsModalProps {
     keepGrayOnPaintDrag: boolean;
     flagsHidden: boolean;
     boardInfoVisible: boolean;
+    boardPcRateVisible: boolean;
+    boardCoverRateVisible: boolean;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
     loop: boolean;
@@ -52,6 +54,8 @@ interface UserSettingsModalProps {
         keepKeepGrayOnPaintDrag: (data: { enable: boolean }) => void;
         keepFlagsHidden: (data: { hidden: boolean }) => void;
         keepBoardInfoVisible: (data: { visible: boolean }) => void;
+        keepBoardPcRateVisible: (data: { visible: boolean }) => void;
+        keepBoardCoverRateVisible: (data: { visible: boolean }) => void;
         keepInitialScreen: (data: { initialScreen: InitialScreenSetting }) => void;
         keepOpenTreeScreenOnTreeData: (data: { enable: boolean }) => void;
         keepLoop: (data: { enable: boolean }) => void;
@@ -154,6 +158,8 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
         keepGrayOnPaintDrag,
         flagsHidden,
         boardInfoVisible,
+        boardPcRateVisible,
+        boardCoverRateVisible,
         initialScreen,
         openTreeScreenOnTreeData,
         loop,
@@ -696,6 +702,24 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                                 description: i18n.UserSettings.BoardInfo.Description(),
                                 checked: boardInfoVisible,
                                 onChange: checked => actions.keepBoardInfoVisible({ visible: checked }),
+                            })}
+
+                            {renderSwitch({
+                                key: 'switch-row-board-pc-rate',
+                                datatest: 'switch-board-pc-rate',
+                                title: i18n.UserSettings.BoardPcRate.Title(),
+                                description: i18n.UserSettings.BoardPcRate.Description(),
+                                checked: boardPcRateVisible,
+                                onChange: checked => actions.keepBoardPcRateVisible({ visible: checked }),
+                            })}
+
+                            {renderSwitch({
+                                key: 'switch-row-board-cover-rate',
+                                datatest: 'switch-board-cover-rate',
+                                title: i18n.UserSettings.BoardCoverRate.Title(),
+                                description: i18n.UserSettings.BoardCoverRate.Description(),
+                                checked: boardCoverRateVisible,
+                                onChange: checked => actions.keepBoardCoverRateVisible({ visible: checked }),
                             })}
 
                             {renderSwitch({

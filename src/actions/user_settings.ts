@@ -21,6 +21,8 @@ export interface UserSettingsActions {
     keepKeepGrayOnPaintDrag: (data: { enable: boolean }) => action;
     keepFlagsHidden: (data: { hidden: boolean }) => action;
     keepBoardInfoVisible: (data: { visible: boolean }) => action;
+    keepBoardPcRateVisible: (data: { visible: boolean }) => action;
+    keepBoardCoverRateVisible: (data: { visible: boolean }) => action;
     keepInitialScreen: (data: { initialScreen: InitialScreenSetting }) => action;
     keepOpenTreeScreenOnTreeData: (data: { enable: boolean }) => action;
     keepLoop: (data: { enable: boolean }) => action;
@@ -69,6 +71,8 @@ const currentUserSettings = (state: Readonly<State>): State['temporary']['userSe
     keepGrayOnPaintDrag: state.mode.keepGrayOnPaintDrag,
     flagsHidden: state.mode.flagsHidden,
     boardInfoVisible: state.mode.boardInfoVisible,
+    boardPcRateVisible: state.mode.boardPcRateVisible,
+    boardCoverRateVisible: state.mode.boardCoverRateVisible,
     initialScreen: state.mode.initialScreen,
     openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,
     utilsMenuPinned: state.mode.utilsMenuPinned,
@@ -121,6 +125,8 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
             }),
             actions.changeFlagsHidden({ hidden: state.temporary.userSettings.flagsHidden }),
             actions.changeBoardInfoVisible({ visible: state.temporary.userSettings.boardInfoVisible }),
+            actions.changeBoardPcRateVisible({ visible: state.temporary.userSettings.boardPcRateVisible }),
+            actions.changeBoardCoverRateVisible({ visible: state.temporary.userSettings.boardCoverRateVisible }),
             actions.changeInitialScreen({ initialScreen: state.temporary.userSettings.initialScreen }),
             actions.changeOpenTreeScreenOnTreeData({
                 enable: state.temporary.userSettings.openTreeScreenOnTreeData,
@@ -184,6 +190,8 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
     keepKeepGrayOnPaintDrag: ({ enable }) => keepTemporary({ keepGrayOnPaintDrag: enable }),
     keepFlagsHidden: ({ hidden }) => keepTemporary({ flagsHidden: hidden }),
     keepBoardInfoVisible: ({ visible }) => keepTemporary({ boardInfoVisible: visible }),
+    keepBoardPcRateVisible: ({ visible }) => keepTemporary({ boardPcRateVisible: visible }),
+    keepBoardCoverRateVisible: ({ visible }) => keepTemporary({ boardCoverRateVisible: visible }),
     keepInitialScreen: ({ initialScreen }) => keepTemporary({ initialScreen }),
     keepOpenTreeScreenOnTreeData: ({ enable }) => keepTemporary({ openTreeScreenOnTreeData: enable }),
     keepLoop: ({ enable }) => keepTemporary({ loop: enable }),
@@ -335,6 +343,8 @@ const saveUserSettingsFromState = (state: Readonly<State>): NextState => {
         keepGrayOnPaintDrag: state.mode.keepGrayOnPaintDrag,
         flagsHidden: state.mode.flagsHidden,
         boardInfoVisible: state.mode.boardInfoVisible,
+        boardPcRateVisible: state.mode.boardPcRateVisible,
+        boardCoverRateVisible: state.mode.boardCoverRateVisible,
         initialScreen: state.mode.initialScreen,
         openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,
         utilsMenuPinned: state.mode.utilsMenuPinned,

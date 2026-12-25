@@ -88,6 +88,8 @@ export interface PcFinderDelta {
 
 export type PcFinderEnumeration = 'complete' | 'limit' | 'time' | 'memory';
 
+export type PcFinderErrorResponse = { type: 'error'; runId: number; message: string };
+
 export type PcFinderResponse =
     | ({ type: 'progress'; runId: number; phase: 'rate' | 'enumerate' } & PcFinderDelta)
     | ({ type: 'rateDone'; runId: number } & PcFinderDelta)
@@ -100,11 +102,29 @@ export type PcFinderResponse =
         minimal?: PcFinderMinimal;
     } & PcFinderDelta)
     | ({ type: 'stopped'; runId: number; reason: 'time' | 'memory' } & PcFinderDelta)
-    | { type: 'error'; runId: number; message: string };
+    | PcFinderErrorResponse;
+
+// A run that only counts the queues that clear (rate.ts): no solutions, no fail list, no progress
+export interface PcFinderRateRequest extends Pick<
+    PcFinderRequest,
+    'runId' | 'rows' | 'hold' | 'queues' | 'condition' | 'rotationSystem' | 'use180' | 'softdrop' | 'useHold'
+    | 'timeLimitMs' | 'memoLimit'
+> {
+    rateOnly: true;
+}
+
+export type PcFinderRateResponse =
+    | { type: 'rate'; runId: number; total: number; success: number }
+    | { type: 'stopped'; runId: number; reason: 'time' | 'memory' }
+    | PcFinderErrorResponse;
 
 export const PC_FINDER_MAX_LINES = 10;
 export const PC_FINDER_QUEUE_WARNING = 5040;
 export const PC_FINDER_QUEUE_LIMIT = 50000;
+// The badge rates no more queues than this, nor boards of more pieces, unless there is a single queue. `*p7,*p1` on
+// eight pieces already works with a higher limit, but its time and memory are not measured on phones yet
+export const PC_FINDER_RATE_QUEUE_LIMIT = 5040;
+export const PC_FINDER_RATE_MAX_PIECES = 8;
 export const PC_FINDER_ENUMERATE_TIME_LIMIT_MS = 30000;
 export const PC_FINDER_MEMO_LIMIT_LARGE = 8000000;
 export const PC_FINDER_MEMO_LIMIT_SMALL = 2000000;

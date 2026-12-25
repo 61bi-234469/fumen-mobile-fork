@@ -1,11 +1,14 @@
-import { PcFinderRequest, PcFinderResponse } from './types';
+import { PcFinderErrorResponse, PcFinderRequest, PcFinderResponse } from './types';
 
-export class PcFinderWorkerWrapper {
+// The request decides what the worker runs: a whole search, or with PcFinderRateRequest the rate alone
+export class PcFinderWorkerWrapper<
+    TRequest extends { runId: number } = PcFinderRequest, TResponse = PcFinderResponse,
+> {
     private worker: Worker | null = null;
 
     // Starts a fresh worker for one search; any earlier one is stopped first. Returns the error when the
     // worker could not be started: it is not reported through onMessage, whose run does not exist yet.
-    start(request: PcFinderRequest, onMessage: (response: PcFinderResponse) => void): string | null {
+    start(request: TRequest, onMessage: (response: TResponse | PcFinderErrorResponse) => void): string | null {
         this.terminate();
         const fail = (message: string) => onMessage({ message, runId: request.runId, type: 'error' });
         let worker: Worker;
@@ -17,7 +20,7 @@ export class PcFinderWorkerWrapper {
             return error instanceof Error ? error.message : String(error);
         }
         this.worker = worker;
-        worker.onmessage = (event: MessageEvent<PcFinderResponse>) => {
+        worker.onmessage = (event: MessageEvent<TResponse>) => {
             if (this.worker === worker) {
                 onMessage(event.data);
             }

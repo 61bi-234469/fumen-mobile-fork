@@ -58,7 +58,8 @@ const emptyCellsOf = (rows: number[], lines: number): number => (
     rows.slice(0, lines).reduce((sum, bits) => sum + FieldConstants.Width - countBits(bits), 0)
 );
 
-const readPageQueue = (comment: string): PcFinderPageQueue | null => {
+// All a solver takes from a page comment
+export const readPageQueue = (comment: string): PcFinderPageQueue | null => {
     const parsed = parseQueueStateComment(comment);
     if (parsed === null) {
         return null;
@@ -120,6 +121,8 @@ const resolvePageQueue = (
 export interface PcFinderBoard {
     kind: PcFinderOriginKind;
     piece: NonNullable<Page['piece']> | null;
+    // The board before the page's piece; the same object as `field` while that piece is not placed
+    commandField: Field;
     // A copy the caller may keep
     field: Field;
     // Every row, lowest first; bit x is column x. Coloured and gray blocks both count as filled
@@ -187,15 +190,34 @@ export const resolvePcFinderOriginKind = (pages: Page[], pageIndex: number): PcF
     };
 };
 
+// The board after the page's own lock step. The same as PageFieldOperation.All, which would follow the page
+// references a second time
+const lockedField = (commandField: Field, piece: Page['piece'] | null, flags: Page['flags']): Field => {
+    const field = commandField.copy();
+    if (flags.lock) {
+        if (piece) {
+            field.put(piece);
+        }
+        field.clearLine();
+        if (flags.rise) {
+            field.up();
+        }
+        if (flags.mirror) {
+            field.mirror();
+        }
+    }
+    return field;
+};
+
 export const resolvePcFinderBoard = (pages: Page[], pageIndex: number): PcFinderBoard => {
     const { kind, piece, commandField } = resolveOriginPiece(pages, pageIndex);
-    const field = kind === 'pending'
-        ? commandField : new Pages(pages).getField(pageIndex, PageFieldOperation.All);
+    const { flags } = pages[pageIndex];
+    const field = kind === 'pending' ? commandField : lockedField(commandField, piece, flags);
     const rows: number[] = [];
     for (let y = 0; y < FieldConstants.Height; y += 1) {
         rows.push(rowBits(field, y));
     }
-    return { kind, piece, field, rows, flags: pages[pageIndex].flags };
+    return { kind, piece, commandField, field, rows, flags };
 };
 
 export const resolvePcFinderStart = (pages: Page[], pageIndex: number, lines: number): PcFinderStart => {

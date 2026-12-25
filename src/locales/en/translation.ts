@@ -40,9 +40,25 @@
         ClearedAllPages: 'Cleared all pages ({{count}})',
     },
     BoardInfo: {
-        Full: 'HEIGHT {{height}} · BLOCKS {{blocks}} · EMPTY {{empty}} ({{multiple}}) · PC {{lines}}',
-        Short: 'H {{height}} · B {{blocks}} · E {{empty}} ({{multiple}}) · PC {{lines}}',
-        Minimal: 'E{{empty}}({{multiple}}) PC{{lines}}',
+        Full: 'HEIGHT {{height}} · BLOCKS {{blocks}} · EMPTY {{empty}} ({{multiple}}) · MIN {{lines}}',
+        Short: 'H {{height}} · B {{blocks}} · E {{empty}} ({{multiple}}) · MIN {{lines}}',
+        Minimal: 'E{{empty}}({{multiple}}) MIN{{lines}}',
+        PcRate: 'PC {{lines}}L {{value}}',
+        CoverRate: 'COVER {{value}}',
+        Condition: {
+            Tspin: 'T-SPIN',
+            Tss: 'TSS',
+            Tsd: 'TSD',
+            Tst: 'TST',
+            Quad: 'QUAD',
+            B2b: 'B2B',
+        },
+        Ok: 'OK',
+        Ng: 'NG',
+        Need: 'NEED {{required}}',
+        Time: 'TIME',
+        Memory: 'MEM',
+        Error: 'ERR',
     },
     UserSettings: {
         Title: 'User Settings',
@@ -73,8 +89,21 @@
         BoardInfo: {
             Title: 'Show board info',
             Description: 'Shows the height, blocks and empty cells at the top of the field in Edit.'
-                + ' 4n means the empty cells are a multiple of 4. PC 4L means the cell count allows a perfect clear'
-                + ' in 4 lines at the fewest, and PC — in none; check with SOLVE whether it can be done.',
+                + ' 4n means the empty cells are a multiple of 4. MIN 4L means the cell count allows a perfect clear'
+                + ' in 4 lines at the fewest, and MIN — in none; check with SOLVE whether it can be done.',
+        },
+        BoardPcRate: {
+            Title: 'Show PC success rate',
+            Description: 'Shows the perfect clear rate of the board at the top of the field in Edit. It is worked out'
+                + ' with the PC settings and queue in SOLVE each time editing pauses. NEED 10 means the queue must have'
+                + ' 10 pieces, and — means this cannot be worked out here, such as for a pattern with more than 5,040'
+                + ' queues or more than 8 pieces left.',
+        },
+        BoardCoverRate: {
+            Title: 'Show COVER success rate',
+            Description: 'Shows how often the coloured minos can be built at the top of the field in Edit. Only the'
+                + ' coloured minos of the current page count. Mirror, the queue and the other settings follow COVER'
+                + ' in SOLVE. — means this cannot be worked out here, such as without coloured minos.',
         },
         InitialScreen: {
             Title: 'Initial screen',

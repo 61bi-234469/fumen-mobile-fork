@@ -50,6 +50,25 @@ export const i18n = {
         Short: (height: number, blocks: number, empty: number, multiple: string, lines: string) =>
             t('BoardInfo.Short', { height, blocks, empty, multiple, lines }),
         Minimal: (empty: number, multiple: string, lines: string) => t('BoardInfo.Minimal', { empty, multiple, lines }),
+        // The value can be `<0.1%`: escaping would show it as &lt;0.1%
+        PcRate: (lines: number, value: string) => (
+            t('BoardInfo.PcRate', { lines, value, interpolation: { escapeValue: false } })
+        ),
+        CoverRate: (value: string) => t('BoardInfo.CoverRate', { value, interpolation: { escapeValue: false } }),
+        Condition: {
+            Tspin: () => t('BoardInfo.Condition.Tspin'),
+            Tss: () => t('BoardInfo.Condition.Tss'),
+            Tsd: () => t('BoardInfo.Condition.Tsd'),
+            Tst: () => t('BoardInfo.Condition.Tst'),
+            Quad: () => t('BoardInfo.Condition.Quad'),
+            B2b: () => t('BoardInfo.Condition.B2b'),
+        },
+        Ok: () => t('BoardInfo.Ok'),
+        Ng: () => t('BoardInfo.Ng'),
+        Need: (required: number) => t('BoardInfo.Need', { required }),
+        Time: () => t('BoardInfo.Time'),
+        Memory: () => t('BoardInfo.Memory'),
+        Error: () => t('BoardInfo.Error'),
     },
     UserSettings: {
         Title: () => t('UserSettings.Title'),
@@ -79,6 +98,14 @@ export const i18n = {
         BoardInfo: {
             Title: () => t('UserSettings.BoardInfo.Title'),
             Description: () => t('UserSettings.BoardInfo.Description'),
+        },
+        BoardPcRate: {
+            Title: () => t('UserSettings.BoardPcRate.Title'),
+            Description: () => t('UserSettings.BoardPcRate.Description'),
+        },
+        BoardCoverRate: {
+            Title: () => t('UserSettings.BoardCoverRate.Title'),
+            Description: () => t('UserSettings.BoardCoverRate.Description'),
         },
         InitialScreen: {
             Title: () => t('UserSettings.InitialScreen.Title'),

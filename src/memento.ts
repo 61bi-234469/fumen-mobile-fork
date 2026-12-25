@@ -370,6 +370,8 @@ interface UserSettings {
     keepGrayOnPaintDrag: boolean;
     flagsHidden: boolean;
     boardInfoVisible: boolean;
+    boardPcRateVisible: boolean;
+    boardCoverRateVisible: boolean;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
     utilsMenuPinned: boolean;
@@ -585,6 +587,8 @@ export const localStorageWrapper = {
             keepGrayOnPaintDrag: safer.boolean(obj.keepGrayOnPaintDrag),
             flagsHidden: safer.boolean(obj.flagsHidden),
             boardInfoVisible: safer.boolean(obj.boardInfoVisible),
+            boardPcRateVisible: safer.boolean(obj.boardPcRateVisible),
+            boardCoverRateVisible: safer.boolean(obj.boardCoverRateVisible),
             initialScreen: initialScreenSettingFrom(obj),
             openTreeScreenOnTreeData: safer.boolean(obj.openTreeScreenOnTreeData),
             utilsMenuPinned: safer.boolean(obj.utilsMenuPinned),

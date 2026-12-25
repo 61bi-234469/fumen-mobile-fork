@@ -1,0 +1,95 @@
+import { action, main } from '../actions';
+import { NextState } from './commons';
+import { resources, State } from '../states';
+import { boardRateSourceOf, resolveBoardRateKeys } from '../lib/board_rate/key';
+import { planCoverRate, planPcRate } from '../lib/board_rate/plan';
+import { BoardRateScheduler, createBoardRateScheduler } from '../lib/board_rate/scheduler';
+import { BoardRateEntry, BoardRateKeys, BoardRateLine } from '../lib/board_rate/types';
+import type { CoverFinderWorkerWrapper } from '../lib/cover_finder/CoverFinderWorkerWrapper';
+import type { PcFinderWorkerWrapper } from '../lib/pc_finder/PcFinderWorkerWrapper';
+import { resolvePcFinderOriginKind } from '../lib/pc_finder/start';
+import { PcFinderRateRequest, PcFinderRateResponse } from '../lib/pc_finder/types';
+
+export interface BoardRateActions {
+    // Called by the badge on every render, with the keys it shows
+    syncBoardRate: (data: { keys: BoardRateKeys }) => action;
+    stopBoardRate: () => action;
+    applyBoardRate: (data: { line: BoardRateLine; entry: BoardRateEntry }) => action;
+}
+
+type PcRateWorker = PcFinderWorkerWrapper<PcFinderRateRequest, PcFinderRateResponse>;
+
+// Not the workers of SOLVE: starting one there would end the other. Loaded on first use like those, because the
+// wrappers use import.meta, which only the bundler understands
+let pcWorker: PcRateWorker | null = null;
+const getPcWorker = (): PcRateWorker => {
+    if (pcWorker === null) {
+        const { PcFinderWorkerWrapper: wrapperClass } = require('../lib/pc_finder/PcFinderWorkerWrapper');
+        pcWorker = new wrapperClass() as PcRateWorker;
+    }
+    return pcWorker;
+};
+let coverWorker: CoverFinderWorkerWrapper | null = null;
+const getCoverWorker = (): CoverFinderWorkerWrapper => {
+    if (coverWorker === null) {
+        const { CoverFinderWorkerWrapper: wrapperClass } = require('../lib/cover_finder/CoverFinderWorkerWrapper');
+        coverWorker = new wrapperClass() as CoverFinderWorkerWrapper;
+    }
+    return coverWorker;
+};
+
+export const isBoardCommentPending = (state: Readonly<State>): boolean => (
+    resources.comment !== undefined && resources.comment.pageIndex === state.fumen.currentIndex
+);
+
+// Another calculation needs the processor, or a modal covers the board
+const isPaused = (state: Readonly<State>): boolean => (
+    state.pcFinder.run.status === 'running'
+    || state.coverFinder.run.status === 'running'
+    || state.coldClear.isRunning
+    || state.coldClear.inputGuide.status === 'thinking'
+    || state.replay.analysis.status === 'running'
+    || Object.values(state.modal).some(Boolean)
+);
+
+// The state of the last render; the scheduler only runs after one
+let latest: Readonly<State>;
+
+const latestKeys = (): BoardRateKeys => {
+    const { pages, currentIndex } = latest.fumen;
+    if (pages[currentIndex] === undefined) {
+        return {};
+    }
+    return resolveBoardRateKeys(
+        latest, resolvePcFinderOriginKind(pages, currentIndex).commandField, isBoardCommentPending(latest),
+    );
+};
+
+const scheduler: BoardRateScheduler = createBoardRateScheduler({
+    delay: (callback, ms) => {
+        const id = setTimeout(callback, ms);
+        return () => clearTimeout(id);
+    },
+    keys: latestKeys,
+    planPc: runId => planPcRate(boardRateSourceOf(latest), runId),
+    planCover: runId => planCoverRate(boardRateSourceOf(latest), runId),
+    pcWorker: getPcWorker,
+    coverWorker: getCoverWorker,
+    apply: (line, entry) => main.applyBoardRate({ line, entry }),
+});
+
+export const boardRateActions: Readonly<BoardRateActions> = {
+    // Changes no state: it runs after every render, and a change here would render forever
+    syncBoardRate: ({ keys }) => (state): NextState => {
+        latest = state;
+        scheduler.sync(isPaused(state) ? {} : keys, state.boardRate);
+        return undefined;
+    },
+    stopBoardRate: () => (): NextState => {
+        scheduler.stop();
+        return undefined;
+    },
+    applyBoardRate: ({ line, entry }) => (state): NextState => ({
+        boardRate: { ...state.boardRate, [line]: entry },
+    }),
+};

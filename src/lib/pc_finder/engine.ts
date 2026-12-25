@@ -174,6 +174,9 @@ export interface PcFinderPlacement {
     order: number;
 }
 
+// The board after one placement, and what the condition still asks for from there (an opaque value to pass back)
+export interface PcFinderPlaced { rows: number[]; mode: number; }
+
 export const pcFinderCellsOf = (p: PcFinderPlacement): number[] => {
     const key = p.cellsKey;
     return [(key >>> 21) & 127, (key >>> 14) & 127, (key >>> 7) & 127, key & 127];
@@ -544,6 +547,32 @@ export class PcFinderEngine {
     // Every resting placement of `piece` that lies inside the bottom `h` rows
     placements(rows: number[], h: number, piece: Piece): PcFinderPlacement[] {
         return this.generate(rows, h, piece, this.anySpin, false);
+    }
+
+    // For callers that place pieces by their cells (rate.ts): the state every queue starts in, whether a cleared
+    // board in this state meets the condition, and one placement
+    get initialMode(): number {
+        return this.startMode;
+    }
+
+    isMet(mode: number): boolean {
+        return mode !== MODE_UNMET;
+    }
+
+    // undefined when the piece cannot be brought to these cells (packed as in PcFinderPlacement.cellsKey), or when
+    // placing it there breaks the condition for good
+    place(rows: number[], h: number, piece: Piece, cellsKey: number, mode: number): PcFinderPlaced | undefined {
+        for (const p of this.candidates(rows, h, piece)) {
+            if (p.cellsKey === cellsKey) {
+                return this.accepts(p, mode) ? { rows: p.rowsAfter, mode: this.nextMode(p, mode) } : undefined;
+            }
+        }
+        return undefined;
+    }
+
+    // Whether h rows can only be cleared by one quad when at most `maxT` T pieces are placed in them
+    clearsOnlyAtOnce(h: number, maxT: number): boolean {
+        return h === 4 && this.quadOnly(h, maxT, this.startMode);
     }
 
     // The placements the search tries: viable ones only, with spins only where the condition counts them
@@ -1332,12 +1361,14 @@ export class PcFinderEngine {
         return false;
     }
 
+    // Only a quad meets the condition: the quad condition, or SRS B2B on four rows with at most one T
+    private quadOnly(h: number, remT: number, mode: number): boolean {
+        return mode === MODE_B2B ? !this.srsPlus && h === 4 && remT <= 1 : this.condition.kind === 'quad';
+    }
+
     // Placements that cannot lead to the condition in this state (RESTRICT_* bits); each is exact
     private restrictions(h: number, remT: number, remI: number, mode: number): number {
-        const quadOnly = mode === MODE_B2B
-            ? !this.srsPlus && h === 4 && remT <= 1
-            : this.condition.kind === 'quad';
-        if (quadOnly) {
+        if (this.quadOnly(h, remT, mode)) {
             let restrict = remI === 1 ? RESTRICT_LAST_I : 0;
             // With four rows, clearing one to three of them leaves no room for a quad
             if (h === 4) restrict |= RESTRICT_PARTIAL_CLEAR | RESTRICT_OPEN_COLUMN;

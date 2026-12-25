@@ -1,0 +1,169 @@
+import { CoverRequest, CoverResponse } from '../cover_finder/types';
+import { PcFinderRateRequest, PcFinderRateResponse } from '../pc_finder/types';
+import { BoardRatePlan } from './plan';
+import {
+    BOARD_RATE_LINES, BoardRateEntry, BoardRateKeys, BoardRateLine, BoardRateResult, BoardRateState,
+} from './types';
+
+export const BOARD_RATE_DELAY_MS = 300;
+
+// The worker wrappers of the PC and Cover finders. `start` returns why it could not start
+export interface BoardRateWorker<TRequest, TResponse> {
+    start: (request: TRequest, onMessage: (response: TResponse) => void) => string | null;
+    terminate: () => void;
+}
+
+export interface BoardRateSchedulerDeps {
+    // Calls back once after `ms`; returns how to cancel it
+    delay: (callback: () => void, ms: number) => () => void;
+    // The keys of the board as it is now
+    keys: () => BoardRateKeys;
+    planPc: (runId: number) => BoardRatePlan<PcFinderRateRequest>;
+    planCover: (runId: number) => BoardRatePlan<CoverRequest>;
+    pcWorker: () => BoardRateWorker<PcFinderRateRequest, PcFinderRateResponse>;
+    coverWorker: () => BoardRateWorker<CoverRequest, CoverResponse>;
+    apply: (line: BoardRateLine, entry: BoardRateEntry) => void;
+}
+
+export interface BoardRateScheduler {
+    // Called on every render with the keys it shows and the results so far. Lines without a key are stopped
+    sync: (keys: BoardRateKeys, results: BoardRateState) => void;
+    stop: () => void;
+}
+
+interface Job {
+    line: BoardRateLine;
+    key: string;
+}
+
+// undefined while the calculation goes on
+const pcResultOf = (response: PcFinderRateResponse): BoardRateResult | undefined => {
+    switch (response.type) {
+    case 'rate': return { status: 'done', success: response.success, total: response.total };
+    case 'stopped': return { status: response.reason };
+    default: return { status: 'error' };
+    }
+};
+
+const coverResultOf = (response: CoverResponse): BoardRateResult | undefined => {
+    switch (response.type) {
+    case 'done': return { status: 'done', success: response.unionSuccess, total: response.total };
+    case 'stopped': return { status: response.reason };
+    case 'error': return { status: 'error' };
+    default: return undefined;
+    }
+};
+
+const isSameJob = (a: Job, b: Job): boolean => a.line === b.line && a.key === b.key;
+
+// Waits until editing pauses, then calculates the lines whose key changed, one at a time
+export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRateScheduler => {
+    let waiting: Job[] = [];
+    let cancelDelay: (() => void) | null = null;
+    // Past the delay, waiting for the one before
+    let ready: Job[] = [];
+    let running: (Job & { runId: number; terminate: () => void }) | null = null;
+    let lastRunId = 0;
+
+    const stopRunning = (): void => {
+        if (running !== null) {
+            running.terminate();
+            running = null;
+        }
+    };
+
+    const run = <TRequest, TResponse>(
+        job: Job,
+        plan: (runId: number) => BoardRatePlan<TRequest>,
+        getWorker: () => BoardRateWorker<TRequest, TResponse>,
+        resultOf: (response: TResponse) => BoardRateResult | undefined,
+    ): void => {
+        const { line, key } = job;
+        lastRunId += 1;
+        const runId = lastRunId;
+        const planned = plan(runId);
+        if ('result' in planned) {
+            deps.apply(line, { key, result: planned.result });
+            return;
+        }
+        const worker = getWorker();
+        const finish = (result: BoardRateResult): void => {
+            // A message of a run stopped since then
+            if (running === null || running.runId !== runId) {
+                return;
+            }
+            stopRunning();
+            deps.apply(line, { key, result });
+            runNext();
+        };
+        running = { line, key, runId, terminate: () => worker.terminate() };
+        const startError = worker.start(planned.request, (response) => {
+            const result = resultOf(response);
+            if (result !== undefined) {
+                finish(result);
+            }
+        });
+        if (startError !== null) {
+            finish({ status: 'error' });
+        }
+    };
+
+    const runNext = (): void => {
+        while (running === null && 0 < ready.length) {
+            const job = ready[0];
+            ready = ready.slice(1);
+            // Pages are edited in place, so the board can be another one before the next render tells
+            if (deps.keys()[job.line] === job.key) {
+                if (job.line === 'pc') {
+                    run(job, deps.planPc, deps.pcWorker, pcResultOf);
+                } else {
+                    run(job, deps.planCover, deps.coverWorker, coverResultOf);
+                }
+            }
+        }
+    };
+
+    const setWaiting = (jobs: Job[]): void => {
+        if (jobs.length === waiting.length && jobs.every((job, index) => isSameJob(job, waiting[index]))) {
+            return;
+        }
+        if (cancelDelay !== null) {
+            cancelDelay();
+            cancelDelay = null;
+        }
+        waiting = jobs;
+        if (jobs.length === 0) {
+            return;
+        }
+        cancelDelay = deps.delay(() => {
+            cancelDelay = null;
+            const due = ready.concat(waiting);
+            waiting = [];
+            ready = BOARD_RATE_LINES.flatMap(line => due.filter(job => job.line === line));
+            runNext();
+        }, BOARD_RATE_DELAY_MS);
+    };
+
+    const sync = (keys: BoardRateKeys, results: BoardRateState): void => {
+        const wanted: Job[] = [];
+        for (const line of BOARD_RATE_LINES) {
+            const key = keys[line];
+            const known = results[line];
+            if (typeof key === 'string' && (known === null || known.key !== key)) {
+                wanted.push({ line, key });
+            }
+        }
+        const isWanted = (job: Job): boolean => wanted.some(other => isSameJob(job, other));
+        ready = ready.filter(isWanted);
+        if (running !== null && !isWanted(running)) {
+            stopRunning();
+        }
+        const current = running;
+        setWaiting(wanted.filter(job => (
+            !(current !== null && isSameJob(job, current)) && !ready.some(other => isSameJob(job, other))
+        )));
+        runNext();
+    };
+
+    return { sync, stop: () => sync({}, { pc: null, cover: null }) };
+};

@@ -1,4 +1,6 @@
 import { Piece } from '../../enums';
+import { runPcFinderSearch } from '../../pc_finder/search';
+import { PcFinderResponse } from '../../pc_finder/types';
 import { CoverBoard, CoverBoardRules } from '../board';
 import { congruentSetupGraph, enumerateCongruentSetups } from '../congruent';
 import { buildCoverGraph, CoverSuffixes, CoverWalker } from '../engine';
@@ -29,7 +31,7 @@ const limits = (enumerationBudget = 1e7, keep: (units: number) => boolean = () =
 });
 
 const shapeGraph = (base: number[], cells: number[], rules = SRS) => buildCoverShapeGraph(
-    base, new CoverShapeIndex(cells), new CoverBoard(rules), budget(),
+    base, new CoverShapeIndex(cells, base), new CoverBoard(rules), budget(),
 );
 
 describe('enumerateCongruentSetups', () => {
@@ -160,6 +162,54 @@ describe('runCoverSearch with a shape', () => {
         const done = last(run(request(shapeOf(rect(3, 4, 4)))));
         expect(done.unionSuccess).toBe(62);
         expect(done.minimal.setups).toHaveLength(12);
+    });
+
+    test('a T split by the row the S clears: one way up for J and L is not enough, both make every queue', () => {
+        // __I_____L_
+        // OOI_Z___L_
+        // OOIZZ__JLL
+        // XXIZ___JJJ
+        // XXXXXTTTXX
+        // XXXXXSSXXX
+        // XXXXSSTXXX
+        const cells = [
+            4, 5, 6, 15, 16, 25, 26, 27, 32, 33, 37, 38, 39, 40, 41, 42, 43, 44, 47, 48, 49, 50, 51, 52, 54, 58, 62, 68,
+        ];
+        const responses = run(request(shapeOf(cells), {
+            baseRows: rows(911, 927, 799, 3), queues: { kind: 'pattern', pattern: '*p7', length: 7 }, useHold: true,
+        }));
+        const { congruent } = responses[0] as any;
+        expect(congruent.outcome).toBe('ok');
+        const done = last(responses);
+        expect([done.unionSuccess, done.total]).toEqual([5040, 5040]);
+        const built = congruent.setups.filter((_: any, index: number) => done.setupSuccess[index] > 0);
+        expect(done.setupSuccess.filter((value: number) => value > 0)).toEqual([4200, 4200]);
+        for (const setup of built) {
+            expect(setup.placements).toContainEqual({ piece: Piece.T, cells: [6, 25, 26, 27] });
+        }
+    });
+
+    test('filling a well to the top fails the queues the PC finder fails', () => {
+        const pcRequest = {
+            runId: 1, hold: 0 as const, condition: { kind: 'none' as const }, use180: false, softdrop: true,
+            rotationSystem: 'srs' as const, solutionLimit: 1, timeLimitMs: 60000, enumerateTimeLimitMs: 60000,
+            memoLimit: 8000000,
+        };
+        for (const useHold of [false, true]) {
+            const queues = { kind: 'pattern' as const, pattern: useHold ? '*p5' : '*p4', length: useHold ? 5 : 4 };
+            const pc: PcFinderResponse[] = [];
+            runPcFinderSearch(
+                { ...pcRequest, queues, useHold, rows: [1008, 1008, 1008, 1008] },
+                { now: () => 0, post: response => pc.push(response) },
+            );
+            const cover = run(request(shapeOf(rect(0, 4, 4)), {
+                queues, useHold, baseRows: rows(1008, 1008, 1008, 1008),
+            }));
+            const fails = (responses: any[]) => responses.flatMap(r => r.newFailQueues || []).sort();
+            expect(last(cover).type).toBe('done');
+            expect(last(cover).unionSuccess).toBeGreaterThan(0);
+            expect(fails(cover)).toEqual(fails(pc));
+        }
     });
 
     const sixRows = (memoLimit: number) => run(request(shapeOf(rect(0, 4, 6)), {

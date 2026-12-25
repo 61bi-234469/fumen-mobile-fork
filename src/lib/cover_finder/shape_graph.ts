@@ -1,12 +1,14 @@
 // The shape graph of a Congruent run: a state is the set of shape cells filled so far, whatever pieces filled
 // them. With the origin board and the filled cells fixed, the board after the clears is the same whatever the
 // order, so the walker of engine.ts judges a queue on it exactly as on a setup's subset graph. Every edge places
-// a proper tetromino on the diagram (tracked) cells, so a path to the goal is the build of one congruent setup,
-// and a queue builds some congruent setup exactly when it walks this graph to the goal.
+// a tetromino on the diagram (tracked) cells, whole or split by rows cleared before it, so a path to the goal is
+// the build of one congruent setup, and a queue builds some congruent setup exactly when it walks this graph to
+// the goal.
 import { Piece, Rotation } from '../enums';
 import { getBlocks } from '../piece';
 import { CoverBoard, CoverLanding, coverCellsKey } from './board';
 import { CoverEdge, CoverStateGraph } from './engine';
+import { coverFullRows, coverPieceRows } from './split_rows';
 import {
     COVER_FULL_ROW, COVER_HEIGHT, COVER_MEMORY, COVER_TIMEOUT, COVER_WIDTH, CoverPlacement,
 } from './types';
@@ -93,7 +95,8 @@ const lowestIndex = (lo: number, hi: number): number => (
 
 export const coverShapeKey = (lo: number, hi: number): number => hi * WORD_SPAN + lo;
 
-// The cells of a shape numbered in tracked order, with every tetromino that fits inside it
+// The cells of a shape numbered in tracked order, with every tetromino that fits inside it, those split by rows
+// that fill up included
 export class CoverShapeIndex {
     readonly indexOf = new Int32Array(COVER_WIDTH * COVER_HEIGHT).fill(-1);
     // Per cell index, the tiles whose lowest cell it is
@@ -103,9 +106,11 @@ export class CoverShapeIndex {
     readonly bitOfColumn: Int32Array;
     readonly fullLo: number;
     readonly fullHi: number;
+    // Tracked rows that are full once the shape is
+    readonly fullRows: boolean[];
 
     // `cells`: tracked ids, ascending, all in rows 0-22, at most COVER_SHAPE_MAX_CELLS
-    constructor(readonly cells: number[]) {
+    constructor(readonly cells: number[], baseRows: number[]) {
         let fullLo = 0;
         let fullHi = 0;
         cells.forEach((cell, index) => {
@@ -116,6 +121,7 @@ export class CoverShapeIndex {
         });
         this.fullLo = fullLo;
         this.fullHi = fullHi;
+        this.fullRows = coverFullRows(baseRows, cells);
         this.rowOf = Int32Array.from(cells, cell => Math.floor(cell / COVER_WIDTH));
         this.bitOfColumn = Int32Array.from(cells, cell => 1 << (cell % COVER_WIDTH));
         cells.forEach((cell) => {
@@ -123,33 +129,27 @@ export class CoverShapeIndex {
             const y0 = Math.floor(cell / COVER_WIDTH);
             const tiles: CoverShapeTile[] = [];
             for (const fixed of FIXED) {
-                const tileCells: number[] = [];
-                let lo = 0;
-                let hi = 0;
-                for (const [dx, dy] of fixed.cells) {
-                    const x = x0 + dx;
-                    const y = y0 + dy;
-                    if (x < 0 || x >= COVER_WIDTH || y < 0 || y >= COVER_HEIGHT) break;
-                    const index = this.indexOf[y * COVER_WIDTH + x];
-                    if (index < 0) break;
-                    tileCells.push(y * COVER_WIDTH + x);
-                    const bit = bitOf(index);
-                    lo |= bit.lo;
-                    hi |= bit.hi;
-                }
-                if (tileCells.length === 4) {
-                    const sorted = tileCells.sort((a, b) => a - b);
-                    const rows: number[] = [];
-                    const rowBits: number[] = [];
-                    for (const tileCell of sorted) {
-                        const r = Math.floor(tileCell / COVER_WIDTH);
-                        if (rows[rows.length - 1] !== r) {
-                            rows.push(r);
-                            rowBits.push(0);
-                        }
-                        rowBits[rowBits.length - 1] |= 1 << (tileCell % COVER_WIDTH);
+                for (const rows of coverPieceRows(y0, fixed.cells[3][1] + 1, this.fullRows)) {
+                    const tileCells: number[] = [];
+                    const rowBits: number[] = rows.map(() => 0);
+                    let lo = 0;
+                    let hi = 0;
+                    for (const [dx, dy] of fixed.cells) {
+                        const x = x0 + dx;
+                        if (x < 0 || x >= COVER_WIDTH) break;
+                        const index = this.indexOf[rows[dy] * COVER_WIDTH + x];
+                        if (index < 0) break;
+                        tileCells.push(rows[dy] * COVER_WIDTH + x);
+                        rowBits[dy] |= 1 << x;
+                        const bit = bitOf(index);
+                        lo |= bit.lo;
+                        hi |= bit.hi;
                     }
-                    tiles.push({ lo, hi, rows, rowBits, piece: fixed.piece, cells: sorted });
+                    if (tileCells.length === 4) {
+                        tiles.push({
+                            lo, hi, rows, rowBits, piece: fixed.piece, cells: tileCells.sort((a, b) => a - b),
+                        });
+                    }
                 }
             }
             this.anchored.push(tiles);
@@ -183,10 +183,11 @@ export class CoverTiler {
         return this.componentsFit(lo, hi) && this.split(lo, hi);
     }
 
-    // Every 4-connected part of the cells has a multiple of four cells. Flooded a row at a time on bit masks
+    // Every connected part of the cells has a multiple of four cells, cells with only full rows between them
+    // counted as neighbours: a split piece joins them. Flooded a row at a time on bit masks
     private componentsFit(lo: number, hi: number): boolean {
         const rows = this.rows;
-        const { rowOf, bitOfColumn } = this.shape;
+        const { rowOf, bitOfColumn, fullRows } = this.shape;
         rows.fill(0);
         let low = COVER_HEIGHT;
         let high = -1;
@@ -211,10 +212,11 @@ export class CoverTiler {
                 let changed = true;
                 while (changed) {
                     changed = false;
+                    // The part in the rows next to this one, seen through full rows
+                    let near = 0;
                     for (let r = start; r <= high; r += 1) {
-                        let m = part[r];
-                        if (r > low) m |= part[r - 1] & rows[r];
-                        if (r < high) m |= part[r + 1] & rows[r];
+                        if (r > start) near = part[r - 1] | (fullRows[r - 1] ? near : 0);
+                        let m = part[r] | (near & rows[r]);
                         if (m === 0) continue;
                         let prev = 0;
                         do { prev = m; m |= ((m << 1) | (m >> 1)) & rows[r]; } while (m !== prev);
@@ -223,10 +225,10 @@ export class CoverTiler {
                             changed = true;
                         }
                     }
+                    near = 0;
                     for (let r = high; r >= start; r -= 1) {
-                        let m = part[r];
-                        if (r < high) m |= part[r + 1] & rows[r];
-                        if (r > low) m |= part[r - 1] & rows[r];
+                        if (r < high) near = part[r + 1] | (fullRows[r + 1] ? near : 0);
+                        let m = part[r] | (near & rows[r]);
                         if (m === 0) continue;
                         let prev = 0;
                         do { prev = m; m |= ((m << 1) | (m >> 1)) & rows[r]; } while (m !== prev);
@@ -407,14 +409,16 @@ export const buildCoverShapeGraph = (
         for (; screen < COVER_HEIGHT; screen += 1) rows[screen] = 0;
 
         // Every tile on cells still empty, by piece and screen cells. A tile has a cell in each of its rows,
-        // none of them full, so on the screen it keeps its shape: the landings of these keys are exactly the
-        // placements that are one tetromino on the diagram
+        // none of them full yet, and once every row between them is cleared it is whole on the screen: the
+        // landings of these keys are exactly the placements inside the shape
         for (const piece of PIECES) wanted[piece].clear();
         for (let index = 0; index < shape.cells.length; index += 1) {
             const filled = index < WORD ? (stateLo >> index) & 1 : (stateHi >> (index - WORD)) & 1;
             if (filled) continue;
             for (const tile of shape.anchored[index]) {
                 if ((tile.lo & stateLo) !== 0 || (tile.hi & stateHi) !== 0) continue;
+                const height = tile.rows.length;
+                if (screenOf[tile.rows[height - 1]] - screenOf[tile.rows[0]] !== height - 1) continue;
                 const toLo = stateLo | tile.lo;
                 const toHi = stateHi | tile.hi;
                 let known = stateOf.get(toLo, toHi, UNKNOWN);

@@ -85,6 +85,77 @@ describe('colored board', () => {
         expect(resolve(buildPages([{ ...base }]), {}).error).toEqual({ code: 'noColored', page: 0 });
     });
 
+    test('a piece split by a row that another piece fills is one piece', () => {
+        // The S clears row 1, which joins the T's stem in row 0 to its other cells in row 2
+        const pages = buildPages([{
+            lock: false,
+            field: fieldOf(
+                'XXXXXTTTXX',
+                'XXXXXSSXXX',
+                'XXXXSSTXXX',
+            ),
+        }]);
+        const targets = resolve(pages, {});
+        expect(targets.error).toBeNull();
+        expect(cellsOf(targets)).toEqual([`${Piece.S}:4.5.15.16`, `${Piece.T}:6.25.26.27`].sort());
+        expect(targets.targets[0].canDrawDiagram).toBe(true);
+    });
+
+    test('a piece can be split by several rows, together or apart', () => {
+        const together = fieldOf('I_________', 'I_________', 'XXXXXXOOXX', 'XXXXXXOOXX', 'I_________', 'I_________');
+        expect(cellsOf(resolve(buildPages([{ lock: false, field: together }]), {})))
+            .toEqual([`${Piece.I}:0.10.40.50`, `${Piece.O}:26.27.36.37`]);
+        const apart = fieldOf('I_________', 'I_________', 'XXXXXXOOXX', 'I_____OO__', 'XXXXXXTTTX', 'I______T__');
+        expect(cellsOf(resolve(buildPages([{ lock: false, field: apart }]), {})))
+            .toEqual([`${Piece.I}:0.20.40.50`, `${Piece.O}:26.27.36.37`, `${Piece.T}:7.16.17.18`]);
+    });
+
+    test('a row that is not full does not split a piece', () => {
+        const pages = buildPages([{ lock: false, field: fieldOf('XXXXXTTTXX', 'XXXXXSSXX_', 'XXXXSSTXXX') }]);
+        expect(resolve(pages, {}).error).toEqual({ code: 'shape', page: 0, piece: Piece.T });
+    });
+
+    test('cells are read as split pieces only when they have to be', () => {
+        // Four upright I split by row 1 would fit too
+        const whole = fieldOf('IIII______', 'IIII______', 'IIII______', 'XXXXXXXXOO', 'IIII____OO');
+        expect(cellsOf(resolve(buildPages([{ lock: false, field: whole }]), {}))).toEqual([
+            `${Piece.I}:0.1.2.3`, `${Piece.I}:20.21.22.23`, `${Piece.I}:30.31.32.33`, `${Piece.I}:40.41.42.43`,
+            `${Piece.O}:8.9.18.19`,
+        ]);
+        // Every L here is split, in more than one way
+        const many = fieldOf(
+            'LLLL______', 'XXXXXXIIII', 'LLLL______', 'XXXXXXIIII', 'LLLL______', 'XXXXXXIIII', 'LLLL______',
+        );
+        expect(resolve(buildPages([{ lock: false, field: many }]), {}).error)
+            .toEqual({ code: 'ambiguous', page: 0, piece: Piece.L });
+    });
+
+    test('the reading with the fewest split pieces is taken, however many more there are', () => {
+        const well = (...heights: number[]) => fieldOf(...heights.flatMap((height, k) => (
+            Array.from({ length: height }, () => (k % 2 === 0 ? 'IXXXXXXXXX' : 'XXXXXXXXOO'))
+        )));
+        const upright = (targets: CoverTargets) => cellsOf(targets).filter(id => id.startsWith(`${Piece.I}:`));
+        // Every row is full, so any four I cells could be one piece
+        expect(upright(resolve(buildPages([{ lock: false, field: well(2, 2, 4, 2, 2) }]), {})))
+            .toEqual([`${Piece.I}:0.10.100.110`, `${Piece.I}:40.50.60.70`]);
+        expect(upright(resolve(buildPages([{ lock: false, field: well(2, 2, 8, 2, 2) }]), {})))
+            .toEqual([`${Piece.I}:0.10.140.150`, `${Piece.I}:40.50.60.70`, `${Piece.I}:80.90.100.110`]);
+    });
+
+    test('a colour with too many ways to try is not read', () => {
+        const pages = buildPages([{
+            lock: false, field: fieldOf(...Array.from({ length: 22 }, () => 'IIXXXXXXXX')),
+        }]);
+        expect(resolve(pages, {}).error).toEqual({ code: 'shape', page: 0, piece: Piece.I });
+    });
+
+    test('a deep well of one colour is read without trying every split', () => {
+        const pages = buildPages([{
+            lock: false, field: fieldOf(...Array.from({ length: 20 }, () => 'IXXXXXXXXX')),
+        }]);
+        expect(cellsOf(resolve(pages, {}))).toHaveLength(5);
+    });
+
     test('two separate pieces of one colour are both found', () => {
         const pages = buildPages([{ lock: false, field: fieldOf('OO____OO__', 'OO____OO__') }]);
         expect(cellsOf(resolve(pages, {}))).toEqual([`${Piece.O}:0.1.10.11`, `${Piece.O}:6.7.16.17`]);
@@ -369,6 +440,14 @@ describe('congruent shape', () => {
         const many = fieldOf('TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT');
         expect(shapeOf(page(many)).error).toEqual({ code: 'tooManyPieces', page: 0, count: 15 });
         expect(shapeOf(page(fieldOf('TTT_______'))).shape).toBeNull();
+    });
+
+    test('parts joined through a full row count together', () => {
+        const page = (row: string) => buildPages([{
+            lock: false, field: fieldOf('_____TTT__', row, '______T___'),
+        }]);
+        expect(shapeOf(page('IIIIXXXXXX')).error).toBeNull();
+        expect(shapeOf(page('IIIIXXXXX_')).error).toEqual({ code: 'shapeUntileable', page: 0 });
     });
 
     test('mirror needs a symmetric board, and the error leaves no shape', () => {

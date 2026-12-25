@@ -315,7 +315,7 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
     const setupWalkers: CoverWalker[] = [];
     try {
         graphs = shapes.map(({ cells }) => buildCoverShapeGraph(
-            request.baseRows, new CoverShapeIndex(cells), board, budget,
+            request.baseRows, new CoverShapeIndex(cells, request.baseRows), board, budget,
         ));
         // Shape graphs get namespaces past every setup's
         groupWalkers = graphs.map((graph, index) => new CoverWalker(

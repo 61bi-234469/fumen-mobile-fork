@@ -3,9 +3,12 @@ import {
     PC_FINDER_SEEN_LIMIT, PC_FINDER_SUFFIX_LIMIT, PC_FINDER_TIMEOUT, PcFinderEngine, PcFinderFound,
 } from '../engine';
 import { expandPcFinderPattern, parsePcFinderPattern } from '../pattern';
+import { runPcFinderRate } from '../rate';
 import { runPcFinderSearch } from '../search';
 import { pcFinderPlainClearFails } from '../state';
-import { PcFinderRequest, PcFinderResponse, PcFinderSolution, pcFinderQueueText } from '../types';
+import {
+    PcFinderRateResponse, PcFinderRequest, PcFinderResponse, PcFinderSolution, pcFinderQueueText,
+} from '../types';
 
 // Four rows with the left six columns filled: 16 empty cells, four pieces
 const ROWS = [63, 63, 63, 63];
@@ -87,6 +90,30 @@ describe('pc finder search', () => {
             expect(done.success).toBeGreaterThan(0);
             expect(done.fail).toBeGreaterThan(0);
         }
+    });
+
+    test.each<[string, Partial<PcFinderRequest>]>([
+        ['six pieces, tiled first', {
+            rows: [960, 960, 960, 960], queues: { kind: 'pattern', pattern: '*p7', length: 7 },
+        }],
+        ['a condition', {
+            rows: [963, 899, 771, 899], hold: Piece.I, condition: { kind: 'b2b' },
+            queues: { kind: 'pattern', pattern: '*p7', length: 5 },
+        }],
+        ['four pieces, searched', {}],
+        ['one queue', { queues: { kind: 'fixed', draws: [Piece.O, Piece.L, Piece.J, Piece.S, Piece.Z] } }],
+    ])('the rate alone has the same counts: %s', (_, overrides) => {
+        // The first closing message has every verdict; the enumeration after it is cut short
+        const [closing] = collect({ ...overrides, solutionLimit: 1, enumerateTimeLimitMs: 0 })
+            .filter(response => response.type === 'rateDone');
+        const rates: PcFinderRateResponse[] = [];
+        runPcFinderRate(
+            { ...request(overrides), rateOnly: true }, { now: () => 0, post: response => rates.push(response) },
+        );
+        if (closing === undefined || closing.type !== 'rateDone') {
+            throw new Error('no rate');
+        }
+        expect(rates).toEqual([{ type: 'rate', runId: 7, success: closing.success, total: closing.total }]);
     });
 
     test('a complete enumeration counts each solution once per queue', () => {

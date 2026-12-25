@@ -7,8 +7,8 @@ import {
 import { findPcFinderMinimal, PcFinderMinimal } from './minimal';
 import { expandPcFinderPattern, parsePcFinderPattern } from './pattern';
 import {
-    PcFinderDelta, PcFinderEnumeration, PcFinderRequest, PcFinderResponse, PcFinderSolution, PcFinderStep,
-    pcFinderPieceLetter, pcFinderQueueText,
+    PcFinderDelta, PcFinderEnumeration, PcFinderQueues, PcFinderRequest, PcFinderResponse, PcFinderSolution,
+    PcFinderStep, pcFinderPieceLetter, pcFinderQueueText,
 } from './types';
 
 export interface PcFinderSearchHooks {
@@ -22,7 +22,7 @@ export const PC_FINDER_MINIMAL_TIME_LIMIT_MS = 5000;
 
 type StopReason = 'time' | 'memory';
 
-const stopReasonOf = (error: unknown): StopReason | undefined => {
+export const stopReasonOf = (error: unknown): StopReason | undefined => {
     if (error === PC_FINDER_TIMEOUT) {
         return 'time';
     }
@@ -36,15 +36,15 @@ const usedPieces = (steps: PcFinderStep[]): string => (
     steps.map(step => pcFinderPieceLetter(step.piece)).sort().join('')
 );
 
-const resolveQueues = (request: PcFinderRequest): Piece[][] => {
-    if (request.queues.kind === 'fixed') {
-        return [request.queues.draws];
+export const resolvePcFinderQueues = (queues: PcFinderQueues): Piece[][] => {
+    if (queues.kind === 'fixed') {
+        return [queues.draws];
     }
-    const elements = parsePcFinderPattern(request.queues.pattern);
+    const elements = parsePcFinderPattern(queues.pattern);
     if (!Array.isArray(elements)) {
         throw new Error(`invalid pattern at ${elements.error}`);
     }
-    return expandPcFinderPattern(elements, request.queues.length);
+    return expandPcFinderPattern(elements, queues.length);
 };
 
 export const runPcFinderSearch = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
@@ -59,7 +59,7 @@ export const runPcFinderSearch = (request: PcFinderRequest, hooks: PcFinderSearc
 const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
     const { runId, rows, hold } = request;
     const h = rows.length;
-    const queues = resolveQueues(request);
+    const queues = resolvePcFinderQueues(request.queues);
     const engine = new PcFinderEngine(
         {
             rotationSystem: request.rotationSystem,

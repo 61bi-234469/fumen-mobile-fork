@@ -53,6 +53,7 @@ import { pcFinderActions, PcFinderActions } from './actions/pc_finder';
 import { pcFinderImportActions, PcFinderImportActions } from './actions/pc_finder_import';
 import { coverFinderActions, CoverFinderActions } from './actions/cover_finder';
 import { coverFinderImportActions, CoverFinderImportActions } from './actions/cover_finder_import';
+import { boardRateActions, BoardRateActions } from './actions/board_rate';
 import { isValidSdf, millisecondsToFrames, registerPieceDragGuard } from './lib/piece_das';
 import { isValidSpawnRotationMode } from './lib/spawn_rotation';
 import { restoreViewSettings } from './actions/restore_view_settings';
@@ -95,7 +96,8 @@ export type Actions = AnimationActions
     & PcFinderActions
     & PcFinderImportActions
     & CoverFinderActions
-    & CoverFinderImportActions;
+    & CoverFinderImportActions
+    & BoardRateActions;
 
 export const actions: Readonly<Actions> = {
     ...animationActions,
@@ -128,6 +130,7 @@ export const actions: Readonly<Actions> = {
     ...pcFinderImportActions,
     ...coverFinderActions,
     ...coverFinderImportActions,
+    ...boardRateActions,
 };
 
 // Current state getter for shortcut handlers
@@ -405,6 +408,16 @@ const loadUserSettings = () => {
 
     if (settings.boardInfoVisible !== undefined) {
         main.changeBoardInfoVisible({ visible: settings.boardInfoVisible });
+        updated = true;
+    }
+
+    if (settings.boardPcRateVisible !== undefined) {
+        main.changeBoardPcRateVisible({ visible: settings.boardPcRateVisible });
+        updated = true;
+    }
+
+    if (settings.boardCoverRateVisible !== undefined) {
+        main.changeBoardCoverRateVisible({ visible: settings.boardCoverRateVisible });
         updated = true;
     }
 

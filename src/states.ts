@@ -13,6 +13,7 @@ import type { DetectedGrid } from './lib/clipboard_parser/types';
 import { DEFAULT_SPAWN_ROTATION, SpawnRotationMode } from './lib/spawn_rotation';
 import { initialPcFinderState, PcFinderState } from './lib/pc_finder/state';
 import { CoverFinderState, initialCoverFinderState } from './lib/cover_finder/state';
+import { BoardRateState, initialBoardRateState } from './lib/board_rate/types';
 import type { SolverQueueFormat } from './lib/solver_queue';
 
 export type PaletteShortcuts = {
@@ -467,6 +468,8 @@ export interface State {
             grayAfterLineClear: boolean;
             flagsHidden: boolean;
             boardInfoVisible: boolean;
+            boardPcRateVisible: boolean;
+            boardCoverRateVisible: boolean;
         };
         userSettingsTab: UserSettingsTab;
         inputWindowTab: InputWindowTab;
@@ -517,6 +520,9 @@ export interface State {
         flagsHidden: boolean;
         // Edit画面の盤面の上端に高さ・ブロック数・空きマス・PCのライン数を出す
         boardInfoVisible: boolean;
+        // 同じ場所に、SOLVEの設定で求めたPC / COVERの成功率を出す。boardInfoVisibleとは独立
+        boardPcRateVisible: boolean;
+        boardCoverRateVisible: boolean;
         initialScreen: InitialScreenSetting;
         openTreeScreenOnTreeData: boolean;
         // UTILSメニューを選択後も閉じず、背景の暗転とクリック遮断も行わない
@@ -635,6 +641,8 @@ export interface State {
     };
     pcFinder: PcFinderState;
     coverFinder: CoverFinderState;
+    // 盤面情報の下に出す成功率。キーが今の盤面と一致する間だけ表示する
+    boardRate: BoardRateState;
     version: string;
     platform: Platforms;
 }
@@ -726,6 +734,8 @@ export const initState: Readonly<State> = {
             grayAfterLineClear: false,
             flagsHidden: true,
             boardInfoVisible: false,
+            boardPcRateVisible: false,
+            boardCoverRateVisible: false,
         },
         userSettingsTab: 'edit',
         inputWindowTab: 'state',
@@ -764,6 +774,8 @@ export const initState: Readonly<State> = {
         keepGrayOnPaintDrag: false,
         flagsHidden: true,
         boardInfoVisible: false,
+        boardPcRateVisible: false,
+        boardCoverRateVisible: false,
         initialScreen: 'reader',
         openTreeScreenOnTreeData: true,
         utilsMenuPinned: false,
@@ -873,6 +885,7 @@ export const initState: Readonly<State> = {
     },
     pcFinder: initialPcFinderState,
     coverFinder: initialCoverFinderState,
+    boardRate: initialBoardRateState,
     version: VERSION,
     platform: getPlatform(),
 };

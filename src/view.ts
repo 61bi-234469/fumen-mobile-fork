@@ -100,6 +100,8 @@ export const view: View<State, Actions> = (state, actions) => {
             keepGrayOnPaintDrag: state.temporary.userSettings.keepGrayOnPaintDrag,
             flagsHidden: state.temporary.userSettings.flagsHidden,
             boardInfoVisible: state.temporary.userSettings.boardInfoVisible,
+            boardPcRateVisible: state.temporary.userSettings.boardPcRateVisible,
+            boardCoverRateVisible: state.temporary.userSettings.boardCoverRateVisible,
             initialScreen: state.temporary.userSettings.initialScreen,
             openTreeScreenOnTreeData: state.temporary.userSettings.openTreeScreenOnTreeData,
             loop: state.temporary.userSettings.loop,

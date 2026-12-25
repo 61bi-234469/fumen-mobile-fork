@@ -40,9 +40,35 @@ export const resources = {
         ClearedAllPages: '全{{count}}ページを消去しました',
     },
     BoardInfo: {
-        Full: 'HEIGHT {{height}} · BLOCKS {{blocks}} · EMPTY {{empty}} ({{multiple}}) · PC {{lines}}',
-        Short: 'H {{height}} · B {{blocks}} · E {{empty}} ({{multiple}}) · PC {{lines}}',
-        Minimal: 'E{{empty}}({{multiple}}) PC{{lines}}',
+        Full: 'HEIGHT {{height}} · BLOCKS {{blocks}} · EMPTY {{empty}} ({{multiple}}) · MIN {{lines}}',
+        Short: 'H {{height}} · B {{blocks}} · E {{empty}} ({{multiple}}) · MIN {{lines}}',
+        Minimal: 'E{{empty}}({{multiple}}) MIN{{lines}}',
+        PcRate: 'PC {{lines}}L {{value}}',
+        PcFewest: ' · {{lines}}L {{value}}',
+        PcNoLines: 'PC {{value}}',
+        CoverRate: 'COVER {{value}}',
+        Setting: {
+            Lines: 'LINES {{lines}}',
+            HoldOff: 'HOLD OFF',
+            No180: '180° OFF',
+            HardDrop: 'HARD DROP',
+            MiniOff: 'MINI OFF',
+            Mirror: 'MIRROR',
+        },
+        Condition: {
+            Tspin: 'T-SPIN',
+            Tss: 'TSS',
+            Tsd: 'TSD',
+            Tst: 'TST',
+            Quad: 'QUAD',
+            B2b: 'B2B',
+        },
+        Ok: 'OK',
+        Ng: 'NG',
+        Need: 'NEED {{required}}',
+        Time: 'TIME',
+        Memory: 'MEM',
+        Error: 'ERR',
     },
     UserSettings: {
         Title: 'ユーザー設定',
@@ -73,8 +99,24 @@ export const resources = {
         BoardInfo: {
             Title: '盤面情報を表示',
             Description: 'Edit画面の盤面の上端に、高さ・ブロック数・空きマス数を表示します。'
-                + '4n は空きマス数が4の倍数、PC 4L はマス数の上で最少4ラインのパフェが可能、PC — は不可という意味です。'
+                + '4n は空きマス数が4の倍数、MIN 4L はマス数の上で最少4ラインのパフェが可能、MIN — は不可という意味です。'
                 + '実際に消せるかはSOLVEで確認できます。',
+        },
+        BoardPcRate: {
+            Title: 'PC成功率を表示',
+            Description: 'Edit画面の盤面の上端に、今の盤面のパフェ成功率を表示します。'
+                + '編集が止まるたびに、SOLVEのPCの設定とツモで計算します。'
+                + 'SOLVEのLinesを上限に、マス数の上で可能な最大のライン数を使います（盤面のほうが高ければMIN）。'
+                + 'MINと違うときは、MINの成功率も並べます。'
+                + '細い文字は、ツモと初期値から変えた設定です。'
+                + 'NEED 10 はツモが10個必要、— は計算の対象外（ツモが複数通りで、5,040通りか残り8ミノを超える盤面など）という意味です。',
+        },
+        BoardCoverRate: {
+            Title: 'COVER成功率を表示',
+            Description: 'Edit画面の盤面の上端に、色付きミノの形を組める確率を表示します。'
+                + '対象は現在のページの色付きミノだけです。Mirrorやツモなどは、SOLVEのCOVERの設定に従います。'
+                + '細い文字は、ツモと初期値から変えた設定です。'
+                + '— は計算の対象外（色付きミノがない盤面など）という意味です。',
         },
         InitialScreen: {
             Title: '初期画面',

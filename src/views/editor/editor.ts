@@ -27,6 +27,7 @@ import {
 } from './responsive_layout';
 import { pieceQueueOverlays } from './piece_queue_overlay';
 import { boardInfoBadge, resolveBoardInfoBadge } from './board_info_badge';
+import { isBoardCommentPending } from '../../actions/board_rate';
 import { resolveCurrentColdClearMenuQueueState } from '../../actions/cold_clear';
 import { computeInputStats, resolveInputRulesPreset } from '../../lib/input_stats';
 import { inputChainPanel, inputStatsPanel } from './input_stats_panel';
@@ -320,7 +321,7 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
             });
     };
     const statsPanel = buildStatsPanel();
-    const boardInfo = resolveBoardInfoBadge(state);
+    const boardInfo = resolveBoardInfoBadge(state, isBoardCommentPending(state));
     const queueOverlays = layout.pieceQueue.visible ? pieceQueueOverlays({
         queueState,
         statsPanel,
@@ -453,6 +454,7 @@ const ScreenField = (state: State, actions: Actions, layout: EditorLayout) => {
         }),
 
         ...(boardInfo !== undefined ? [boardInfoBadge(boardInfo, {
+            actions,
             fieldTop: layout.field.topLeft.y,
             fieldWidth: layout.field.size.width,
         })] : []),

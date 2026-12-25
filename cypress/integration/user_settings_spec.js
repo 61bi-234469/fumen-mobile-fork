@@ -436,7 +436,7 @@ describe('User settings', () => {
         badge().should('not.exist');
 
         operations.menu.setBoardInfoVisible(true);
-        badge().should('contain.text', 'PC 2L')
+        badge().should('contain.text', 'MIN 2L')
             .and('have.attr', 'data-height', '0').and('have.attr', 'data-blocks', '0');
 
         // Drawing goes through to the field and moves the numbers
@@ -446,7 +446,7 @@ describe('User settings', () => {
         operations.mode.block.click(1, 1);
         badge().should('have.attr', 'data-height', '2').and('have.attr', 'data-blocks', '2')
             .and('have.attr', 'data-empty', '18').and('have.attr', 'data-pc-lines', '3');
-        badge().should('contain.text', '(4n+2)').and('contain.text', 'PC 3L');
+        badge().should('contain.text', '(4n+2)').and('contain.text', 'MIN 3L');
 
         // A COMP mino counts once its four cells are in the page
         operations.mode.block.Completion();
@@ -466,6 +466,81 @@ describe('User settings', () => {
         visit({ mode: 'edit', reload: true });
         cy.get(datatest('editor-field-frame')).should('exist');
         badge().should('not.exist');
+    });
+
+    it('shows the PC and COVER success rates of the board with their settings on, the same as SOLVE', () => {
+        const pcRate = () => cy.get(datatest('board-info-pc-rate'));
+        const coverRate = () => cy.get(datatest('board-info-cover-rate'));
+        const fewestRate = () => cy.get(datatest('board-info-pc-fewest-rate'));
+        const pcSettings = () => cy.get(datatest('board-info-pc-settings'));
+        cy.clearLocalStorage();
+        // Gray from x = 3 on the bottom four rows
+        visit({ mode: 'edit', fumen: 'v115@AhG8CeG8CeG8CeG8JeAgH' });
+        cy.get(datatest('editor-field-frame')).should('exist');
+        cy.get(datatest('board-info-badge')).should('not.exist');
+
+        // Cancel leaves them off
+        cy.get(datatest('btn-editor-user-settings')).click();
+        cy.get(datatest('switch-board-pc-rate')).should('not.be.checked').check({ force: true });
+        cy.get(datatest('switch-board-cover-rate')).should('not.be.checked').check({ force: true });
+        cy.get(datatest('btn-cancel')).click();
+        cy.get(datatest('board-info-badge')).should('not.exist');
+
+        operations.menu.setBoardRateVisible({ pc: true, cover: true });
+        pcRate().should('have.attr', 'data-status', 'done')
+            .and('have.attr', 'data-success', '352').and('have.attr', 'data-total', '840')
+            .and('have.text', 'PC 4L 41.90%');
+        // Four lines are the fewest too
+        fewestRate().should('not.exist');
+        pcSettings().should('have.text', '*p7');
+        // No coloured mino to build
+        coverRate().should('have.attr', 'data-status', 'none').and('have.text', 'COVER —');
+
+        operations.mode.block.open();
+        operations.mode.block.O();
+        operations.mode.block.click(1, 0);
+        operations.mode.block.click(2, 0);
+        operations.mode.block.click(1, 1);
+        operations.mode.block.click(2, 1);
+        pcRate().should('have.attr', 'data-status', 'done')
+            .and('have.attr', 'data-success', '50').and('have.attr', 'data-total', '210')
+            .and('have.text', 'PC 4L 23.81%');
+        coverRate().should('have.attr', 'data-status', 'done')
+            .and('have.attr', 'data-success', '12').and('have.attr', 'data-total', '42')
+            .and('have.text', 'COVER 28.57%');
+
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('pc-finder-rate')).should('contain.text', '50 / 210');
+        operations.pcFinder.close();
+        operations.mode.utils.openCoverFinder();
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('contain.text', '12 / 42');
+        operations.coverFinder.close();
+
+        // The last two of four lines, with six gray columns
+        visit({ mode: 'edit', fumen: 'v115@VhF8DeF8JeAgH' });
+        pcRate().should('have.attr', 'data-status', 'done').and('have.text', 'PC 4L 19.05%');
+        fewestRate().should('have.attr', 'data-status', 'done').and('have.text', ' · 2L 0.00%');
+        // Five lines cannot be cleared from here, so four stay; the settings say what was asked for
+        operations.mode.utils.openPcFinder();
+        operations.pcFinder.setLines(5);
+        operations.pcFinder.setQueue('*p6');
+        operations.pcFinder.close();
+        pcRate().should('have.attr', 'data-status', 'need').and('have.text', 'PC 4L NEED 7');
+        pcSettings().should('have.text', 'LINES 5 · *p6');
+
+        visit({ mode: 'edit', reload: true });
+        pcRate().should('exist');
+        coverRate().should('exist');
+
+        operations.menu.setBoardRateVisible({ pc: false, cover: true });
+        pcRate().should('not.exist');
+        coverRate().should('exist');
+        operations.menu.setBoardRateVisible({ pc: false, cover: false });
+        cy.get(datatest('board-info-badge')).should('not.exist');
     });
 
     it('defaults page rotation to no limit and persists the page count', () => {

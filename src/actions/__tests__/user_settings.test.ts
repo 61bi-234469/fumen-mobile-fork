@@ -39,6 +39,8 @@ const baseUserSettings = {
     keepGrayOnPaintDrag: false,
     flagsHidden: true,
     boardInfoVisible: false,
+    boardPcRateVisible: false,
+    boardCoverRateVisible: false,
     initialScreen: 'reader',
     openTreeScreenOnTreeData: true,
     utilsMenuPinned: false,
@@ -68,6 +70,8 @@ const createState = (override: any = {}) => ({
         keepGrayOnPaintDrag: false,
         flagsHidden: true,
         boardInfoVisible: false,
+        boardPcRateVisible: false,
+        boardCoverRateVisible: false,
         initialScreen: 'reader',
         openTreeScreenOnTreeData: true,
         utilsMenuPinned: false,
@@ -433,13 +437,45 @@ describe('userSettingsActions', () => {
         });
     });
 
+    describe('board rate lines', () => {
+        const on = { boardPcRateVisible: true, boardCoverRateVisible: true };
+
+        test('are kept in the modal, each on its own', () => {
+            const state = createState();
+            const pc = userSettingsActions.keepBoardPcRateVisible({ visible: true })(state);
+            expect(pc.temporary.userSettings).toEqual({ ...baseUserSettings, boardPcRateVisible: true });
+            const cover = userSettingsActions.keepBoardCoverRateVisible({ visible: true })(state);
+            expect(cover.temporary.userSettings).toEqual({ ...baseUserSettings, boardCoverRateVisible: true });
+        });
+
+        test('open in the modal as they are', () => {
+            const state = createState();
+            Object.assign(state.mode, on);
+            const next = userSettingsActions.copyUserSettingsToTemporary()(state);
+            expect(next.temporary.userSettings).toMatchObject(on);
+        });
+
+        // Saving replaces the whole settings object
+        test('stay on when another setting is saved', () => {
+            const state = createState();
+            Object.assign(state.mode, on);
+            mockActions.changeUtilsMenuPinned = jest.fn(() => () => undefined);
+            mockActions.changeGifFrameDelay = jest.fn(() => () => undefined);
+            userSettingsActions.setUtilsMenuPinned({ enable: true })(state);
+            userSettingsActions.setGifFrameDelay({ delayMs: 100 })(state);
+            expect(saveUserSettingsMock).toHaveBeenCalledTimes(2);
+            expect(saveUserSettingsMock).toHaveBeenNthCalledWith(1, expect.objectContaining(on));
+            expect(saveUserSettingsMock).toHaveBeenNthCalledWith(2, expect.objectContaining(on));
+        });
+    });
+
     describe('commitUserSettings', () => {
         beforeEach(() => {
             const actionNames = [
                 'changeGhostVisible', 'changeLoop', 'changeShortcutLabelVisible', 'changeGradient',
                 'changeDeleteSpawnMinoOnPaintDrag', 'changePaintPaletteMinoDesign', 'changeKeepGrayOnPaintDrag',
                 'changeFlagsHidden',
-                'changeBoardInfoVisible',
+                'changeBoardInfoVisible', 'changeBoardPcRateVisible', 'changeBoardCoverRateVisible',
                 'changeInitialScreen',
                 'changeOpenTreeScreenOnTreeData', 'changeUtilsMenuPinned',
                 'changePaletteShortcuts', 'changeEditShortcuts', 'changePieceShortcuts',
@@ -475,6 +511,8 @@ describe('userSettingsActions', () => {
                 grayAfterLineClear: true,
                 flagsHidden: false,
                 boardInfoVisible: true,
+                boardPcRateVisible: true,
+                boardCoverRateVisible: true,
                 paintPaletteMinoDesign: true,
                 keepGrayOnPaintDrag: true,
                 utilsMenuPinned: true,
@@ -498,8 +536,12 @@ describe('userSettingsActions', () => {
                 paintPaletteMinoDesign: false,
                 flagsHidden: true,
                 boardInfoVisible: false,
+                boardPcRateVisible: false,
+                boardCoverRateVisible: false,
             }));
             expect(mockActions.changeBoardInfoVisible).toHaveBeenCalledWith({ visible: true });
+            expect(mockActions.changeBoardPcRateVisible).toHaveBeenCalledWith({ visible: true });
+            expect(mockActions.changeBoardCoverRateVisible).toHaveBeenCalledWith({ visible: true });
             expect(mockActions.changeFlagsHidden).toHaveBeenCalledWith({ hidden: false });
             expect(mockActions.changePaintPaletteMinoDesign).toHaveBeenCalledWith({ enable: true });
             expect(mockActions.changeKeepGrayOnPaintDrag).toHaveBeenCalledWith({ enable: true });

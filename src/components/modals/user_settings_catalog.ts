@@ -3,7 +3,7 @@ import { i18n } from '../../locales/keys';
 
 export type SettingId =
     | 'delete-spawn-mino-on-paint-drag' | 'keep-gray-on-paint-drag' | 'paint-palette-mino-design' | 'flags-hidden'
-    | 'board-info'
+    | 'board-info' | 'board-pc-rate' | 'board-cover-rate'
     | 'gradient' | 'gray-after-line-clear'
     | 'open-tree-screen-on-tree-data' | 'piece-shortcuts' | 'ghost-visible'
     | 'piece-arr' | 'piece-das' | 'piece-dcd' | 'piece-sdf' | 'piece-softdrop-priority'
@@ -47,6 +47,16 @@ export const settingsCatalog: Record<SettingId, SettingDefinition> = {
         title: i18n.UserSettings.BoardInfo.Title,
         description: i18n.UserSettings.BoardInfo.Description,
     },
+    'board-pc-rate': {
+        type: 'switch', datatestBase: 'switch-board-pc-rate',
+        title: i18n.UserSettings.BoardPcRate.Title,
+        description: i18n.UserSettings.BoardPcRate.Description,
+    },
+    'board-cover-rate': {
+        type: 'switch', datatestBase: 'switch-board-cover-rate',
+        title: i18n.UserSettings.BoardCoverRate.Title,
+        description: i18n.UserSettings.BoardCoverRate.Description,
+    },
     gradient: { type: 'custom', title: i18n.UserSettings.Gradient.Title },
     'gray-after-line-clear': {
         type: 'switch', datatestBase: 'switch-gray-after-line-clear', title: i18n.TreeView.GrayAfterLineClear,
@@ -78,7 +88,7 @@ export const settingsCatalog: Record<SettingId, SettingDefinition> = {
 export const tabLayout: Record<UserSettingsTab, SettingId[]> = {
     edit: [
         'delete-spawn-mino-on-paint-drag', 'keep-gray-on-paint-drag', 'paint-palette-mino-design', 'flags-hidden',
-        'board-info', 'gradient', 'gray-after-line-clear',
+        'board-info', 'board-pc-rate', 'board-cover-rate', 'gradient', 'gray-after-line-clear',
     ],
     input: [
         'ghost-visible', 'piece-arr', 'piece-das', 'piece-dcd', 'piece-sdf',

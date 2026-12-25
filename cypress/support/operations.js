@@ -1000,6 +1000,22 @@ export const operations = {
             }
             cy.get(datatest('btn-save')).click();
         },
+        // Edit画面の盤面に重ねるPC / COVER成功率の行を切り替える (フィールドタブ)
+        setBoardRateVisible: ({ pc, cover }) => {
+            operations.menu.openUserSettings();
+            operations.menu.selectUserSettingsTab('edit');
+            const set = (name, visible) => {
+                const target = cy.get(datatest(name));
+                if (visible) {
+                    target.check({ force: true });
+                } else {
+                    target.uncheck({ force: true });
+                }
+            };
+            set('switch-board-pc-rate', pc);
+            set('switch-board-cover-rate', cover);
+            cy.get(datatest('btn-save')).click();
+        },
         // 0を渡すと上限なし。
         setPageRotationLimit: (limit) => {
             operations.menu.openUserSettings();

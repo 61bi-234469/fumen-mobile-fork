@@ -138,12 +138,14 @@ const rateRowsOf = (
         [boardRateConditionName(condition), boardRateValue(result)].filter(Boolean).join(' ')
     );
     if (kind === 'cover') {
+        const { CongruentRate, CoverRate } = i18n.BoardInfo;
+        const rateText = source.coverSource === 'congruent' ? CongruentRate : CoverRate;
         return conditions.map((condition, index): BoardRateRow => {
             const result = resultOf(boardRateLineOf('cover', condition));
             return {
                 kind, condition, result,
                 lines: null,
-                text: i18n.BoardInfo.CoverRate(valueTextOf(condition, result)),
+                text: rateText(valueTextOf(condition, result)),
                 fewest: null,
                 settings: settingsTextOf(index),
             };

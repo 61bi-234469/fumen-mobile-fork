@@ -27,6 +27,7 @@ const sourceOf = (extra: Partial<BoardRateSource> = {}): BoardRateSource => ({
     coverFinder: {
         options: defaultCoverFinderOptions, input: initialCoverFinderInput, ui: defaultCoverUiState,
     },
+    coverSource: 'colored',
     ...extra,
 });
 
@@ -119,6 +120,21 @@ describe('buildBoardRateKeys', () => {
 
     test('a colour only matters to COVER', () => {
         expect(changedBy(({ pages }) => pages[0].field.obj!.setToPlayField(0, Piece.T))).toEqual(['cover:none']);
+    });
+
+    test('the source of COVER changes its key, and Congruent leaves out which colour a cell has', () => {
+        const source = sourceOf({ coverSource: 'congruent' });
+        const cells = source.pages[0].field.obj!;
+        cells.setToPlayField(0, Piece.T);
+        const coverKeyOf = () => keysOf(source)['cover:none'];
+        const before = coverKeyOf();
+        expect(keysOf({ ...source, coverSource: 'colored' })['cover:none']).not.toBe(before);
+        expect(keysOf({ ...source, coverSource: 'colored' })['pc:none']).toBe(keysOf(source)['pc:none']);
+        cells.setToPlayField(0, Piece.L);
+        expect(coverKeyOf()).toBe(before);
+        // Gray is the board the shape stands on
+        cells.setToPlayField(0, Piece.Gray);
+        expect(coverKeyOf()).not.toBe(before);
     });
 
     test('a page index or a rotation system changes both', () => {

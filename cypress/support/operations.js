@@ -1016,6 +1016,14 @@ export const operations = {
             set('switch-board-cover-rate', cover);
             cy.get(datatest('btn-save')).click();
         },
+        // COVER成功率の対象（colored / congruent）を選ぶ（スイッチがオンのときだけ選べる）
+        setBoardCoverRateSource: (source) => {
+            operations.menu.openUserSettings();
+            operations.menu.selectUserSettingsTab('edit');
+            cy.get(datatest(`segment-board-cover-rate-source-${source}`)).click()
+                .should('have.attr', 'aria-checked', 'true');
+            cy.get(datatest('btn-save')).click();
+        },
         // 成功率を出す条件のうち、渡したものを1つずつ切り替える（スイッチがオンのときだけ選べる）
         toggleBoardRateConditions: ({ pc = [], cover = [] }) => {
             const toggle = (kind, name) => cy.get(datatest(`btn-board-rate-condition-${kind}-${name}`)).click();

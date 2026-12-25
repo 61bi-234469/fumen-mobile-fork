@@ -47,6 +47,7 @@ export const resources = {
         PcFewest: ' · {{lines}}L {{value}}',
         PcNoLines: 'PC {{value}}',
         CoverRate: 'COVER {{value}}',
+        CongruentRate: 'CONGRUENT {{value}}',
         Solve: 'この設定でSOLVEの探索を実行',
         Setting: {
             Lines: 'LINES {{lines}}',
@@ -116,12 +117,16 @@ export const resources = {
         },
         BoardCoverRate: {
             Title: 'COVER成功率を表示',
-            Description: 'Edit画面の盤面の上端に、色付きミノの形を組める確率を表示します。'
-                + '対象は現在のページの色付きミノだけです。Mirrorやツモなどは、SOLVEのCOVERの設定に従います。'
+            Description: 'Edit画面の盤面の上端に、現在のページの色付きミノを組める確率を表示します。'
+                + '「現在のページ」は描いたとおりの組み方だけ、「Congruent」は同じ形になるすべての組み方が対象です。'
+                + 'Mirrorやツモなどは、SOLVEのCOVERの設定に従います。'
                 + '条件を複数選ぶと、条件ごとに1行ずつ表示します。'
                 + '細い文字は、ツモと初期値から変えた設定です。'
                 + '— は計算の対象外（色付きミノがない盤面など）という意味です。'
-                + '成功率をタップすると、その条件をSOLVEにセットして探索します。',
+                + '成功率をタップすると、その対象と条件をSOLVEにセットして探索します。',
+        },
+        BoardCoverRateSource: {
+            Title: '計算の対象',
         },
         BoardRateConditions: {
             Title: '表示する条件',

@@ -632,6 +632,50 @@ describe('User settings', () => {
         cy.get(datatest('board-info-badge')).should('not.exist');
     });
 
+    it('rates the coloured minos as drawn or as a Congruent shape, whichever the settings say', () => {
+        const coverRate = () => cy.get(datatest('board-info-cover-rate'));
+        const segment = source => cy.get(datatest(`segment-board-cover-rate-source-${source}`));
+        cy.clearLocalStorage();
+        // A coloured 4x4 square of I cells, which splits into I pieces in two ways
+        visit({ mode: 'edit', fumen: 'v115@9gzhFezhFezhFezhPeAgl' });
+        cy.get(datatest('btn-editor-user-settings')).click();
+        cy.get(datatest('group-board-cover-rate-source')).should('not.exist');
+        cy.get(datatest('switch-board-cover-rate')).check({ force: true });
+        segment('colored').should('have.attr', 'aria-checked', 'true');
+        segment('congruent').should('have.attr', 'aria-checked', 'false');
+        cy.get(datatest('btn-save')).click();
+        coverRate().should('have.attr', 'data-status', 'none').and('have.text', 'COVER —');
+
+        operations.menu.setBoardCoverRateSource('congruent');
+        coverRate().should('have.attr', 'data-status', 'done').and('contain.text', 'CONGRUENT ');
+
+        // A tap searches the shape in SOLVE, with the same outcome
+        coverRate().then(($rate) => {
+            const [success, total] = ['data-success', 'data-total'].map(name => Number($rate.attr(name)));
+            expect(success).to.be.within(1, total - 1);
+            coverRate().click();
+            operations.coverFinder.waitDone();
+            cy.get(datatest('cover-finder-rate')).should('contain.text', 'Congruent')
+                .and('contain.text', `(${success.toLocaleString('en-US')} / ${total.toLocaleString('en-US')})`);
+        });
+        operations.coverFinder.close();
+
+        // The source of SOLVE does not move the one of the board
+        operations.mode.utils.openCoverFinder();
+        cy.get(datatest('btn-cover-finder-toggle-setup')).click();
+        operations.coverFinder.setSource('colored');
+        operations.coverFinder.close();
+        coverRate().should('have.attr', 'data-status', 'done').and('contain.text', 'CONGRUENT ');
+
+        // Kept after a reload
+        visit({ mode: 'edit', reload: true });
+        coverRate().should('contain.text', 'CONGRUENT ');
+        operations.menu.setBoardCoverRateSource('colored');
+        coverRate().should('contain.text', 'COVER ');
+        operations.menu.setBoardRateVisible({ pc: false, cover: false });
+        cy.get(datatest('board-info-badge')).should('not.exist');
+    });
+
     it('defaults page rotation to no limit and persists the page count', () => {
         cy.clearLocalStorage();
         visit({ mode: 'edit' });

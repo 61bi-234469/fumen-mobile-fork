@@ -56,7 +56,7 @@ const createState = ({ comment = '', pc = {}, cover = {} }: { comment?: string; 
         }],
         currentIndex: 0,
     },
-    mode: { rotationSystem: 'srs' },
+    mode: { rotationSystem: 'srs', boardCoverRateSource: 'colored' },
     modal: { pcFinder: false, coverFinder: false },
     tree: { enabled: false, nodes: [], rootId: null, activeNodeId: null },
     editorUi: { solverTool: 'ai' },
@@ -113,6 +113,18 @@ describe('solveBoardRate', () => {
         expect(mockCoverWorker.start).toHaveBeenCalledTimes(1);
         expect(mockCoverWorker.start.mock.calls[0][0].setups).toHaveLength(1);
         expect(mockPcWorker.start).not.toHaveBeenCalled();
+    });
+
+    test('searches COVER on the shape when the rate is for Congruent', () => {
+        const state = createState();
+        state.mode.boardCoverRateSource = 'congruent';
+        const next = solve(state, { kind: 'cover', condition: 'none', lines: null });
+        expect(next.coverFinder.input.source).toBe('congruent');
+        expect(next.coverFinder.run.status).toBe('running');
+        const [request] = mockCoverWorker.start.mock.calls[0];
+        expect(request).toMatchObject({ setups: [], shape: { cells: [0, 1, 10, 11] } });
+        // SOLVE lists the setups as well
+        expect(request.unionOnly).toBeUndefined();
     });
 
     test('opens SOLVE with its settings unfolded when nothing can be searched', () => {

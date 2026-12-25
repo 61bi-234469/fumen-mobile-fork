@@ -137,8 +137,8 @@ export const boardRateActions: Readonly<BoardRateActions> = {
         return sequence(state, [
             actions.openCoverFinderModal(),
             actions.setCoverFinderOptions(withBoardRateCondition(options, condition)),
-            // The badge rates the coloured minos of the current page, whatever SOLVE was set to
-            actions.setCoverFinderInput({ source: 'colored' }),
+            // The badge has a source of its own, whatever SOLVE was set to
+            actions.setCoverFinderInput({ source: state.mode.boardCoverRateSource }),
             actions.setCoverFinderUi({ setupCollapsed: false }),
             hasQueue ? actions.startCoverFinderSearch() : undefined,
         ]);

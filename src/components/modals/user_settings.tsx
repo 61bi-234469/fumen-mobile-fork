@@ -14,6 +14,7 @@ import type { SpawnRotationMode } from '../../lib/spawn_rotation';
 import {
     BOARD_RATE_CONDITION_CHOICES, BoardRateConditionChoice, BoardRateConditionChoices,
 } from '../../lib/board_rate/conditions';
+import { BOARD_COVER_RATE_SOURCES, BoardCoverRateSource } from '../../lib/board_rate/cover_source';
 import type { BoardRateKind } from '../../lib/board_rate/types';
 import { tabLayout } from './user_settings_catalog';
 import { boardRateConditionName } from '../../views/editor/board_info_badge';
@@ -30,6 +31,7 @@ interface UserSettingsModalProps {
     boardInfoVisible: boolean;
     boardPcRateVisible: boolean;
     boardCoverRateVisible: boolean;
+    boardCoverRateSource: BoardCoverRateSource;
     boardRateConditions: BoardRateConditionChoices;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
@@ -62,6 +64,7 @@ interface UserSettingsModalProps {
         keepBoardInfoVisible: (data: { visible: boolean }) => void;
         keepBoardPcRateVisible: (data: { visible: boolean }) => void;
         keepBoardCoverRateVisible: (data: { visible: boolean }) => void;
+        keepBoardCoverRateSource: (data: { source: BoardCoverRateSource }) => void;
         toggleBoardRateCondition: (data: { kind: BoardRateKind, condition: BoardRateConditionChoice }) => void;
         keepInitialScreen: (data: { initialScreen: InitialScreenSetting }) => void;
         keepOpenTreeScreenOnTreeData: (data: { enable: boolean }) => void;
@@ -167,6 +170,7 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
         boardInfoVisible,
         boardPcRateVisible,
         boardCoverRateVisible,
+        boardCoverRateSource,
         boardRateConditions,
         initialScreen,
         openTreeScreenOnTreeData,
@@ -520,6 +524,33 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
         );
     };
 
+    // COVER成功率の対象。選択肢の名前はSOLVEのSourceと揃える
+    const renderBoardCoverRateSource = () => {
+        const { Colored, Congruent } = i18n.CoverFinder.Target;
+        const title = i18n.UserSettings.BoardCoverRateSource.Title();
+        return (
+            <div key="board-cover-rate-source" style={style({ padding: '0 8px 10px' })}>
+                <div key="title" style={style({ color: '#333', fontSize: px(13) })}>{title}</div>
+                <div key="choices" datatest="group-board-cover-rate-source" role="radiogroup" aria-label={title}
+                     style={style({
+                         border: 'solid 1px #bbb',
+                         borderRadius: px(4),
+                         display: 'inline-flex',
+                         marginTop: px(6),
+                         overflow: 'hidden',
+                     })}>
+                    {BOARD_COVER_RATE_SOURCES.map((source, index) => renderSegment({
+                        datatest: `segment-board-cover-rate-source-${source}`,
+                        label: source === 'congruent' ? Congruent() : Colored(),
+                        selected: source === boardCoverRateSource,
+                        first: index === 0,
+                        onSelect: () => actions.keepBoardCoverRateSource({ source }),
+                    }))}
+                </div>
+            </div>
+        );
+    };
+
     const onchangeGradient = (index: number, value: string) => {
         const replaced = gradient.substring(0, index) + value + gradient.substring(index + 1, gradient.length);
         actions.keepGradient({ gradient: replaced });
@@ -778,7 +809,8 @@ export const UserSettingsModal: Component<UserSettingsModalProps> = (
                                 description: i18n.UserSettings.BoardCoverRate.Description(),
                                 checked: boardCoverRateVisible,
                                 onChange: checked => actions.keepBoardCoverRateVisible({ visible: checked }),
-                                details: boardCoverRateVisible ? renderBoardRateConditions('cover') : undefined,
+                                details: boardCoverRateVisible
+                                    ? [renderBoardCoverRateSource(), renderBoardRateConditions('cover')] : undefined,
                             })}
 
                             {renderSwitch({

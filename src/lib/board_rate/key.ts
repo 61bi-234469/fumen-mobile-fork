@@ -1,5 +1,5 @@
 import { CoverFinderInput, CoverFinderOptions } from '../cover_finder/state';
-import { FieldConstants, Piece } from '../enums';
+import { FieldConstants, isMinoPiece, Piece } from '../enums';
 import { Field } from '../fumen/field';
 import { resolvePageCommentText } from '../pages';
 import { PcFinderBoard, readPageQueue } from '../pc_finder/start';
@@ -20,7 +20,7 @@ const PC_OPTIONS_LEFT_OUT: (keyof PcFinderOptions)[] = [
     'solutionLimit', 'findMinimal', 'timeLimitSec', 'conditionTimeLimitSec',
 ];
 const COVER_OPTIONS_LEFT_OUT: (keyof CoverFinderOptions)[] = ['condition', 'tspinLines', 'timeLimitSec'];
-// The badge always rates the coloured minos of the current page
+// The badge has a source of its own, which only reads the current page
 const COVER_INPUT_LEFT_OUT: (keyof CoverFinderInput)[] = [
     'source', 'pagesEnd', 'rangeAll', 'rangeStart', 'rangeEnd',
 ];
@@ -40,6 +40,14 @@ const cellsOf = (field: Field, digitOf: (piece: Piece) => number): string => {
     return cells;
 };
 
+// Congruent only needs to know which cells are gray and which are coloured, whatever the colour
+const shapeDigitOf = (cell: Piece): number => {
+    if (cell === Piece.Empty) {
+        return 0;
+    }
+    return isMinoPiece(cell) ? 2 : 1;
+};
+
 const originOf = (ui: SolverCommentQueueUi | undefined) => (
     ui !== undefined ? [ui.inputOriginPageIndex, ui.quizInputOriginPageIndex, ui.commentQueueText] : null
 );
@@ -54,7 +62,7 @@ export const buildBoardRateKeys = (
     if (conditions.pc.length === 0 && conditions.cover.length === 0) {
         return {};
     }
-    const { pages, pageIndex, rotationSystem, pcFinder, coverFinder } = source;
+    const { pages, pageIndex, rotationSystem, pcFinder, coverFinder, coverSource } = source;
     const { piece, flags } = pages[pageIndex];
     const shared = [
         pageIndex,
@@ -88,7 +96,8 @@ export const buildBoardRateKeys = (
     if (conditions.cover.length > 0) {
         const cover = JSON.stringify([
             ...shared,
-            cellsOf(board.commandField, cell => cell),
+            coverSource,
+            cellsOf(board.commandField, coverSource === 'congruent' ? shapeDigitOf : cell => cell),
             entriesOf(coverFinder.options, COVER_OPTIONS_LEFT_OUT),
             entriesOf(coverFinder.input, COVER_INPUT_LEFT_OUT),
             originOf(coverFinder.ui),
@@ -116,6 +125,7 @@ export const boardRateSourceOf = (state: Readonly<State>): BoardRateSource => ({
     rotationSystem: state.mode.rotationSystem,
     pcFinder: state.pcFinder,
     coverFinder: state.coverFinder,
+    coverSource: state.mode.boardCoverRateSource,
 });
 
 /**

@@ -421,6 +421,11 @@ const loadUserSettings = () => {
         updated = true;
     }
 
+    if (settings.boardCoverRateSource !== undefined) {
+        main.changeBoardCoverRateSource({ source: settings.boardCoverRateSource });
+        updated = true;
+    }
+
     if (settings.boardRateConditions !== undefined) {
         main.changeBoardRateConditions({ conditions: settings.boardRateConditions });
         updated = true;

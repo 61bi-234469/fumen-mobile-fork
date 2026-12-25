@@ -1,4 +1,5 @@
 import { defaultBoardRateConditionChoices } from '../../lib/board_rate/conditions';
+import { defaultBoardCoverRateSource } from '../../lib/board_rate/cover_source';
 import { initialBoardRateState } from '../../lib/board_rate/types';
 import { initialCoverFinderState } from '../../lib/cover_finder/state';
 import { Piece } from '../../lib/enums';
@@ -52,7 +53,7 @@ const createState = (): any => ({
     },
     mode: {
         rotationSystem: 'srs', boardPcRateVisible: true, boardCoverRateVisible: true,
-        boardRateConditions: defaultBoardRateConditionChoices,
+        boardCoverRateSource: defaultBoardCoverRateSource, boardRateConditions: defaultBoardRateConditionChoices,
     },
     modal: { userSettings: false, pcFinder: false },
     coldClear: { isRunning: false, inputGuide: { status: 'idle' } },
@@ -156,6 +157,24 @@ describe('board rate actions', () => {
         }
         expect(Object.keys(mockState.boardRate)).toEqual(['pc:none', 'pc:b2b']);
         expect(mockCoverWorker.start).not.toHaveBeenCalled();
+    });
+
+    test('rates COVER again when its source changes', () => {
+        const mode = { ...mockState.mode, boardPcRateVisible: false };
+        const keys = render({ mode });
+        jest.advanceTimersByTime(300);
+        const [colored, onColored] = mockCoverWorker.start.mock.calls[0];
+        expect(colored.shape).toBeUndefined();
+        onColored({ type: 'done', runId: colored.runId, unionSuccess: 2, total: 7 });
+        expect(mockState.boardRate['cover:none'].key).toBe(keys['cover:none']);
+        const congruentKeys = render({ mode: { ...mode, boardCoverRateSource: 'congruent' } });
+        jest.advanceTimersByTime(300);
+        const [congruent, onCongruent] = mockCoverWorker.start.mock.calls[1];
+        expect(congruent).toMatchObject({ setups: [], unionOnly: true, shape: { cells: [0, 1, 10, 11] } });
+        onCongruent({ type: 'done', runId: congruent.runId, unionSuccess: 3, total: 7 });
+        expect(mockState.boardRate['cover:none']).toEqual({
+            key: congruentKeys['cover:none'], result: { status: 'done', success: 3, total: 7 },
+        });
     });
 
     test('waits while a comment is being typed on this page', () => {

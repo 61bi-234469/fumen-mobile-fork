@@ -47,6 +47,7 @@
         PcFewest: ' · {{lines}}L {{value}}',
         PcNoLines: 'PC {{value}}',
         CoverRate: 'COVER {{value}}',
+        CongruentRate: 'CONGRUENT {{value}}',
         Solve: 'Search with these settings in SOLVE',
         Setting: {
             Lines: 'LINES {{lines}}',
@@ -115,11 +116,15 @@
         },
         BoardCoverRate: {
             Title: 'Show COVER success rate',
-            Description: 'Shows how often the coloured minos can be built at the top of the field in Edit. Only the'
-                + ' coloured minos of the current page count. Mirror, the queue and the other settings follow COVER'
+            Description: 'Shows how often the coloured minos of the current page can be built at the top of the field in'
+                + ' Edit. Current page takes them as they are drawn, and Congruent takes every way to build the same'
+                + ' shape. Mirror, the queue and the other settings follow COVER'
                 + ' in SOLVE. Each condition picked has a line of its own. Thin letters show the queue and the settings changed from their defaults. — means this'
-                + ' cannot be worked out here, such as without coloured minos. Tap a rate to set its condition in'
+                + ' cannot be worked out here, such as without coloured minos. Tap a rate to set it up in'
                 + ' SOLVE and search.',
+        },
+        BoardCoverRateSource: {
+            Title: 'Setups to rate',
         },
         BoardRateConditions: {
             Title: 'Conditions to show',

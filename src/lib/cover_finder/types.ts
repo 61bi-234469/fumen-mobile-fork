@@ -66,6 +66,8 @@ export interface CoverRequest {
     memoLimit: number;
     // A Congruent run: the setups come from the shape, and `setups` and `groups` are empty
     shape?: CoverShapeRequest;
+    // A Congruent run asked for its union rate alone: no setup is listed or rated, which is most of the work
+    unionOnly?: boolean;
 }
 
 export interface CoverRepresentative {

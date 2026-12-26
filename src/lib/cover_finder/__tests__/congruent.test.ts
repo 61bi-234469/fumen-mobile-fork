@@ -1,11 +1,11 @@
 import { Piece } from '../../enums';
 import { runPcFinderSearch } from '../../pc_finder/search';
-import { PcFinderResponse } from '../../pc_finder/types';
+import { PcFinderCondition, PcFinderResponse } from '../../pc_finder/types';
 import { CoverBoard, CoverBoardRules } from '../board';
 import { congruentSetupGraph, enumerateCongruentSetups, linkCongruentMirrors } from '../congruent';
 import { buildCoverGraph, CoverSuffixes, CoverWalker } from '../engine';
 import { CoverMemo } from '../memo';
-import { runCoverSearch } from '../search';
+import { CoverShapeGraphCache, runCoverSearch } from '../search';
 import { buildCoverShapeGraph, CoverPrepareBudget, CoverShapeIndex } from '../shape_graph';
 import {
     COVER_MAX_SETUPS, COVER_SHAPE_NAMESPACE, CoverRequest, CoverResponse, CoverShapeRequest, coverSetupId,
@@ -183,9 +183,11 @@ const shapeOf = (cells: number[], mirror: 'off' | 'include' = 'off'): CoverShape
         ? [{ cells: sorted, groups: 3 }] : [{ cells: sorted, groups: 1 }, { cells: mirrored, groups: 2 }];
 };
 
-const run = (input: CoverRequest, now: () => number = () => 0): CoverResponse[] => {
+const run = (
+    input: CoverRequest, now: () => number = () => 0, cache?: CoverShapeGraphCache,
+): CoverResponse[] => {
     const responses: CoverResponse[] = [];
-    runCoverSearch(input, { now, post: response => responses.push(response) });
+    runCoverSearch(input, { now, post: response => responses.push(response) }, cache);
     return responses;
 };
 
@@ -482,6 +484,74 @@ describe('runCoverSearch with a shape', () => {
 
         test('every shape a run can have fits below the namespace limit of the memo', () => {
             expect(COVER_SHAPE_NAMESPACE + COVER_MAX_SETUPS).toBeLessThanOrEqual(1 << 24);
+        });
+    });
+
+    describe('the graphs kept for the next condition', () => {
+        const conditions: PcFinderCondition[] = [
+            { kind: 'none' }, { kind: 'tspin', lines: 0, mini: true }, { kind: 'tspin', lines: 1, mini: true },
+            { kind: 'tspin', lines: 2, mini: true }, { kind: 'tspin', lines: 3, mini: true }, { kind: 'quad' },
+            { kind: 'b2b' },
+        ];
+        const queues = { kind: 'pattern' as const, pattern: '*p5', length: 5 };
+        const board = request(shapeOf(rect(0, 4, 4)).concat(shapeOf([14, 15, 16, 17], 'include')), {
+            queues, baseRows: rows(1008), useHold: true, unionOnly: true,
+        });
+
+        test('every condition gives what a run of its own gives, with the graphs built once', () => {
+            const cache: CoverShapeGraphCache = {};
+            const kept = new Set<unknown>();
+            const unions = conditions.map((condition) => {
+                const responses = run({ ...board, condition }, undefined, cache);
+                expect(responses).toEqual(run({ ...board, condition }));
+                kept.add(cache.last!.graphs);
+                return last(responses).unionSuccess;
+            });
+            expect(kept.size).toBe(1);
+            expect(new Set(unions).size).toBeGreaterThan(2);
+        });
+
+        test('another board, rule or memory limit builds its own', () => {
+            const cache: CoverShapeGraphCache = {};
+            for (const overrides of [
+                {}, { baseRows: rows(1008, 1) }, { shapes: shapeOf(rect(0, 4, 4)) },
+                { rotationSystem: 'srsPlus' as const }, { use180: true }, { softdrop: false }, { memoLimit: 4000000 },
+            ]) {
+                const input = { ...board, ...overrides };
+                const before = cache.last;
+                expect(run(input, undefined, cache)).toEqual(run(input));
+                expect(cache.last!.graphs).not.toBeNull();
+                expect(cache.last!.graphs).not.toBe(before && before.graphs);
+            }
+        });
+
+        test('a board out of memory stops the next conditions too, one out of time does not', () => {
+            const cache: CoverShapeGraphCache = {};
+            const small = { ...board, memoLimit: 200 };
+            const stopped = run(small, undefined, cache);
+            expect(stopped).toEqual([expect.objectContaining({ type: 'stopped', reason: 'memory', processed: 0 })]);
+            expect(cache.last!.graphs).toBeNull();
+            const next = { ...small, condition: conditions[6] };
+            expect(run(next, undefined, cache)).toEqual(run(next));
+            let clock = 0;
+            const late = run({ ...board, timeLimitMs: 5 }, () => {
+                clock += 1;
+                return clock;
+            }, cache);
+            expect(last(late)).toMatchObject({ type: 'stopped', reason: 'time', processed: 0 });
+            expect(cache.last).toBeUndefined();
+            expect(run(board, undefined, cache)).toEqual(run(board));
+        });
+
+        test('a run that lists the setups neither takes the graphs nor leaves any', () => {
+            const cache: CoverShapeGraphCache = {};
+            const listing = { ...board, unionOnly: undefined };
+            expect(run(listing, undefined, cache)).toEqual(run(listing));
+            expect(cache.last).toBeUndefined();
+            run(board, undefined, cache);
+            const { last: kept } = cache;
+            expect(run(listing, undefined, cache)).toEqual(run(listing));
+            expect(cache.last).toBe(kept);
         });
     });
 

@@ -9,9 +9,10 @@ import {
 
 export const BOARD_RATE_DELAY_MS = 300;
 
-// The worker wrappers of the PC and Cover finders. `start` returns why it could not start
+// The worker wrappers of the PC and Cover finders. `start` returns why it could not start; with `reuse` the worker
+// left from the run before, which has ended, goes on with this one
 export interface BoardRateWorker<TRequest, TResponse> {
-    start: (request: TRequest, onMessage: (response: TResponse) => void) => string | null;
+    start: (request: TRequest, onMessage: (response: TResponse) => void, reuse?: boolean) => string | null;
     terminate: () => void;
 }
 
@@ -65,6 +66,19 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
     let ready: Job[] = [];
     let running: { job: Job; runId: number; terminate: () => void } | null = null;
     let lastRunId = 0;
+    // The COVER worker stays after a run while another condition of the same key is to come: it has the shape graphs
+    let idleCoverKey: string | null = null;
+
+    const hasCoverOf = (key: string): boolean => (
+        ready.concat(waiting).some(job => job.part === 'cover' && job.key === key)
+    );
+
+    const stopIdleCover = (): void => {
+        if (idleCoverKey !== null) {
+            idleCoverKey = null;
+            deps.coverWorker().terminate();
+        }
+    };
 
     const stopRunning = (): void => {
         if (running !== null) {
@@ -79,7 +93,7 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
         getWorker: () => BoardRateWorker<TRequest, TResponse>,
         resultOf: (response: TResponse) => BoardRateResult | undefined,
     ): void => {
-        const { line, key } = job;
+        const { line, key, part } = job;
         lastRunId += 1;
         const runId = lastRunId;
         const planned = plan(runId);
@@ -93,17 +107,28 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
             if (running === null || running.runId !== runId) {
                 return;
             }
-            stopRunning();
+            if (part === 'cover' && result.status !== 'error' && hasCoverOf(key)) {
+                running = null;
+                idleCoverKey = key;
+            } else {
+                stopRunning();
+            }
             deps.apply(line, { key, result });
             runNext();
         };
+        const reuse = part === 'cover' && idleCoverKey === key;
+        if (reuse) {
+            idleCoverKey = null;
+        } else if (part === 'cover') {
+            stopIdleCover();
+        }
         running = { job, runId, terminate: () => worker.terminate() };
         const startError = worker.start(planned.request, (response) => {
             const result = resultOf(response);
             if (result !== undefined) {
                 finish(result);
             }
-        });
+        }, reuse);
         if (startError !== null) {
             finish({ status: 'error' });
         }
@@ -122,6 +147,9 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
                     run(job, runId => deps.planPc(part, condition, runId), deps.pcWorker, pcResultOf);
                 }
             }
+        }
+        if (idleCoverKey !== null && !hasCoverOf(idleCoverKey)) {
+            stopIdleCover();
         }
     };
 

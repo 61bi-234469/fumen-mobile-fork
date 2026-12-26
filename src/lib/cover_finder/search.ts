@@ -22,6 +22,12 @@ export interface CoverSearchHooks {
     post: (response: CoverResponse) => void;
 }
 
+// What a run can leave for the next one: the shape graphs of one board, so a worker never keeps more than one set
+export interface CoverShapeGraphCache {
+    // `units`: the memory of the preparation they take up. `graphs` is null when they did not fit in it
+    last?: { key: string; graphs: CoverShapeGraph[] | null; units: number };
+}
+
 const PROGRESS_INTERVAL_MS = 200;
 // Suffix ids go in a full 32-bit word of the memo key; this bounds the trie's memory instead
 const SUFFIX_LIMIT = 1 << 22;
@@ -45,9 +51,11 @@ const resolveQueues = (request: CoverRequest): Piece[][] => {
     return expandPcFinderPattern(elements, request.queues.length);
 };
 
-export const runCoverSearch = (request: CoverRequest, hooks: CoverSearchHooks): void => {
+export const runCoverSearch = (
+    request: CoverRequest, hooks: CoverSearchHooks, cache?: CoverShapeGraphCache,
+): void => {
     try {
-        search(request, hooks);
+        search(request, hooks, cache);
     } catch (error) {
         hooks.post({
             runId: request.runId, type: 'error', message: error instanceof Error ? error.message : String(error),
@@ -94,9 +102,9 @@ const groupCountOf = (groups: number[]): number => (
     groups.reduce((max, bits) => Math.max(max, 32 - Math.clz32(bits)), 1)
 );
 
-const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
+const search = (request: CoverRequest, hooks: CoverSearchHooks, cache?: CoverShapeGraphCache): void => {
     if (request.shapes !== undefined) {
-        searchCongruent(request, hooks);
+        searchCongruent(request, hooks, cache);
         return;
     }
     const { runId } = request;
@@ -274,10 +282,41 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
 // The best outcome of the shapes, in this order
 const OUTCOMES: CongruentOutcome[] = ['ok', 'conditionUnreachable', 'unbuildable', 'untileable'];
 
+// The graphs of the shapes. No condition is in them, so a run that wants the union alone takes those the cache has of
+// the same board, and the memory they count for. It lists no setup, so nothing else of the run is any different
+const shapeGraphsOf = (
+    request: CoverRequest, board: CoverBoard, budget: CoverPrepareBudget, cache?: CoverShapeGraphCache,
+): CoverShapeGraph[] => {
+    const { baseRows, rotationSystem, use180, softdrop, memoLimit } = request;
+    const shapes = request.shapes!.map(({ cells }) => cells);
+    const build = () => shapes.map(cells => (
+        buildCoverShapeGraph(baseRows, new CoverShapeIndex(cells, baseRows), board, budget)
+    ));
+    if (cache === undefined || !request.unionOnly) return build();
+    const key = JSON.stringify([baseRows, shapes, rotationSystem, use180, softdrop, memoLimit]);
+    const known = cache.last !== undefined && cache.last.key === key ? cache.last : undefined;
+    if (known !== undefined) {
+        if (known.graphs === null) throw COVER_MEMORY;
+        budget.hold(known.units);
+        return known.graphs;
+    }
+    // The old graphs go before the new ones take their memory
+    cache.last = undefined;
+    try {
+        const graphs = build();
+        cache.last = { key, graphs, units: budget.used };
+        return graphs;
+    } catch (error) {
+        // Running out of time can be the moment's fault; running out of memory is the board's
+        if (error === COVER_MEMORY) cache.last = { key, graphs: null, units: 0 };
+        throw error;
+    }
+};
+
 // A Congruent run: the graph of each shape judges the shape, and the union is any of them. Each listed setup's own
 // graph judges it too, but only for queues its shape builds (a queue the shape fails, fails all of its setups). With
 // `unionOnly` no setup is listed, and the shape graphs alone give the same rates
-const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void => {
+const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks, cache?: CoverShapeGraphCache): void => {
     const { runId } = request;
     const shapes = request.shapes!;
     const queues = resolveQueues(request);
@@ -350,9 +389,7 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
     const setupGraphs: CoverGraph[] = [];
     const setupWalkers: CoverWalker[] = [];
     try {
-        graphs = shapes.map(({ cells }) => buildCoverShapeGraph(
-            request.baseRows, new CoverShapeIndex(cells, request.baseRows), board, budget,
-        ));
+        graphs = shapeGraphsOf(request, board, budget, cache);
         // Shape graphs get namespaces past every setup's
         shapeWalkers = graphs.map((graph, index) => new CoverWalker(
             graph, COVER_SHAPE_NAMESPACE + index, request.useHold, context, rules, keep,

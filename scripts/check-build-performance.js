@@ -39,8 +39,11 @@ if (urls.length > 75) {
 // 1,993,269 before: the isnap= serializer and validator, the sheet and their strings added about 27 KB to main).
 // Raised from 1.94 MiB for the settings kick table, spawn rotation and switch rows (local build measured
 // 2,036,589 bytes, CI 2,035,607: the kick table, the spawn rotation setting and their strings).
-if (totalBytes > 1.97 * 1024 * 1024) {
-    throw new Error(`Precache is ${totalBytes} bytes; the limit is 1.97 MiB`);
+// Raised from 1.97 MiB for the in-app release notes (local build measured 2,069,190 bytes, 2,058,925 before:
+// seven entries in two languages take about 5 KB, the rest is the modal and the unread check). The entries
+// are capped by MAX_RELEASE_NOTES in src/locales/release_notes.ts, so they do not keep growing.
+if (totalBytes > 1.98 * 1024 * 1024) {
+    throw new Error(`Precache is ${totalBytes} bytes; the limit is 1.98 MiB`);
 }
 if (forbiddenUrls.length > 0) {
     throw new Error(`Precache contains excluded assets: ${forbiddenUrls.join(', ')}`);

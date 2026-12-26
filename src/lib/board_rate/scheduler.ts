@@ -1,17 +1,19 @@
 import { CoverRequest, CoverResponse } from '../cover_finder/types';
 import { PcFinderRateRequest, PcFinderRateResponse } from '../pc_finder/types';
 import { BoardRateCondition } from './conditions';
+import { BoardCoverRateKind } from './cover_source';
 import { BoardRatePlan } from './plan';
 import {
-    BOARD_RATE_TASKS, BoardRateEntry, BoardRateKeys, BoardRateLine, BoardRateResult, BoardRateState, BoardRateTask,
-    initialBoardRateState, PcRatePart,
+    BOARD_RATE_TASKS, BoardRateEntry, BoardRateKeys, BoardRateLine, BoardRatePart, BoardRateResult, BoardRateState,
+    BoardRateTask, initialBoardRateState, PcRatePart,
 } from './types';
 
 export const BOARD_RATE_DELAY_MS = 300;
 
-// The worker wrappers of the PC and Cover finders. `start` returns why it could not start
+// The worker wrappers of the PC and Cover finders. `start` returns why it could not start; with `reuse` the worker
+// left from the run before, which has ended, goes on with this one
 export interface BoardRateWorker<TRequest, TResponse> {
-    start: (request: TRequest, onMessage: (response: TResponse) => void) => string | null;
+    start: (request: TRequest, onMessage: (response: TResponse) => void, reuse?: boolean) => string | null;
     terminate: () => void;
 }
 
@@ -21,9 +23,12 @@ export interface BoardRateSchedulerDeps {
     // The keys of the board as it is now
     keys: () => BoardRateKeys;
     planPc: (part: PcRatePart, condition: BoardRateCondition, runId: number) => BoardRatePlan<PcFinderRateRequest>;
-    planCover: (condition: BoardRateCondition, runId: number) => BoardRatePlan<CoverRequest>;
+    planCover: (
+        kind: BoardCoverRateKind, condition: BoardRateCondition, runId: number,
+    ) => BoardRatePlan<CoverRequest>;
     pcWorker: () => BoardRateWorker<PcFinderRateRequest, PcFinderRateResponse>;
-    coverWorker: () => BoardRateWorker<CoverRequest, CoverResponse>;
+    // One for each kind, as both can be waiting for their next condition
+    coverWorker: (kind: BoardCoverRateKind) => BoardRateWorker<CoverRequest, CoverResponse>;
     apply: (line: BoardRateLine, entry: BoardRateEntry) => void;
 }
 
@@ -55,6 +60,11 @@ const coverResultOf = (response: CoverResponse): BoardRateResult | undefined => 
     }
 };
 
+const COVER_KINDS: BoardCoverRateKind[] = ['cover', 'congruent'];
+const coverKindOf = (part: BoardRatePart): BoardCoverRateKind | null => (
+    COVER_KINDS.find(kind => kind === part) ?? null
+);
+
 const isSameJob = (a: Job, b: Job): boolean => a.line === b.line && a.key === b.key;
 
 // Waits until editing pauses, then calculates the lines whose key changed, one at a time
@@ -65,6 +75,19 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
     let ready: Job[] = [];
     let running: { job: Job; runId: number; terminate: () => void } | null = null;
     let lastRunId = 0;
+    // A COVER worker stays after a run while another condition of the same key is to come: it has the shape graphs
+    const idleCoverKeys: { [kind in BoardCoverRateKind]: string | null } = { cover: null, congruent: null };
+
+    const hasCoverOf = (kind: BoardCoverRateKind, key: string): boolean => (
+        ready.concat(waiting).some(job => job.part === kind && job.key === key)
+    );
+
+    const stopIdleCover = (kind: BoardCoverRateKind): void => {
+        if (idleCoverKeys[kind] !== null) {
+            idleCoverKeys[kind] = null;
+            deps.coverWorker(kind).terminate();
+        }
+    };
 
     const stopRunning = (): void => {
         if (running !== null) {
@@ -79,7 +102,8 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
         getWorker: () => BoardRateWorker<TRequest, TResponse>,
         resultOf: (response: TResponse) => BoardRateResult | undefined,
     ): void => {
-        const { line, key } = job;
+        const { line, key, part } = job;
+        const coverKind = coverKindOf(part);
         lastRunId += 1;
         const runId = lastRunId;
         const planned = plan(runId);
@@ -93,17 +117,30 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
             if (running === null || running.runId !== runId) {
                 return;
             }
-            stopRunning();
+            if (coverKind !== null && result.status !== 'error' && hasCoverOf(coverKind, key)) {
+                running = null;
+                idleCoverKeys[coverKind] = key;
+            } else {
+                stopRunning();
+            }
             deps.apply(line, { key, result });
             runNext();
         };
+        const reuse = coverKind !== null && idleCoverKeys[coverKind] === key;
+        if (coverKind !== null) {
+            if (reuse) {
+                idleCoverKeys[coverKind] = null;
+            } else {
+                stopIdleCover(coverKind);
+            }
+        }
         running = { job, runId, terminate: () => worker.terminate() };
         const startError = worker.start(planned.request, (response) => {
             const result = resultOf(response);
             if (result !== undefined) {
                 finish(result);
             }
-        });
+        }, reuse);
         if (startError !== null) {
             finish({ status: 'error' });
         }
@@ -116,11 +153,20 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
             // Pages are edited in place, so the board can be another one before the next render tells
             if (deps.keys()[job.line] === job.key) {
                 const { part, condition } = job;
-                if (part === 'cover') {
-                    run(job, runId => deps.planCover(condition, runId), deps.coverWorker, coverResultOf);
+                if (part === 'cover' || part === 'congruent') {
+                    run(
+                        job, runId => deps.planCover(part, condition, runId), () => deps.coverWorker(part),
+                        coverResultOf,
+                    );
                 } else {
                     run(job, runId => deps.planPc(part, condition, runId), deps.pcWorker, pcResultOf);
                 }
+            }
+        }
+        for (const kind of COVER_KINDS) {
+            const idleKey = idleCoverKeys[kind];
+            if (idleKey !== null && !hasCoverOf(kind, idleKey)) {
+                stopIdleCover(kind);
             }
         }
     };

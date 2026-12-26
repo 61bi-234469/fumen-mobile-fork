@@ -8,6 +8,9 @@ import { persistViewSettings } from './view_settings';
 import { revokeImagePreviewResources } from '../lib/image_preview_resources';
 import { revokeImageImportResources } from '../lib/image_import_resources';
 import { hasPendingComp } from '../lib/comp_commit_guard';
+import { getReleaseNotesScope, resolveReleaseNotesStatus, toReleaseNoteId } from '../lib/release_notes';
+import { releaseNotes } from '../locales/release_notes';
+import { localStorageWrapper } from '../memento';
 
 export interface ModalActions {
     openMenuModal: () => action;
@@ -15,6 +18,8 @@ export interface ModalActions {
     openListViewReplaceModal: () => action;
     openListViewMenuModal: (data?: { initialTab?: 'export' | 'import' }) => action;
     openTreeDisableConfirmModal: () => action;
+    checkReleaseNotes: () => action;
+    openReleaseNotesModal: () => action;
     openColdClearMenuModal: () => action;
     openSolverModal: (data?: { tool?: SolverTool }) => action;
     setSolverTool: (data: { tool: SolverTool; persist?: boolean }) => action;
@@ -23,6 +28,7 @@ export interface ModalActions {
     closeListViewReplaceModal: () => action;
     closeListViewMenuModal: () => action;
     closeTreeDisableConfirmModal: () => action;
+    closeReleaseNotesModal: () => action;
     closeColdClearMenuModal: () => action;
     closeAllModals: () => action;
 }
@@ -37,6 +43,12 @@ const setModal = (name: ModalName, open: boolean) =>
             [name]: open,
         },
     });
+
+const markReleaseNotesSeen = () => {
+    localStorageWrapper.saveSeenReleaseNote(
+        getReleaseNotesScope(window.location.href), toReleaseNoteId(releaseNotes[0]),
+    );
+};
 
 // A COMP set that already forms a mino is drawn as one, but it lives in events.inferences
 // until the next tap commits it. The solvers read the page, so commit it before opening them.
@@ -112,6 +124,34 @@ export const modalActions: Readonly<ModalActions> = {
         };
     },
     openTreeDisableConfirmModal: () => setModal('treeDisableConfirm', true),
+    // 保存済みのデータで初めての利用者かを見分けるため、起動時に、何かが保存される前に呼ぶ
+    checkReleaseNotes: () => (state): NextState => {
+        const status = resolveReleaseNotesStatus({
+            latest: releaseNotes[0],
+            seenId: localStorageWrapper.loadSeenReleaseNote(getReleaseNotesScope(window.location.href)),
+            hasStoredData: localStorageWrapper.hasStoredData(),
+        });
+        if (status === 'firstVisit') {
+            markReleaseNotesSeen();
+        }
+        return status === 'unread'
+            ? { temporary: { ...state.temporary, releaseNotesUnread: true } }
+            : undefined;
+    },
+    openReleaseNotesModal: () => (state): NextState => {
+        markReleaseNotesSeen();
+        return {
+            ...closePageStripState(state),
+            modal: {
+                ...state.modal,
+                releaseNotes: true,
+            },
+            temporary: {
+                ...state.temporary,
+                releaseNotesUnread: false,
+            },
+        };
+    },
     openColdClearMenuModal: () => (state): NextState => {
         if (state.editorUi !== undefined && state.editorUi.solverTool !== 'ai') {
             persistViewSettings(state, { solverTool: 'ai' });
@@ -164,6 +204,7 @@ export const modalActions: Readonly<ModalActions> = {
         } : {}),
     }),
     closeTreeDisableConfirmModal: () => setModal('treeDisableConfirm', false),
+    closeReleaseNotesModal: () => setModal('releaseNotes', false),
     closeColdClearMenuModal: () => (state): NextState => {
         if (state.coldClear.isRunning) {
             return undefined;
@@ -193,6 +234,7 @@ export const modalActions: Readonly<ModalActions> = {
                 imageImport: false,
                 pcFinder: false,
                 coverFinder: false,
+                releaseNotes: false,
             },
             temporary: {
                 ...state.temporary,

@@ -14,7 +14,7 @@ import isString from 'lodash/isString';
 import type { PcFinderConditionKind, PcFinderDropMode, PcFinderPreset } from './lib/pc_finder/state';
 import type { CoverFinderPreset } from './lib/cover_finder/state';
 import { BoardRateConditionChoices, boardRateConditionChoicesFrom } from './lib/board_rate/conditions';
-import { BoardCoverRateSource, boardCoverRateSourceFrom } from './lib/board_rate/cover_source';
+import { boardCoverRateVisibilityFrom } from './lib/board_rate/cover_source';
 import type { CoverMirror } from './lib/cover_finder/targets';
 import { showToast } from './lib/toast';
 import { i18n } from './locales/keys';
@@ -374,7 +374,7 @@ interface UserSettings {
     boardInfoVisible: boolean;
     boardPcRateVisible: boolean;
     boardCoverRateVisible: boolean;
-    boardCoverRateSource: BoardCoverRateSource;
+    boardCongruentRateVisible: boolean;
     boardRateConditions: BoardRateConditionChoices;
     initialScreen: InitialScreenSetting;
     openTreeScreenOnTreeData: boolean;
@@ -592,8 +592,7 @@ export const localStorageWrapper = {
             flagsHidden: safer.boolean(obj.flagsHidden),
             boardInfoVisible: safer.boolean(obj.boardInfoVisible),
             boardPcRateVisible: safer.boolean(obj.boardPcRateVisible),
-            boardCoverRateVisible: safer.boolean(obj.boardCoverRateVisible),
-            boardCoverRateSource: boardCoverRateSourceFrom(obj.boardCoverRateSource),
+            ...boardCoverRateVisibilityFrom(obj),
             boardRateConditions: boardRateConditionChoicesFrom(obj.boardRateConditions),
             initialScreen: initialScreenSettingFrom(obj),
             openTreeScreenOnTreeData: safer.boolean(obj.openTreeScreenOnTreeData),
@@ -628,6 +627,16 @@ export const localStorageWrapper = {
         safeSetItem('cover-finder-presets@1', JSON.stringify(presets))
     ),
     loadCoverFinderPresets: () => loadPresetList('cover-finder-presets@1'),
+    saveSeenReleaseNote: (scope: string, id: string): boolean => (
+        safeSetItem(`release-notes-seen@1:${scope}`, id)
+    ),
+    loadSeenReleaseNote: (scope: string): string | undefined => (
+        safer.string(safeGetItem(`release-notes-seen@1:${scope}`))
+    ),
+    // 以前からの利用者かどうか。閲覧しかしていないと、どれも残っていないことがある
+    hasStoredData: (): boolean => (
+        ['data@1', 'user-settings@1', 'view-settings@1'].some(key => safeGetItem(key) !== null)
+    ),
     saveViewSettings: (data: ViewSettings) => {
         safeSetItem('view-settings@1', JSON.stringify(data));
     },

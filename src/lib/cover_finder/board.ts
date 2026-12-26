@@ -34,6 +34,11 @@ const ROWS = COVER_HEIGHT + 2;
 const SPAWN_X = 4;
 const SPAWN_Y = 20;
 const DIRECTION_ORDER: { [direction: string]: number } = { cw: 0, ccw: 1, 180: 2 };
+// On a stack up to this many rows, the flood starts right above it instead of at the spawn: OPEN_ROWS row indices
+// above its highest block, no cell of a pose touches the stack and no kick reaches from higher up into it. Up to 16
+// rows would do, but only this many were compared with the flood from the spawn
+const LOW_STACK = 12;
+const OPEN_ROWS = 8;
 
 const SHAPES: number[][][] = [];
 for (const piece of COVER_PIECES) {
@@ -70,8 +75,8 @@ const poseKey = (shape: number[], x: number, y: number): number => sortedKey(
     (y + shape[7]) * COVER_WIDTH + x + shape[6],
 );
 
-// Every cells key a piece can cover in some rotation; used to tell a wrong shape from an unreachable one
-export const coverShapeOf = (piece: Piece, cellsKey: number): boolean => {
+// The lowest rotation in which the piece covers these cells, and where
+const poseOf = (piece: Piece, cellsKey: number): { rot: number; x: number; y: number } | undefined => {
     const c0 = Math.floor(cellsKey / 16777216);
     const y0 = Math.floor(c0 / COVER_WIDTH);
     const x0 = c0 % COVER_WIDTH;
@@ -80,11 +85,14 @@ export const coverShapeOf = (piece: Piece, cellsKey: number): boolean => {
         for (let k = 0; k < 8; k += 2) {
             const x = x0 - shape[k];
             const y = y0 - shape[k + 1];
-            if (poseKey(shape, x, y) === cellsKey) return true;
+            if (poseKey(shape, x, y) === cellsKey) return { rot, x, y };
         }
     }
-    return false;
+    return undefined;
 };
+
+// Every cells key a piece can cover in some rotation; used to tell a wrong shape from an unreachable one
+export const coverShapeOf = (piece: Piece, cellsKey: number): boolean => poseOf(piece, cellsKey) !== undefined;
 
 const compareRank = (a: number[], b: number[]): number => {
     for (let i = 0; i < a.length; i += 1) {
@@ -102,6 +110,9 @@ export class CoverBoard {
     private readonly evidence = new Int32Array(4 * ROWS);
     private readonly scanned = new Int32Array(4 * ROWS);
     private rows: number[] = [];
+    // Highest row index looked at. On a low stack every row above it is as open, so it stands for them
+    private top = ROWS - 1;
+    private fromSpawn = true;
 
     constructor(readonly rules: CoverBoardRules) {
         this.kicks = buildPcFinderKicks(rules.rotationSystem, rules.use180);
@@ -111,9 +122,17 @@ export class CoverBoard {
     // Every resting placement of `piece` on the board, keyed by its cells, with the most favourable spin.
     // `rows` is the whole board, 23 rows lowest first
     placements(rows: number[], piece: Piece, targets?: Set<number>): Map<number, CoverLanding> {
+        this.rows = rows;
+        let height = COVER_HEIGHT;
+        while (height > 0 && rows[height - 1] === 0) height -= 1;
+        this.fromSpawn = height > LOW_STACK;
+        this.top = this.fromSpawn ? ROWS - 1 : height + OPEN_ROWS;
+        if (!this.fromSpawn && targets !== undefined) {
+            const dropped = this.dropped(piece, height, targets);
+            if (dropped !== undefined) return dropped;
+        }
         const result = new Map<number, CoverLanding>();
         const ranks = new Map<number, number[]>();
-        this.rows = rows;
         if (!this.flood(piece)) return result;
         const free = this.free;
         const reach = this.reach;
@@ -123,7 +142,7 @@ export class CoverBoard {
             const shape = SHAPES[piece][rot];
             // Hard drop only: poses still falling from a higher row of the closure
             let carry = 0;
-            for (let yi = ROWS - 1; yi >= 0; yi -= 1) {
+            for (let yi = this.top; yi >= 0; yi -= 1) {
                 const i = rot * ROWS + yi;
                 const below = yi > 0 ? free[i - 1] : 0;
                 let current: number;
@@ -160,7 +179,43 @@ export class CoverBoard {
         return result;
     }
 
-    // Fills `free` and `reach` from the spawn pose; false when the piece cannot spawn
+    // The landings on the targets without a flood, when all that rest have open air above every cell: a straight drop
+    // then reaches each in any rotation. None has a spin, since a piece that can move up is no All-Mini and a T with
+    // three corners filled is left to the flood. undefined when some target needs the flood.
+    // The same poses in the same order as from the flood: they set the state numbers and the representatives
+    private dropped(piece: Piece, height: number, targets: Set<number>): Map<number, CoverLanding> | undefined {
+        const rows = this.rows;
+        const found: { key: number; rot: number; x: number; y: number }[] = [];
+        for (const key of targets) {
+            const cells = [Math.floor(key / 16777216), (key >>> 16) & 255, (key >>> 8) & 255, key & 255];
+            let rests = false;
+            let fits = true;
+            let open = true;
+            for (const cell of cells) {
+                const x = cell % COVER_WIDTH;
+                const y = (cell - x) / COVER_WIDTH;
+                if (((rows[y] >> x) & 1) === 1) fits = false;
+                if (y === 0 || ((rows[y - 1] >> x) & 1) === 1) rests = true;
+                for (let above = y + 1; above < height; above += 1) {
+                    if (((rows[above] >> x) & 1) === 1) open = false;
+                }
+            }
+            if (!fits || !rests) continue;
+            const pose = poseOf(piece, key);
+            if (pose === undefined) continue;
+            if (!open || (piece === Piece.T && this.filledCorners(pose.x, pose.y) >= 3)) return undefined;
+            found.push({ key, ...pose });
+        }
+        found.sort((a, b) => a.rot - b.rot || b.y - a.y || a.x - b.x);
+        const result = new Map<number, CoverLanding>();
+        for (const { key, rot, x, y } of found) {
+            result.set(key, { x, y, rotation: rot as Rotation, spin: 0, tCorner: false });
+        }
+        return result;
+    }
+
+    // Fills `free` and `reach` from the spawn pose, or on a low stack from every pose in the top row, all of which the
+    // open air connects to the spawn; false when the piece cannot spawn
     private flood(piece: Piece): boolean {
         const free = this.free;
         const reach = this.reach;
@@ -170,7 +225,7 @@ export class CoverBoard {
         const shapes = SHAPES[piece];
         for (let rot = 0; rot < 4; rot += 1) {
             const shape = shapes[rot];
-            for (let yi = 0; yi < ROWS; yi += 1) {
+            for (let yi = 0; yi <= this.top; yi += 1) {
                 let mask = 0x3FFF;
                 for (let k = 0; k < 8; k += 2) {
                     const cy = yi - 2 + shape[k + 1];
@@ -184,10 +239,14 @@ export class CoverBoard {
                 scanned[i] = 0;
             }
         }
-        const spawn = 1 << (SPAWN_X + 2);
-        const spawnIndex = SPAWN_Y + 2;
-        if ((free[spawnIndex] & spawn) === 0) return false;
-        reach[spawnIndex] = spawn;
+        if (this.fromSpawn) {
+            const spawn = 1 << (SPAWN_X + 2);
+            const spawnIndex = SPAWN_Y + 2;
+            if ((free[spawnIndex] & spawn) === 0) return false;
+            reach[spawnIndex] = spawn;
+        } else {
+            for (let rot = 0; rot < 4; rot += 1) reach[rot * ROWS + this.top] = free[rot * ROWS + this.top];
+        }
 
         const softdrop = this.rules.softdrop;
         const kicks = this.kicks[piece];
@@ -195,7 +254,7 @@ export class CoverBoard {
         while (changed) {
             changed = false;
             for (let rot = 0; rot < 4; rot += 1) {
-                for (let yi = ROWS - 1; yi >= 0; yi -= 1) {
+                for (let yi = this.top; yi >= 0; yi -= 1) {
                     const i = rot * ROWS + yi;
                     let m = reach[i];
                     if (m === 0) continue;
@@ -207,7 +266,7 @@ export class CoverBoard {
                 }
             }
             for (let rot = 0; rot < 4; rot += 1) {
-                for (let yi = 0; yi < ROWS; yi += 1) {
+                for (let yi = 0; yi <= this.top; yi += 1) {
                     const index = rot * ROWS + yi;
                     const source = reach[index] & ~scanned[index];
                     if (source === 0) continue;
@@ -219,7 +278,7 @@ export class CoverBoard {
                             const dx = offsets[k][0];
                             const ty = yi + offsets[k][1];
                             if (ty < 0 || ty >= ROWS) continue;
-                            const target = kick.toRot * ROWS + ty;
+                            const target = kick.toRot * ROWS + Math.min(ty, this.top);
                             const success = (dx >= 0 ? remaining << dx : remaining >> -dx) & free[target];
                             if (success === 0) continue;
                             if (success & ~reach[target]) { reach[target] |= success; changed = true; }
@@ -237,7 +296,7 @@ export class CoverBoard {
 
     private fitsAt(rot: number, x: number, yi: number): boolean {
         if (yi < 0 || yi >= ROWS || x < -2 || x > COVER_WIDTH + 1) return false;
-        return ((this.free[rot * ROWS + yi] >> (x + 2)) & 1) === 1;
+        return ((this.free[rot * ROWS + Math.min(yi, this.top)] >> (x + 2)) & 1) === 1;
     }
 
     // evaluatePlacement's T corners: walls and the floor are filled, the space above row 22 is empty
@@ -245,6 +304,11 @@ export class CoverBoard {
         if (x < 0 || x >= COVER_WIDTH || y < 0) return true;
         if (y >= COVER_HEIGHT) return false;
         return ((this.rows[y] >> x) & 1) === 1;
+    }
+
+    private filledCorners(x: number, y: number): number {
+        return (this.corner(x - 1, y - 1) ? 1 : 0) + (this.corner(x + 1, y - 1) ? 1 : 0)
+            + (this.corner(x - 1, y + 1) ? 1 : 0) + (this.corner(x + 1, y + 1) ? 1 : 0);
     }
 
     private spinClass(piece: Piece, rot: number, x: number, yi: number, kick4: boolean, allowT: boolean)
@@ -283,7 +347,7 @@ export class CoverBoard {
                 for (let k = 0; k < kick.offsets.length; k += 1) {
                     const fx = x - kick.offsets[k][0];
                     const fyi = yi - kick.offsets[k][1];
-                    if (fyi < 0 || fyi >= ROWS || fx < -2 || fx > COVER_WIDTH + 1) continue;
+                    if (fyi < 0 || fyi > this.top || fx < -2 || fx > COVER_WIDTH + 1) continue;
                     if (!((reach[from * ROWS + fyi] >> (fx + 2)) & 1)) continue;
                     if (this.firstKick(kick, fx, fyi) !== k) continue;
                     // SRS (PPT) T-spins come from 90-degree rotations only

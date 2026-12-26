@@ -34,6 +34,7 @@ import { editViewActions, EditViewActions } from './actions/edit_view';
 import { treeOperationActions, TreeOperationActions } from './actions/tree_operations';
 import { coldClearActions, ColdClearActions, initColdClearActions } from './actions/cold_clear';
 import { i18n } from './locales/keys';
+import { getAppLanguage } from './locales/language';
 import { syncSeoMetadata } from './lib/seo';
 import { getURLQuery, Query } from './params';
 import { localStorageWrapper } from './memento';
@@ -284,6 +285,7 @@ const startApp = () => {
     };
 
     setupI18n(urlQuery);
+    main.checkReleaseNotes();
     // loadFumen の decode は非同期のため、同期の loadUserSettings が必ず先に完了する。
     // loadPages(initialLoad) は state.mode の initialScreen 等を参照するので、この順序を崩さないこと。
     loadFumen(urlQuery);
@@ -332,9 +334,8 @@ const setupI18n = (urlQuery: Query) => {
             },
         })
         .then(() => {
-            const language = (i18next.language || '').toLowerCase().startsWith('ja') ? 'ja' : 'en';
             syncSeoMetadata({
-                language,
+                language: getAppLanguage(),
                 title: i18n.Seo.Title(),
                 description: i18n.Seo.Description(),
             });
@@ -421,8 +422,8 @@ const loadUserSettings = () => {
         updated = true;
     }
 
-    if (settings.boardCoverRateSource !== undefined) {
-        main.changeBoardCoverRateSource({ source: settings.boardCoverRateSource });
+    if (settings.boardCongruentRateVisible !== undefined) {
+        main.changeBoardCongruentRateVisible({ visible: settings.boardCongruentRateVisible });
         updated = true;
     }
 

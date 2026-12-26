@@ -37,6 +37,7 @@ const makeState = (overrides: {
         imageImport: false,
         pcFinder: false,
         coverFinder: overrides.coverOpen ?? false,
+        releaseNotes: false,
     },
     editorUi: {
         solverTool: overrides.solverTool ?? 'ai',

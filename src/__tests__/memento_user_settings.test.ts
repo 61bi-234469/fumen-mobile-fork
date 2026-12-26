@@ -57,8 +57,8 @@ describe('user settings board info', () => {
         localStorage.clear();
     });
 
-    test.each<'boardInfoVisible' | 'boardPcRateVisible' | 'boardCoverRateVisible'>([
-        'boardInfoVisible', 'boardPcRateVisible', 'boardCoverRateVisible',
+    test.each<'boardInfoVisible' | 'boardPcRateVisible' | 'boardCoverRateVisible' | 'boardCongruentRateVisible'>([
+        'boardInfoVisible', 'boardPcRateVisible', 'boardCoverRateVisible', 'boardCongruentRateVisible',
     ])('loads a boolean and rejects anything else: %s', (name) => {
         expect(localStorageWrapper.loadUserSettings()[name]).toBeUndefined();
 
@@ -78,28 +78,41 @@ describe('user settings board rate conditions', () => {
     test.each<[string, any, any]>([
         ['nothing', undefined, undefined],
         ['another type', 'solve', undefined],
-        ['the conditions, in order and each once', { pc: ['b2b', 'none', 'none'], cover: [] }, {
-            pc: ['none', 'b2b'], cover: [],
+        ['the conditions, in order and each once', { pc: ['b2b', 'none', 'none'], cover: [], congruent: ['tsd'] }, {
+            pc: ['none', 'b2b'], cover: [], congruent: ['tsd'],
         }],
-        ['unknown conditions and a missing kind', { pc: ['tsd', 'x', 1] }, { pc: ['tsd'], cover: ['solve'] }],
+        ['unknown conditions and missing kinds', { pc: ['tsd', 'x', 1] }, {
+            pc: ['tsd'], cover: ['solve'], congruent: ['solve'],
+        }],
+        ['the conditions COVER and Congruent used to share', { pc: ['solve'], cover: ['tsd', 'b2b'] }, {
+            pc: ['solve'], cover: ['tsd', 'b2b'], congruent: ['tsd', 'b2b'],
+        }],
     ])('loads %s', (_, stored, expected) => {
         localStorage.setItem('user-settings@1', JSON.stringify({ boardRateConditions: stored }));
         expect(localStorageWrapper.loadUserSettings().boardRateConditions).toEqual(expected);
     });
 });
 
-describe('user settings source of the COVER rate', () => {
+describe('user settings with the former source of the COVER rate', () => {
     beforeEach(() => {
         localStorage.clear();
     });
 
-    test.each<[any, any]>([
-        [undefined, undefined], ['colored', 'colored'], ['congruent', 'congruent'],
-        // A source of SOLVE that the board does not offer
-        ['multiPage', undefined], [1, undefined],
+    // Visibility of the COVER line, then of the Congruent line
+    test.each<[any, (boolean | undefined)[]]>([
+        [{ boardCoverRateVisible: true, boardCoverRateSource: 'congruent' }, [false, true]],
+        [{ boardCoverRateVisible: false, boardCoverRateSource: 'congruent' }, [false, false]],
+        [{ boardCoverRateVisible: true, boardCoverRateSource: 'colored' }, [true, undefined]],
+        // Once saved with a line of its own, the source counts no more
+        [
+            { boardCoverRateVisible: true, boardCongruentRateVisible: false, boardCoverRateSource: 'congruent' },
+            [true, false],
+        ],
     ])('loads %j as %j', (stored, expected) => {
-        localStorage.setItem('user-settings@1', JSON.stringify({ boardCoverRateSource: stored }));
-        expect(localStorageWrapper.loadUserSettings().boardCoverRateSource).toBe(expected);
+        localStorage.setItem('user-settings@1', JSON.stringify(stored));
+        const settings = localStorageWrapper.loadUserSettings();
+        expect([settings.boardCoverRateVisible, settings.boardCongruentRateVisible]).toEqual(expected);
+        expect(settings).not.toHaveProperty('boardCoverRateSource');
     });
 });
 

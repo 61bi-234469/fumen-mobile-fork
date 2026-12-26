@@ -21,12 +21,16 @@ const setup = () => {
     const newWorker = () => {
         let current: BoardRateLine | null = null;
         return {
-            start: ({ line }: any, onMessage: (response: any) => void) => {
+            start: ({ line }: any, onMessage: (response: any) => void, reuse = false) => {
                 const error = startErrors[line as BoardRateLine];
                 if (error !== undefined) {
                     return error;
                 }
-                log.push(`start ${line}`);
+                if (reuse) {
+                    // Only a worker that is still there can go on
+                    expect(current !== null && alive.delete(current)).toBe(true);
+                }
+                log.push(`${reuse ? 'reuse' : 'start'} ${line}`);
                 current = line as BoardRateLine;
                 alive.add(current);
                 sends[current] = [...sends[current] ?? [], onMessage];
@@ -41,7 +45,7 @@ const setup = () => {
     };
     // One for the PC rates, like the actions keep
     const pcWorker = newWorker();
-    const coverWorker = newWorker();
+    const coverWorkers = { cover: newWorker(), congruent: newWorker() };
     const deps: BoardRateSchedulerDeps = {
         delay: (callback, ms) => {
             const id = setTimeout(callback, ms);
@@ -49,9 +53,9 @@ const setup = () => {
         },
         keys: () => keys,
         planPc: (part, condition, runId) => planOf(boardRateLineOf(part, condition))(runId),
-        planCover: (condition, runId) => planOf(boardRateLineOf('cover', condition))(runId),
+        planCover: (kind, condition, runId) => planOf(boardRateLineOf(kind, condition))(runId),
         pcWorker: () => pcWorker,
-        coverWorker: () => coverWorker,
+        coverWorker: kind => coverWorkers[kind],
         apply: (line, entry) => {
             results = { ...results, [line]: entry };
             scheduler.sync(keys, results);
@@ -139,15 +143,130 @@ describe('board rate scheduler', () => {
         send('pc:none', rate);
         send('cover:none', done);
         send('pc:tsd', { ...rate, success: 1 });
-        expect(log.filter(entry => entry.startsWith('start')))
-            .toEqual(['start pc:none', 'start cover:none', 'start pc:tsd', 'start cover:b2b']);
+        // The COVER worker waits through the PC run for the next condition
+        expect(log).toEqual([
+            'start pc:none', 'end pc:none', 'start cover:none', 'start pc:tsd', 'end pc:tsd', 'reuse cover:b2b',
+        ]);
         send('cover:b2b', done);
+        expect(log.slice(6)).toEqual(['end cover:b2b']);
         expect(results()['pc:tsd']).toEqual({ key: 'a', result: { status: 'done', success: 1, total: 4 } });
         // One condition more leaves the others as they are
         render({ ...keys, 'pc:b2b': 'a' });
         wait();
-        expect(log.slice(8)).toEqual(['start pc:b2b']);
+        expect(log.slice(7)).toEqual(['start pc:b2b']);
         send('pc:b2b', rate);
+    });
+
+    test('keeps the COVER worker for a condition that still waits for the delay, also after TIME and MEM', () => {
+        const { log, render, send, alive } = setup();
+        render({ 'cover:none': 'a' });
+        wait();
+        render({ 'cover:none': 'a', 'cover:tsd': 'a', 'cover:b2b': 'a' });
+        send('cover:none', { type: 'stopped', runId: 0, reason: 'time' });
+        expect(alive.has('cover:none')).toBe(true);
+        wait();
+        send('cover:tsd', { type: 'stopped', runId: 0, reason: 'memory' });
+        send('cover:b2b', done);
+        expect(log).toEqual(['start cover:none', 'reuse cover:tsd', 'reuse cover:b2b', 'end cover:b2b']);
+        expect(alive.size).toBe(0);
+    });
+
+    test('COVER and CONGRUENT take turns, and each keeps its own worker', () => {
+        const { log, render, send, results, alive } = setup();
+        // The keys can be the same text
+        const keys: BoardRateKeys = {
+            'cover:none': 'a', 'congruent:none': 'a', 'cover:tsd': 'a', 'congruent:tsd': 'a', 'congruent:b2b': 'a',
+        };
+        render(keys);
+        wait();
+        send('cover:none', done);
+        send('congruent:none', { ...done, unionSuccess: 2 });
+        send('cover:tsd', done);
+        expect(log).toEqual([
+            'start cover:none', 'start congruent:none', 'reuse cover:tsd', 'end cover:tsd', 'reuse congruent:tsd',
+        ]);
+        expect(results()['congruent:none']).toEqual({ key: 'a', result: { status: 'done', success: 2, total: 2 } });
+        // Another colour is another board for COVER only
+        render({ ...keys, 'cover:none': 'b', 'cover:tsd': 'b' });
+        expect(alive.has('congruent:tsd')).toBe(true);
+        send('congruent:tsd', done);
+        expect(log.slice(5)).toEqual(['reuse congruent:b2b']);
+        // Both can wait at once, and turning one off leaves the other
+        wait();
+        send('congruent:b2b', done);
+        expect(log.slice(6)).toEqual(['end congruent:b2b', 'start cover:none']);
+        render({});
+        expect(alive.size).toBe(0);
+    });
+
+    test('ends only the waiting worker of the line that was turned off', () => {
+        const { render, send, alive } = setup();
+        const cover: BoardRateKeys = { 'cover:none': 'a', 'cover:tsd': 'a' };
+        const congruent: BoardRateKeys = { 'congruent:none': 'a', 'congruent:tsd': 'a' };
+        render({ ...cover, ...congruent, 'pc:tsd': 'a' });
+        wait();
+        send('cover:none', done);
+        send('congruent:none', done);
+        expect([...alive].sort()).toEqual(['congruent:none', 'cover:none', 'pc:tsd']);
+        render({ ...congruent, 'pc:tsd': 'a' });
+        expect([...alive].sort()).toEqual(['congruent:none', 'pc:tsd']);
+        render({});
+        expect(alive.size).toBe(0);
+    });
+
+    test('a COVER worker that failed is not used again', () => {
+        const { log, startErrors, render, send, results } = setup();
+        startErrors['cover:quad'] = 'no worker';
+        render({ 'cover:none': 'a', 'cover:tsd': 'a', 'cover:quad': 'a', 'cover:b2b': 'a' });
+        wait();
+        send('cover:none', { type: 'error', runId: 0, message: 'x' });
+        send('cover:tsd', done);
+        expect(results()['cover:quad']!.result).toEqual({ status: 'error' });
+        send('cover:b2b', done);
+        expect(log).toEqual([
+            'start cover:none', 'end cover:none', 'start cover:tsd', 'end cover:tsd',
+            'start cover:b2b', 'end cover:b2b',
+        ]);
+    });
+
+    test('ends the waiting COVER worker once no condition of its key is left', () => {
+        const start = () => {
+            const board = setup();
+            board.render({ 'cover:none': 'a', 'pc:tsd': 'a', 'cover:tsd': 'a' });
+            wait();
+            board.send('cover:none', done);
+            expect(board.log).toEqual(['start cover:none', 'start pc:tsd']);
+            expect(board.alive.has('cover:none')).toBe(true);
+            return board;
+        };
+        // The board changed: the worker goes at once, and the next one starts afresh
+        const changed = start();
+        changed.render({ 'cover:none': 'b', 'pc:tsd': 'a', 'cover:tsd': 'b' });
+        expect(changed.log.slice(2)).toEqual(['end cover:none']);
+        expect(changed.alive.has('pc:tsd')).toBe(true);
+        wait();
+        changed.send('pc:tsd', rate);
+        expect(changed.log.slice(4)).toEqual(['start cover:none']);
+        changed.send('cover:none', done);
+        changed.send('cover:tsd', done);
+        expect(changed.log.slice(5)).toEqual(['reuse cover:tsd', 'end cover:tsd']);
+        // The line was turned off
+        const off = start();
+        off.render({ 'cover:none': 'a', 'pc:tsd': 'a' });
+        expect(off.log.slice(2)).toEqual(['end cover:none']);
+        off.send('pc:tsd', rate);
+        // Paused, and stopped
+        for (const end of [(board: typeof off) => board.render({}), (board: typeof off) => board.stop()]) {
+            const board = start();
+            end(board);
+            expect(board.alive.size).toBe(0);
+        }
+        // Edited, but no render has told
+        const edited = start();
+        edited.edit({ 'cover:none': 'b', 'pc:tsd': 'b', 'cover:tsd': 'b' });
+        edited.send('pc:tsd', rate);
+        expect(edited.alive.size).toBe(0);
+        edited.stop();
     });
 
     test('calculates only the line whose key changed and lets the other go on', () => {

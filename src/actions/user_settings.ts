@@ -10,7 +10,6 @@ import { normalizeGifFrameDelayMs } from '../lib/gif_export';
 import { i18n } from '../locales/keys';
 import { showToast } from '../lib/toast';
 import { BoardRateConditionChoice, toggleBoardRateCondition } from '../lib/board_rate/conditions';
-import type { BoardCoverRateSource } from '../lib/board_rate/cover_source';
 import type { BoardRateKind } from '../lib/board_rate/types';
 import type { SpawnRotationMode } from '../lib/spawn_rotation';
 
@@ -26,7 +25,7 @@ export interface UserSettingsActions {
     keepBoardInfoVisible: (data: { visible: boolean }) => action;
     keepBoardPcRateVisible: (data: { visible: boolean }) => action;
     keepBoardCoverRateVisible: (data: { visible: boolean }) => action;
-    keepBoardCoverRateSource: (data: { source: BoardCoverRateSource }) => action;
+    keepBoardCongruentRateVisible: (data: { visible: boolean }) => action;
     toggleBoardRateCondition: (data: { kind: BoardRateKind, condition: BoardRateConditionChoice }) => action;
     keepInitialScreen: (data: { initialScreen: InitialScreenSetting }) => action;
     keepOpenTreeScreenOnTreeData: (data: { enable: boolean }) => action;
@@ -78,7 +77,7 @@ const currentUserSettings = (state: Readonly<State>): State['temporary']['userSe
     boardInfoVisible: state.mode.boardInfoVisible,
     boardPcRateVisible: state.mode.boardPcRateVisible,
     boardCoverRateVisible: state.mode.boardCoverRateVisible,
-    boardCoverRateSource: state.mode.boardCoverRateSource,
+    boardCongruentRateVisible: state.mode.boardCongruentRateVisible,
     boardRateConditions: state.mode.boardRateConditions,
     initialScreen: state.mode.initialScreen,
     openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,
@@ -134,7 +133,9 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
             actions.changeBoardInfoVisible({ visible: state.temporary.userSettings.boardInfoVisible }),
             actions.changeBoardPcRateVisible({ visible: state.temporary.userSettings.boardPcRateVisible }),
             actions.changeBoardCoverRateVisible({ visible: state.temporary.userSettings.boardCoverRateVisible }),
-            actions.changeBoardCoverRateSource({ source: state.temporary.userSettings.boardCoverRateSource }),
+            actions.changeBoardCongruentRateVisible({
+                visible: state.temporary.userSettings.boardCongruentRateVisible,
+            }),
             actions.changeBoardRateConditions({ conditions: state.temporary.userSettings.boardRateConditions }),
             actions.changeInitialScreen({ initialScreen: state.temporary.userSettings.initialScreen }),
             actions.changeOpenTreeScreenOnTreeData({
@@ -201,7 +202,7 @@ export const userSettingsActions: Readonly<UserSettingsActions> = {
     keepBoardInfoVisible: ({ visible }) => keepTemporary({ boardInfoVisible: visible }),
     keepBoardPcRateVisible: ({ visible }) => keepTemporary({ boardPcRateVisible: visible }),
     keepBoardCoverRateVisible: ({ visible }) => keepTemporary({ boardCoverRateVisible: visible }),
-    keepBoardCoverRateSource: ({ source }) => keepTemporary({ boardCoverRateSource: source }),
+    keepBoardCongruentRateVisible: ({ visible }) => keepTemporary({ boardCongruentRateVisible: visible }),
     toggleBoardRateCondition: ({ kind, condition }) => (state): NextState => {
         const { boardRateConditions } = state.temporary.userSettings;
         return keepTemporary({
@@ -363,7 +364,7 @@ const saveUserSettingsFromState = (state: Readonly<State>): NextState => {
         boardInfoVisible: state.mode.boardInfoVisible,
         boardPcRateVisible: state.mode.boardPcRateVisible,
         boardCoverRateVisible: state.mode.boardCoverRateVisible,
-        boardCoverRateSource: state.mode.boardCoverRateSource,
+        boardCongruentRateVisible: state.mode.boardCongruentRateVisible,
         boardRateConditions: state.mode.boardRateConditions,
         initialScreen: state.mode.initialScreen,
         openTreeScreenOnTreeData: state.mode.openTreeScreenOnTreeData,

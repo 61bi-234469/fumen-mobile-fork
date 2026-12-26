@@ -15,6 +15,7 @@ import { ListViewMenuModal } from './components/modals/list_view_menu';
 import { ImagePreviewModal } from './components/modals/image_preview';
 import { ImageImportModal } from './components/modals/image_import';
 import { TreeDisableConfirmModal } from './components/modals/tree_disable_confirm';
+import { ReleaseNotesModal } from './components/modals/release_notes';
 import { InputWindowModal } from './components/modals/input_window';
 import { PcFinderModal } from './components/modals/pc_finder';
 import {
@@ -90,7 +91,10 @@ export const view: View<State, Actions> = (state, actions) => {
             pageStripAvailable: 1 < state.fumen.maxPage && !isReaderBrowsing(state),
             treeEnabled: state.tree.enabled,
             treeViewMode: state.tree.viewMode,
+            releaseNotesUnread: state.temporary.releaseNotesUnread,
         }) : undefined as any,
+
+        state.modal.releaseNotes ? ReleaseNotesModal({ actions }) : undefined as any,
 
         state.modal.userSettings ? UserSettingsModal({
             actions,
@@ -102,7 +106,7 @@ export const view: View<State, Actions> = (state, actions) => {
             boardInfoVisible: state.temporary.userSettings.boardInfoVisible,
             boardPcRateVisible: state.temporary.userSettings.boardPcRateVisible,
             boardCoverRateVisible: state.temporary.userSettings.boardCoverRateVisible,
-            boardCoverRateSource: state.temporary.userSettings.boardCoverRateSource,
+            boardCongruentRateVisible: state.temporary.userSettings.boardCongruentRateVisible,
             boardRateConditions: state.temporary.userSettings.boardRateConditions,
             initialScreen: state.temporary.userSettings.initialScreen,
             openTreeScreenOnTreeData: state.temporary.userSettings.openTreeScreenOnTreeData,

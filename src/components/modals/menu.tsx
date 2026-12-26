@@ -1,10 +1,11 @@
 import { Component, ComponentWithText, px, style } from '../../lib/types';
-import { h } from 'hyperapp';
+import { h, VNode } from 'hyperapp';
 import { ImagePreviewFormat, resources, SolverTool } from '../../states';
 import { Screens } from '../../lib/enums';
 import { TreeViewMode } from '../../lib/fumen/tree_types';
 import { i18n } from '../../locales/keys';
 import { Icon } from '../atomics/icons';
+import { UnreadDot } from '../atomics/unread_dot';
 
 declare const M: any;
 
@@ -17,6 +18,7 @@ interface MenuProps {
     pageStripAvailable: boolean;
     treeEnabled: boolean;
     treeViewMode: TreeViewMode;
+    releaseNotesUnread: boolean;
     actions: {
         closeMenuModal: () => void;
         changeToReaderScreen: () => void;
@@ -32,6 +34,7 @@ interface MenuProps {
         lastPage: () => void;
         openPageStrip: () => void;
         openUserSettingsModal: () => void;
+        openReleaseNotesModal: () => void;
         forceReload: () => void;
         openListViewMenuModal: (data: { initialTab: 'export' | 'import' }) => void;
         openImageExportPreview: (data: { format: ImagePreviewFormat }) => void;
@@ -41,7 +44,8 @@ interface MenuProps {
 
 export const MenuModal: Component<MenuProps> = (
     {
-        version, screen, isInputMode, replayLoaded, pageStripAvailable, treeEnabled, treeViewMode, actions,
+        version, screen, isInputMode, replayLoaded, pageStripAvailable, treeEnabled, treeViewMode,
+        releaseNotesUnread, actions,
     },
 ) => {
     const oncreate = (element: HTMLDivElement) => {
@@ -224,6 +228,21 @@ export const MenuModal: Component<MenuProps> = (
                        icons={[{ name: 'menu_book', size: 30 }]}>
             {i18n.Menu.Buttons.Manual()}
         </SettingButton>,
+
+        <SettingButton key="btn-release-notes" datatest="btn-release-notes" href="#"
+                       icons={[{ name: 'new_releases', size: 30 }]}
+                       wrapLabel={true}
+                       title={releaseNotesUnread ? i18n.ReleaseNotes.Unread() : undefined}
+                       badge={releaseNotesUnread
+                           ? <UnreadDot key="unread" datatest="btn-release-notes-badge"
+                                        color="#e53935" top={3} right={3}/>
+                           : undefined}
+                       onclick={() => {
+                           actions.closeMenuModal();
+                           actions.openReleaseNotesModal();
+                       }}>
+            {i18n.Menu.Buttons.ReleaseNotes()}
+        </SettingButton>,
     ];
 
     const viewButtons = [
@@ -361,10 +380,11 @@ interface SettingButtonProps {
     enable?: boolean;
     title?: string;
     wrapLabel?: boolean;
+    badge?: VNode<any>;
 }
 
 export const SettingButton: ComponentWithText<SettingButtonProps> = (
-    { href = '#', key, onclick, icons, datatest, textSize = 13, enable = true, title, wrapLabel }, showName,
+    { href = '#', key, onclick, icons, datatest, textSize = 13, enable = true, title, wrapLabel, badge }, showName,
 ) => {
     const iconsElements = icons.map(icon => (
         <Icon key={`${key}-icon-${icon.name}`} classNames={enable ? [] : ['disabled']} iconSize={icon.size}>
@@ -398,9 +418,11 @@ export const SettingButton: ComponentWithText<SettingButtonProps> = (
                  borderRadius: px(4),
                  boxSizing: 'border-box',
                  cursor: enable ? 'pointer' : 'default',
+                 position: badge ? 'relative' : undefined,
              })}
         >
             {...iconsElements}
+            {badge}
         </div>
 
         <div key={`${key}-text`}

@@ -7,6 +7,9 @@ import {
 import { findPcFinderMinimal, PcFinderMinimal } from './minimal';
 import { expandPcFinderPattern, parsePcFinderPattern } from './pattern';
 import {
+    listByTilings, PC_FINDER_LISTING_QUEUES_PER_SET, PcFinderTilingSolution, usesTilings,
+} from './tilings';
+import {
     PcFinderDelta, PcFinderEnumeration, PcFinderQueues, PcFinderRequest, PcFinderResponse, PcFinderSolution,
     PcFinderStep, pcFinderPieceLetter, pcFinderQueueText,
 } from './types';
@@ -209,13 +212,74 @@ const search = (request: PcFinderRequest, hooks: PcFinderSearchHooks): void => {
     }
 
     // Phase 2: every solution of every successful queue, until the list is full or time runs out
-    engine.deadline = hooks.now() + request.enumerateTimeLimitMs;
-    const queueCounts: { [solutionId: string]: number } = {};
+    const enumerationStart = hooks.now();
+    engine.deadline = enumerationStart + request.enumerateTimeLimitMs;
+    let queueCounts: { [solutionId: string]: number } = {};
     // The successful queues each solution clears, by their index in successQueues
     const coverage = request.findMinimal && request.queues.kind === 'pattern'
         ? new Map<string, number[]>() : undefined;
+
+    // The whole list from the tilings of a small board: a queue is walked only for the solutions it is the first to
+    // reach, which gives them the order and the sequences the walk of every queue does. False when that walk has to
+    // make the list after all
+    const listFromTilings = (): boolean => {
+        if (!usesTilings(rows, hold, successQueues, request.useHold, PC_FINDER_LISTING_QUEUES_PER_SET)) {
+            return false;
+        }
+        // Leaves the other half to the walk of every queue
+        engine.deadline = enumerationStart + request.enumerateTimeLimitMs / 2;
+        const listed = listByTilings(engine, rows, hold, successQueues, {
+            maxSolutions: request.solutionLimit, withQueues: coverage !== undefined,
+        });
+        engine.deadline = enumerationStart + request.enumerateTimeLimitMs;
+        if (listed === null) {
+            return false;
+        }
+        const byFirstQueue = new Map<number, Map<string, PcFinderTilingSolution>>();
+        for (const solution of listed) {
+            const { firstQueue } = solution;
+            const others = byFirstQueue.get(firstQueue);
+            if (others === undefined) {
+                byFirstQueue.set(firstQueue, new Map([[solution.id, solution]]));
+            } else {
+                others.set(solution.id, solution);
+            }
+        }
+        for (const [queueIndex, wanted] of Array.from(byFirstQueue)) {
+            const draws = successQueues[queueIndex];
+            const only = new Set<number>();
+            wanted.forEach(({ placements }) => placements.forEach(id => only.add(id)));
+            engine.enumerate(rows, h, hold, draws, (id, _, steps) => {
+                const solution = wanted.get(id);
+                if (solution === undefined) {
+                    return false;
+                }
+                wanted.delete(id);
+                queueCounts[id] = solution.queueCount;
+                if (coverage) {
+                    coverage.set(id, solution.queues);
+                }
+                if (record(draws, id, solution.hasEarlyPc, steps) === 'added') {
+                    progress('enumerate');
+                }
+                return wanted.size === 0;
+            }, only);
+            if (wanted.size !== 0) {
+                // The tilings and the engine never disagree; if they did, the engine would be the one to follow
+                queueCounts = {};
+                if (coverage) {
+                    coverage.clear();
+                }
+                return false;
+            }
+            progress('enumerate');
+        }
+        return true;
+    };
+
     try {
-        for (let queueIndex = 0; queueIndex < successQueues.length; queueIndex += 1) {
+        const listed = listFromTilings();
+        for (let queueIndex = 0; !listed && queueIndex < successQueues.length; queueIndex += 1) {
             const draws = successQueues[queueIndex];
             const inThisQueue = new Set<string>();
             const completed = engine.enumerate(rows, h, hold, draws, (id, earlyPc, steps) => {

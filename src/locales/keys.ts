@@ -126,8 +126,9 @@ export const i18n = {
             Title: () => t('UserSettings.BoardCoverRate.Title'),
             Description: () => t('UserSettings.BoardCoverRate.Description'),
         },
-        BoardCoverRateSource: {
-            Title: () => t('UserSettings.BoardCoverRateSource.Title'),
+        BoardCongruentRate: {
+            Title: () => t('UserSettings.BoardCongruentRate.Title'),
+            Description: () => t('UserSettings.BoardCongruentRate.Description'),
         },
         BoardRateConditions: {
             Title: () => t('UserSettings.BoardRateConditions.Title'),
@@ -264,6 +265,7 @@ export const i18n = {
             Minos: () => t('EditorUi.RailLabel.Minos'),
         },
         Settings: () => t('EditorUi.Settings'), More: () => t('EditorUi.More'),
+        MoreUnread: () => t('EditorUi.MoreUnread'),
         Add: () => t('EditorUi.Add'), Insert: () => t('EditorUi.Insert'),
         Copy: () => t('EditorUi.Copy'), Cut: () => t('EditorUi.Cut'),
         Utilities: () => t('EditorUi.Utilities'), Flags: () => t('EditorUi.Flags'),
@@ -355,6 +357,17 @@ export const i18n = {
             Image: () => t('Menu.Buttons.Image'),
             ForceReload: () => t('Menu.Buttons.ForceReload'),
             Manual: () => t('Menu.Buttons.Manual'),
+            ReleaseNotes: () => t('Menu.Buttons.ReleaseNotes'),
+        },
+    },
+    ReleaseNotes: {
+        Title: () => t('ReleaseNotes.Title'),
+        Unread: () => t('ReleaseNotes.Unread'),
+        Close: () => t('ReleaseNotes.Close'),
+        Kinds: {
+            Added: () => t('ReleaseNotes.Kinds.Added'),
+            Improved: () => t('ReleaseNotes.Kinds.Improved'),
+            Fixed: () => t('ReleaseNotes.Kinds.Fixed'),
         },
     },
     TreeView: {

@@ -14,9 +14,12 @@ export const BOARD_RATE_CONDITION_CHOICES: BoardRateConditionChoice[] = ['solve'
 export interface BoardRateConditionChoices {
     pc: BoardRateConditionChoice[];
     cover: BoardRateConditionChoice[];
+    congruent: BoardRateConditionChoice[];
 }
 
-export const defaultBoardRateConditionChoices: BoardRateConditionChoices = { pc: ['solve'], cover: ['solve'] };
+export const defaultBoardRateConditionChoices: BoardRateConditionChoices = {
+    pc: ['solve'], cover: ['solve'], congruent: ['solve'],
+};
 
 type ConditionOptions = Pick<PcFinderOptions, 'condition' | 'tspinLines'>;
 
@@ -57,10 +60,14 @@ export const boardRateConditionChoicesFrom = (value: any): BoardRateConditionCho
     if (value === null || typeof value !== 'object') {
         return undefined;
     }
-    const choicesOf = (kind: keyof BoardRateConditionChoices): BoardRateConditionChoice[] => (
+    const choicesOf = (
+        kind: keyof BoardRateConditionChoices, missing = defaultBoardRateConditionChoices[kind],
+    ): BoardRateConditionChoice[] => (
         Array.isArray(value[kind])
             ? BOARD_RATE_CONDITION_CHOICES.filter(choice => value[kind].indexOf(choice) !== -1)
-            : defaultBoardRateConditionChoices[kind]
+            : missing
     );
-    return { pc: choicesOf('pc'), cover: choicesOf('cover') };
+    const cover = choicesOf('cover');
+    // Congruent used to share the conditions of COVER
+    return { cover, pc: choicesOf('pc'), congruent: choicesOf('congruent', cover) };
 };

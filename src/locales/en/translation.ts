@@ -111,10 +111,11 @@
         },
         BoardCoverRate: {
             Title: 'Show COVER success rate',
-            Description: 'Rate of building the coloured minos. Tap to search in SOLVE',
+            Description: 'Rate of building the coloured minos as drawn. Tap to search in SOLVE',
         },
-        BoardCoverRateSource: {
-            Title: 'Setups to rate',
+        BoardCongruentRate: {
+            Title: 'Show CONGRUENT success rate',
+            Description: 'Rate of building the shape of the coloured minos in any way. Tap to search in SOLVE',
         },
         BoardRateConditions: {
             Title: 'Conditions to show',
@@ -244,6 +245,7 @@
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
             Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },
+        MoreUnread: 'More (unread release notes)',
         Settings: 'Settings', More: 'More', Add: 'Add', Insert: 'Insert', Copy: 'Copy', Cut: 'Cut',
         Utilities: 'Utilities', Flags: 'Flags', Close: 'Close', ContextTools: 'Context tools',
         Pen: 'Pen', Erase: 'Erase', Fill: 'Fill', FillRow: 'Fill row',
@@ -324,6 +326,17 @@
             Image: 'Image',
             ForceReload: 'Reload',
             Manual: 'Manual',
+            ReleaseNotes: 'Release notes',
+        },
+    },
+    ReleaseNotes: {
+        Title: 'Release notes',
+        Unread: 'Release notes (unread)',
+        Close: 'Close',
+        Kinds: {
+            Added: 'Added',
+            Improved: 'Improved',
+            Fixed: 'Fixed',
         },
     },
     TreeView: {

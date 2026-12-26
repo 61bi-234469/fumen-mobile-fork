@@ -1,5 +1,4 @@
 import { defaultBoardRateConditionChoices } from '../../lib/board_rate/conditions';
-import { defaultBoardCoverRateSource } from '../../lib/board_rate/cover_source';
 import { initialBoardRateState } from '../../lib/board_rate/types';
 import { initialCoverFinderState } from '../../lib/cover_finder/state';
 import { Piece } from '../../lib/enums';
@@ -53,7 +52,7 @@ const createState = (): any => ({
     },
     mode: {
         rotationSystem: 'srs', boardPcRateVisible: true, boardCoverRateVisible: true,
-        boardCoverRateSource: defaultBoardCoverRateSource, boardRateConditions: defaultBoardRateConditionChoices,
+        boardCongruentRateVisible: false, boardRateConditions: defaultBoardRateConditionChoices,
     },
     modal: { userSettings: false, pcFinder: false },
     coldClear: { isRunning: false, inputGuide: { status: 'idle' } },
@@ -148,7 +147,7 @@ describe('board rate actions', () => {
     });
 
     test('rates the picked conditions with a request each', () => {
-        render({ mode: { ...mockState.mode, boardRateConditions: { pc: ['none', 'b2b'], cover: [] } } });
+        render({ mode: { ...mockState.mode, boardRateConditions: { pc: ['none', 'b2b'], cover: [], congruent: [] } } });
         jest.advanceTimersByTime(300);
         for (const kind of ['none', 'b2b']) {
             const [request, onMessage] = mockPcWorker.start.mock.calls[mockPcWorker.start.mock.calls.length - 1];
@@ -159,23 +158,21 @@ describe('board rate actions', () => {
         expect(mockCoverWorker.start).not.toHaveBeenCalled();
     });
 
-    test('rates COVER again when its source changes', () => {
-        const mode = { ...mockState.mode, boardPcRateVisible: false };
+    test('rates the drawn minos and their shape beside each other', () => {
+        const mode = { ...mockState.mode, boardPcRateVisible: false, boardCongruentRateVisible: true };
         const keys = render({ mode });
         jest.advanceTimersByTime(300);
         const [colored, onColored] = mockCoverWorker.start.mock.calls[0];
         expect(colored.shapes).toBeUndefined();
         onColored({ type: 'done', runId: colored.runId, unionSuccess: 2, total: 7 });
-        expect(mockState.boardRate['cover:none'].key).toBe(keys['cover:none']);
-        const congruentKeys = render({ mode: { ...mode, boardCoverRateSource: 'congruent' } });
-        jest.advanceTimersByTime(300);
         const [congruent, onCongruent] = mockCoverWorker.start.mock.calls[1];
         expect(congruent).toMatchObject({
             setups: [], unionOnly: true, shapes: [{ cells: [0, 1, 10, 11], groups: 1 }],
         });
         onCongruent({ type: 'done', runId: congruent.runId, unionSuccess: 3, total: 7 });
-        expect(mockState.boardRate['cover:none']).toEqual({
-            key: congruentKeys['cover:none'], result: { status: 'done', success: 3, total: 7 },
+        expect(mockState.boardRate).toEqual({
+            'cover:none': { key: keys['cover:none'], result: { status: 'done', success: 2, total: 7 } },
+            'congruent:none': { key: keys['congruent:none'], result: { status: 'done', success: 3, total: 7 } },
         });
     });
 

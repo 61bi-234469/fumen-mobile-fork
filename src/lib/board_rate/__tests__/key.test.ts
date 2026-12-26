@@ -27,7 +27,6 @@ const sourceOf = (extra: Partial<BoardRateSource> = {}): BoardRateSource => ({
     coverFinder: {
         options: defaultCoverFinderOptions, input: initialCoverFinderInput, ui: defaultCoverUiState,
     },
-    coverSource: 'colored',
     ...extra,
 });
 
@@ -35,7 +34,8 @@ const keysOf = (
     source: BoardRateSource, conditions: Partial<BoardRateConditions> = { pc: ['none'], cover: ['none'] },
 ): BoardRateKeys => (
     buildBoardRateKeys(
-        source, resolvePcFinderBoard(source.pages, source.pageIndex), { pc: [], cover: [], ...conditions },
+        source, resolvePcFinderBoard(source.pages, source.pageIndex),
+        { pc: [], cover: [], congruent: [], ...conditions },
     )
 );
 
@@ -104,7 +104,8 @@ describe('buildBoardRateKeys', () => {
         }
         [1, 2, 11, 12].forEach(index => source.pages[0].field.obj!.setToPlayField(index, Piece.O));
         const resultOf = () => ({
-            keys: keysOf(source), pc: planPcRate(source, 'pc', 'none', 1), cover: planCoverRate(source, 'none', 1),
+            keys: keysOf(source), pc: planPcRate(source, 'pc', 'none', 1),
+            cover: planCoverRate(source, 'cover', 'none', 1),
         });
         const empty = resultOf();
         expect('request' in empty.pc && 'request' in empty.cover).toBe(true);
@@ -122,19 +123,19 @@ describe('buildBoardRateKeys', () => {
         expect(changedBy(({ pages }) => pages[0].field.obj!.setToPlayField(0, Piece.T))).toEqual(['cover:none']);
     });
 
-    test('the source of COVER changes its key, and Congruent leaves out which colour a cell has', () => {
-        const source = sourceOf({ coverSource: 'congruent' });
+    test('Congruent leaves out which colour a cell has, unlike COVER', () => {
+        const source = sourceOf();
         const cells = source.pages[0].field.obj!;
         cells.setToPlayField(0, Piece.T);
-        const coverKeyOf = () => keysOf(source)['cover:none'];
-        const before = coverKeyOf();
-        expect(keysOf({ ...source, coverSource: 'colored' })['cover:none']).not.toBe(before);
-        expect(keysOf({ ...source, coverSource: 'colored' })['pc:none']).toBe(keysOf(source)['pc:none']);
+        const keyOf = (kind: 'cover' | 'congruent') => keysOf(source, { [kind]: ['none'] })[`${kind}:none` as const];
+        const before = keyOf('congruent');
+        const cover = keyOf('cover');
         cells.setToPlayField(0, Piece.L);
-        expect(coverKeyOf()).toBe(before);
+        expect(keyOf('congruent')).toBe(before);
+        expect(keyOf('cover')).not.toBe(cover);
         // Gray is the board the shape stands on
         cells.setToPlayField(0, Piece.Gray);
-        expect(coverKeyOf()).not.toBe(before);
+        expect(keyOf('congruent')).not.toBe(before);
     });
 
     test('a page index or a rotation system changes both', () => {
@@ -161,10 +162,12 @@ describe('buildBoardRateKeys', () => {
     });
 
     test('has a key for every condition, which stays when SOLVE is set to another', () => {
-        const conditions: BoardRateConditions = { pc: ['none', 'tsd'], cover: ['b2b'] };
+        const conditions: BoardRateConditions = { pc: ['none', 'tsd'], cover: ['b2b'], congruent: ['quad'] };
         const source = sourceOf();
         const keys = keysOf(source, conditions);
-        expect(Object.keys(keys).sort()).toEqual(['cover:b2b', 'pc:none', 'pc:tsd', 'pcMin:none', 'pcMin:tsd']);
+        expect(Object.keys(keys).sort()).toEqual([
+            'congruent:quad', 'cover:b2b', 'pc:none', 'pc:tsd', 'pcMin:none', 'pcMin:tsd',
+        ]);
         const options = { condition: 'tspin' as const, tspinLines: 3 as const };
         expect(keysOf(sourceOf({
             pcFinder: { ...source.pcFinder, options: { ...source.pcFinder.options, ...options } },

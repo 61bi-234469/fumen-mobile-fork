@@ -2,6 +2,7 @@ import { action, actions, main } from '../actions';
 import { NextState, sequence } from './commons';
 import { resources, State } from '../states';
 import { BoardRateCondition, withBoardRateCondition } from '../lib/board_rate/conditions';
+import { BoardCoverRateKind, boardCoverRateSources } from '../lib/board_rate/cover_source';
 import { boardRateSourceOf, resolveBoardRateKeys } from '../lib/board_rate/key';
 import { planCoverRate, planPcRate } from '../lib/board_rate/plan';
 import { BoardRateScheduler, createBoardRateScheduler } from '../lib/board_rate/scheduler';
@@ -42,13 +43,16 @@ const getPcWorker = (): PcRateWorker => {
     }
     return pcWorker;
 };
-let coverWorker: CoverFinderWorkerWrapper | null = null;
-const getCoverWorker = (): CoverFinderWorkerWrapper => {
-    if (coverWorker === null) {
-        const { CoverFinderWorkerWrapper: wrapperClass } = require('../lib/cover_finder/CoverFinderWorkerWrapper');
-        coverWorker = new wrapperClass() as CoverFinderWorkerWrapper;
+const coverWorkers: { [kind in BoardCoverRateKind]?: CoverFinderWorkerWrapper } = {};
+const getCoverWorker = (kind: BoardCoverRateKind): CoverFinderWorkerWrapper => {
+    const known = coverWorkers[kind];
+    if (known !== undefined) {
+        return known;
     }
-    return coverWorker;
+    const { CoverFinderWorkerWrapper: wrapperClass } = require('../lib/cover_finder/CoverFinderWorkerWrapper');
+    const worker = new wrapperClass() as CoverFinderWorkerWrapper;
+    coverWorkers[kind] = worker;
+    return worker;
 };
 
 export const isBoardCommentPending = (state: Readonly<State>): boolean => (
@@ -85,7 +89,7 @@ const scheduler: BoardRateScheduler = createBoardRateScheduler({
     },
     keys: latestKeys,
     planPc: (part, condition, runId) => planPcRate(boardRateSourceOf(latest), part, condition, runId),
-    planCover: (condition, runId) => planCoverRate(boardRateSourceOf(latest), condition, runId),
+    planCover: (kind, condition, runId) => planCoverRate(boardRateSourceOf(latest), kind, condition, runId),
     pcWorker: getPcWorker,
     coverWorker: getCoverWorker,
     apply: (line, entry) => main.applyBoardRate({ line, entry }),
@@ -137,8 +141,8 @@ export const boardRateActions: Readonly<BoardRateActions> = {
         return sequence(state, [
             actions.openCoverFinderModal(),
             actions.setCoverFinderOptions(withBoardRateCondition(options, condition)),
-            // The badge has a source of its own, whatever SOLVE was set to
-            actions.setCoverFinderInput({ source: state.mode.boardCoverRateSource }),
+            // Each line of the badge has a source of its own, whatever SOLVE was set to
+            actions.setCoverFinderInput({ source: boardCoverRateSources[kind] }),
             actions.setCoverFinderUi({ setupCollapsed: false }),
             hasQueue ? actions.startCoverFinderSearch() : undefined,
         ]);

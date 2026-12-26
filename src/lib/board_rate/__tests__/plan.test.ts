@@ -10,7 +10,6 @@ import { Page } from '../../fumen/types';
 import { initialPcFinderState } from '../../pc_finder/state';
 import { PC_FINDER_MEMO_LIMIT_SMALL, PcFinderRateRequest } from '../../pc_finder/types';
 import { BOARD_RATE_CONDITIONS, resolveBoardRateConditions, withBoardRateCondition } from '../conditions';
-import { BoardCoverRateSource } from '../cover_source';
 import { BOARD_RATE_TIME_LIMIT_MS, planCoverRate, planPcRate } from '../plan';
 
 // SOLVE itself, down to the request its worker gets
@@ -79,8 +78,7 @@ const stateOf = (page: Partial<Page>, part: { pc?: any; cover?: any; more?: any 
     ...part.more,
 });
 
-const sourceOf = (state: any, coverSource: BoardCoverRateSource = 'colored') => ({
-    coverSource,
+const sourceOf = (state: any) => ({
     pages: state.fumen.pages,
     pageIndex: state.fumen.currentIndex,
     rotationSystem: state.mode.rotationSystem,
@@ -90,7 +88,7 @@ const sourceOf = (state: any, coverSource: BoardCoverRateSource = 'colored') => 
 // Under the condition set in SOLVE, as the badge does unless others are picked
 const conditionOf = (options: any) => resolveBoardRateConditions(['solve'], options)[0];
 const pc = (state: any) => planPcRate(sourceOf(state), 'pc', conditionOf(state.pcFinder.options), 1);
-const cover = (state: any) => planCoverRate(sourceOf(state), conditionOf(state.coverFinder.options), 1);
+const cover = (state: any) => planCoverRate(sourceOf(state), 'cover', conditionOf(state.coverFinder.options), 1);
 
 const solve = (state: any, group: any, open: string, start: string): any => {
     mockStart.mockClear();
@@ -155,7 +153,7 @@ describe('board rate plans', () => {
             const pcPlan: any = planPcRate(sourceOf(picked), 'pc', condition, 1);
             expect(pcPlan).toEqual(pc(set));
             expect(pcPlan.request.condition).toEqual(solvePc(set).condition);
-            expect(planCoverRate(sourceOf(picked), condition, 1)).toEqual(cover(set));
+            expect(planCoverRate(sourceOf(picked), 'cover', condition, 1)).toEqual(cover(set));
             kinds.push(JSON.stringify(pcPlan.request.condition));
         }
         expect(new Set(kinds).size).toBe(BOARD_RATE_CONDITIONS.length);
@@ -170,8 +168,8 @@ describe('board rate plans', () => {
             // The source set in SOLVE makes no difference to the badge
             const state = stateOf({ field: { obj: field } }, { cover: { ...part, input: { source: 'multiPage' } } });
             const condition = conditionOf(state.coverFinder.options);
-            expect(planCoverRate(sourceOf(state), condition, 1)).toEqual(NONE);
-            const planned: any = planCoverRate(sourceOf(state, 'congruent'), condition, 1);
+            expect(planCoverRate(sourceOf(state), 'cover', condition, 1)).toEqual(NONE);
+            const planned: any = planCoverRate(sourceOf(state), 'congruent', condition, 1);
             const solved = solveCover(stateOf(
                 { field: { obj: field } }, { cover: { ...part, input: { source: 'congruent' } } },
             ));
@@ -186,8 +184,8 @@ describe('board rate plans', () => {
 
     test('Congruent rates nothing without a shape of whole pieces, and names the queue it needs', () => {
         const congruent = (cells: [number, number][], input: any = {}) => planCoverRate(
-            sourceOf(stateOf({ field: { obj: withCells(grayBoard(), Piece.I, cells) } }, { cover: { input } }), 'congruent'),
-            'none', 1,
+            sourceOf(stateOf({ field: { obj: withCells(grayBoard(), Piece.I, cells) } }, { cover: { input } })),
+            'congruent', 'none', 1,
         );
         expect(congruent([])).toEqual(NONE);
         expect(congruent([[0, 0], [1, 0], [2, 0]])).toEqual(NONE);

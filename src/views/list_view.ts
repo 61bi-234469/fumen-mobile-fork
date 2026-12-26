@@ -680,6 +680,7 @@ export const view: View<State, Actions> = (state, actions) => {
             menuShortcutLabel: showShortcutLabel && state.mode.editShortcuts.Menu
                 ? displayShortcut(state.mode.editShortcuts.Menu)
                 : undefined,
+            releaseNotesUnread: state.temporary.releaseNotesUnread,
             actions: {
                 selectEditView: view => actions.selectEditView({ view }),
                 toggleUtils: () => state.editorUi.inspector === 'utils'

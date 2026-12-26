@@ -30,6 +30,7 @@ interface Props {
     tabsWidth?: TabsWidthEstimator;
     // Tree タブの件数（ツリー管理が OFF なら 0）。Edit / List とタブの大きさをそろえる見積もりに使う
     leafCount: number;
+    releaseNotesUnread: boolean;
     actions: {
         openMenuModal: () => void;
         openUserSettingsModal: () => void;
@@ -56,6 +57,7 @@ export const ReaderTools: Component<Props> = (
         shortcutLabelVisible,
         pageStripOpen,
         pageStripEnabled,
+        releaseNotesUnread,
         tabs,
         tabsWidth,
         leafCount,
@@ -134,6 +136,7 @@ export const ReaderTools: Component<Props> = (
         <AppActionCluster buttonHeight={buttonHeight} metrics={metrics} colors={palette}
                           settingsDatatest="btn-reader-user-settings"
                           menuShortcutLabel={getLabel('Menu')}
+                          releaseNotesUnread={releaseNotesUnread}
                           actions={{
                               openUserSettingsModal: actions.openUserSettingsModal,
                               openMenuModal: actions.openMenuModal,

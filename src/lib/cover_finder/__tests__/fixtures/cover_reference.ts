@@ -38,9 +38,13 @@ export interface RefLanding {
     y: number;
     evidence?: InputRotationEvidence;
     result: PlacementResult;
+    // Of all poses that rest on these cells, the one with the lowest rotation, then the highest, then the leftmost
+    first: Pose;
 }
 
 interface Pose { rot: Rotation; x: number; y: number; }
+
+export const comparePoses = (a: Pose, b: Pose): number => a.rot - b.rot || b.y - a.y || a.x - b.x;
 
 // Resting placements on the whole board, keyed by their sorted screen cells, each with its best spin
 export const refLandings = (field: Field, piece: Piece, rules: RefRules): Map<string, RefLanding> => {
@@ -97,8 +101,11 @@ export const refLandings = (field: Field, piece: Piece, rules: RefRules): Map<st
             const result = evaluatePlacement(field, move, preset, ev);
             const cellsKey = cells.join(',');
             const known = out.get(cellsKey);
+            const first = known === undefined || comparePoses(s, known.first) < 0 ? s : known.first;
             if (known === undefined || SPIN_RANK[known.result.spin] < SPIN_RANK[result.spin]) {
-                out.set(cellsKey, { cells, result, rotation: s.rot, x: s.x, y: s.y, evidence: ev });
+                out.set(cellsKey, { cells, result, first, rotation: s.rot, x: s.x, y: s.y, evidence: ev });
+            } else {
+                known.first = first;
             }
         }
     };

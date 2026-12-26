@@ -41,8 +41,8 @@ const baseUserSettings = {
     boardInfoVisible: false,
     boardPcRateVisible: false,
     boardCoverRateVisible: false,
-    boardCoverRateSource: 'colored',
-    boardRateConditions: { pc: ['solve'], cover: ['solve'] },
+    boardCongruentRateVisible: false,
+    boardRateConditions: { pc: ['solve'], cover: ['solve'], congruent: ['solve'] },
     initialScreen: 'reader',
     openTreeScreenOnTreeData: true,
     utilsMenuPinned: false,
@@ -74,8 +74,8 @@ const createState = (override: any = {}) => ({
         boardInfoVisible: false,
         boardPcRateVisible: false,
         boardCoverRateVisible: false,
-        boardCoverRateSource: 'colored',
-        boardRateConditions: { pc: ['solve'], cover: ['solve'] },
+        boardCongruentRateVisible: false,
+        boardRateConditions: { pc: ['solve'], cover: ['solve'], congruent: ['solve'] },
         initialScreen: 'reader',
         openTreeScreenOnTreeData: true,
         utilsMenuPinned: false,
@@ -443,8 +443,8 @@ describe('userSettingsActions', () => {
 
     describe('board rate lines', () => {
         const on = {
-            boardPcRateVisible: true, boardCoverRateVisible: true, boardCoverRateSource: 'congruent',
-            boardRateConditions: { pc: ['none', 'b2b'], cover: ['tsd'] },
+            boardPcRateVisible: true, boardCoverRateVisible: true, boardCongruentRateVisible: true,
+            boardRateConditions: { pc: ['none', 'b2b'], cover: ['tsd'], congruent: ['quad'] },
         };
 
         test('are kept in the modal, each on its own', () => {
@@ -453,8 +453,8 @@ describe('userSettingsActions', () => {
             expect(pc.temporary.userSettings).toEqual({ ...baseUserSettings, boardPcRateVisible: true });
             const cover = userSettingsActions.keepBoardCoverRateVisible({ visible: true })(state);
             expect(cover.temporary.userSettings).toEqual({ ...baseUserSettings, boardCoverRateVisible: true });
-            const source = userSettingsActions.keepBoardCoverRateSource({ source: 'congruent' })(state);
-            expect(source.temporary.userSettings).toEqual({ ...baseUserSettings, boardCoverRateSource: 'congruent' });
+            const congruent = userSettingsActions.keepBoardCongruentRateVisible({ visible: true })(state);
+            expect(congruent.temporary.userSettings).toEqual({ ...baseUserSettings, boardCongruentRateVisible: true });
         });
 
         test('toggle their conditions one by one, each kind on its own', () => {
@@ -463,10 +463,15 @@ describe('userSettingsActions', () => {
                 state = { ...state, ...userSettingsActions.toggleBoardRateCondition({ kind, condition })(state) };
                 return state.temporary.userSettings.boardRateConditions;
             };
-            expect(toggle('pc', 'b2b')).toEqual({ pc: ['solve', 'b2b'], cover: ['solve'] });
-            expect(toggle('pc', 'none')).toEqual({ pc: ['solve', 'none', 'b2b'], cover: ['solve'] });
-            expect(toggle('cover', 'solve')).toEqual({ pc: ['solve', 'none', 'b2b'], cover: [] });
-            expect(state.mode.boardRateConditions).toEqual({ pc: ['solve'], cover: ['solve'] });
+            expect(toggle('pc', 'b2b')).toEqual({ pc: ['solve', 'b2b'], cover: ['solve'], congruent: ['solve'] });
+            expect(toggle('pc', 'none')).toEqual({
+                pc: ['solve', 'none', 'b2b'], cover: ['solve'], congruent: ['solve'],
+            });
+            expect(toggle('cover', 'solve')).toEqual({ pc: ['solve', 'none', 'b2b'], cover: [], congruent: ['solve'] });
+            expect(toggle('congruent', 'tsd')).toEqual({
+                pc: ['solve', 'none', 'b2b'], cover: [], congruent: ['solve', 'tsd'],
+            });
+            expect(state.mode.boardRateConditions).toEqual({ pc: ['solve'], cover: ['solve'], congruent: ['solve'] });
         });
 
         test('open in the modal as they are', () => {
@@ -497,7 +502,7 @@ describe('userSettingsActions', () => {
                 'changeDeleteSpawnMinoOnPaintDrag', 'changePaintPaletteMinoDesign', 'changeKeepGrayOnPaintDrag',
                 'changeFlagsHidden',
                 'changeBoardInfoVisible', 'changeBoardPcRateVisible', 'changeBoardCoverRateVisible',
-                'changeBoardCoverRateSource', 'changeBoardRateConditions',
+                'changeBoardCongruentRateVisible', 'changeBoardRateConditions',
                 'changeInitialScreen',
                 'changeOpenTreeScreenOnTreeData', 'changeUtilsMenuPinned',
                 'changePaletteShortcuts', 'changeEditShortcuts', 'changePieceShortcuts',
@@ -535,8 +540,8 @@ describe('userSettingsActions', () => {
                 boardInfoVisible: true,
                 boardPcRateVisible: true,
                 boardCoverRateVisible: true,
-                boardCoverRateSource: 'congruent',
-                boardRateConditions: { pc: ['none', 'tsd'], cover: [] },
+                boardCongruentRateVisible: true,
+                boardRateConditions: { pc: ['none', 'tsd'], cover: [], congruent: ['b2b'] },
                 paintPaletteMinoDesign: true,
                 keepGrayOnPaintDrag: true,
                 utilsMenuPinned: true,
@@ -562,15 +567,15 @@ describe('userSettingsActions', () => {
                 boardInfoVisible: false,
                 boardPcRateVisible: false,
                 boardCoverRateVisible: false,
-                boardCoverRateSource: 'colored',
-                boardRateConditions: { pc: ['solve'], cover: ['solve'] },
+                boardCongruentRateVisible: false,
+                boardRateConditions: { pc: ['solve'], cover: ['solve'], congruent: ['solve'] },
             }));
             expect(mockActions.changeBoardInfoVisible).toHaveBeenCalledWith({ visible: true });
             expect(mockActions.changeBoardPcRateVisible).toHaveBeenCalledWith({ visible: true });
             expect(mockActions.changeBoardCoverRateVisible).toHaveBeenCalledWith({ visible: true });
-            expect(mockActions.changeBoardCoverRateSource).toHaveBeenCalledWith({ source: 'congruent' });
+            expect(mockActions.changeBoardCongruentRateVisible).toHaveBeenCalledWith({ visible: true });
             expect(mockActions.changeBoardRateConditions)
-                .toHaveBeenCalledWith({ conditions: { pc: ['none', 'tsd'], cover: [] } });
+                .toHaveBeenCalledWith({ conditions: { pc: ['none', 'tsd'], cover: [], congruent: ['b2b'] } });
             expect(mockActions.changeFlagsHidden).toHaveBeenCalledWith({ hidden: false });
             expect(mockActions.changePaintPaletteMinoDesign).toHaveBeenCalledWith({ enable: true });
             expect(mockActions.changeKeepGrayOnPaintDrag).toHaveBeenCalledWith({ enable: true });

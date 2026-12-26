@@ -6,7 +6,6 @@ import { initialCoverFinderState } from '../../../lib/cover_finder/state';
 import { Piece } from '../../../lib/enums';
 import { initialPcFinderState } from '../../../lib/pc_finder/state';
 import { defaultBoardRateConditionChoices } from '../../../lib/board_rate/conditions';
-import { defaultBoardCoverRateSource } from '../../../lib/board_rate/cover_source';
 import { BoardRateResult, initialBoardRateState } from '../../../lib/board_rate/types';
 import {
     boardInfoBadge, boardInfoText, BoardRateRow, boardRateValue, resolveBoardInfoBadge,
@@ -28,7 +27,7 @@ const createState = ({ mode, ...overrides }: any = {}): any => ({
     },
     mode: {
         boardInfoVisible: true, boardPcRateVisible: false, boardCoverRateVisible: false, rotationSystem: 'srs',
-        boardCoverRateSource: defaultBoardCoverRateSource, boardRateConditions: defaultBoardRateConditionChoices,
+        boardCongruentRateVisible: false, boardRateConditions: defaultBoardRateConditionChoices,
         ...mode,
     },
     pcFinder: initialPcFinderState,
@@ -68,7 +67,7 @@ describe('board info badge', () => {
             const badge = badgeOf({ mode })!;
             // An empty board has the four lines of the setting and the fewest
             expect(Object.keys(badge.keys)).toEqual(badge.rates.flatMap(
-                ({ kind }) => (kind === 'pc' ? ['pc:none', 'pcMin:none'] : ['cover:none']),
+                ({ kind }) => (kind === 'pc' ? ['pc:none', 'pcMin:none'] : [`${kind}:none`]),
             ));
             return [badge.info !== null, ...badge.rates.map(rate => rate.kind)];
         };
@@ -77,6 +76,8 @@ describe('board info badge', () => {
         expect(linesOf({ ...on, boardInfoVisible: false })).toEqual([false, 'pc', 'cover']);
         expect(linesOf({ ...on, boardPcRateVisible: false })).toEqual([true, 'cover']);
         expect(linesOf({ ...on, boardInfoVisible: false, boardCoverRateVisible: false })).toEqual([false, 'pc']);
+        expect(linesOf({ ...on, boardCongruentRateVisible: true })).toEqual([true, 'pc', 'cover', 'congruent']);
+        expect(linesOf({ boardCongruentRateVisible: true })).toEqual([true, 'congruent']);
     });
 
     test('is hidden while blocks on screen are not in the page', () => {
@@ -127,7 +128,7 @@ describe('board info badge', () => {
             { queueText?: string; conditions?: string[]; options?: any } = {},
         ) => {
             const state = createState({
-                mode: { boardPcRateVisible: true, boardRateConditions: { pc: conditions, cover: [] } },
+                mode: { boardPcRateVisible: true, boardRateConditions: { pc: conditions, cover: [], congruent: [] } },
                 pcFinder: {
                     ...initialPcFinderState,
                     options: { ...initialPcFinderState.options, lines: 8, ...options },
@@ -252,12 +253,12 @@ describe('board info badge', () => {
 
     it.each(['en', 'ja'])('names the lines and the condition, unescaped (%s)', async (lng) => {
         await i18next.changeLanguage(lng);
-        const mode = { boardPcRateVisible: true, boardCoverRateVisible: true };
+        const mode = { boardPcRateVisible: true, boardCoverRateVisible: true, boardCongruentRateVisible: true };
         const result: BoardRateResult = { status: 'done', success: 1, total: 50000 };
-        const textsOf = (condition: string, tspinLines = 0, boardCoverRateSource = 'colored') => {
+        const textsOf = (condition: string, tspinLines = 0) => {
             const options = { ...initialPcFinderState.options, condition, tspinLines, lines: 2 };
             const state = createState({
-                mode: { ...mode, boardCoverRateSource },
+                mode,
                 pcFinder: { ...initialPcFinderState, options },
                 coverFinder: { ...initialCoverFinderState, options },
             });
@@ -268,11 +269,9 @@ describe('board info badge', () => {
             });
             return resolveBoardInfoBadge(state, false)!.rates.map(rate => rate.text);
         };
-        expect(textsOf('none')).toEqual(['PC 2L <0.01%', 'COVER <0.01%']);
-        expect(textsOf('b2b')).toEqual(['PC 2L B2B <0.01%', 'COVER B2B <0.01%']);
-        expect(textsOf('quad')).toEqual(['PC 2L QUAD <0.01%', 'COVER QUAD <0.01%']);
-        expect(textsOf('none', 0, 'congruent')).toEqual(['PC 2L <0.01%', 'CONGRUENT <0.01%']);
-        expect(textsOf('b2b', 0, 'congruent')).toEqual(['PC 2L B2B <0.01%', 'CONGRUENT B2B <0.01%']);
+        expect(textsOf('none')).toEqual(['PC 2L <0.01%', 'COVER <0.01%', 'CONGRUENT <0.01%']);
+        expect(textsOf('b2b')).toEqual(['PC 2L B2B <0.01%', 'COVER B2B <0.01%', 'CONGRUENT B2B <0.01%']);
+        expect(textsOf('quad')).toEqual(['PC 2L QUAD <0.01%', 'COVER QUAD <0.01%', 'CONGRUENT QUAD <0.01%']);
         expect([0, 1, 2, 3].map(lines => textsOf('tspin', lines)[0]))
             .toEqual(['T-SPIN', 'TSS', 'TSD', 'TST'].map(name => `PC 2L ${name} <0.01%`));
     });
@@ -280,13 +279,13 @@ describe('board info badge', () => {
     test('has a row for every condition picked, with the settings on the first of each kind', () => {
         const state = createState({
             mode: {
-                boardPcRateVisible: true, boardCoverRateVisible: true,
-                boardRateConditions: { pc: ['solve', 'none', 'tsd'], cover: ['b2b', 'quad'] },
+                boardPcRateVisible: true, boardCoverRateVisible: true, boardCongruentRateVisible: true,
+                boardRateConditions: { pc: ['solve', 'none', 'tsd'], cover: ['b2b', 'quad'], congruent: ['tsd'] },
             },
             pcFinder: { ...initialPcFinderState, options: { ...initialPcFinderState.options, lines: 2 } },
         });
         const rowsOf = () => resolveBoardInfoBadge(state, false)!.rates.map(({ text, settings }) => [text, settings]);
-        const cover = [['COVER QUAD …', '*p7'], ['COVER B2B …', '']];
+        const cover = [['COVER QUAD …', '*p7'], ['COVER B2B …', ''], ['CONGRUENT TSD …', '*p7']];
         // SOLVE has no condition, which is picked as well
         expect(rowsOf()).toEqual([['PC 2L …', '*p7'], ['PC 2L TSD …', ''], ...cover]);
         state.pcFinder.options = { ...state.pcFinder.options, condition: 'b2b' };
@@ -299,7 +298,7 @@ describe('board info badge', () => {
         // No perfect clear is possible under any condition
         state.fumen.pages[0].field.obj.setToPlayField(0, Piece.Gray);
         expect(rowsOf()).toEqual([['PC —', 'LINES 2 · *p7'], ...cover]);
-        state.mode.boardRateConditions = { pc: [], cover: [] };
+        state.mode.boardRateConditions = { pc: [], cover: [], congruent: [] };
         expect(resolveBoardInfoBadge(state, false)!.rates).toEqual([]);
         state.mode.boardInfoVisible = false;
         expect(resolveBoardInfoBadge(state, false)).toBeUndefined();

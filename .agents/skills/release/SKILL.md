@@ -53,10 +53,9 @@ every `gh` command in this skill.
 ## Procedure
 
 ```bash
-# Per AGENTS.md, the merge commit must use the owner's GitHub noreply identity, which is
-# already set in this repository's local git config. Only verify it; never run
-# `git config user.*` or override the author/committer. If it is missing or not the noreply
-# address, stop and ask the user.
+# Per AGENTS.md, the merge commit must use the owner's GitHub noreply identity. Verify it;
+# if it is missing or different, set exactly that identity in the local git config as
+# AGENTS.md describes, without asking. Never use another identity.
 git config user.name
 git config user.email
 

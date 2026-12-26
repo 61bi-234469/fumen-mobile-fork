@@ -246,12 +246,20 @@ describe('congruent', () => {
         const request = buildCoverRequest(plan, origin, 1, 1000)!;
         expect(request.setups).toEqual([]);
         expect(request.groups).toEqual([]);
-        expect(request.shape).toEqual({
-            cells: [0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22, 23, 30, 31, 32, 33],
-            mirrorCells: [6, 7, 8, 9, 16, 17, 18, 19, 26, 27, 28, 29, 36, 37, 38, 39],
-            symmetric: false,
-            mirror: 'include',
-        });
+        expect(request.shapes).toEqual([
+            { groups: 1, cells: [0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22, 23, 30, 31, 32, 33] },
+            { groups: 2, cells: [6, 7, 8, 9, 16, 17, 18, 19, 26, 27, 28, 29, 36, 37, 38, 39] },
+        ]);
+        expect(origin.shapes.map(({ page: index, mirror, pieceCount }) => [index, mirror, pieceCount]))
+            .toEqual([[0, false, 4], [0, true, 4]]);
+    });
+
+    test('without a Congruent source the request has no shapes', () => {
+        const input = planInput([page(0, fieldOf('OO________', 'OO________'))], { input: withQueue('*p7') });
+        const plan = resolveCoverPlan(input);
+        const origin = buildCoverOrigin(plan, input)!;
+        expect(origin.shapes).toEqual([]);
+        expect(buildCoverRequest(plan, origin, 1, 1000)!.shapes).toBeUndefined();
     });
 
     test('the origin follows the shape, not its colours', () => {
@@ -281,6 +289,56 @@ describe('congruent', () => {
     test('a shape error stops the plan', () => {
         const plan = resolveCoverPlan(congruentInput([page(0, fieldOf('TTT_______'))]));
         expect(plan.error).toEqual({ code: 'shapeNotMultipleOfFour', page: 0, count: 3 });
-        expect(plan.targets.shape).toBeNull();
+        expect(plan.targets.shapes).toEqual([]);
+    });
+
+    describe('over several pages', () => {
+        const twoPages = () => [
+            page(0, fieldOf('TTTT______', 'TTTT______')),
+            page(1, fieldOf('____IIII__', '____IIII__', '____IIII__', '____IIII__')),
+        ];
+        const pagesInput = (pages: Page[], input: object = {}, options: object = {}) => planInput(pages, {
+            input: withQueue('*p4', { source: 'congruentMultiPage', ...input }),
+            options: { ...defaultCoverFinderOptions, useHold: false, ...options },
+        });
+
+        test('the largest shape gives the draws, and the request has every shape', () => {
+            const input = pagesInput(twoPages());
+            const plan = resolveCoverPlan(input);
+            expect(plan.error).toBeNull();
+            expect([plan.maxPieces, plan.required, plan.total]).toEqual([4, 4, 840]);
+            const request = buildCoverRequest(plan, buildCoverOrigin(plan, input)!, 1, 1000)!;
+            expect(request.shapes!.map(({ cells, groups }) => [cells.length, groups])).toEqual([[8, 1], [16, 1]]);
+            const short = resolveCoverPlan(pagesInput(twoPages(), { queueText: '*p3' }));
+            expect(short.error).toEqual({ code: 'short', required: 4, available: 3 });
+        });
+
+        test('a condition is refused only when no page can meet it', () => {
+            // Four rows of the well complete on page 1, none on page 2
+            const well = [
+                page(0, fieldOf('XXXXXXXXXT', 'XXXXXXXXXT', 'XXXXXXXXXT', 'XXXXXXXXXT')),
+                page(1, fieldOf('TTTT______', 'XXXXXXXXX_', 'XXXXXXXXX_', 'XXXXXXXXX_', 'XXXXXXXXX_')),
+            ];
+            const some = resolveCoverPlan(pagesInput(well, {}, { condition: 'quad' }));
+            expect(some.error).toBeNull();
+            expect(some.conditionUnreachable).toBe(1);
+            expect(resolveCoverPlan(pagesInput(twoPages(), {}, { condition: 'quad' })).error)
+                .toEqual({ code: 'conditionUnreachable', condition: 'quad' });
+        });
+
+        test('the result follows the shapes of every page read, and only those', () => {
+            const range = { rangeAll: false, rangeStart: 0, rangeEnd: 1 };
+            const third = page(2, fieldOf('OO________', 'OO________'));
+            const input = pagesInput([...twoPages(), third], range);
+            const origin = buildCoverOrigin(resolveCoverPlan(input), input)!;
+            const statusOf = (pages: Page[], pageIndex = 0) => (
+                resolveCoverOriginStatus({ ...pagesInput(pages, range), pageIndex }, origin).kind
+            );
+            expect(statusOf([...twoPages(), page(2, fieldOf('IIII______'))])).toBe('match');
+            const changed = twoPages();
+            changed[1] = page(1, fieldOf('___IIII___', '___IIII___', '___IIII___', '___IIII___'));
+            expect(statusOf([...changed, third])).toBe('changed');
+            expect(statusOf([...twoPages(), third], 1)).toBe('moved');
+        });
     });
 });

@@ -5,14 +5,14 @@ import { expandPcFinderPattern, parsePcFinderPattern } from '../pc_finder/patter
 import { PcFinderStep, pcFinderQueueText } from '../pc_finder/types';
 import { CoverBoard } from './board';
 import {
-    congruentGroupCount, congruentGroupShapes, congruentSetupGraph, CongruentSetup, enumerateCongruentSetups,
+    congruentSetupGraph, CongruentSetup, enumerateCongruentSetups, linkCongruentMirrors,
 } from './congruent';
 import { buildCoverGraph, CoverGraph, CoverSuffixes, CoverWalkContext, CoverWalker } from './engine';
 import { CoverMemo } from './memo';
 import { buildCoverShapeGraph, CoverPrepareBudget, CoverShapeGraph, CoverShapeIndex } from './shape_graph';
 import {
-    COVER_ENUMERATION_BUDGET, COVER_GROUP_NAMESPACE, COVER_GROUP_NORMAL, COVER_LISTING_SHARE, COVER_MEMORY,
-    COVER_PREPARE_LIMIT, COVER_SETUP_GRAPH_SHARE, COVER_TIMEOUT, CongruentCount, CongruentOutcome, CoverDelta,
+    COVER_ENUMERATION_BUDGET, COVER_GROUP_NORMAL, COVER_LISTING_SHARE, COVER_MEMORY, COVER_PREPARE_LIMIT,
+    COVER_SETUP_GRAPH_SHARE, COVER_SHAPE_NAMESPACE, COVER_TIMEOUT, CongruentCount, CongruentOutcome, CoverDelta,
     CoverMinimal, CoverRepresentative, CoverRequest, CoverResponse,
 } from './types';
 import { findMinimalCover } from '../pc_finder/minimal';
@@ -66,8 +66,13 @@ const pieceRequirements = (placements: { piece: Piece }[]): { piece: Piece; inde
     return Array.from(counts, ([piece, count]) => ({ piece, index: count - 1 }));
 };
 
+// Groups the given bits name; there is always the one of the setups or shapes as given
+const groupCountOf = (groups: number[]): number => (
+    groups.reduce((max, bits) => Math.max(max, 32 - Math.clz32(bits)), 1)
+);
+
 const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
-    if (request.shape !== undefined) {
+    if (request.shapes !== undefined) {
         searchCongruent(request, hooks);
         return;
     }
@@ -91,7 +96,7 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
     const setupSuccess: number[] = request.setups.map(() => 0);
     const setupPlainSuccess: number[] = request.setups.map(() => 0);
     const conditional = request.condition !== undefined && request.condition.kind !== 'none';
-    const groupCount = request.groups.reduce((max, groups) => Math.max(max, 32 - Math.clz32(groups)), 1);
+    const groupCount = groupCountOf(request.groups);
     const groupSuccess: number[] = Array.from({ length: groupCount }, () => 0);
     const hasRepresentative: boolean[] = request.setups.map(() => false);
     let pendingFails: string[] = [];
@@ -243,12 +248,15 @@ const search = (request: CoverRequest, hooks: CoverSearchHooks): void => {
     hooks.post({ runId, type: 'done', ...flush() });
 };
 
-// A Congruent run: the shape graph of each group judges the union, and each listed setup's own graph judges
-// it too, but only for queues the union builds (a queue no setup builds fails them all). With `unionOnly` no setup is
-// listed, and the shape graphs alone give the same union
+// The best outcome of the shapes, in this order
+const OUTCOMES: CongruentOutcome[] = ['ok', 'conditionUnreachable', 'unbuildable', 'untileable'];
+
+// A Congruent run: the graph of each shape judges the shape, and the union is any of them. Each listed setup's own
+// graph judges it too, but only for queues its shape builds (a queue the shape fails, fails all of its setups). With
+// `unionOnly` no setup is listed, and the shape graphs alone give the same rates
 const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void => {
     const { runId } = request;
-    const shape = request.shape!;
+    const shapes = request.shapes!;
     const queues = resolveQueues(request);
     const hold: Piece | 0 = request.useHold ? request.hold : 0;
     const total = queues.length;
@@ -257,7 +265,7 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
         deadline, memo: new CoverMemo(), memoLimit: request.memoLimit, now: hooks.now, calls: 0,
     };
     const conditional = request.condition !== undefined && request.condition.kind !== 'none';
-    const groupCount = congruentGroupCount(shape.mirror);
+    const groupCount = groupCountOf(shapes.map(({ groups }) => groups));
 
     let processed = 0;
     let unionSuccess = 0;
@@ -266,6 +274,8 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
     let setupSuccess: number[] = [];
     let setupPlainSuccess: number[] = [];
     const groupSuccess: number[] = Array.from({ length: groupCount }, () => 0);
+    const shapeSuccess: number[] = shapes.map(() => 0);
+    const shapePlainSuccess: number[] = shapes.map(() => 0);
     let pendingFails: string[] = [];
     let pendingRepresentatives: CoverRepresentative[] = [];
     let pendingUnion: CoverRepresentative | undefined;
@@ -277,6 +287,8 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
             setupSuccess: setupSuccess.slice(),
             setupPlainSuccess: setupPlainSuccess.slice(),
             groupSuccess: groupSuccess.slice(),
+            shapeSuccess: shapeSuccess.slice(),
+            shapePlainSuccess: shapePlainSuccess.slice(),
             newFailQueues: pendingFails,
             newRepresentatives: pendingRepresentatives,
         };
@@ -306,12 +318,12 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
         Math.min(COVER_PREPARE_LIMIT, request.memoLimit * 3 / 8), deadline, hooks.now,
     );
     const keep = (units: number) => budget.hold(units);
-    const shapes = congruentGroupShapes(shape);
     let graphs: CoverShapeGraph[];
-    let groupWalkers: CoverWalker[];
+    let shapeWalkers: CoverWalker[];
+    let shapeOutcomes: CongruentOutcome[];
     let outcome: CongruentOutcome;
     let count: CongruentCount = { kind: 'exact', count: 0 };
-    let setups: CongruentSetup[] = [];
+    const setups: CongruentSetup[] = [];
     const setupGraphs: CoverGraph[] = [];
     const setupWalkers: CoverWalker[] = [];
     try {
@@ -319,44 +331,44 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
             request.baseRows, new CoverShapeIndex(cells, request.baseRows), board, budget,
         ));
         // Shape graphs get namespaces past every setup's
-        groupWalkers = graphs.map((graph, index) => new CoverWalker(
-            graph, COVER_GROUP_NAMESPACE + index, request.useHold, context, rules, keep,
+        shapeWalkers = graphs.map((graph, index) => new CoverWalker(
+            graph, COVER_SHAPE_NAMESPACE + index, request.useHold, context, rules, keep,
         ));
-        if (graphs[0].untileable) {
-            outcome = 'untileable';
-        } else if (!graphs.some(graph => graph.buildable)) {
-            outcome = 'unbuildable';
-        } else {
-            outcome = conditional && !groupWalkers.some(walker => walker.conditionReachable)
-                ? 'conditionUnreachable' : 'ok';
+        shapeOutcomes = graphs.map((graph, index): CongruentOutcome => {
+            if (graph.untileable) return 'untileable';
+            if (!graph.buildable) return 'unbuildable';
+            return conditional && !shapeWalkers[index].conditionReachable ? 'conditionUnreachable' : 'ok';
+        });
+        outcome = OUTCOMES.find(value => shapeOutcomes.indexOf(value) !== -1)!;
+        if (outcome === 'ok' || outcome === 'conditionUnreachable') {
             if (request.unionOnly) {
                 count = { kind: 'partial', found: 0 };
             } else {
+                const listingRoom = budget.shares(COVER_LISTING_SHARE, shapes.length);
                 const listed = enumerateCongruentSetups(
-                    graphs.map((graph, index) => ({ graph, groups: shapes[index].groups })), shape.mirror,
+                    graphs.map((graph, index) => ({ graph, groups: shapes[index].groups })),
                     {
                         enumerationBudget: COVER_ENUMERATION_BUDGET,
                         tick: steps => budget.tick(steps),
-                        keep: (units) => {
-                            if (!budget.within(COVER_LISTING_SHARE)) return false;
+                        keep: (units, shape) => {
+                            if (!listingRoom(shape)) return false;
                             budget.hold(units);
                             return true;
                         },
                     },
                 );
                 count = listed.count;
-                setups = listed.setups;
-            }
-            // Each listed setup gets its own graph while they fit; the rest are left out of the list
-            for (const setup of setups) {
-                if (!budget.within(COVER_SETUP_GRAPH_SHARE)) break;
-                const graph = congruentSetupGraph(graphs[setup.source.graph], setup.source.placements, keep);
-                setupWalkers.push(new CoverWalker(graph, setupGraphs.length, request.useHold, context, rules, keep));
-                setupGraphs.push(graph);
-            }
-            if (setupGraphs.length < setups.length) {
-                setups = setups.slice(0, setupGraphs.length);
-                count = { kind: 'partial', found: setups.length };
+                // Each listed setup gets its own graph while they fit; the rest are left out of the list
+                const graphRoom = budget.shares(COVER_SETUP_GRAPH_SHARE, shapes.length);
+                for (const setup of listed.setups) {
+                    if (!graphRoom(setup.shape)) continue;
+                    const graph = congruentSetupGraph(graphs[setup.shape], setup.source, keep);
+                    setupWalkers.push(new CoverWalker(graph, setups.length, request.useHold, context, rules, keep));
+                    setupGraphs.push(graph);
+                    setups.push(setup);
+                }
+                if (setups.length < listed.setups.length) count = { kind: 'partial', found: setups.length };
+                if (groupCount > 1) linkCongruentMirrors(setups);
             }
         }
         budget.tick(256);
@@ -376,9 +388,10 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
         conditionReachable: setupWalkers.map(walker => walker.conditionReachable),
         congruent: {
             outcome,
+            shapeOutcomes,
             count,
-            setups: setups.map(({ placements, groups, mirrorOf, mirror }) => ({
-                placements, groups, mirrorOf, mirror,
+            setups: setups.map(({ placements, shape, groups, mirrorOf, mirror }) => ({
+                placements, shape, groups, mirrorOf, mirror,
             })),
             shapeStates: graphs.map(graph => graph.stateCount),
         },
@@ -396,50 +409,56 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
         return;
     }
 
-    const pieceCount = shape.cells.length / 4;
-    const end = pieceCount + (request.useHold ? 1 : 0);
+    // The pieces a shape can see: its own count, plus one with hold. An initial hold counts as position zero
+    const ends = shapes.map(({ cells }) => cells.length / 4 + (request.useHold ? 1 : 0));
     const suffixes = new CoverSuffixes(SUFFIX_LIMIT);
     const requirements = setups.map(({ placements }) => pieceRequirements(placements));
     const positions: number[][] = Array.from({ length: 8 }, () => []);
     const hasRepresentative: boolean[] = setups.map(() => false);
     let unionShown = false;
     const minimalElements = new Map<string, number[]>();
-    // Only the shape graphs judge the condition when some group can meet it
-    const groupConditional = conditional && outcome === 'ok';
 
     for (const draws of queues) {
-        const groupPlain: boolean[] = [];
-        const groupBuilt: boolean[] = [];
+        const shapePlain: boolean[] = [];
+        const shapeBuilt: boolean[] = [];
         const success: boolean[] = [];
         const plainSuccess: boolean[] = [];
         const found: CoverRepresentative[] = [];
         let union: CoverRepresentative | undefined;
-        const length = Math.min(draws.length, end - (hold === 0 ? 0 : 1));
+        // One prefix per piece count: a shape cannot see the tail of the queue of a larger one
+        const prefixes: { queue: Piece[]; suffixIds: number[] }[] = [];
+        const prefixOf = (shape: number) => {
+            const length = Math.min(draws.length, ends[shape] - (hold === 0 ? 0 : 1));
+            if (prefixes[length] === undefined) {
+                const queue = length === draws.length ? draws : draws.slice(0, length);
+                prefixes[length] = { queue, suffixIds: suffixes.intern(queue) };
+            }
+            return prefixes[length];
+        };
         try {
-            const queue = length === draws.length ? draws : draws.slice(0, length);
-            const suffixIds = suffixes.intern(queue);
-            groupWalkers.forEach((walker, g) => {
+            shapeWalkers.forEach((walker, shape) => {
+                const { queue, suffixIds } = prefixOf(shape);
                 const plain = walker.canBuild(hold, queue, suffixIds, true);
-                groupPlain.push(plain);
-                groupBuilt.push(plain
-                    && (!conditional || (groupConditional && walker.canBuild(hold, queue, suffixIds))));
+                shapePlain.push(plain);
+                shapeBuilt.push(plain && (!conditional || walker.canBuild(hold, queue, suffixIds)));
             });
-            const anyBuilt = groupBuilt.some(built => built);
-            if (setups.length > 0 && groupPlain.some(plain => plain)) {
+            const anyBuilt = shapeBuilt.some(built => built);
+            if (setups.length > 0 && shapePlain.some(plain => plain)) {
                 for (const list of positions) list.length = 0;
                 if (hold !== 0) positions[hold].push(0);
-                for (let i = 0; i < queue.length; i += 1) positions[queue[i]].push(i + (hold === 0 ? 0 : 1));
-                setups.forEach((setup, s) => {
-                    if (!groupPlain[setup.source.graph] || !requirements[s].every(({ piece, index }) => (
-                        index < positions[piece].length && positions[piece][index] < end
+                for (let i = 0; i < draws.length; i += 1) positions[draws[i]].push(i + (hold === 0 ? 0 : 1));
+                setups.forEach(({ shape }, s) => {
+                    if (!shapePlain[shape] || !requirements[s].every(({ piece, index }) => (
+                        index < positions[piece].length && positions[piece][index] < ends[shape]
                     ))) {
                         plainSuccess.push(false);
                         success.push(false);
                         return;
                     }
+                    const { queue, suffixIds } = prefixOf(shape);
                     const plain = setupWalkers[s].canBuild(hold, queue, suffixIds, true);
                     const built = plain && (!conditional
-                        || (groupBuilt[setup.source.graph] && setupWalkers[s].canBuild(hold, queue, suffixIds)));
+                        || (shapeBuilt[shape] && setupWalkers[s].canBuild(hold, queue, suffixIds)));
                     plainSuccess.push(plain);
                     success.push(built);
                     if (built && !hasRepresentative[s]) {
@@ -449,8 +468,9 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
                 });
             }
             if (setups.length === 0 && anyBuilt && !unionShown && !request.unionOnly) {
-                const g = groupBuilt.indexOf(true);
-                const steps = groupWalkers[g].witness(hold, queue, suffixIds);
+                const shape = shapeBuilt.indexOf(true);
+                const { queue, suffixIds } = prefixOf(shape);
+                const steps = shapeWalkers[shape].witness(hold, queue, suffixIds);
                 union = { hold, steps, setup: -1, queue: pcFinderQueueText(draws) };
             }
         } catch (error) {
@@ -460,18 +480,22 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
             return;
         }
         processed += 1;
-        if (groupPlain.some(plain => plain)) plainUnionSuccess += 1;
+        if (shapePlain.some(plain => plain)) plainUnionSuccess += 1;
+        shapePlain.forEach((built, shape) => {
+            if (built) shapePlainSuccess[shape] += 1;
+        });
         const groupHit: boolean[] = Array.from({ length: groupCount }, () => false);
-        groupBuilt.forEach((built, g) => {
+        shapeBuilt.forEach((built, shape) => {
             if (!built) return;
+            shapeSuccess[shape] += 1;
             for (let group = 0; group < groupCount; group += 1) {
-                if ((shapes[g].groups >> group) & 1) groupHit[group] = true;
+                if ((shapes[shape].groups >> group) & 1) groupHit[group] = true;
             }
         });
         groupHit.forEach((hit, group) => {
             if (hit) groupSuccess[group] += 1;
         });
-        if (groupBuilt.some(built => built)) {
+        if (shapeBuilt.some(built => built)) {
             unionSuccess += 1;
         } else {
             unionFail += 1;

@@ -24,6 +24,7 @@ const origin = (count: number): CoverRunOrigin => ({
         pieces: 'O',
         mirrorOf: null,
     })),
+    shapes: [],
     inputKind: 'pattern',
     hold: null,
     queueLabel: '*p7',
@@ -152,6 +153,7 @@ describe('a congruent run', () => {
     const congruentOrigin = (mirror: 'off' | 'include'): CoverRunOrigin => ({
         ...origin(0),
         selection: { ...origin(0).selection, mirror, source: 'congruent' },
+        shapes: [{ page: 0, mirror: false, pieceCount: 1, preview: new Field({}) }],
     });
     const prepared = {
         type: 'prepared' as const,
@@ -161,11 +163,18 @@ describe('a congruent run', () => {
         conditionReachable: [true, false],
         congruent: {
             outcome: 'ok' as const,
+            shapeOutcomes: ['ok' as const],
             count: { kind: 'exact' as const, count: 2 },
             shapeStates: [9],
             setups: [
-                { placements: [{ piece: Piece.O, cells: [0, 1, 10, 11] }], groups: 1, mirrorOf: null, mirror: false },
-                { placements: [{ piece: Piece.I, cells: [2, 3, 4, 5] }], groups: 1, mirrorOf: null, mirror: true },
+                {
+                    placements: [{ piece: Piece.O, cells: [0, 1, 10, 11] }],
+                    shape: 0, groups: 1, mirrorOf: null, mirror: false,
+                },
+                {
+                    placements: [{ piece: Piece.I, cells: [2, 3, 4, 5] }],
+                    shape: 0, groups: 1, mirrorOf: null, mirror: true,
+                },
             ],
         },
     };
@@ -189,12 +198,41 @@ describe('a congruent run', () => {
         expect(run.origin!.targets.length).toBe(2);
         expect(run.setups.length).toBe(2);
         expect(run.origin!.targets[1]).toMatchObject({
-            label: { kind: 'congruent', index: 1, mirror: true }, pieces: 'I', pieceCount: 1, canDrawDiagram: true,
+            label: { kind: 'congruent', index: 1, mirror: true, page: null },
+            pieces: 'I', pieceCount: 1, canDrawDiagram: true,
         });
         expect(run.origin!.targets[0].preview.get(1, 1)).toBe(Piece.O);
         expect(run.setups[1]).toEqual({
-            success: 0, plainSuccess: 0, buildable: true, states: 5, conditionReachable: false,
+            success: 0, plainSuccess: 0, buildable: true, states: 5, conditionReachable: false, shape: 0,
         });
+    });
+
+    test('over several pages, names the page of each setup and rates each shape', () => {
+        const pages: CoverRunOrigin = {
+            ...congruentOrigin('off'),
+            selection: { ...origin(0).selection, source: 'congruentMultiPage' },
+            shapes: [1, 4].map(page => ({ page, mirror: false, pieceCount: 1, preview: new Field({}) })),
+        };
+        const started = startCoverRun(1, pages, 10, 0);
+        expect(started.groupSuccess).toEqual([0]);
+        expect(started.shapes).toEqual([{ success: 0, plainSuccess: 0 }, { success: 0, plainSuccess: 0 }]);
+        const setups = prepared.congruent.setups.map((setup, shape) => ({ ...setup, shape }));
+        let run = applyCoverResponse(started, {
+            ...prepared,
+            congruent: { ...prepared.congruent, setups, shapeOutcomes: ['ok', 'conditionUnreachable'] },
+        }, 5);
+        expect(run.origin!.targets.map(target => target.label)).toEqual([
+            { kind: 'congruent', index: 0, mirror: false, page: 1 },
+            { kind: 'congruent', index: 1, mirror: true, page: 4 },
+        ]);
+        expect(run.setups.map(setup => setup.shape)).toEqual([0, 1]);
+        run = applyCoverResponse(run, {
+            ...delta({ shapeSuccess: [3, 0], shapePlainSuccess: [3, 2] }), type: 'progress', runId: 1,
+        }, 6);
+        expect(run.shapes).toEqual([
+            { success: 3, plainSuccess: 3, outcome: 'ok' },
+            { success: 0, plainSuccess: 2, outcome: 'conditionUnreachable' },
+        ]);
     });
 
     test('keeps the first example and the Minimal set of a finished run', () => {
@@ -223,7 +261,9 @@ describe('the list of a congruent run', () => {
     const order = (length: number) => Array.from({ length }, (_, index) => length - 1 - index);
 
     test('the UI of a new run starts from these values', () => {
-        expect(COVER_RESULT_UI).toEqual({ listLimit: 50, minimalOnly: false, previewExample: false });
+        expect(COVER_RESULT_UI).toEqual({
+            listLimit: 50, minimalOnly: false, previewExample: false, shapeFilter: null,
+        });
         expect(defaultCoverUiState).toMatchObject(COVER_RESULT_UI);
     });
 
@@ -240,6 +280,16 @@ describe('the list of a congruent run', () => {
         expect(coverListOf(run([0, 3, 1, 2], [1, 3]), ui, order(4)).matching).toEqual([3, 1]);
         // Without a Minimal set the chip has nothing to show: the list stays as it was
         expect(coverListOf(run([0, 3, 1, 2]), ui, order(4)).matching).toEqual([3, 2, 1]);
+    });
+
+    test('a picked page lists only its own setups, together with Minimal', () => {
+        const base = run([0, 3, 1, 2], [1, 3]);
+        const paged = { ...base, setups: base.setups.map((setup, index) => ({ ...setup, shape: index < 2 ? 0 : 1 })) };
+        const ui = { ...defaultCoverUiState, shapeFilter: 1 };
+        expect(coverListOf(paged, ui, order(4)).matching).toEqual([3, 2]);
+        expect(coverListOf(paged, { ...ui, shapeFilter: 0 }, order(4)).matching).toEqual([1]);
+        expect(coverListOf(paged, { ...ui, minimalOnly: true }, order(4)).matching).toEqual([3]);
+        expect(coverListOf(paged, { ...ui, shapeFilter: null }, order(4)).matching).toEqual([3, 2, 1]);
     });
 
     test('numbers the listed setups in the order they were found, whatever the list order', () => {

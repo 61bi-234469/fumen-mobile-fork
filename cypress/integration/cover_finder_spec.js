@@ -7,6 +7,8 @@ const COLORED_FUMEN = 'v115@RhTpF8TpF8JeAg0VAFLDmClcJSAVDEHBEooRBPoAVB?vAAAA';
 const MULTI_FUMEN = 'v115@RhRpBeF8RpBeF8JeAglRhxSRpFexSRpPeAg0AA';
 // A colored 4x4 square of I cells at columns 0-3: it splits into I pieces in two ways, and is the Congruent shape
 const AMBIGUOUS_FUMEN = 'v115@9gzhFezhFezhFezhPeAgl';
+// Two pages with a 4x4 square of I cells each, at columns 0-3 and at columns 3-6
+const SHAPES_FUMEN = 'v115@9gzhFezhFezhFezhPeAgl9gSaAeyhCeSaAeyhCeSaA?eyhCeSaAeyhMeAgl';
 // Three colored cells: not a whole number of pieces
 const THREE_CELLS_FUMEN = 'v115@bhywQeAgH';
 // Two upright I pieces and two O pieces in a 4x4 hole
@@ -42,11 +44,13 @@ describe('Cover finder', () => {
         cy.get(datatest('select-cover-finder-queue-format')).should('have.value', 'slots');
         cy.get(datatest('input-cover-finder-queue-current')).should('have.value', 'O');
         cy.get(datatest('input-cover-finder-queue-next')).should('have.value', 'O');
-        // The source starts at the current page; Multi-page and Congruent are the other choices
+        // The source starts at the current page; the others read a range of pages, the shape alone, or both
         cy.get(datatest('select-cover-finder-source')).should('have.value', 'colored')
             .find('option:selected').should('contain.text', 'Current page');
         cy.get(datatest('select-cover-finder-source')).find('option').then(($options) => {
-            expect($options.toArray().map(option => option.value)).to.deep.eq(['colored', 'multiPage', 'congruent']);
+            expect($options.toArray().map(option => option.value)).to.deep.eq([
+                'colored', 'multiPage', 'congruent', 'congruentMultiPage',
+            ]);
         });
         cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-count', '1')
             .and('have.attr', 'data-error', '');
@@ -274,6 +278,52 @@ describe('Cover finder', () => {
         operations.coverFinder.setSource('congruent');
         cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-error', 'shapeNotMultipleOfFour');
         cy.get(datatest('btn-cover-finder-run')).should('have.attr', 'aria-disabled', 'true');
+    });
+
+    it('rates the shapes of several pages with Congruent, together and apart, and lists one page alone', () => {
+        visit({ mode: 'edit', fumen: SHAPES_FUMEN });
+        expectPages('1 / 2');
+        operations.mode.utils.openCoverFinder();
+        operations.coverFinder.setQueue('*p4');
+        // The colours cannot be read on Multi-page either; the error points to its Congruent source
+        operations.coverFinder.setSource('multiPage');
+        cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-error', 'ambiguous');
+        cy.get(datatest('cover-finder-try-congruent')).should('contain.text', 'Congruent · Multi-page');
+        operations.coverFinder.setSource('congruentMultiPage');
+        cy.get(datatest('switch-cover-finder-range-all')).should('be.checked');
+        cy.get(datatest('cover-finder-targets')).should('have.attr', 'data-error', '')
+            .and('have.attr', 'data-count', '2').and('contain.text', 'up to 4 pieces');
+        operations.coverFinder.setHold(false);
+        operations.coverFinder.run();
+        operations.coverFinder.waitDone();
+        cy.get(datatest('cover-finder-rate')).should('have.attr', 'data-rate', 'final')
+            .and('contain.text', 'Congruent').and('contain.text', '(62 / 840)');
+
+        // Each page has the rate it has alone
+        cy.get(datatest('cover-finder-shape-0')).should('have.attr', 'data-success', '56')
+            .and('contain.text', 'Page 1').and('contain.text', '(56/840)');
+        cy.get(datatest('cover-finder-shape-1')).should('have.attr', 'data-success', '62')
+            .and('contain.text', 'Page 2').and('contain.text', '(62/840)');
+
+        // Picking a page lists only its setups, which keep their numbers; the import follows the list
+        const cards = 'a[datatest^="cover-finder-setup-"]';
+        cy.get(datatest('cover-finder-congruent-outcome')).should('have.attr', 'data-setups', '48');
+        cy.get(cards).should('have.length', 48);
+        operations.coverFinder.pickShape(1);
+        cy.get(cards).should('have.length', 24).each(($card) => {
+            expect($card.text()).to.contain('· P2');
+        });
+        cy.get(datatest('btn-cover-finder-import')).should('contain.text', 'Import (24)');
+        operations.coverFinder.toggleMinimal();
+        cy.get(datatest('btn-cover-finder-filter-minimal')).should('contain.text', 'Minimal (12)');
+        operations.coverFinder.pickShape(0);
+        operations.coverFinder.showAllShapes();
+        cy.get(cards).should('have.length', 12);
+        operations.coverFinder.importSelected();
+        cy.get('.toast').should('contain.text', 'Imported 12 setup(s).');
+        expectPages('2 / 14');
+        operations.mode.tools.undo();
+        expectPages('1 / 2');
     });
 
     it('keeps searching after the dialog is closed and reports the end', () => {

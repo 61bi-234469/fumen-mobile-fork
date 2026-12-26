@@ -388,7 +388,12 @@ export const coverFinderActions: Readonly<CoverFinderActions> = {
             showToast(i18n.CoverFinder.Toast.SelectLimit(PC_FINDER_IMPORT_LIMIT));
             return undefined;
         }
-        return withCover(state, { run: { ...run, selected: selectable, selectMode: 'individual' } });
+        // The set reaches over every page, so a picked page would hide a part of the selection
+        const ui = uiOf(state);
+        return withCover(state, {
+            run: { ...run, selected: selectable, selectMode: 'individual' },
+            ...(typeof ui.shapeFilter === 'number' ? { ui: { ...ui, shapeFilter: null } } : {}),
+        });
     },
     previewCoverFinderSetup: ({ index }) => (state): NextState => {
         if (index !== null && state.coverFinder.run.setups[index] === undefined) {

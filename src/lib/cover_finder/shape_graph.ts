@@ -41,9 +41,15 @@ export class CoverPrepareBudget {
         this.tick(1);
     }
 
-    // Whether at most this share of the limit is kept
-    within(share: number): boolean {
-        return this.used <= this.limit * share;
+    // Room for each of `count` parts in turn, up to this share of the limit in all: a part may keep an equal part
+    // of what is left when it first asks, so an early one cannot use up the room of the ones after it
+    shares(share: number, count: number): (part: number) => boolean {
+        const total = this.limit * share;
+        const ends: number[] = [];
+        return (part) => {
+            if (ends[part] === undefined) ends[part] = this.used + (total - this.used) / (count - part);
+            return this.used <= ends[part] && this.used <= total;
+        };
     }
 
     tick(steps: number): void {

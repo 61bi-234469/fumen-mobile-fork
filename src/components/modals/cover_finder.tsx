@@ -15,7 +15,9 @@ import {
     CoverFinderInput, CoverFinderOptions, CoverFinderState, coverImportTargets, coverListedTargets, coverListOf,
     coverPlainBuildFails, CoverRun, CoverRunOrigin, CoverSort, CoverUiState, defaultCoverUiState, sortCoverSetups,
 } from '../../lib/cover_finder/state';
-import { CoverSource, CoverTargetLabel } from '../../lib/cover_finder/targets';
+import {
+    CoverSource, CoverTargetLabel, isCongruentSource, isMultiPageSource,
+} from '../../lib/cover_finder/targets';
 import { coverRunGeneration, getCoverFieldPages, getCoverStepPages } from '../../lib/cover_finder/thumbnails';
 import { COVER_MAX_PIECES, COVER_MAX_SETUPS, CoverRepresentative } from '../../lib/cover_finder/types';
 import { generateThumbnail } from '../../lib/thumbnail';
@@ -103,17 +105,20 @@ export const coverSourceName = (source: CoverSource): string => {
     case 'multiPage': return i18n.CoverFinder.Target.MultiPage();
     case 'tree': return i18n.CoverFinder.Target.Tree();
     case 'congruent': return i18n.CoverFinder.Target.Congruent();
+    case 'congruentMultiPage': return i18n.CoverFinder.Target.CongruentMultiPage();
     default: return i18n.CoverFinder.Target.Colored();
     }
 };
 
-// A Congruent setup is named by its number among the setups listed, given by the caller
+// A Congruent setup is named by its number among the setups listed, given by the caller, and by its page when the
+// run has several
 export const coverLabelText = (label: CoverTargetLabel, displayNumber?: number | null): string => {
     if (label.kind === 'congruent') {
-        const number = i18n.CoverFinder.Congruent.Label(
-            displayNumber !== undefined && displayNumber !== null ? displayNumber : label.index + 1,
-        );
-        return label.mirror ? `${number} · ${i18n.CoverFinder.Label.Mirror()}` : number;
+        const number = displayNumber !== undefined && displayNumber !== null ? displayNumber : label.index + 1;
+        const name = label.page !== null
+            ? i18n.CoverFinder.Congruent.LabelPage(number, label.page + 1)
+            : i18n.CoverFinder.Congruent.Label(number);
+        return label.mirror ? `${name} · ${i18n.CoverFinder.Label.Mirror()}` : name;
     }
     const base = label.kind === 'page' || label.from === label.to
         ? i18n.CoverFinder.Label.Page((label.kind === 'page' ? label.page : label.from) + 1)
@@ -153,20 +158,23 @@ const errorText = (error: CoverPlanError, pageIndex: number): string => {
     }
 };
 
-// Colored pages that do not split into pieces by colour can still be rated as a shape
-const suggestsCongruent = (error: CoverPlanError | null): boolean => (
-    error !== null && ['notMultipleOfFour', 'shape', 'ambiguous'].indexOf(error.code) !== -1
-);
+// Colored pages that do not split into pieces by colour can still be rated as shapes: the source that does it
+const suggestedCongruent = (source: CoverSource, error: CoverPlanError | null): CoverSource | null => {
+    if (error === null || ['notMultipleOfFour', 'shape', 'ambiguous'].indexOf(error.code) === -1) {
+        return null;
+    }
+    return source === 'multiPage' ? 'congruentMultiPage' : source === 'colored' ? 'congruent' : null;
+};
 
-const congruentOutcomeText = (run: CoverRun): string => {
+const congruentOutcomeText = (run: CoverRun, multiPage: boolean): string => {
     const C = i18n.CoverFinder.Congruent;
     if (run.congruent === undefined) {
         return run.status === 'running' ? C.Preparing() : '';
     }
     switch (run.congruent.outcome) {
-    case 'untileable': return C.Untileable();
-    case 'unbuildable': return C.Unbuildable();
-    case 'conditionUnreachable': return C.ConditionUnreachable();
+    case 'untileable': return multiPage ? C.PagesUnbuildable() : C.Untileable();
+    case 'unbuildable': return multiPage ? C.PagesUnbuildable() : C.Unbuildable();
+    case 'conditionUnreachable': return multiPage ? C.PagesConditionUnreachable() : C.ConditionUnreachable();
     default: break;
     }
     // Only the setups some queue builds are counted, as only they are listed
@@ -217,7 +225,8 @@ const rateOf = (
         return 0 < fail ? none : { key: 'undetermined', text: i18n.PcFinder.Rate.Undetermined() };
     }
     // Congruent gives its rate even when only the condition failed; the breakdown tells the rest
-    if (pending <= 0 && success === 0 && none.key === 'conditionUnmet' && origin.selection.source !== 'congruent') {
+    if (pending <= 0 && success === 0 && none.key === 'conditionUnmet'
+        && !isCongruentSource(origin.selection.source)) {
         return none;
     }
     if (pending <= 0) {
@@ -245,6 +254,23 @@ const queueOf = (representative: CoverRepresentative): string => (
 const labelStyle = style({ color: MUTED_COLOR, fontSize: px(12), lineHeight: px(16) });
 const rowStyle = style({ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: px(10), marginTop: px(8) });
 const sectionStyle = style({ borderTop: 'solid 1px #e0e0e0', marginTop: px(10), paddingTop: px(8) });
+// The cards of the setups and of the pages of a Congruent run
+const cardStyle = ({ background, borderColor }: { background: string; borderColor: string }) => style({
+    background,
+    border: `solid 2px ${borderColor}`,
+    borderRadius: px(4),
+    boxSizing: 'border-box',
+    color: '#333',
+    display: 'block',
+    flexShrink: 0,
+    fontSize: px(11),
+    lineHeight: px(14),
+    padding: px(3),
+    position: 'relative',
+    textAlign: 'center',
+    width: px(84),
+});
+const cardLabelStyle = style({ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
 // The same chips as PC Finder's list filters
 const chipStyle = (active: boolean, disabled = false) => style({
     alignItems: 'center',
@@ -354,6 +380,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     const canRun = !running && plan.error === null && coverFinder.warning === null;
     const canImport = props.importBlock === null;
     const source = plan.selection.source;
+    const congruentSuggestion = suggestedCongruent(source, targetError);
 
     const hint = (() => {
         if (queueError !== null) {
@@ -427,7 +454,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                             onChange: value => actions.setCoverFinderInput({ source: value as CoverSource }),
                         })}
                     </div>
-                    {source === 'multiPage' ? (
+                    {isMultiPageSource(source) ? (
                         <div key="range-row" style={rowStyle}>
                             {toggle({
                                 key: 'switch-cover-finder-range-all',
@@ -457,23 +484,25 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     ) : undefined as any}
                     <div key="targets" datatest="cover-finder-targets"
                          data-error={targetError !== null ? targetError.code : ''}
-                         data-count={`${targets.targets.length}`}
+                         data-count={`${targets.targets.length + targets.shapes.length}`}
                          style={style({
                              color: targetError !== null ? ERROR_COLOR : MUTED_COLOR, fontSize: px(12),
                              marginTop: px(6), wordBreak: 'break-word',
                          })}>
                         {targetError !== null
                             ? errorText(targetError, props.pageIndex)
-                            : targets.shape !== null
-                                ? i18n.CoverFinder.Target.ShapeSummary(targets.shape.cells.length, plan.maxPieces)
+                            : source === 'congruentMultiPage'
+                                ? i18n.CoverFinder.Target.ShapesSummary(targets.shapes.length, plan.maxPieces)
+                            : targets.shapes.length > 0
+                                ? i18n.CoverFinder.Target.ShapeSummary(targets.shapes[0].cells.length, plan.maxPieces)
                                 : i18n.CoverFinder.Target.Summary(targets.targets.length, plan.maxPieces)}
                         {targetError === null && targets.duplicates.length > 0
                             ? ` · ${i18n.CoverFinder.Target.Duplicates(targets.duplicates.length)}` : ''}
                     </div>
-                    {source === 'colored' && suggestsCongruent(targetError) ? (
+                    {congruentSuggestion !== null ? (
                         <div key="try-congruent" datatest="cover-finder-try-congruent"
                              style={style({ color: MUTED_COLOR, fontSize: px(12), marginTop: px(2) })}>
-                            {i18n.CoverFinder.Error.TryCongruent()}
+                            {i18n.CoverFinder.Error.TryCongruent(coverSourceName(congruentSuggestion))}
                         </div>
                     ) : undefined as any}
                     {targetError !== null && targetError.code === 'classic' ? (
@@ -677,7 +706,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                 </div>
             </details>
             {!targets.symmetricBase && options.mirror === 'off'
-                && (targets.targets.length > 0 || targets.shape !== null) ? (
+                && (targets.targets.length > 0 || targets.shapes.length > 0) ? (
                 <div key="mirror-note" datatest="cover-finder-mirror-note" style={style({
                     color: MUTED_COLOR, fontSize: px(12), marginTop: px(4),
                 })}>
@@ -733,7 +762,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
         ? ui.previewSetup : null;
     const order = hasRun ? sortCoverSetups(run, ui.sort) : [];
     const list = coverListOf(run, ui, order);
-    const congruentRun = origin !== undefined && origin.selection.source === 'congruent';
+    const congruentRun = origin !== undefined && isCongruentSource(origin.selection.source);
+    // Congruent over several pages rates each page apart too, and a page can be picked to list only its setups
+    const pagesRun = congruentRun && isMultiPageSource(origin!.selection.source);
+    const shapeFilter = pagesRun && ui.shapeFilter !== undefined ? ui.shapeFilter : null;
     // A Congruent run that listed no setups (cut short) offers an example sequence instead
     const congruentListing = run.congruent !== undefined && 0 < run.setups.length;
     const displayNumbers = congruentRun ? congruentDisplayNumbers(run) : [];
@@ -745,6 +777,93 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
     // The setups the import takes; in the whole mode every listed one is marked, but only faintly
     const importTargets = hasRun ? coverImportTargets(run, ui) : [];
     const importTargetSet = new Set(importTargets);
+
+    const pickShape = (shape: number | null) => actions.setCoverFinderUi({
+        shapeFilter: shape, listLimit: COVER_LIST_STEP, previewSetup: null, stepIndex: -1,
+    });
+
+    // Why no setup of the picked page is listed; a run cut short cannot tell that nothing builds it
+    const emptyPageText = (shape: number): string => {
+        const C = i18n.CoverFinder.Congruent;
+        if (run.setups.some(setup => setup.shape === shape && 0 < setup.success)) {
+            return C.NoneInMinimal();
+        }
+        if (0 < run.shapes[shape].success) {
+            return C.PageNotListed();
+        }
+        return run.status === 'done' ? C.NoneForPage() : '';
+    };
+
+    // The rate of one setup or page over the queues judged so far
+    const candidateRateText = (runOrigin: CoverRunOrigin, success: number): string => {
+        const judged = run.processed;
+        if (runOrigin.inputKind === 'pattern') {
+            return `${percent(success, judged)}% (${count(success)}/${count(judged)})`;
+        }
+        if (0 < success) {
+            return i18n.CoverFinder.Rate.Possible();
+        }
+        return 0 < judged ? i18n.CoverFinder.Rate.Impossible() : i18n.PcFinder.Rate.Undetermined();
+    };
+
+    // The rate of each page of a Congruent run, in page order. They come from the shapes' own graphs, so they are
+    // complete even when the setups are not all listed
+    const pageRates = (runOrigin: CoverRunOrigin) => (
+        <div key="shapes" datatest="cover-finder-shapes" style={style({ marginTop: px(8) })}>
+            <div key="head" style={style({
+                alignItems: 'baseline', display: 'flex', flexWrap: 'wrap', gap: px(8),
+            })}>
+                <span key="title" style={style({ color: '#333', fontSize: px(12), fontWeight: '500' })}>
+                    {i18n.CoverFinder.Congruent.ByPage()}
+                </span>
+                {shapeFilter !== null ? (
+                    <a href="#" key="all" datatest="btn-cover-finder-all-shapes"
+                       style={style({ color: EDITOR_ACTIVE_COLOR, fontSize: px(12), fontWeight: '500' })}
+                       onclick={prevent(() => pickShape(null))}>
+                        {i18n.CoverFinder.Congruent.ShowAllPages()}
+                    </a>
+                ) : <span key="hint" style={labelStyle}>{i18n.CoverFinder.Congruent.ByPageHint()}</span>}
+            </div>
+            <div key="cards" style={style({
+                display: 'flex', gap: px(6), marginTop: px(4), overflowX: 'auto', paddingBottom: px(4),
+            })}>
+                {runOrigin.shapes.map((shape, index) => {
+                    const { success, outcome } = run.shapes[index];
+                    const picked = shapeFilter === index;
+                    const failure = outcome === 'untileable' || outcome === 'unbuildable'
+                        ? i18n.CoverFinder.Setup.Unbuildable()
+                        : outcome === 'conditionUnreachable' ? i18n.CoverFinder.Setup.ConditionUnreachable() : null;
+                    return (
+                        <a href="#" key={`shape-${index}`} datatest={`cover-finder-shape-${index}`}
+                           data-success={`${success}`} data-outcome={outcome !== undefined ? outcome : ''}
+                           aria-pressed={picked ? 'true' : 'false'}
+                           style={cardStyle({
+                               background: picked ? '#e3f2fd' : '#fff',
+                               borderColor: picked ? EDITOR_ACTIVE_COLOR : '#e0e0e0',
+                           })}
+                           onclick={prevent(() => pickShape(picked ? null : index))}>
+                            <img key="thumbnail" alt="" style={style({ display: 'block', width: '100%' })}
+                                 {...lazyThumbnail(() => generateThumbnail(
+                                     getCoverFieldPages(runGeneration, `shape:${index}`, shape.preview), 0,
+                                     props.guideLineColor, true,
+                                 ))}/>
+                            <div key="label" style={cardLabelStyle}>
+                                {coverLabelText({ kind: 'page', page: shape.page, mirror: shape.mirror })}
+                            </div>
+                            <div key="pieces">{i18n.CoverFinder.Setup.Pieces(shape.pieceCount)}</div>
+                            {failure !== null ? (
+                                <div key="failure" style={style({ color: ERROR_COLOR })}>{failure}</div>
+                            ) : (
+                                <div key="rate" style={style({ fontWeight: 'bold' })}>
+                                    {candidateRateText(runOrigin, success)}
+                                </div>
+                            )}
+                        </a>
+                    );
+                })}
+            </div>
+        </div>
+    );
 
     const resultSection = () => {
         if (!hasRun || origin === undefined) {
@@ -970,7 +1089,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                     </div>
                 </div>
 
-                {congruentRun && congruentOutcomeText(run) !== '' ? (
+                {congruentRun && congruentOutcomeText(run, pagesRun) !== '' ? (
                     <div key="congruent-outcome" datatest="cover-finder-congruent-outcome"
                          data-outcome={run.congruent !== undefined ? run.congruent.outcome : ''}
                          data-count={run.congruent !== undefined ? run.congruent.count.kind : ''}
@@ -979,7 +1098,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                              alignItems: 'baseline', color: '#333', display: 'flex', flexWrap: 'wrap', fontSize: px(12),
                              gap: px(8), marginTop: px(6),
                          })}>
-                        <span key="text">{congruentOutcomeText(run)}</span>
+                        <span key="text">{congruentOutcomeText(run, pagesRun)}</span>
                         {!congruentListing && run.unionRepresentative !== undefined ? (
                             <a href="#" key="example" datatest="btn-cover-finder-show-example"
                                aria-pressed={exampleOpen ? 'true' : 'false'}
@@ -1018,6 +1137,8 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         {i18n.CoverFinder.Rate.Groups(groupRates.normal, groupRates.mirror)}
                     </div>
                 ) : undefined as any}
+
+                {pagesRun ? pageRates(origin) : undefined as any}
 
                 {congruentRun && listed && run.minimal !== undefined ? (
                     <div key="filter-bar" style={style({
@@ -1087,7 +1208,6 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         const unbuildable = setup.buildable === false;
                         // Built, but no order of it meets the condition (e.g. it clears no lines for a T-Spin)
                         const unreachable = !unbuildable && resultConditional && setup.conditionReachable === false;
-                        const judged = run.processed;
                         const number = congruentRun ? displayNumbers[index] ?? index + 1 : index + 1;
                         return (
                             <a href="#" key={`setup-${index}`} datatest={`cover-finder-setup-${index}`}
@@ -1099,19 +1219,10 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                data-condition-reachable={unreachable ? 'false' : 'true'}
                                aria-label={i18n.CoverFinder.Setup.Preview(number)}
                                aria-current={isPreviewed ? 'true' : 'false'}
-                               style={style({
+                               style={cardStyle({
                                    background: isPicked ? '#e3f2fd' : isSelected ? '#f7fbff' : '#fff',
-                                   border: `solid 2px ${isPreviewed ? EDITOR_ACTIVE_COLOR
-                                       : isPicked ? '#90caf9' : isSelected ? '#d6e8f8' : '#e0e0e0'}`,
-                                   borderRadius: px(4),
-                                   color: '#333',
-                                   display: 'block',
-                                   fontSize: px(11),
-                                   lineHeight: px(14),
-                                   padding: px(3),
-                                   position: 'relative',
-                                   textAlign: 'center',
-                                   width: px(84),
+                                   borderColor: isPreviewed ? EDITOR_ACTIVE_COLOR
+                                       : isPicked ? '#90caf9' : isSelected ? '#d6e8f8' : '#e0e0e0',
                                })}
                                onclick={prevent(() => actions.previewCoverFinderSetup({
                                    index: isPreviewed ? null : index,
@@ -1130,9 +1241,9 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                          getCoverFieldPages(runGeneration, `setup:${index}`, target.preview), 0,
                                          props.guideLineColor, true,
                                      ))}/>
-                                <div key="label" style={style({
-                                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                                })}>{coverLabelText(target.label, displayNumbers[index])}</div>
+                                <div key="label" style={cardLabelStyle}>
+                                    {coverLabelText(target.label, displayNumbers[index])}
+                                </div>
                                 <div key="pieces" style={style({ fontFamily: 'monospace' })}>
                                     {`${target.pieces} · ${i18n.CoverFinder.Setup.Pieces(target.pieceCount)}`}
                                 </div>
@@ -1143,17 +1254,19 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                                     </div>
                                 ) : (
                                     <div key="rate" style={style({ fontWeight: 'bold' })}>
-                                        {origin.inputKind === 'pattern'
-                                            ? `${percent(setup.success, judged)}% (${count(setup.success)}/${count(judged)})`
-                                            : (setup.success > 0 ? i18n.CoverFinder.Rate.Possible()
-                                                : judged > 0 ? i18n.CoverFinder.Rate.Impossible()
-                                                    : i18n.PcFinder.Rate.Undetermined())}
+                                        {candidateRateText(origin, setup.success)}
                                     </div>
                                 )}
                             </a>
                         );
                     })}
                 </div>
+
+                {shapeFilter !== null && list.matching.length === 0 && !running ? (
+                    <div key="none-for-page" datatest="cover-finder-shape-empty" style={labelStyle}>
+                        {emptyPageText(shapeFilter)}
+                    </div>
+                ) : undefined as any}
 
                 {list.shown.length < list.matching.length ? (
                     <div key="more" style={style({

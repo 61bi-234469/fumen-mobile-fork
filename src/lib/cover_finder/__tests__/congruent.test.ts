@@ -411,6 +411,31 @@ describe('runCoverSearch with a shape', () => {
             }
         });
 
+        test('every setup has the rates and the first queue of a run that is given the setups drawn', () => {
+            const two = shapeOf(rect(0, 4, 4)).concat(shapeOf(rect(3, 4, 3).map(cell => cell + 10)));
+            const baseRows = rows(1008);
+            for (const overrides of [
+                { baseRows, queues, useHold: true, hold: Piece.O }, { baseRows, queues, useHold: false },
+                { baseRows, queues, useHold: true, hold: Piece.T, condition: { kind: 'b2b' as const } },
+            ]) {
+                const responses = run(request(two, overrides));
+                const { setups } = (responses[0] as any).congruent;
+                expect(new Set(setups.map((setup: any) => setup.shape)).size).toBe(2);
+                const drawn = run(request([], {
+                    ...overrides, shapes: undefined, groups: setups.map(() => 1),
+                    setups: setups.map(({ placements }: any) => ({ placements })),
+                }));
+                const done = last(responses);
+                expect(done.setupPlainSuccess.filter((value: number) => value > 0).length).toBeGreaterThan(20);
+                expect(done.setupSuccess.some((value: number) => value > 0)).toBe(true);
+                expect(done.setupPlainSuccess).toEqual(last(drawn).setupPlainSuccess);
+                expect(done.setupSuccess).toEqual(last(drawn).setupSuccess);
+                const firsts = (list: CoverResponse[]) => list.flatMap((r: any) => r.newRepresentatives || [])
+                    .map(({ setup, queue }: any) => `${setup} ${queue}`);
+                expect(firsts(responses)).toEqual(firsts(drawn));
+            }
+        });
+
         test('the Minimal set reaches over the shapes', () => {
             const done = last(run(request(shapeOf(rect(0, 4, 4)).concat(shapeOf(rect(3, 4, 4))))));
             const alone = [rect(0, 4, 4), rect(3, 4, 4)].map(cells => last(run(request(shapeOf(cells)))));

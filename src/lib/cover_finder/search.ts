@@ -66,6 +66,29 @@ const pieceRequirements = (placements: { piece: Piece }[]): { piece: Piece; inde
     return Array.from(counts, ([piece, count]) => ({ piece, index: count - 1 }));
 };
 
+interface SetupBucket {
+    shape: number;
+    needs: { piece: Piece; index: number }[];
+    // Indices of its setups
+    members: number[];
+}
+
+// The setups of a shape that need the same pieces, together: a queue has the pieces in time for all or none of them
+const bucketsOf = (setups: CongruentSetup[]): SetupBucket[] => {
+    const buckets = new Map<string, SetupBucket>();
+    setups.forEach(({ placements, shape }, s) => {
+        const needs = pieceRequirements(placements);
+        const key = `${shape}:${needs.map(({ piece, index }) => piece * 16 + index).sort((a, b) => a - b).join()}`;
+        const bucket = buckets.get(key);
+        if (bucket === undefined) {
+            buckets.set(key, { shape, needs, members: [s] });
+        } else {
+            bucket.members.push(s);
+        }
+    });
+    return Array.from(buckets.values());
+};
+
 // Groups the given bits name; there is always the one of the setups or shapes as given
 const groupCountOf = (groups: number[]): number => (
     groups.reduce((max, bits) => Math.max(max, 32 - Math.clz32(bits)), 1)
@@ -412,7 +435,7 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
     // The pieces a shape can see: its own count, plus one with hold. An initial hold counts as position zero
     const ends = shapes.map(({ cells }) => cells.length / 4 + (request.useHold ? 1 : 0));
     const suffixes = new CoverSuffixes(SUFFIX_LIMIT);
-    const requirements = setups.map(({ placements }) => pieceRequirements(placements));
+    const buckets = bucketsOf(setups);
     const positions: number[][] = Array.from({ length: 8 }, () => []);
     const hasRepresentative: boolean[] = setups.map(() => false);
     let unionShown = false;
@@ -421,8 +444,9 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
     for (const draws of queues) {
         const shapePlain: boolean[] = [];
         const shapeBuilt: boolean[] = [];
-        const success: boolean[] = [];
-        const plainSuccess: boolean[] = [];
+        // Indices of the setups the queue builds, ascending
+        const builtSetups: number[] = [];
+        const plainSetups: number[] = [];
         const found: CoverRepresentative[] = [];
         let union: CoverRepresentative | undefined;
         // One prefix per piece count: a shape cannot see the tail of the queue of a larger one
@@ -447,25 +471,27 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
                 for (const list of positions) list.length = 0;
                 if (hold !== 0) positions[hold].push(0);
                 for (let i = 0; i < draws.length; i += 1) positions[draws[i]].push(i + (hold === 0 ? 0 : 1));
-                setups.forEach(({ shape }, s) => {
-                    if (!shapePlain[shape] || !requirements[s].every(({ piece, index }) => (
+                const candidates: number[] = [];
+                for (const { shape, needs, members } of buckets) {
+                    if (shapePlain[shape] && needs.every(({ piece, index }) => (
                         index < positions[piece].length && positions[piece][index] < ends[shape]
                     ))) {
-                        plainSuccess.push(false);
-                        success.push(false);
-                        return;
+                        for (const s of members) candidates.push(s);
                     }
+                }
+                for (const s of candidates.sort((a, b) => a - b)) {
+                    const { shape } = setups[s];
                     const { queue, suffixIds } = prefixOf(shape);
                     const plain = setupWalkers[s].canBuild(hold, queue, suffixIds, true);
                     const built = plain && (!conditional
                         || (shapeBuilt[shape] && setupWalkers[s].canBuild(hold, queue, suffixIds)));
-                    plainSuccess.push(plain);
-                    success.push(built);
+                    if (plain) plainSetups.push(s);
+                    if (built) builtSetups.push(s);
                     if (built && !hasRepresentative[s]) {
                         const steps: PcFinderStep[] = setupWalkers[s].witness(hold, queue, suffixIds);
                         found.push({ hold, steps, setup: s, queue: pcFinderQueueText(draws) });
                     }
-                });
+                }
             }
             if (setups.length === 0 && anyBuilt && !unionShown && !request.unionOnly) {
                 const shape = shapeBuilt.indexOf(true);
@@ -501,15 +527,8 @@ const searchCongruent = (request: CoverRequest, hooks: CoverSearchHooks): void =
             unionFail += 1;
             pendingFails.push(pcFinderQueueText(draws));
         }
-        const builtSetups: number[] = [];
-        success.forEach((built, s) => {
-            if (!built) return;
-            setupSuccess[s] += 1;
-            builtSetups.push(s);
-        });
-        plainSuccess.forEach((built, s) => {
-            if (built) setupPlainSuccess[s] += 1;
-        });
+        for (const s of builtSetups) setupSuccess[s] += 1;
+        for (const s of plainSetups) setupPlainSuccess[s] += 1;
         if (builtSetups.length > 0) {
             const key = builtSetups.join(',');
             if (!minimalElements.has(key)) minimalElements.set(key, builtSetups);

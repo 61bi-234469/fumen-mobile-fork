@@ -16,7 +16,7 @@ export const MAX_RELEASE_NOTES = 10;
 export const releaseNotes: ReadonlyArray<ReleaseNote> = [
     {
         date: '2026-12-26',
-        revision: 1,
+        revision: 2,
         items: [
             {
                 kind: 'added',
@@ -31,9 +31,14 @@ export const releaseNotes: ReadonlyArray<ReleaseNote> = [
             },
             {
                 kind: 'added',
-                ja: '盤面のPC / COVER成功率を、選んだ条件ごとに表示。COVERは同じ形のすべての組み方（Congruent）も対象に選択可能',
-                en: 'PC and COVER success rates on the board can be shown for each condition you pick. COVER can '
-                    + 'also rate every way to build the same shape (Congruent)',
+                ja: '盤面のPC / COVER成功率を、選んだ条件ごとに表示',
+                en: 'PC and COVER success rates on the board can be shown for each condition you pick',
+            },
+            {
+                kind: 'added',
+                ja: '盤面にCONGRUENT成功率を追加。色付きミノと同じ形をどの組み方でも組める確率を、COVERとは別の条件で表示',
+                en: 'CONGRUENT success rate on the board, for building the shape of the coloured minos in any way, '
+                    + 'with conditions apart from COVER',
             },
             {
                 kind: 'added',
@@ -44,6 +49,11 @@ export const releaseNotes: ReadonlyArray<ReleaseNote> = [
                 kind: 'improved',
                 ja: 'Coverが、消えた行をまたいで分かれたミノに対応',
                 en: 'Cover now reads pieces split by a cleared row',
+            },
+            {
+                kind: 'improved',
+                ja: 'PC FinderとCoverのCongruentの計算を高速化',
+                en: 'Faster PC Finder and Congruent calculations in Cover',
             },
         ],
     },

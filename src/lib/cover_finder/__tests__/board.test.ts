@@ -1,7 +1,8 @@
 import { Piece, Rotation } from '../../enums';
 import { evaluatePlacement } from '../../input_stats';
+import { getBlocks } from '../../piece';
 import { COVER_PIECES, CoverBoard, CoverBoardRules, coverCellsKey, coverShapeOf } from '../board';
-import { refLandings, toField } from './fixtures/cover_reference';
+import { comparePoses, refLandings, toField } from './fixtures/cover_reference';
 
 let seed = 20261216;
 const random = (): number => {
@@ -13,11 +14,11 @@ const decode = (key: number): number[] => [
     Math.floor(key / 16777216), Math.floor(key / 65536) % 256, Math.floor(key / 256) % 256, key % 256,
 ];
 
-// Uneven stacks with holes and overhangs, sometimes reaching near the spawn
-const randomRows = (): number[] => {
+// Uneven stacks with holes and overhangs, sometimes reaching near the spawn. `height`: exactly as many rows
+const randomRows = (height?: number): number[] => {
     const rows: number[] = [];
     const tall = random() < 0.25;
-    const heights = Array.from({ length: 10 }, () => Math.floor(random() * (tall ? 21 : 7)));
+    const heights = Array.from({ length: 10 }, () => Math.floor(random() * (height ?? (tall ? 21 : 7))));
     for (let y = 0; y < 23; y += 1) {
         let row = 0;
         for (let x = 0; x < 10; x += 1) {
@@ -26,7 +27,20 @@ const randomRows = (): number[] => {
         if (row === 1023) row &= ~(1 << Math.floor(random() * 10));
         rows.push(row);
     }
+    if (height !== undefined) rows[height - 1] |= 1 << Math.floor(random() * 10);
     return rows;
+};
+
+// The piece somewhere in the low rows, whatever is there
+const randomCells = (piece: Piece): number => {
+    for (;;) {
+        const cells = getBlocks(piece, Math.floor(random() * 4) as Rotation);
+        const x = Math.floor(random() * 10);
+        const y = Math.floor(random() * 8);
+        if (cells.every(([dx, dy]) => x + dx >= 0 && x + dx < 10 && y + dy >= 0)) {
+            return coverCellsKey(cells.map(([dx, dy]) => (y + dy) * 10 + x + dx));
+        }
+    }
 };
 
 const RULES: CoverBoardRules[] = [
@@ -43,8 +57,10 @@ const compare = (rows: number[], piece: Piece, rules: CoverBoardRules) => {
     const found = board.placements(rows, piece);
     const expected = refLandings(field, piece, rules);
     const preset = rules.rotationSystem === 'srsPlus' ? 'tetrioS2' : 'ppt';
-    const keys = Array.from(found.keys()).map(key => decode(key).join(',')).sort();
-    expect(keys).toEqual(Array.from(expected.keys()).sort());
+    // The order is compared as well: the state numbers and the representatives follow it
+    expect(Array.from(found.keys(), key => decode(key).join(','))).toEqual(
+        Array.from(expected).sort(([, a], [, b]) => comparePoses(a.first, b.first)).map(([key]) => key),
+    );
     found.forEach((landing, key) => {
         const ref = expected.get(decode(key).join(','))!;
         const spinName = ['none', 'mini', 'full'][landing.spin];
@@ -58,12 +74,31 @@ const compare = (rows: number[], piece: Piece, rules: CoverBoardRules) => {
             expect(landing.evidence).toBeUndefined();
         }
     });
+    // Asked for some cells only, among them some that cannot be reached: the same landings in the same order
+    for (const share of [0.15, 0.7]) {
+        const targets = new Set(Array.from(found.keys()).filter(() => random() < share));
+        for (let n = 0; n < 6; n += 1) targets.add(randomCells(piece));
+        expect(Array.from(board.placements(rows, piece, targets)))
+            .toEqual(Array.from(found).filter(([key]) => targets.has(key)));
+    }
 };
 
 describe('CoverBoard', () => {
     test('matches the reference on random boards for every piece and rule set', () => {
         for (let round = 0; round < 40; round += 1) {
             const rows = randomRows();
+            for (const rules of RULES) {
+                for (const piece of COVER_PIECES) {
+                    compare(rows, piece, rules);
+                }
+            }
+        }
+    });
+
+    // The flood starts above the stack up to twelve rows, and at the spawn from thirteen
+    test.each([11, 12, 13])('matches the reference on stacks of %i rows', (height) => {
+        for (let round = 0; round < 6; round += 1) {
+            const rows = randomRows(height);
             for (const rules of RULES) {
                 for (const piece of COVER_PIECES) {
                     compare(rows, piece, rules);
@@ -98,6 +133,11 @@ describe('CoverBoard', () => {
         expect(soft.get(key)!.spin).toBe(2);
         expect(soft.get(key)!.tCorner).toBe(true);
         expect(soft.get(key)!.rotation).toBe(Rotation.Reverse);
+        const board = new CoverBoard({ rotationSystem: 'srs', use180: false, softdrop: true });
+        expect(board.placements(rows, Piece.T, new Set([key])).get(key)).toEqual(soft.get(key));
+        // Without the overhang a straight drop reaches the slot, but two corners do not make a spin
+        const open = [...rows.slice(0, 2), ...Array.from({ length: 21 }, () => 0)];
+        expect(board.placements(open, Piece.T, new Set([key])).get(key)!.spin).toBe(0);
         const hard = new CoverBoard({ rotationSystem: 'srs', use180: false, softdrop: false })
             .placements(rows, Piece.T);
         expect(hard.has(key)).toBe(false);

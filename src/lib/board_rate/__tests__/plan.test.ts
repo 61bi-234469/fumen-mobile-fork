@@ -175,7 +175,7 @@ describe('board rate plans', () => {
             const solved = solveCover(stateOf(
                 { field: { obj: field } }, { cover: { ...part, input: { source: 'congruent' } } },
             ));
-            expect(solved.shape.cells).toHaveLength(8);
+            expect(solved.shapes[0].cells).toHaveLength(8);
             expect(solved.unionOnly).toBeUndefined();
             expect(planned).toEqual({ request: {
                 ...solved, timeLimitMs: BOARD_RATE_TIME_LIMIT_MS, memoLimit: PC_FINDER_MEMO_LIMIT_SMALL,

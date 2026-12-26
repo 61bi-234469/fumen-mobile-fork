@@ -164,13 +164,15 @@ describe('board rate actions', () => {
         const keys = render({ mode });
         jest.advanceTimersByTime(300);
         const [colored, onColored] = mockCoverWorker.start.mock.calls[0];
-        expect(colored.shape).toBeUndefined();
+        expect(colored.shapes).toBeUndefined();
         onColored({ type: 'done', runId: colored.runId, unionSuccess: 2, total: 7 });
         expect(mockState.boardRate['cover:none'].key).toBe(keys['cover:none']);
         const congruentKeys = render({ mode: { ...mode, boardCoverRateSource: 'congruent' } });
         jest.advanceTimersByTime(300);
         const [congruent, onCongruent] = mockCoverWorker.start.mock.calls[1];
-        expect(congruent).toMatchObject({ setups: [], unionOnly: true, shape: { cells: [0, 1, 10, 11] } });
+        expect(congruent).toMatchObject({
+            setups: [], unionOnly: true, shapes: [{ cells: [0, 1, 10, 11], groups: 1 }],
+        });
         onCongruent({ type: 'done', runId: congruent.runId, unionSuccess: 3, total: 7 });
         expect(mockState.boardRate['cover:none']).toEqual({
             key: congruentKeys['cover:none'], result: { status: 'done', success: 3, total: 7 },

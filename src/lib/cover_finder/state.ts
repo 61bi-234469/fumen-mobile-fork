@@ -9,8 +9,10 @@ import {
 import { PC_FINDER_IMPORT_LIMIT, pcFinderPieceLetter, PcFinderRotationSystem } from '../pc_finder/types';
 import type { SolverPreset } from '../solver_presets';
 import { SOLVER_DEFAULT_PATTERN, SolverQueueInput, SolverQueueSlot } from '../solver_queue';
-import { CoverMirror, CoverSource, CoverTargetLabel } from './targets';
-import { CongruentCount, CongruentOutcome, CoverMinimal, CoverRepresentative, CoverResponse } from './types';
+import { CoverMirror, CoverSource, CoverTargetLabel, isCongruentSource, isMultiPageSource } from './targets';
+import {
+    CongruentCount, CongruentOutcome, CoverDelta, CoverMinimal, CoverRepresentative, CoverResponse,
+} from './types';
 
 export interface CoverFinderOptions {
     useHold: boolean;
@@ -26,8 +28,8 @@ export interface CoverFinderOptions {
 }
 
 export const COVER_MIRRORS: CoverMirror[] = ['off', 'include'];
-// The sources the modal offers: the current page, a range of pages, and the shape of the current page
-export const COVER_SOURCES: CoverSource[] = ['colored', 'multiPage', 'congruent'];
+// The sources the modal offers: the current page or a range of pages, as drawn or by the shape alone
+export const COVER_SOURCES: CoverSource[] = ['colored', 'multiPage', 'congruent', 'congruentMultiPage'];
 export const COVER_FAIL_PREVIEW = 200;
 
 export const defaultCoverFinderOptions: CoverFinderOptions = {
@@ -106,6 +108,14 @@ export interface CoverRunTarget {
     mirrorOf: number | null;
 }
 
+// One shape of a Congruent run: a page, or its mirror
+export interface CoverRunShapeTarget {
+    page: number;
+    mirror: boolean;
+    pieceCount: number;
+    preview: Field;
+}
+
 export interface CoverRunOrigin {
     signature: string;
     includesPageQueue: boolean;
@@ -114,6 +124,8 @@ export interface CoverRunOrigin {
     nodeId: string | null;
     baseField: Field;
     targets: CoverRunTarget[];
+    // Congruent sources only
+    shapes: CoverRunShapeTarget[];
     inputKind: PcFinderInputKind;
     hold: Piece | null;
     queueLabel: string;
@@ -130,6 +142,17 @@ export interface CoverRunSetup {
     conditionReachable?: boolean;
     states?: number;
     representative?: CoverRepresentative;
+    // Congruent: index of the shape it fills
+    shape?: number;
+}
+
+// What a Congruent run found for one of the origin's shapes: queues that build it in some way
+export interface CoverRunShape {
+    success: number;
+    // The same without the condition
+    plainSuccess: number;
+    // Once the worker has prepared it
+    outcome?: CongruentOutcome;
 }
 
 export type CoverRunStatus = 'idle' | 'running' | 'done' | 'stopped' | 'failed';
@@ -149,6 +172,8 @@ export interface CoverRun {
     plainUnionSuccess: number;
     groupSuccess: number[];
     setups: CoverRunSetup[];
+    // One for each of the origin's shapes
+    shapes: CoverRunShape[];
     failQueues: string[];
     selectMode: FinderSelectMode;
     // Setup indices picked in the individual mode, in the order they were picked
@@ -191,6 +216,8 @@ export interface CoverUiState {
     listLimit?: number;
     minimalOnly?: boolean;
     previewExample?: boolean;
+    // Congruent over several pages: the shape whose setups are listed; null for those of every shape
+    shapeFilter?: number | null;
 }
 
 export const COVER_LIST_STEP = 50;
@@ -198,10 +225,13 @@ export const COVER_LIST_STEP = 50;
 export const COVER_FINDER_ELAPSED_ID = 'cover-finder-elapsed';
 
 // The parts of the UI state a new run starts from again
-export const COVER_RESULT_UI: Pick<CoverUiState, 'listLimit' | 'minimalOnly' | 'previewExample'> = {
+export const COVER_RESULT_UI: Pick<
+    CoverUiState, 'listLimit' | 'minimalOnly' | 'previewExample' | 'shapeFilter'
+> = {
     listLimit: COVER_LIST_STEP,
     minimalOnly: false,
     previewExample: false,
+    shapeFilter: null,
 };
 
 export const defaultCoverUiState: CoverUiState = {
@@ -243,6 +273,7 @@ export const idleCoverRun = (runId: number): CoverRun => ({
     plainUnionSuccess: 0,
     groupSuccess: [],
     setups: [],
+    shapes: [],
     failQueues: [],
     selectMode: 'all',
     selected: [],
@@ -263,8 +294,9 @@ export const startCoverRun = (runId: number, origin: CoverRunOrigin, total: numb
     status: 'running',
     startedAt: now,
     setups: origin.targets.map(() => ({ success: 0, plainSuccess: 0 })),
+    shapes: origin.shapes.map(() => ({ success: 0, plainSuccess: 0 })),
     // A Congruent run has its groups before any setup: a run stopped before the worker answers still has them
-    groupSuccess: origin.selection.source === 'congruent'
+    groupSuccess: isCongruentSource(origin.selection.source)
         ? (origin.selection.mirror === 'include' ? [0, 0] : [0]) : [],
 });
 
@@ -274,6 +306,7 @@ const congruentTargets = (
 ): Pick<CoverRun, 'origin' | 'setups'> => {
     const origin = run.origin!;
     const setups = response.congruent!.setups;
+    const multiPage = isMultiPageSource(origin.selection.source);
     const targets: CoverRunTarget[] = setups.map((setup, index) => {
         const preview = origin.baseField.copy();
         for (const placement of setup.placements) {
@@ -281,7 +314,10 @@ const congruentTargets = (
         }
         return {
             preview,
-            label: { index, kind: 'congruent', mirror: setup.mirror },
+            label: {
+                index, kind: 'congruent', mirror: setup.mirror,
+                page: multiPage ? origin.shapes[setup.shape].page : null,
+            },
             canDrawDiagram: true,
             pieceCount: setup.placements.length,
             pieces: setup.placements.map(p => pcFinderPieceLetter(p.piece)).sort().join(''),
@@ -290,7 +326,8 @@ const congruentTargets = (
     });
     return {
         origin: { ...origin, targets },
-        setups: setups.map((_, index) => ({
+        setups: setups.map(({ shape }, index) => ({
+            shape,
             success: 0,
             plainSuccess: 0,
             buildable: response.buildable[index],
@@ -300,6 +337,14 @@ const congruentTargets = (
     };
 };
 
+const withShapeSuccess = (shapes: CoverRunShape[], delta: CoverDelta): CoverRunShape[] => {
+    const { shapeSuccess, shapePlainSuccess } = delta;
+    if (shapeSuccess === undefined || shapePlainSuccess === undefined) return shapes;
+    return shapes.map((shape, index) => (
+        { ...shape, success: shapeSuccess[index], plainSuccess: shapePlainSuccess[index] }
+    ));
+};
+
 // Applies one worker message. The caller has already checked that the run is running and the id matches
 export const applyCoverResponse = (run: CoverRun, response: CoverResponse, now: number): CoverRun => {
     const elapsedMs = now - run.startedAt;
@@ -307,8 +352,11 @@ export const applyCoverResponse = (run: CoverRun, response: CoverResponse, now: 
         return { ...run, elapsedMs, status: 'failed', errorMessage: response.message };
     }
     if (response.type === 'prepared' && response.congruent !== undefined && run.origin !== undefined) {
-        const { outcome, count, shapeStates } = response.congruent;
-        return { ...run, ...congruentTargets(run, response), elapsedMs, congruent: { outcome, count, shapeStates } };
+        const { outcome, shapeOutcomes, count, shapeStates } = response.congruent;
+        return {
+            ...run, ...congruentTargets(run, response), elapsedMs, congruent: { outcome, count, shapeStates },
+            shapes: run.shapes.map((shape, index) => ({ ...shape, outcome: shapeOutcomes[index] })),
+        };
     }
     if (response.type === 'prepared') {
         return {
@@ -338,6 +386,7 @@ export const applyCoverResponse = (run: CoverRun, response: CoverResponse, now: 
         ...run,
         elapsedMs,
         setups,
+        shapes: withShapeSuccess(run.shapes, response),
         total: response.total,
         processed: response.processed,
         unionSuccess: response.unionSuccess,
@@ -376,18 +425,21 @@ export const sortCoverSetups = (run: CoverRun, sort: CoverSort): number[] => {
     return indices.sort((a, b) => run.setups[b].success - run.setups[a].success || a - b);
 };
 
-// The setups of a Congruent run drawn in the list: the sort order, without those the chips hide, cut at the limit
+// The setups of a Congruent run drawn in the list: the sort order, without those the chips or the picked page hide,
+// cut at the limit
 export const coverListOf = (
     run: CoverRun, ui: CoverUiState, order: number[],
 ): { shown: number[]; matching: number[] } => {
-    const congruent = run.origin !== undefined && run.origin.selection.source === 'congruent';
+    const congruent = run.origin !== undefined && isCongruentSource(run.origin.selection.source);
     if (!congruent) {
         return { shown: order, matching: order };
     }
     // A setup no queue builds only confuses, so a Congruent run never lists it
     const minimal = ui.minimalOnly === true && run.minimal !== undefined ? run.minimal.setups : null;
+    const shape = ui.shapeFilter !== undefined ? ui.shapeFilter : null;
     const matching = order.filter(index => (
-        minimal !== null ? minimal.indexOf(index) !== -1 : run.setups[index].success > 0
+        (shape === null || run.setups[index].shape === shape)
+        && (minimal !== null ? minimal.indexOf(index) !== -1 : run.setups[index].success > 0)
     ));
     const limit = ui.listLimit !== undefined ? ui.listLimit : COVER_LIST_STEP;
     return { matching, shown: matching.slice(0, limit) };

@@ -237,6 +237,16 @@ describe('cover finder actions', () => {
         expect(mockShowToast).toHaveBeenCalled();
         const none = createState();
         expect(dispatch(none, 'selectCoverMinimal')).toBe(none);
+
+        // The set reaches over the pages: a picked one, the first included, no longer hides a part of it
+        const run = withRun(5, [3, 0], false);
+        const picked = {
+            ...run,
+            coverFinder: { ...run.coverFinder, ui: { ...run.coverFinder.ui, shapeFilter: 0, minimalOnly: true } },
+        };
+        expect(dispatch(picked, 'selectCoverMinimal').coverFinder.ui).toMatchObject({
+            shapeFilter: null, minimalOnly: true,
+        });
     });
 
     test('a new search starts the result UI over, and replacing the document forgets the shapes read', () => {
@@ -244,11 +254,11 @@ describe('cover finder actions', () => {
             ...createState(),
             coverFinder: {
                 ...createState().coverFinder,
-                ui: { ...createState().coverFinder.ui, listLimit: 150, minimalOnly: true },
+                ui: { ...createState().coverFinder.ui, listLimit: 150, minimalOnly: true, shapeFilter: 0 },
             },
         }, 'startCoverFinderSearch');
         expect(started.coverFinder.ui).toMatchObject({
-            listLimit: 50, minimalOnly: false, previewExample: false,
+            listLimit: 50, minimalOnly: false, previewExample: false, shapeFilter: null,
         });
         // tslint:disable-next-line:no-var-requires
         const { coverFinderRuntime } = require('../../lib/cover_finder/state');
@@ -258,7 +268,7 @@ describe('cover finder actions', () => {
         const read = () => resolveCoverTargets({
             pages, pageIndex: 0, tree: createState().tree, source: 'congruent', pagesEnd: null, rangeAll: true,
             rangeStart: 0, rangeEnd: 0, mirror: 'off',
-        }).shape;
+        }).shapes[0].cells;
         const first = read();
         expect(read()).toBe(first);
         coverFinderRuntime.clearCaches();

@@ -1,37 +1,17 @@
-// The congruent setups of a shape: the tilings by tetrominoes on the diagram that some order can build.
+// The congruent setups of the shapes: the tilings by tetrominoes on the diagram that some order can build.
 // Only placements left on a shape graph after its goal check can appear in a buildable tiling, so the tilings
 // are listed from those, and each is checked on the graph by following only its own placements.
 import { Piece } from '../enums';
 import { CoverEdge, CoverGraph } from './engine';
 import { CoverShapeGraph } from './shape_graph';
 import {
-    COVER_GROUP_MIRROR, COVER_GROUP_NORMAL, COVER_WIDTH, CongruentCount, CongruentPreparedSetup, CoverPlacement,
-    CoverShapeRequest, coverSetupId,
+    COVER_GROUP_MIRROR, COVER_WIDTH, CongruentCount, CongruentPreparedSetup, CoverPlacement, coverSetupId,
 } from './types';
 
-type CoverMirror = CoverShapeRequest['mirror'];
-
 export interface CongruentSetup extends CongruentPreparedSetup {
-    // Where it was found: the group graph's index in the list given and its placement numbers there
-    source: { graph: number; placements: number[] };
+    // Its placement numbers in the graph of its shape
+    source: number[];
 }
-
-// The shapes to build a graph for, each with the groups it stands for
-export const congruentGroupShapes = (shape: CoverShapeRequest): { cells: number[]; groups: number }[] => {
-    switch (shape.mirror) {
-    case 'include':
-        return shape.symmetric
-            ? [{ cells: shape.cells, groups: COVER_GROUP_NORMAL | COVER_GROUP_MIRROR }]
-            : [
-                { cells: shape.cells, groups: COVER_GROUP_NORMAL },
-                { cells: shape.mirrorCells, groups: COVER_GROUP_MIRROR },
-            ];
-    default:
-        return [{ cells: shape.cells, groups: COVER_GROUP_NORMAL }];
-    }
-};
-
-export const congruentGroupCount = (mirror: CoverMirror): number => (mirror === 'include' ? 2 : 1);
 
 const MIRROR_PIECE: { [piece: number]: Piece } = {
     [Piece.I]: Piece.I, [Piece.O]: Piece.O, [Piece.T]: Piece.T,
@@ -49,19 +29,20 @@ const mirrorPlacements = (placements: CoverPlacement[]): CoverPlacement[] => pla
 const ENUMERATION_OUT = new Error('cover finder: congruent enumeration budget');
 
 export interface CongruentLimits {
-    // Search nodes and graph steps of the listing and its checks; past it the listing stops as `partial`
+    // Search nodes and graph steps of listing one shape and its checks; past it that listing stops as `partial`
     enumerationBudget: number;
     // Called now and then; throws to stop the whole preparation
     tick: (steps: number) => void;
-    // Keeps the memory of one more listed setup; false when there is no room, which stops the listing too
-    keep: (units: number) => boolean;
+    // Keeps the memory of one more listed setup of this shape; false when there is no room, which stops the
+    // listing of the shape too
+    keep: (units: number, shape: number) => boolean;
 }
 
+// Lists the setups shape by shape. A setup fills exactly the cells of its shape, so no two shapes share one
 export const enumerateCongruentSetups = (
-    groups: { graph: CoverShapeGraph; groups: number }[], mirror: CoverMirror, limits: CongruentLimits,
+    shapes: { graph: CoverShapeGraph; groups: number }[], limits: CongruentLimits,
 ): { count: CongruentCount; setups: CongruentSetup[] } => {
     const setups: CongruentSetup[] = [];
-    const indexOf = new Map<string, number>();
     let spent = 0;
     const spend = (steps: number) => {
         spent += steps;
@@ -69,7 +50,7 @@ export const enumerateCongruentSetups = (
         if (spent > limits.enumerationBudget) throw ENUMERATION_OUT;
     };
 
-    const listGroup = (graph: CoverShapeGraph, bits: number, graphIndex: number): void => {
+    const listShape = (graph: CoverShapeGraph, groups: number, shapeIndex: number): void => {
         if (!graph.buildable) return;
         const { shape, placements } = graph;
         // Placements on kept edges, by the index of their lowest cell
@@ -109,19 +90,10 @@ export const enumerateCongruentSetups = (
             const ok = buildable();
             for (const j of chosen) inSet[j] = 0;
             if (!ok) return;
-            const list = chosen.map(j => placements[j]);
-            const id = coverSetupId(list);
-            const known = indexOf.get(id);
-            if (known !== undefined) {
-                setups[known].groups |= bits;
-                return;
-            }
-            if (!limits.keep(list.length + 1)) throw ENUMERATION_OUT;
-            indexOf.set(id, setups.length);
+            if (!limits.keep(chosen.length + 1, shapeIndex)) throw ENUMERATION_OUT;
             setups.push({
-                placements: list, groups: bits, mirrorOf: null,
-                source: { graph: graphIndex, placements: chosen.slice() },
-                mirror: mirror === 'include' && bits === COVER_GROUP_MIRROR,
+                groups, shape: shapeIndex, placements: chosen.map(j => placements[j]), mirrorOf: null,
+                source: chosen.slice(), mirror: groups === COVER_GROUP_MIRROR,
             });
         };
 
@@ -143,23 +115,29 @@ export const enumerateCongruentSetups = (
     };
 
     let complete = true;
-    try {
-        groups.forEach((group, index) => listGroup(group.graph, group.groups, index));
-    } catch (error) {
-        if (error !== ENUMERATION_OUT) throw error;
-        complete = false;
-    }
-
-    if (mirror === 'include') {
-        setups.forEach((setup, index) => {
-            const other = indexOf.get(coverSetupId(mirrorPlacements(setup.placements)));
-            if (other !== undefined && other < index) setup.mirrorOf = other;
-        });
-    }
+    shapes.forEach(({ graph, groups }, index) => {
+        spent = 0;
+        try {
+            listShape(graph, groups, index);
+        } catch (error) {
+            if (error !== ENUMERATION_OUT) throw error;
+            complete = false;
+        }
+    });
     return {
         setups,
         count: complete ? { kind: 'exact', count: setups.length } : { kind: 'partial', found: setups.length },
     };
+};
+
+// Points every setup at the earlier one it mirrors
+export const linkCongruentMirrors = (setups: CongruentSetup[]): void => {
+    const indexOf = new Map<string, number>();
+    setups.forEach((setup, index) => {
+        const other = indexOf.get(coverSetupId(mirrorPlacements(setup.placements)));
+        if (other !== undefined) setup.mirrorOf = other;
+        indexOf.set(coverSetupId(setup.placements), index);
+    });
 };
 
 // The subset graph of a setup found on `graph`: the states reached by its own placements. Equal to the graph

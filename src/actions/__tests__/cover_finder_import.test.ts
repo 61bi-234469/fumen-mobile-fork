@@ -310,6 +310,37 @@ describe('a congruent run', () => {
         expect(importOf(run, moved, [index])).toEqual({ ok: false, reason: 'changed' });
     });
 
+    test('over several pages, imports the setups of any page after the current one', () => {
+        const pages = [
+            holePage(), pageOf(1, coloredField([1008, 1008], [])),
+            pageOf(2, coloredField([1008, 1008], [[Piece.I, [0, 1, 10, 11]]])),
+        ];
+        const run = solve(pages, 0, '*,*', NO_TREE, { source: 'congruentMultiPage' });
+        expect(run.status).toBe('done');
+        expect(run.shapes.map(shape => shape.success > 0)).toEqual([true, true]);
+        expect(run.unionSuccess).toBeGreaterThan(Math.max(...run.shapes.map(shape => shape.success)));
+        const ofPage = (page: number) => run.origin!.targets.findIndex((target, index) => (
+            target.label.kind === 'congruent' && target.label.page === page
+            && run.setups[index].representative !== undefined
+        ));
+        const input = {
+            run, pages, selected: [ofPage(2), ofPage(0)], currentIndex: 0, tree: NO_TREE, rotationSystem: 'srs',
+            pageRotationLimit: 0, includeSteps: false, linearLane: false,
+        };
+        const result = buildCoverFinderImport(input);
+        expect(result.ok).toBe(true);
+        const next: Page[] = result.candidate.pages;
+        expect(next).toHaveLength(5);
+        // The O of page 3, then a split of the hole on page 1; each on the gray rows alone
+        const colouredOf = (index: number) => fieldText(next, index, PageFieldOperation.Command)
+            .split('').filter(cell => Number(cell) !== Piece.Empty && Number(cell) !== Piece.Gray).length;
+        expect([1, 2].map(colouredOf)).toEqual([4, 8]);
+        expect(resolvePageCommentText(next, 1)).toBe(coverResultComment(run, ofPage(2)));
+        // Another page that changes makes the result stale
+        const changed = [pages[0], pages[1], pageOf(2, coloredField([1008, 1008], [[Piece.I, [2, 3, 12, 13]]]))];
+        expect(buildCoverFinderImport({ ...input, pages: changed })).toEqual({ ok: false, reason: 'changed' });
+    });
+
     test('refuses picks that the run does not list, and more than the import limit', () => {
         const pages = [holePage()];
         const run = solveShape(pages);

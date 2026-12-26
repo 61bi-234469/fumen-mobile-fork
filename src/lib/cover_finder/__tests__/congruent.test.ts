@@ -2,12 +2,14 @@ import { Piece } from '../../enums';
 import { runPcFinderSearch } from '../../pc_finder/search';
 import { PcFinderResponse } from '../../pc_finder/types';
 import { CoverBoard, CoverBoardRules } from '../board';
-import { congruentSetupGraph, enumerateCongruentSetups } from '../congruent';
+import { congruentSetupGraph, enumerateCongruentSetups, linkCongruentMirrors } from '../congruent';
 import { buildCoverGraph, CoverSuffixes, CoverWalker } from '../engine';
 import { CoverMemo } from '../memo';
 import { runCoverSearch } from '../search';
 import { buildCoverShapeGraph, CoverPrepareBudget, CoverShapeIndex } from '../shape_graph';
-import { CoverRequest, CoverResponse, CoverShapeRequest, coverSetupId } from '../types';
+import {
+    COVER_MAX_SETUPS, COVER_SHAPE_NAMESPACE, CoverRequest, CoverResponse, CoverShapeRequest, coverSetupId,
+} from '../types';
 
 const rows = (...bits: number[]): number[] => {
     const all = Array.from({ length: 23 }, () => 0);
@@ -26,7 +28,7 @@ const mirrorCells = (cells: number[]): number[] => cells.map(cell => cell - (cel
 
 const SRS: CoverBoardRules = { rotationSystem: 'srs', use180: false, softdrop: true };
 const budget = () => new CoverPrepareBudget(1e9, Infinity, () => 0);
-const limits = (enumerationBudget = 1e7, keep: (units: number) => boolean = () => true) => ({
+const limits = (enumerationBudget = 1e7, keep: (units: number, shape: number) => boolean = () => true) => ({
     enumerationBudget, keep, tick: () => undefined,
 });
 
@@ -39,7 +41,7 @@ describe('enumerateCongruentSetups', () => {
         const base = rows();
         const cells = rect(0, 4, 4);
         const graph = shapeGraph(base, cells);
-        const { count, setups } = enumerateCongruentSetups([{ graph, groups: 1 }], 'off', limits());
+        const { count, setups } = enumerateCongruentSetups([{ graph, groups: 1 }], limits());
         expect(count).toEqual({ kind: 'exact', count: 117 });
         expect(new Set(setups.map(setup => coverSetupId(setup.placements))).size).toBe(117);
         const board = new CoverBoard(SRS);
@@ -50,7 +52,7 @@ describe('enumerateCongruentSetups', () => {
         setups.slice(0, 40).forEach((setup, index) => {
             const direct = buildCoverGraph(base, setup.placements, board);
             expect(direct.buildable).toBe(true);
-            const derived = congruentSetupGraph(graph, setup.source.placements, () => undefined);
+            const derived = congruentSetupGraph(graph, setup.source, () => undefined);
             const a = new CoverWalker(direct, index * 2, false, memo);
             const b = new CoverWalker(derived, index * 2 + 1, false, memo);
             for (const queue of queues) {
@@ -62,14 +64,14 @@ describe('enumerateCongruentSetups', () => {
 
     test('out of budget or memory, keeps the setups listed so far as partial', () => {
         const graph = shapeGraph(rows(), rect(0, 4, 4));
-        const all = enumerateCongruentSetups([{ graph, groups: 1 }], 'off', limits());
-        const outOfBudget = enumerateCongruentSetups([{ graph, groups: 1 }], 'off', limits(2000));
+        const all = enumerateCongruentSetups([{ graph, groups: 1 }], limits());
+        const outOfBudget = enumerateCongruentSetups([{ graph, groups: 1 }], limits(2000));
         expect(outOfBudget.count).toEqual({ kind: 'partial', found: outOfBudget.setups.length });
         expect(outOfBudget.setups.length).toBeLessThan(117);
         expect(outOfBudget.setups.map(setup => coverSetupId(setup.placements)))
             .toEqual(all.setups.slice(0, outOfBudget.setups.length).map(setup => coverSetupId(setup.placements)));
         let room = 30;
-        const outOfMemory = enumerateCongruentSetups([{ graph, groups: 1 }], 'off', limits(1e7, () => {
+        const outOfMemory = enumerateCongruentSetups([{ graph, groups: 1 }], limits(1e7, () => {
             room -= 1;
             return room >= 0;
         }));
@@ -89,7 +91,7 @@ describe('enumerateCongruentSetups', () => {
         expect(normal.buildable).toBe(true);
         expect(mirrored.buildable).toBe(false);
         const { count, setups } = enumerateCongruentSetups(
-            [{ graph: normal, groups: 1 }, { graph: mirrored, groups: 2 }], 'include', limits(),
+            [{ graph: normal, groups: 1 }, { graph: mirrored, groups: 2 }], limits(),
         );
         expect(count).toEqual({ kind: 'exact', count: 1 });
         expect(setups[0]).toMatchObject({ groups: 1, mirror: false, mirrorOf: null });
@@ -98,7 +100,8 @@ describe('enumerateCongruentSetups', () => {
     test('a symmetric shape under Include is one graph in both groups, with mirror pairs', () => {
         const cells = rect(0, 2, 4).concat(rect(8, 2, 4)).sort((a, b) => a - b);
         const graph = shapeGraph(rows(), cells);
-        const { setups } = enumerateCongruentSetups([{ graph, groups: 3 }], 'include', limits());
+        const { setups } = enumerateCongruentSetups([{ graph, groups: 3 }], limits());
+        linkCongruentMirrors(setups);
         expect(setups.length).toBeGreaterThan(1);
         expect(setups.every(setup => setup.groups === 3 && !setup.mirror)).toBe(true);
         setups.forEach((setup, index) => {
@@ -106,10 +109,56 @@ describe('enumerateCongruentSetups', () => {
         });
         expect(setups.some(setup => setup.mirrorOf !== null)).toBe(true);
     });
+
+    test('a shape out of its budget or room leaves the listing of the next shapes whole', () => {
+        const shapes = [rect(0, 4, 4), rect(6, 2, 2), rect(3, 4, 4)].map(cells => ({
+            graph: shapeGraph(rows(), cells), groups: 1,
+        }));
+        const countsOf = (setups: { shape: number }[]) => [0, 1, 2].map(shape => (
+            setups.filter(setup => setup.shape === shape).length
+        ));
+        expect(countsOf(enumerateCongruentSetups(shapes, limits()).setups)).toEqual([117, 1, 117]);
+        const outOfBudget = enumerateCongruentSetups(shapes, limits(2000));
+        expect(outOfBudget.count).toEqual({ kind: 'partial', found: outOfBudget.setups.length });
+        const [first, second, third] = countsOf(outOfBudget.setups);
+        expect(first).toBeGreaterThan(0);
+        expect(first).toBeLessThan(117);
+        expect(second).toBe(1);
+        expect(third).toBeGreaterThan(0);
+        const room = [30, 30, 200];
+        const outOfRoom = enumerateCongruentSetups(shapes, limits(1e7, (_units, shape) => {
+            room[shape] -= 1;
+            return room[shape] >= 0;
+        }));
+        expect(countsOf(outOfRoom.setups)).toEqual([30, 1, 117]);
+        expect(outOfRoom.count.kind).toBe('partial');
+    });
 });
 
-const request = (shape: CoverShapeRequest, overrides: Partial<CoverRequest> = {}): CoverRequest => ({
-    shape,
+describe('CoverPrepareBudget.shares', () => {
+    test('gives each part an equal part of what is left, and one part all of it', () => {
+        const memory = new CoverPrepareBudget(1000, Infinity, () => 0);
+        memory.hold(100);
+        const room = memory.shares(0.5, 2);
+        // 400 left for two parts
+        expect(room(0)).toBe(true);
+        memory.hold(200);
+        expect(room(0)).toBe(true);
+        memory.hold(1);
+        expect(room(0)).toBe(false);
+        // What the first part left goes to the second
+        expect(room(1)).toBe(true);
+        memory.hold(199);
+        expect(room(1)).toBe(true);
+        memory.hold(1);
+        expect(room(1)).toBe(false);
+        expect(memory.shares(0.5, 1)(0)).toBe(false);
+        expect(memory.shares(0.75, 1)(0)).toBe(true);
+    });
+});
+
+const request = (shapes: CoverShapeRequest[], overrides: Partial<CoverRequest> = {}): CoverRequest => ({
+    shapes,
     runId: 3,
     baseRows: rows(),
     setups: [],
@@ -125,10 +174,13 @@ const request = (shape: CoverShapeRequest, overrides: Partial<CoverRequest> = {}
     ...overrides,
 });
 
-const shapeOf = (cells: number[], mirror: CoverShapeRequest['mirror'] = 'off'): CoverShapeRequest => {
+// The shape of one page, with its mirror apart when it is not symmetric
+const shapeOf = (cells: number[], mirror: 'off' | 'include' = 'off'): CoverShapeRequest[] => {
     const sorted = cells.slice().sort((a, b) => a - b);
     const mirrored = mirrorCells(sorted);
-    return { mirror, cells: sorted, mirrorCells: mirrored, symmetric: sorted.join() === mirrored.join() };
+    if (mirror === 'off') return [{ cells: sorted, groups: 1 }];
+    return sorted.join() === mirrored.join()
+        ? [{ cells: sorted, groups: 3 }] : [{ cells: sorted, groups: 1 }, { cells: mirrored, groups: 2 }];
 };
 
 const run = (input: CoverRequest, now: () => number = () => 0): CoverResponse[] => {
@@ -250,12 +302,12 @@ describe('runCoverSearch with a shape', () => {
     });
 
     test('asked for the union alone, gives the same one and lists nothing', () => {
-        const half = shapeOf([0, 1, 2, 12, 3, 4, 5, 13]);
+        const half = [0, 1, 2, 12, 3, 4, 5, 13];
         const cases: CoverRequest[] = [
             request(shapeOf(rect(0, 4, 4))),
             request(shapeOf(rect(3, 4, 4)), { useHold: true, queues: { kind: 'pattern', pattern: '*p5', length: 5 } }),
             request(shapeOf(rect(0, 4, 4)), { baseRows: rows(1008, 1008, 1008, 1008), condition: { kind: 'b2b' } }),
-            request(shapeOf(half.cells, 'include'), { queues: { kind: 'pattern', pattern: '*p2', length: 2 } }),
+            request(shapeOf(half, 'include'), { queues: { kind: 'pattern', pattern: '*p2', length: 2 } }),
             request(shapeOf([0, 1, 5, 6]), { queues: { kind: 'pattern', pattern: '*p1', length: 1 } }),
             request(shapeOf([0, 1, 2, 3]), {
                 baseRows: rows(1008), queues: { kind: 'pattern', pattern: '*p1', length: 1 },
@@ -321,6 +373,91 @@ describe('runCoverSearch with a shape', () => {
         const done = last(responses);
         expect(done.groupSuccess).toEqual([1, 0]);
         expect(done.unionSuccess).toBe(1);
+    });
+
+    describe('several shapes', () => {
+        const failsOf = (responses: CoverResponse[]): string[] => (
+            responses.flatMap((r: any) => r.newFailQueues || [])
+        );
+        const queues = { kind: 'pattern' as const, pattern: '*p5', length: 5 };
+        const shapes = [rect(0, 4, 4), rect(4, 2, 2), rect(3, 4, 4), rect(0, 4, 2), rect(6, 4, 4)];
+
+        test('each shape keeps the rates it has alone, and the union is any of them', () => {
+            for (const overrides of [
+                { queues, useHold: true }, { queues, useHold: false }, { queues, useHold: true, hold: Piece.O },
+                { queues, useHold: true, baseRows: rows(1), condition: { kind: 'b2b' as const } },
+            ]) {
+                const base = overrides.baseRows !== undefined ? overrides.baseRows[0] : 0;
+                const cells = shapes.map(shape => shape.filter(cell => cell > 9 || !((base >> cell) & 1)))
+                    .filter(shape => shape.length % 4 === 0);
+                const alone = cells.map(shape => run(request(shapeOf(shape), overrides)));
+                const together = run(request(cells.flatMap(shape => shapeOf(shape)), overrides));
+                const done = last(together);
+                expect(done.type).toBe('done');
+                expect(done.shapeSuccess).toEqual(alone.map(responses => last(responses).unionSuccess));
+                expect(done.shapePlainSuccess).toEqual(alone.map(responses => last(responses).plainUnionSuccess));
+                expect(done.shapeSuccess.some((value: number) => value > 0)).toBe(true);
+                // Every setup keeps its own rate too, shape by shape
+                expect(done.setupSuccess).toEqual(alone.flatMap(responses => last(responses).setupSuccess));
+                const failSets = alone.map(responses => new Set(failsOf(responses)));
+                expect(failsOf(together))
+                    .toEqual(failsOf(alone[0]).filter(queue => failSets.every(fails => fails.has(queue))));
+                const { setups, count } = (together[0] as any).congruent;
+                expect(count).toEqual({ kind: 'exact', count: setups.length });
+                expect(setups.map((setup: any) => setup.shape))
+                    .toEqual(alone.flatMap((responses, shape) => (
+                        (responses[0] as any).congruent.setups.map(() => shape)
+                    )));
+            }
+        });
+
+        test('the Minimal set reaches over the shapes', () => {
+            const done = last(run(request(shapeOf(rect(0, 4, 4)).concat(shapeOf(rect(3, 4, 4))))));
+            const alone = [rect(0, 4, 4), rect(3, 4, 4)].map(cells => last(run(request(shapeOf(cells)))));
+            expect(done.minimal.optimal).toBe(true);
+            expect(done.minimal.setups.some((index: number) => index < 117)).toBe(true);
+            expect(done.minimal.setups.some((index: number) => index >= 117)).toBe(true);
+            expect(done.minimal.setups.length).toBeLessThan(
+                alone[0].minimal.setups.length + alone[1].minimal.setups.length,
+            );
+        });
+
+        test('a shape nothing builds fails alone, and tells why', () => {
+            const responses = run(request([
+                ...shapeOf([0, 1, 5, 6]), ...shapeOf([50, 51, 52, 53]), ...shapeOf([0, 1, 2, 3]),
+            ], { queues: { kind: 'pattern', pattern: '*p1', length: 1 } }));
+            expect((responses[0] as any).congruent).toMatchObject({
+                outcome: 'ok', shapeOutcomes: ['untileable', 'unbuildable', 'ok'],
+            });
+            expect(last(responses)).toMatchObject({ shapeSuccess: [0, 0, 1], unionSuccess: 1, unionFail: 6 });
+            const none = run(request([...shapeOf([0, 1, 5, 6]), ...shapeOf([50, 51, 52, 53])], {
+                queues: { kind: 'pattern', pattern: '*p1', length: 1 },
+            }));
+            expect((none[0] as any).congruent).toMatchObject({
+                outcome: 'unbuildable', shapeOutcomes: ['untileable', 'unbuildable'],
+            });
+            expect(last(none)).toMatchObject({ type: 'done', shapeSuccess: [0, 0], unionFail: 7 });
+        });
+
+        test('a large shape before a small one leaves it room to be listed, and no rate depends on the lists', () => {
+            const large = shapeOf(rect(0, 4, 6));
+            const small = shapeOf(rect(3, 4, 4));
+            const overrides = { queues: { kind: 'pattern' as const, pattern: '*p6', length: 6 } };
+            const whole = last(run(request(large.concat(small), overrides)));
+            const responses = run(request(large.concat(small), { ...overrides, memoLimit: 320000 }));
+            const { count, setups } = (responses[0] as any).congruent;
+            expect(count).toEqual({ kind: 'partial', found: setups.length });
+            const listed = [0, 1].map(shape => setups.filter((setup: any) => setup.shape === shape).length);
+            expect(listed[0]).toBeGreaterThan(0);
+            expect(listed[0]).toBeLessThan(2003);
+            expect(listed[1]).toBe(117);
+            expect(last(responses).shapeSuccess).toEqual(whole.shapeSuccess);
+            expect(last(responses).unionSuccess).toBe(whole.unionSuccess);
+        });
+
+        test('every shape a run can have fits below the namespace limit of the memo', () => {
+            expect(COVER_SHAPE_NAMESPACE + COVER_MAX_SETUPS).toBeLessThanOrEqual(1 << 24);
+        });
     });
 
     test('stops before prepared when the preparation runs out of time', () => {

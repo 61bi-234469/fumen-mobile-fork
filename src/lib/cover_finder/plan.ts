@@ -18,7 +18,7 @@ import {
     CoverFinderInput, CoverFinderOptions, CoverRunOrigin, CoverRunTarget, CoverTargetSelection,
 } from './state';
 import {
-    CoverSource, CoverTargetError, CoverTargets, resolveCoverTargets,
+    CoverSource, CoverTargetError, CoverTargets, isCongruentSource, resolveCoverTargets,
 } from './targets';
 import { COVER_FULL_ROW, COVER_HEIGHT, COVER_WIDTH, CoverPlacement, CoverRequest } from './types';
 
@@ -134,8 +134,9 @@ export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
     const parsed: ParsedPcFinderInput = queue.queueFormat === 'fixed'
         ? parsePcFinderFixedInput(queue.queueText) : parsePcFinderInput(queue.queueText);
     const pageHold = targets.pageQueue !== null ? targets.pageQueue.hold : null;
-    const maxPieces = targets.shape !== null ? targets.shape.pieceCount
-        : targets.targets.reduce((max, target) => Math.max(max, target.placements.length), 0);
+    const maxPieces = targets.targets.map(target => target.placements.length)
+        .concat(targets.shapes.map(shape => shape.pieceCount))
+        .reduce((max, pieces) => Math.max(max, pieces), 0);
     const plan: CoverPlan = {
         selection,
         targets,
@@ -170,13 +171,13 @@ export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
         return fail(targets.error);
     }
     const condition = pcFinderConditionOf(options);
-    if (targets.shape !== null && !coverShapeConditionCanApply(targets.baseRows, targets.shape.cells, condition)) {
-        return fail({ code: 'conditionUnreachable', condition: condition.kind as 'tspin' | 'quad' });
-    }
     plan.conditionUnreachable = targets.targets
-        .filter(target => !coverConditionCanApply(targets.baseRows, target.placements, condition)).length;
-    if ((condition.kind === 'tspin' || condition.kind === 'quad') && targets.targets.length > 0
-        && plan.conditionUnreachable === targets.targets.length) {
+        .filter(target => !coverConditionCanApply(targets.baseRows, target.placements, condition)).length
+        + targets.shapes
+            .filter(shape => !coverShapeConditionCanApply(targets.baseRows, shape.cells, condition)).length;
+    const candidates = targets.targets.length + targets.shapes.length;
+    if ((condition.kind === 'tspin' || condition.kind === 'quad') && candidates > 0
+        && plan.conditionUnreachable === candidates) {
         return fail({ code: 'conditionUnreachable', condition: condition.kind });
     }
     if (parsed.kind === 'page' && targets.pageQueue === null) {
@@ -214,8 +215,7 @@ export const resolveCoverPlan = (input: CoverPlanInput): CoverPlan => {
 };
 
 // Any change that would make stored results stale changes this string: the origin page and node, the rules,
-// the origin board, every setup (their ids follow the pages they come from) or the shape, and the page queue
-// when used
+// the origin board, every setup or shape (their ids follow the pages they come from), and the page queue when used
 export const buildCoverSignature = (
     targets: CoverTargets, context: {
         selection: CoverTargetSelection;
@@ -229,7 +229,8 @@ export const buildCoverSignature = (
     context.nodeId,
     context.rotationSystem,
     targets.baseRows.map(row => row.toString(32)).join('.'),
-    targets.shape !== null ? targets.shape.id : targets.targets.map(target => target.id),
+    isCongruentSource(targets.source)
+        ? targets.shapes.map(shape => shape.id) : targets.targets.map(target => target.id),
     context.includePageQueue
         ? (targets.pageQueue !== null ? [targets.pageQueue.hold, targets.pageQueue.draws] : 'unusable')
         : 'ignored',
@@ -265,6 +266,9 @@ export const buildCoverOrigin = (plan: CoverPlan, input: CoverPlanInput): CoverR
         nodeId: plan.nodeId,
         baseField: plan.targets.baseField,
         targets: runTargetsOf(plan.targets),
+        shapes: plan.targets.shapes.map(({ page, mirror, pieceCount, preview }) => ({
+            page, mirror, pieceCount, preview,
+        })),
         inputKind: plan.inputKind,
         hold: input.options.useHold ? plan.hold : null,
         queueLabel: plan.queueLabel,
@@ -285,12 +289,8 @@ export const buildCoverRequest = (
         baseRows: plan.targets.baseRows,
         setups: plan.targets.targets.map(target => ({ placements: target.placements })),
         groups: plan.targets.targets.map(target => target.groups),
-        shape: plan.targets.shape !== null ? {
-            cells: plan.targets.shape.cells,
-            mirrorCells: plan.targets.shape.mirrorCells,
-            symmetric: plan.targets.shape.symmetric,
-            mirror: options.mirror,
-        } : undefined,
+        shapes: isCongruentSource(plan.targets.source)
+            ? plan.targets.shapes.map(({ cells, groups }) => ({ cells, groups })) : undefined,
         hold: plan.hold !== null ? plan.hold : 0,
         queues: plan.queues,
         condition: pcFinderConditionOf(options),

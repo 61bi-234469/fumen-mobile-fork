@@ -568,6 +568,7 @@ const Tools = (
         editShortcuts: state.mode.editShortcuts,
         shortcutLabelVisible: state.mode.shortcutLabelVisible,
         loop: state.mode.loop,
+        releaseNotesUnread: state.temporary.releaseNotesUnread,
         actions: {
             openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'edit' }),
             openMenuModal: actions.openMenuModal,

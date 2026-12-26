@@ -869,6 +869,11 @@ export const operations = {
             cy.get(datatest('btn-list-screen')).click();
             cy.get(datatest('list-view-tools')).should('be.visible');
         },
+        releaseNotes: () => {
+            operations.menu.open();
+            cy.get(datatest('btn-release-notes')).click();
+            cy.get(datatest('mdl-release-notes')).should('be.visible');
+        },
         newPage: () => {
             operations.menu.open();
             cy.get(datatest('btn-new-fumen')).click();

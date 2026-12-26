@@ -1,4 +1,4 @@
-import { h } from 'hyperapp';
+import { h, VNode } from 'hyperapp';
 import { Component, px, style } from '../../lib/types';
 import { SizedIcon, SizedIconProps } from '../atomics/icons';
 
@@ -22,6 +22,7 @@ interface Props {
     key: string;
     shortcutLabel?: string;
     shortcutLabelColor?: string;
+    badge?: VNode<any>;
     colors: {
         baseClass: string;
         baseCode: string;
@@ -36,7 +37,7 @@ interface Props {
 export const ToolButton: Component<Props & SizedIconProps> = (
     {
         height, width, fontSize, key, iconName,
-        datatest, title, ariaLabel, shortcutLabel, shortcutLabelColor, colors, enable = true, label, actions,
+        datatest, title, ariaLabel, shortcutLabel, shortcutLabelColor, badge, colors, enable = true, label, actions,
     },
 ) => {
     const aProperties = style({
@@ -44,7 +45,7 @@ export const ToolButton: Component<Props & SizedIconProps> = (
         lineHeight: px(height),
         width: px(width),
         flexShrink: 0,
-        position: shortcutLabel ? 'relative' : undefined,
+        position: shortcutLabel || badge ? 'relative' : undefined,
     });
     // enable は見た目だけで、無効でもクリックの処理は動く（各アクション側で何もしない）
     const ariaDisabled = enable ? 'false' : 'true';
@@ -152,6 +153,7 @@ export const ToolButton: Component<Props & SizedIconProps> = (
                     {iconName}
                 </SizedIcon>
                 {shortcutLabelElement}
+                {badge}
             </a>
         );
     }
@@ -173,6 +175,7 @@ export const ToolButton: Component<Props & SizedIconProps> = (
                 {iconName}
             </SizedIcon>
             {shortcutLabelElement}
+            {badge}
         </a>
     );
 };

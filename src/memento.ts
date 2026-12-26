@@ -628,6 +628,16 @@ export const localStorageWrapper = {
         safeSetItem('cover-finder-presets@1', JSON.stringify(presets))
     ),
     loadCoverFinderPresets: () => loadPresetList('cover-finder-presets@1'),
+    saveSeenReleaseNote: (scope: string, id: string): boolean => (
+        safeSetItem(`release-notes-seen@1:${scope}`, id)
+    ),
+    loadSeenReleaseNote: (scope: string): string | undefined => (
+        safer.string(safeGetItem(`release-notes-seen@1:${scope}`))
+    ),
+    // 以前からの利用者かどうか。閲覧しかしていないと、どれも残っていないことがある
+    hasStoredData: (): boolean => (
+        ['data@1', 'user-settings@1', 'view-settings@1'].some(key => safeGetItem(key) !== null)
+    ),
     saveViewSettings: (data: ViewSettings) => {
         safeSetItem('view-settings@1', JSON.stringify(data));
     },

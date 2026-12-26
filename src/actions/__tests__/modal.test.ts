@@ -12,12 +12,14 @@ import { modalActions } from '../modal';
 import { State } from '../../states';
 import { setImagePreviewBlobResource } from '../../lib/image_preview_resources';
 import { setImageImportResources } from '../../lib/image_import_resources';
+import { toReleaseNoteId } from '../../lib/release_notes';
+import { releaseNotes } from '../../locales/release_notes';
 
 const baseModal = {
     menu: false, userSettings: false,
     listViewReplace: false, listViewMenu: false, treeDisableConfirm: false,
     coldClearMenu: false, inputWindow: false, imagePreview: false, imageImport: false,
-    pcFinder: false, coverFinder: false,
+    pcFinder: false, coverFinder: false, releaseNotes: false,
 };
 
 const createState = (overrides: {
@@ -142,6 +144,50 @@ describe('modalActions characterization tests', () => {
         });
     });
 
+    describe('release notes', () => {
+        const seenKey = 'release-notes-seen@1:/';
+        const latestId = toReleaseNoteId(releaseNotes[0]);
+
+        beforeEach(() => {
+            localStorage.clear();
+        });
+
+        test('a first visit is recorded as seen and shows no mark', () => {
+            expect(modalActions.checkReleaseNotes()(createState())).toBeUndefined();
+            expect(localStorage.getItem(seenKey)).toBe(latestId);
+
+            // The next start already has stored data, but nothing new to tell
+            localStorage.setItem('data@1', 'v115@vhAAgH');
+            expect(modalActions.checkReleaseNotes()(createState())).toBeUndefined();
+        });
+
+        test('an existing user is told until the notes are opened', () => {
+            localStorage.setItem('user-settings@1', '{}');
+            const checked = modalActions.checkReleaseNotes()(createState()) as any;
+            expect(checked.temporary).toEqual({
+                userSettingsTab: 'edit', pieceQueueFocus: 'next', releaseNotesUnread: true,
+            });
+            expect(localStorage.getItem(seenKey)).toBeNull();
+
+            const opened = modalActions.openReleaseNotesModal()({ ...createState(), ...checked }) as any;
+            expect(opened.modal).toEqual({ ...baseModal, releaseNotes: true });
+            expect(opened.temporary.releaseNotesUnread).toBe(false);
+            expect(localStorage.getItem(seenKey)).toBe(latestId);
+            expect(modalActions.checkReleaseNotes()(createState())).toBeUndefined();
+        });
+
+        test('an entry newer than the seen one is told', () => {
+            localStorage.setItem(seenKey, '2026-01-01.1');
+            const checked = modalActions.checkReleaseNotes()(createState()) as any;
+            expect(checked.temporary.releaseNotesUnread).toBe(true);
+        });
+
+        test('closing only clears its own flag', () => {
+            const state = createState({ modal: { releaseNotes: true } });
+            expect((modalActions.closeReleaseNotesModal()(state) as any).modal).toEqual(baseModal);
+        });
+    });
+
     describe('closeAllModals', () => {
         test('sets all flags false when Cold Clear is not running', () => {
             const revokeSpy = jest.fn();
@@ -154,7 +200,7 @@ describe('modalActions characterization tests', () => {
                     menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
                     coldClearMenu: true, inputWindow: true, imagePreview: true, imageImport: true,
-                    pcFinder: true, coverFinder: true,
+                    pcFinder: true, coverFinder: true, releaseNotes: true,
                 },
                 coldClearRunning: false,
             });
@@ -173,7 +219,7 @@ describe('modalActions characterization tests', () => {
                     menu: true, userSettings: true,
                     listViewReplace: true, listViewMenu: true, treeDisableConfirm: true,
                     coldClearMenu: true, inputWindow: true, imagePreview: true, imageImport: true,
-                    pcFinder: true, coverFinder: true,
+                    pcFinder: true, coverFinder: true, releaseNotes: true,
                 },
                 coldClearRunning: true,
             });

@@ -19,6 +19,7 @@ interface Props {
     treeShortcutLabel?: string;
     homeShortcutLabel?: string;
     menuShortcutLabel?: string;
+    releaseNotesUnread: boolean;
     actions: {
         selectEditView: (view: EditView) => void;
         toggleUtils: () => void;
@@ -31,7 +32,8 @@ interface Props {
 export const ListViewTools: Component<Props> = (
     {
         height, width, palette, view, pageCount, leafCount,
-        listShortcutLabel, treeShortcutLabel, homeShortcutLabel, menuShortcutLabel, actions,
+        listShortcutLabel, treeShortcutLabel, homeShortcutLabel, menuShortcutLabel,
+        releaseNotesUnread, actions,
     },
 ) => {
     const tabsProps = { pageCount, leafCount };
@@ -107,6 +109,7 @@ export const ListViewTools: Component<Props> = (
         <AppActionCluster buttonHeight={buttonHeight} metrics={metrics} colors={palette}
                           settingsDatatest="btn-list-view-user-settings"
                           menuShortcutLabel={menuShortcutLabel}
+                          releaseNotesUnread={releaseNotesUnread}
                           actions={{
                               openUserSettingsModal: actions.openUserSettingsModal,
                               openMenuModal: actions.openMenuModal,

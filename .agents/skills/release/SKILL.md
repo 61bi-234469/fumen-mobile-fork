@@ -20,6 +20,15 @@ A push to `main` triggers `.github/workflows/deploy.yml` and publishes the site.
 4. If that list contains user-visible UI or workflow changes, ask the user whether the user
    manual should be updated before the release (`.agents/skills/update-user-manual/`). Do not
    update the manual without that explicit request.
+5. Update the in-app release notes in `src/locales/release_notes.ts` before validating:
+   - Draft the user-visible changes of the list from step 3 in Japanese and English. Leave out
+     refactoring, tests, CI and changes to things that were never released.
+   - One entry per release date (Japan time). If the date already has an entry, add to it and raise
+     its `revision` by one, which shows the unread dot again. Otherwise put a new entry with
+     `revision: 1` at the top and drop entries beyond `MAX_RELEASE_NOTES` from the end.
+   - Show the draft to the user and commit it to `develop` only after they approve the wording.
+   - If nothing is visible to users, add nothing and say so.
+   - If the push to `main` slips to another day, correct the date first.
 
 ## Validation (required before merging)
 

@@ -177,6 +177,7 @@ const Tools = (state: State, actions: Actions, height: number, palette: ColorPal
         tabs: tabs?.vnode,
         tabsWidth: tabs?.width,
         leafCount: state.tree.enabled ? countTreeLeaves(state.tree.nodes) : 0,
+        releaseNotesUnread: state.temporary.releaseNotesUnread,
         actions: {
             openMenuModal: actions.openMenuModal,
             openUserSettingsModal: () => actions.openUserSettingsModal({ initialTab: 'general' }),

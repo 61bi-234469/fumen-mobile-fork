@@ -246,6 +246,7 @@ export const resources = {
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
             Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },
+        MoreUnread: 'その他（未読のリリースノートあり）',
         Settings: '設定', More: 'その他', Add: '追加', Insert: '挿入', Copy: 'コピー', Cut: '切り取り',
         Utilities: 'Utilities', Flags: 'Flags', Close: '閉じる', ContextTools: '操作ツール',
         Pen: 'Pen', Erase: 'Erase', Fill: 'Fill', FillRow: 'Fill row',
@@ -315,6 +316,17 @@ export const resources = {
             Image: 'Image',
             Thumbnails: 'Thumbnails',
             Manual: 'Manual',
+            ReleaseNotes: 'Release notes',
+        },
+    },
+    ReleaseNotes: {
+        Title: 'Release notes',
+        Unread: 'Release notes（未読あり）',
+        Close: '閉じる',
+        Kinds: {
+            Added: '追加',
+            Improved: '改善',
+            Fixed: '修正',
         },
     },
     TreeView: {

@@ -442,6 +442,7 @@ export interface State {
         imageImport: boolean;
         pcFinder: boolean;
         coverFinder: boolean;
+        releaseNotes: boolean;
     };
     temporary: {
         userSettings: {
@@ -487,6 +488,7 @@ export interface State {
         listViewImportText: string;
         reloading: boolean;
         updateFound: boolean;
+        releaseNotesUnread: boolean;
     };
     handlers: {
         animation?: ReturnType<typeof setInterval>;
@@ -714,6 +716,7 @@ export const initState: Readonly<State> = {
         imageImport: false,
         pcFinder: false,
         coverFinder: false,
+        releaseNotes: false,
     },
     temporary: {
         userSettings: {
@@ -757,6 +760,7 @@ export const initState: Readonly<State> = {
         listViewImportText: '',
         reloading: false,
         updateFound: false,
+        releaseNotesUnread: false,
     },
     handlers: {
         animation: undefined,
@@ -912,6 +916,7 @@ export const resources = {
         inputWindow: undefined as any,
         imagePreview: undefined as any,
         imageImport: undefined as any,
+        releaseNotes: undefined as any,
     },
     konva: createKonvaObjects(),
     comment: undefined as ({ text: string, pageIndex: number } | undefined),

@@ -27,6 +27,7 @@ interface Props {
     pageStripOpen: boolean;
     // サイドパネル表示中、undo〜＋ の群の中心を合わせる x 座標（バー左端から。盤面の中心）
     centerGroupX?: number;
+    releaseNotesUnread: boolean;
     actions: {
         openUserSettingsModal: () => void;
         openMenuModal: () => void;
@@ -58,6 +59,7 @@ export const EditorTools: Component<Props> = (
         loop,
         pageStripOpen,
         centerGroupX,
+        releaseNotesUnread,
         actions,
     },
 ) => {
@@ -135,6 +137,7 @@ export const EditorTools: Component<Props> = (
                           settingsDatatest="btn-editor-user-settings"
                           menuShortcutLabel={getLabel('Menu')}
                           hideSettings={fit.hideSettings}
+                          releaseNotesUnread={releaseNotesUnread}
                           actions={{
                               openUserSettingsModal: actions.openUserSettingsModal,
                               openMenuModal: actions.openMenuModal,

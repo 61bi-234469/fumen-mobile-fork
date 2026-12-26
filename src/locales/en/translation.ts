@@ -244,6 +244,7 @@
             Piece: 'PIECE', Select: 'SELECT', Paint: 'PAINT',
             Colors: 'COLORS', Parts: 'PARTS', Minos: 'MINOS',
         },
+        MoreUnread: 'More (unread release notes)',
         Settings: 'Settings', More: 'More', Add: 'Add', Insert: 'Insert', Copy: 'Copy', Cut: 'Cut',
         Utilities: 'Utilities', Flags: 'Flags', Close: 'Close', ContextTools: 'Context tools',
         Pen: 'Pen', Erase: 'Erase', Fill: 'Fill', FillRow: 'Fill row',
@@ -324,6 +325,17 @@
             Image: 'Image',
             ForceReload: 'Reload',
             Manual: 'Manual',
+            ReleaseNotes: 'Release notes',
+        },
+    },
+    ReleaseNotes: {
+        Title: 'Release notes',
+        Unread: 'Release notes (unread)',
+        Close: 'Close',
+        Kinds: {
+            Added: 'Added',
+            Improved: 'Improved',
+            Fixed: 'Fixed',
         },
     },
     TreeView: {

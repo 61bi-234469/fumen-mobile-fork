@@ -793,7 +793,7 @@ describe('Menu sheet', () => {
                 cy.get(datatest('menu-section-file')).find(datatest(name)).should('exist');
             });
             cy.get(datatest('menu-section-other-heading')).should('have.text', 'Other');
-            ['btn-user-settings', 'btn-force-reload', 'btn-help'].forEach((name) => {
+            ['btn-user-settings', 'btn-force-reload', 'btn-help', 'btn-release-notes'].forEach((name) => {
                 cy.get(datatest('menu-section-other')).find(datatest(name)).should('exist');
             });
             cy.get(datatest('menu-section-other')).find(datatest('btn-manual')).closest('a')
@@ -880,6 +880,42 @@ describe('Menu sheet', () => {
         cy.get('.modal-overlay').last().click({ force: true });
         cy.get(datatest('mdl-cold-clear-menu')).should('not.exist');
         cy.get(datatest('btn-cold-clear')).should('exist');
+    });
+
+    it('marks unread release notes until they are opened', () => {
+        // 初めての利用者には知らせない
+        visit({ mode: 'edit' });
+        cy.get(datatest('btn-open-menu')).should('be.visible');
+        cy.get(datatest('btn-open-menu-badge')).should('not.exist');
+
+        // この機能が入る前からの利用者: 保存済みのデータがあり、既読の記録がない
+        cy.window().then((win) => {
+            win.localStorage.clear();
+            win.localStorage.setItem('user-settings@1', '{}');
+        });
+        cy.reload();
+        cy.get(datatest('btn-open-menu-badge')).should('be.visible');
+        operations.menu.open();
+        cy.get(datatest('btn-release-notes-badge')).scrollIntoView().should('be.visible');
+        cy.get(datatest('btn-release-notes')).click();
+
+        cy.get(datatest('mdl-release-notes')).should('be.visible').within(() => {
+            cy.get(datatest('release-note')).should('have.length.within', 1, 10);
+            cy.get(datatest('release-note-date')).first().should('be.visible')
+                .invoke('text').should('match', /^\d{4}-\d{2}-\d{2}$/);
+        });
+        cy.get(datatest('btn-release-notes-close')).click();
+        cy.get(datatest('mdl-release-notes')).should('not.exist');
+        cy.get('.modal-overlay').should('not.exist');
+        cy.get(datatest('btn-open-menu-badge')).should('not.exist');
+
+        // 読んだことは再読み込みしても残り、いつでも読み返せる
+        cy.reload();
+        cy.get(datatest('btn-open-menu')).should('be.visible');
+        cy.get(datatest('btn-open-menu-badge')).should('not.exist');
+        operations.menu.releaseNotes();
+        cy.get('.modal-overlay').last().click({ force: true });
+        cy.get(datatest('mdl-release-notes')).should('not.exist');
     });
 
     it('offers TETR.IO Replay (.ttrm) from the Import modal as well', () => {

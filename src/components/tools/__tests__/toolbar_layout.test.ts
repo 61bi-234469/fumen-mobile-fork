@@ -321,7 +321,8 @@ describe('chooseToolbarTier at the 320px minimum width', () => {
 });
 
 describe('AppActionCluster', () => {
-    const render = () => AppActionCluster({
+    const render = (props: { releaseNotesUnread?: boolean } = {}) => AppActionCluster({
+        ...props,
         buttonHeight: 46,
         metrics: TOOLBAR_METRICS.normal,
         settingsDatatest: 'btn-editor-user-settings',
@@ -342,6 +343,22 @@ describe('AppActionCluster', () => {
         expect(more.attributes.onpointerdown).toBeUndefined();
         expect(more.attributes.onclick).toBeInstanceOf(Function);
         expect(more.children[0].children).toEqual(['more_vert']);
+    });
+
+    test('marks the more button while there are unread release notes without changing its size', () => {
+        const read = render().children[2];
+        const unread = render({ releaseNotesUnread: true }).children[2];
+        const badges = (more: any) => more.children
+            .filter((child: any) => child?.attributes?.datatest === 'btn-open-menu-badge');
+
+        expect(badges(read)).toHaveLength(0);
+        expect(read.attributes['aria-label']).toBe('More');
+
+        expect(badges(unread)).toHaveLength(1);
+        expect(badges(unread)[0].attributes.style).toMatchObject({ position: 'absolute', pointerEvents: 'none' });
+        expect(unread.attributes['aria-label']).toBe('More (unread release notes)');
+        expect(unread.attributes.title).toBe('More');
+        expect(unread.attributes.style).toEqual({ ...read.attributes.style, position: 'relative' });
     });
 });
 

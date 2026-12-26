@@ -1416,7 +1416,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                         datatest="btn-cold-clear-menu-close"
                         className={`waves-effect waves-teal btn-flat${isRunning ? ' disabled' : ''}`}
                         aria-disabled={isRunning ? 'true' : 'false'}
-                        style={style({ margin: '0', padding: '0 10px' })}
+                        style={style({ margin: '0', padding: '0 8px' })}
                         onclick={(event: MouseEvent) => {
                             event.preventDefault();
                             closeMenu();
@@ -1430,7 +1430,7 @@ export const ColdClearMenuModal: Component<ColdClearMenuModalProps> = (
                                              onclick={() => actions.stopColdClearSearch()}>
                             {i18n.ColdClear.StopSearchLabel()}
                         </button> : result ? (
-                            <ColdClearResultButtons result={result} actions={actions} showClose={wide}
+                            <ColdClearResultButtons result={result} actions={actions}
                                                     canRerun={!modeError} rerun={active.run}/>
                         ) : (
                             <button type="button" className="waves-effect waves-light btn"

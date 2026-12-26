@@ -1578,16 +1578,19 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         padding: '8px 16px',
                     })}>
                         <div key="text">{i18n.PcFinder.Warning.Text(count(coverFinder.warning))}</div>
-                        <div key="warning-actions" style={style({ display: 'flex', gap: px(4), marginTop: px(4) })}>
-                            <a href="#" key="continue" datatest="btn-cover-finder-warning-continue"
-                               className="waves-effect waves-light btn-small"
-                               onclick={prevent(() => actions.startCoverFinderSearch({ confirmed: true }))}>
-                                {i18n.PcFinder.Warning.Continue()}
-                            </a>
+                        <div key="warning-actions" style={style({
+                            alignItems: 'center', display: 'flex', gap: px(4), justifyContent: 'flex-end',
+                            marginTop: px(4),
+                        })}>
                             <a href="#" key="cancel" datatest="btn-cover-finder-warning-cancel"
                                className="waves-effect waves-teal btn-flat"
                                onclick={prevent(actions.cancelCoverFinderWarning)}>
                                 {i18n.PcFinder.Warning.Cancel()}
+                            </a>
+                            <a href="#" key="continue" datatest="btn-cover-finder-warning-continue"
+                               className="waves-effect waves-light btn-small"
+                               onclick={prevent(() => actions.startCoverFinderSearch({ confirmed: true }))}>
+                                {i18n.PcFinder.Warning.Continue()}
                             </a>
                         </div>
                     </div>
@@ -1597,7 +1600,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
             <SolverFooter>
                 <a href="#" key="btn-close" datatest="btn-cover-finder-close"
                    className="waves-effect waves-teal btn-flat"
-                   style={style({ margin: '0', padding: '0 10px' })}
+                   style={style({ margin: '0', padding: '0 8px' })}
                    onclick={prevent(close)}>
                     {i18n.PcFinder.Close()}
                 </a>
@@ -1606,7 +1609,7 @@ export const CoverFinderModal: Component<CoverFinderModalProps> = (props) => {
                         <a href="#" key="btn-import" datatest="btn-cover-finder-import"
                            className={`waves-effect waves-teal btn-flat${canImport ? '' : ' disabled'}`}
                            aria-disabled={canImport ? 'false' : 'true'}
-                           style={style({ margin: '0', padding: '0 8px' })}
+                           style={style({ margin: '0', padding: '0 6px' })}
                            onclick={prevent(() => {
                                if (canImport) {
                                    actions.importCoverFinderSetups();

@@ -1417,16 +1417,19 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             padding: '8px 16px',
                         })}>
                             <div key="text">{i18n.PcFinder.Warning.Text(count(pcFinder.warning))}</div>
-                            <div key="warning-actions" style={style({ display: 'flex', gap: px(4), marginTop: px(4) })}>
-                                <a href="#" key="continue" datatest="btn-pc-finder-warning-continue"
-                                   className="waves-effect waves-light btn-small"
-                                   onclick={prevent(() => actions.startPcFinderSearch({ confirmed: true }))}>
-                                    {i18n.PcFinder.Warning.Continue()}
-                                </a>
+                            <div key="warning-actions" style={style({
+                                alignItems: 'center', display: 'flex', gap: px(4), justifyContent: 'flex-end',
+                                marginTop: px(4),
+                            })}>
                                 <a href="#" key="cancel" datatest="btn-pc-finder-warning-cancel"
                                    className="waves-effect waves-teal btn-flat"
                                    onclick={prevent(actions.cancelPcFinderWarning)}>
                                     {i18n.PcFinder.Warning.Cancel()}
+                                </a>
+                                <a href="#" key="continue" datatest="btn-pc-finder-warning-continue"
+                                   className="waves-effect waves-light btn-small"
+                                   onclick={prevent(() => actions.startPcFinderSearch({ confirmed: true }))}>
+                                    {i18n.PcFinder.Warning.Continue()}
                                 </a>
                             </div>
                         </div>
@@ -1436,7 +1439,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                 <SolverFooter>
                     <a href="#" key="btn-close" datatest="btn-pc-finder-close"
                        className="waves-effect waves-teal btn-flat"
-                       style={style({ margin: '0', padding: '0 10px' })}
+                       style={style({ margin: '0', padding: '0 8px' })}
                        onclick={prevent(close)}>
                         {i18n.PcFinder.Close()}
                     </a>
@@ -1445,7 +1448,7 @@ export const PcFinderModal: Component<PcFinderModalProps> = (props) => {
                             <a href="#" key="btn-import" datatest="btn-pc-finder-import"
                                className={`waves-effect waves-teal btn-flat${canImport ? '' : ' disabled'}`}
                                aria-disabled={canImport ? 'false' : 'true'}
-                               style={style({ margin: '0', padding: '0 8px' })}
+                               style={style({ margin: '0', padding: '0 6px' })}
                                onclick={prevent(() => {
                                    if (canImport) {
                                        actions.importPcFinderSolutions();

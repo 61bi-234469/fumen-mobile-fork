@@ -887,7 +887,7 @@
         TimeLimit: 'Time limit',
         Seconds: '{{seconds}} s',
         Run: 'Search',
-        Rerun: 'Search again',
+        Rerun: 'Search',
         Stop: 'Stop',
         Warning: {
             Text: '{{total}} queues will be searched. This can take a long time.',

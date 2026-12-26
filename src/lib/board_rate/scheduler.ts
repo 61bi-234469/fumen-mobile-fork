@@ -1,10 +1,11 @@
 import { CoverRequest, CoverResponse } from '../cover_finder/types';
 import { PcFinderRateRequest, PcFinderRateResponse } from '../pc_finder/types';
 import { BoardRateCondition } from './conditions';
+import { BoardCoverRateKind } from './cover_source';
 import { BoardRatePlan } from './plan';
 import {
-    BOARD_RATE_TASKS, BoardRateEntry, BoardRateKeys, BoardRateLine, BoardRateResult, BoardRateState, BoardRateTask,
-    initialBoardRateState, PcRatePart,
+    BOARD_RATE_TASKS, BoardRateEntry, BoardRateKeys, BoardRateLine, BoardRatePart, BoardRateResult, BoardRateState,
+    BoardRateTask, initialBoardRateState, PcRatePart,
 } from './types';
 
 export const BOARD_RATE_DELAY_MS = 300;
@@ -22,9 +23,12 @@ export interface BoardRateSchedulerDeps {
     // The keys of the board as it is now
     keys: () => BoardRateKeys;
     planPc: (part: PcRatePart, condition: BoardRateCondition, runId: number) => BoardRatePlan<PcFinderRateRequest>;
-    planCover: (condition: BoardRateCondition, runId: number) => BoardRatePlan<CoverRequest>;
+    planCover: (
+        kind: BoardCoverRateKind, condition: BoardRateCondition, runId: number,
+    ) => BoardRatePlan<CoverRequest>;
     pcWorker: () => BoardRateWorker<PcFinderRateRequest, PcFinderRateResponse>;
-    coverWorker: () => BoardRateWorker<CoverRequest, CoverResponse>;
+    // One for each kind, as both can be waiting for their next condition
+    coverWorker: (kind: BoardCoverRateKind) => BoardRateWorker<CoverRequest, CoverResponse>;
     apply: (line: BoardRateLine, entry: BoardRateEntry) => void;
 }
 
@@ -56,6 +60,11 @@ const coverResultOf = (response: CoverResponse): BoardRateResult | undefined => 
     }
 };
 
+const COVER_KINDS: BoardCoverRateKind[] = ['cover', 'congruent'];
+const coverKindOf = (part: BoardRatePart): BoardCoverRateKind | null => (
+    COVER_KINDS.find(kind => kind === part) ?? null
+);
+
 const isSameJob = (a: Job, b: Job): boolean => a.line === b.line && a.key === b.key;
 
 // Waits until editing pauses, then calculates the lines whose key changed, one at a time
@@ -66,17 +75,17 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
     let ready: Job[] = [];
     let running: { job: Job; runId: number; terminate: () => void } | null = null;
     let lastRunId = 0;
-    // The COVER worker stays after a run while another condition of the same key is to come: it has the shape graphs
-    let idleCoverKey: string | null = null;
+    // A COVER worker stays after a run while another condition of the same key is to come: it has the shape graphs
+    const idleCoverKeys: { [kind in BoardCoverRateKind]: string | null } = { cover: null, congruent: null };
 
-    const hasCoverOf = (key: string): boolean => (
-        ready.concat(waiting).some(job => job.part === 'cover' && job.key === key)
+    const hasCoverOf = (kind: BoardCoverRateKind, key: string): boolean => (
+        ready.concat(waiting).some(job => job.part === kind && job.key === key)
     );
 
-    const stopIdleCover = (): void => {
-        if (idleCoverKey !== null) {
-            idleCoverKey = null;
-            deps.coverWorker().terminate();
+    const stopIdleCover = (kind: BoardCoverRateKind): void => {
+        if (idleCoverKeys[kind] !== null) {
+            idleCoverKeys[kind] = null;
+            deps.coverWorker(kind).terminate();
         }
     };
 
@@ -94,6 +103,7 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
         resultOf: (response: TResponse) => BoardRateResult | undefined,
     ): void => {
         const { line, key, part } = job;
+        const coverKind = coverKindOf(part);
         lastRunId += 1;
         const runId = lastRunId;
         const planned = plan(runId);
@@ -107,20 +117,22 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
             if (running === null || running.runId !== runId) {
                 return;
             }
-            if (part === 'cover' && result.status !== 'error' && hasCoverOf(key)) {
+            if (coverKind !== null && result.status !== 'error' && hasCoverOf(coverKind, key)) {
                 running = null;
-                idleCoverKey = key;
+                idleCoverKeys[coverKind] = key;
             } else {
                 stopRunning();
             }
             deps.apply(line, { key, result });
             runNext();
         };
-        const reuse = part === 'cover' && idleCoverKey === key;
-        if (reuse) {
-            idleCoverKey = null;
-        } else if (part === 'cover') {
-            stopIdleCover();
+        const reuse = coverKind !== null && idleCoverKeys[coverKind] === key;
+        if (coverKind !== null) {
+            if (reuse) {
+                idleCoverKeys[coverKind] = null;
+            } else {
+                stopIdleCover(coverKind);
+            }
         }
         running = { job, runId, terminate: () => worker.terminate() };
         const startError = worker.start(planned.request, (response) => {
@@ -141,15 +153,21 @@ export const createBoardRateScheduler = (deps: BoardRateSchedulerDeps): BoardRat
             // Pages are edited in place, so the board can be another one before the next render tells
             if (deps.keys()[job.line] === job.key) {
                 const { part, condition } = job;
-                if (part === 'cover') {
-                    run(job, runId => deps.planCover(condition, runId), deps.coverWorker, coverResultOf);
+                if (part === 'cover' || part === 'congruent') {
+                    run(
+                        job, runId => deps.planCover(part, condition, runId), () => deps.coverWorker(part),
+                        coverResultOf,
+                    );
                 } else {
                     run(job, runId => deps.planPc(part, condition, runId), deps.pcWorker, pcResultOf);
                 }
             }
         }
-        if (idleCoverKey !== null && !hasCoverOf(idleCoverKey)) {
-            stopIdleCover();
+        for (const kind of COVER_KINDS) {
+            const idleKey = idleCoverKeys[kind];
+            if (idleKey !== null && !hasCoverOf(kind, idleKey)) {
+                stopIdleCover(kind);
+            }
         }
     };
 

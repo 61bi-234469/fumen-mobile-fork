@@ -2,17 +2,17 @@ import { Page } from '../fumen/types';
 import { CoverFinderState } from '../cover_finder/state';
 import { PcFinderState } from '../pc_finder/state';
 import { BOARD_RATE_CONDITIONS, BoardRateCondition } from './conditions';
-import type { BoardCoverRateSource } from './cover_source';
+import type { BoardCoverRateKind } from './cover_source';
 
 // The success rates under the board info: what SOLVE would find on the current page, without opening it
-export type BoardRateKind = 'pc' | 'cover';
-export const BOARD_RATE_KINDS: BoardRateKind[] = ['pc', 'cover'];
+export type BoardRateKind = 'pc' | BoardCoverRateKind;
+export const BOARD_RATE_KINDS: BoardRateKind[] = ['pc', 'cover', 'congruent'];
 
 // What is calculated for them. A perfect clear can have two line counts (see pcRateLinesOf): `pcMin` is the smaller
 export type PcRatePart = 'pc' | 'pcMin';
-export type BoardRatePart = PcRatePart | 'cover';
+export type BoardRatePart = PcRatePart | BoardCoverRateKind;
 // Fewer lines take less time
-const BOARD_RATE_PARTS: BoardRatePart[] = ['pcMin', 'pc', 'cover'];
+const BOARD_RATE_PARTS: BoardRatePart[] = ['pcMin', 'pc', 'cover', 'congruent'];
 
 // Each of them is calculated for every condition shown
 export type BoardRateLine = `${BoardRatePart}:${BoardRateCondition}`;
@@ -64,6 +64,4 @@ export interface BoardRateSource {
     rotationSystem: 'classic' | 'srs' | 'srsPlus';
     pcFinder: Pick<PcFinderState, 'options' | 'input' | 'ui'>;
     coverFinder: Pick<CoverFinderState, 'options' | 'input' | 'ui'>;
-    // Picked for the badge, whatever source SOLVE is set to
-    coverSource: BoardCoverRateSource;
 }

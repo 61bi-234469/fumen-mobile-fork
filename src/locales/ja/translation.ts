@@ -111,10 +111,11 @@ export const resources = {
         },
         BoardCoverRate: {
             Title: 'COVER成功率を表示',
-            Description: '色付きミノを組める確率。タップするとSOLVEで探索',
+            Description: '色付きミノを描いたとおりに組める確率。タップするとSOLVEで探索',
         },
-        BoardCoverRateSource: {
-            Title: '計算の対象',
+        BoardCongruentRate: {
+            Title: 'CONGRUENT成功率を表示',
+            Description: '色付きミノと同じ形を、どのミノの組み合わせでも組める確率。タップするとSOLVEで探索',
         },
         BoardRateConditions: {
             Title: '表示する条件',

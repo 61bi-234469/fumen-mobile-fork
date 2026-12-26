@@ -14,7 +14,6 @@ import { guideLineColorFromRotationSystem, synchronizeFirstPageColorize } from '
 import { inspectorAfterToolChange } from '../lib/editor_interaction';
 import { Page } from '../lib/fumen/types';
 import type { BoardRateConditionChoices } from '../lib/board_rate/conditions';
-import type { BoardCoverRateSource } from '../lib/board_rate/cover_source';
 import type { SpawnRotationMode } from '../lib/spawn_rotation';
 import { readerViewFromEditing, resetReaderState } from '../lib/reader_browse';
 
@@ -57,7 +56,7 @@ export interface ScreenActions {
     changeBoardInfoVisible: (data: { visible: boolean }) => action;
     changeBoardPcRateVisible: (data: { visible: boolean }) => action;
     changeBoardCoverRateVisible: (data: { visible: boolean }) => action;
-    changeBoardCoverRateSource: (data: { source: BoardCoverRateSource }) => action;
+    changeBoardCongruentRateVisible: (data: { visible: boolean }) => action;
     changeBoardRateConditions: (data: { conditions: BoardRateConditionChoices }) => action;
     changeKeepGrayOnPaintDrag: (data: { enable: boolean }) => action;
     changeFlagsHidden: (data: { hidden: boolean }) => action;
@@ -335,14 +334,14 @@ export const modeActions: Readonly<ScreenActions> = {
             },
         };
     },
-    changeBoardCoverRateSource: ({ source }) => (state): NextState => {
-        if (state.mode.boardCoverRateSource === source) {
+    changeBoardCongruentRateVisible: ({ visible }) => (state): NextState => {
+        if (state.mode.boardCongruentRateVisible === visible) {
             return undefined;
         }
         return {
             mode: {
                 ...state.mode,
-                boardCoverRateSource: source,
+                boardCongruentRateVisible: visible,
             },
         };
     },

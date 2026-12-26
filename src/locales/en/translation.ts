@@ -111,10 +111,11 @@
         },
         BoardCoverRate: {
             Title: 'Show COVER success rate',
-            Description: 'Rate of building the coloured minos. Tap to search in SOLVE',
+            Description: 'Rate of building the coloured minos as drawn. Tap to search in SOLVE',
         },
-        BoardCoverRateSource: {
-            Title: 'Setups to rate',
+        BoardCongruentRate: {
+            Title: 'Show CONGRUENT success rate',
+            Description: 'Rate of building the shape of the coloured minos in any way. Tap to search in SOLVE',
         },
         BoardRateConditions: {
             Title: 'Conditions to show',

@@ -422,8 +422,8 @@ const loadUserSettings = () => {
         updated = true;
     }
 
-    if (settings.boardCoverRateSource !== undefined) {
-        main.changeBoardCoverRateSource({ source: settings.boardCoverRateSource });
+    if (settings.boardCongruentRateVisible !== undefined) {
+        main.changeBoardCongruentRateVisible({ visible: settings.boardCongruentRateVisible });
         updated = true;
     }
 

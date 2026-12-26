@@ -137,11 +137,11 @@ const rateRowsOf = (
     const valueTextOf = (condition: BoardRateCondition, result: BoardRateResult | null): string => (
         [boardRateConditionName(condition), boardRateValue(result)].filter(Boolean).join(' ')
     );
-    if (kind === 'cover') {
+    if (kind !== 'pc') {
         const { CongruentRate, CoverRate } = i18n.BoardInfo;
-        const rateText = source.coverSource === 'congruent' ? CongruentRate : CoverRate;
+        const rateText = kind === 'congruent' ? CongruentRate : CoverRate;
         return conditions.map((condition, index): BoardRateRow => {
-            const result = resultOf(boardRateLineOf('cover', condition));
+            const result = resultOf(boardRateLineOf(kind, condition));
             return {
                 kind, condition, result,
                 lines: null,

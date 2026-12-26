@@ -56,7 +56,7 @@ const createState = ({ comment = '', pc = {}, cover = {} }: { comment?: string; 
         }],
         currentIndex: 0,
     },
-    mode: { rotationSystem: 'srs', boardCoverRateSource: 'colored' },
+    mode: { rotationSystem: 'srs' },
     modal: { pcFinder: false, coverFinder: false },
     tree: { enabled: false, nodes: [], rootId: null, activeNodeId: null },
     editorUi: { solverTool: 'ai' },
@@ -116,9 +116,7 @@ describe('solveBoardRate', () => {
     });
 
     test('searches COVER on the shape when the rate is for Congruent', () => {
-        const state = createState();
-        state.mode.boardCoverRateSource = 'congruent';
-        const next = solve(state, { kind: 'cover', condition: 'none', lines: null });
+        const next = solve(createState(), { kind: 'congruent', condition: 'none', lines: null });
         expect(next.coverFinder.input.source).toBe('congruent');
         expect(next.coverFinder.run.status).toBe('running');
         const [request] = mockCoverWorker.start.mock.calls[0];

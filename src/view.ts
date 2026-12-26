@@ -106,7 +106,7 @@ export const view: View<State, Actions> = (state, actions) => {
             boardInfoVisible: state.temporary.userSettings.boardInfoVisible,
             boardPcRateVisible: state.temporary.userSettings.boardPcRateVisible,
             boardCoverRateVisible: state.temporary.userSettings.boardCoverRateVisible,
-            boardCoverRateSource: state.temporary.userSettings.boardCoverRateSource,
+            boardCongruentRateVisible: state.temporary.userSettings.boardCongruentRateVisible,
             boardRateConditions: state.temporary.userSettings.boardRateConditions,
             initialScreen: state.temporary.userSettings.initialScreen,
             openTreeScreenOnTreeData: state.temporary.userSettings.openTreeScreenOnTreeData,

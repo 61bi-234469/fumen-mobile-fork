@@ -126,8 +126,9 @@ export const i18n = {
             Title: () => t('UserSettings.BoardCoverRate.Title'),
             Description: () => t('UserSettings.BoardCoverRate.Description'),
         },
-        BoardCoverRateSource: {
-            Title: () => t('UserSettings.BoardCoverRateSource.Title'),
+        BoardCongruentRate: {
+            Title: () => t('UserSettings.BoardCongruentRate.Title'),
+            Description: () => t('UserSettings.BoardCongruentRate.Description'),
         },
         BoardRateConditions: {
             Title: () => t('UserSettings.BoardRateConditions.Title'),

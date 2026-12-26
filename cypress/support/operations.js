@@ -1012,8 +1012,8 @@ export const operations = {
             }
             cy.get(datatest('btn-save')).click();
         },
-        // Edit画面の盤面に重ねるPC / COVER成功率の行を切り替える (フィールドタブ)
-        setBoardRateVisible: ({ pc, cover }) => {
+        // Edit画面の盤面に重ねるPC / COVER / CONGRUENT成功率の行を切り替える (フィールドタブ)
+        setBoardRateVisible: ({ pc = false, cover = false, congruent = false }) => {
             operations.menu.openUserSettings();
             operations.menu.selectUserSettingsTab('edit');
             operations.menu.expandBoardOverlaySettings();
@@ -1027,25 +1027,18 @@ export const operations = {
             };
             set('switch-board-pc-rate', pc);
             set('switch-board-cover-rate', cover);
-            cy.get(datatest('btn-save')).click();
-        },
-        // COVER成功率の対象（colored / congruent）を選ぶ（スイッチがオンのときだけ選べる）
-        setBoardCoverRateSource: (source) => {
-            operations.menu.openUserSettings();
-            operations.menu.selectUserSettingsTab('edit');
-            operations.menu.expandBoardOverlaySettings();
-            cy.get(datatest(`segment-board-cover-rate-source-${source}`)).click()
-                .should('have.attr', 'aria-checked', 'true');
+            set('switch-board-congruent-rate', congruent);
             cy.get(datatest('btn-save')).click();
         },
         // 成功率を出す条件のうち、渡したものを1つずつ切り替える（スイッチがオンのときだけ選べる）
-        toggleBoardRateConditions: ({ pc = [], cover = [] }) => {
+        toggleBoardRateConditions: ({ pc = [], cover = [], congruent = [] }) => {
             const toggle = (kind, name) => cy.get(datatest(`btn-board-rate-condition-${kind}-${name}`)).click();
             operations.menu.openUserSettings();
             operations.menu.selectUserSettingsTab('edit');
             operations.menu.expandBoardOverlaySettings();
             pc.forEach(name => toggle('pc', name));
             cover.forEach(name => toggle('cover', name));
+            congruent.forEach(name => toggle('congruent', name));
             cy.get(datatest('btn-save')).click();
         },
         // 0を渡すと上限なし。

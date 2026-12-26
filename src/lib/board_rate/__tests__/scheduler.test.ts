@@ -45,7 +45,7 @@ const setup = () => {
     };
     // One for the PC rates, like the actions keep
     const pcWorker = newWorker();
-    const coverWorker = newWorker();
+    const coverWorkers = { cover: newWorker(), congruent: newWorker() };
     const deps: BoardRateSchedulerDeps = {
         delay: (callback, ms) => {
             const id = setTimeout(callback, ms);
@@ -53,9 +53,9 @@ const setup = () => {
         },
         keys: () => keys,
         planPc: (part, condition, runId) => planOf(boardRateLineOf(part, condition))(runId),
-        planCover: (condition, runId) => planOf(boardRateLineOf('cover', condition))(runId),
+        planCover: (kind, condition, runId) => planOf(boardRateLineOf(kind, condition))(runId),
         pcWorker: () => pcWorker,
-        coverWorker: () => coverWorker,
+        coverWorker: kind => coverWorkers[kind],
         apply: (line, entry) => {
             results = { ...results, [line]: entry };
             scheduler.sync(keys, results);
@@ -168,6 +168,49 @@ describe('board rate scheduler', () => {
         send('cover:tsd', { type: 'stopped', runId: 0, reason: 'memory' });
         send('cover:b2b', done);
         expect(log).toEqual(['start cover:none', 'reuse cover:tsd', 'reuse cover:b2b', 'end cover:b2b']);
+        expect(alive.size).toBe(0);
+    });
+
+    test('COVER and CONGRUENT take turns, and each keeps its own worker', () => {
+        const { log, render, send, results, alive } = setup();
+        // The keys can be the same text
+        const keys: BoardRateKeys = {
+            'cover:none': 'a', 'congruent:none': 'a', 'cover:tsd': 'a', 'congruent:tsd': 'a', 'congruent:b2b': 'a',
+        };
+        render(keys);
+        wait();
+        send('cover:none', done);
+        send('congruent:none', { ...done, unionSuccess: 2 });
+        send('cover:tsd', done);
+        expect(log).toEqual([
+            'start cover:none', 'start congruent:none', 'reuse cover:tsd', 'end cover:tsd', 'reuse congruent:tsd',
+        ]);
+        expect(results()['congruent:none']).toEqual({ key: 'a', result: { status: 'done', success: 2, total: 2 } });
+        // Another colour is another board for COVER only
+        render({ ...keys, 'cover:none': 'b', 'cover:tsd': 'b' });
+        expect(alive.has('congruent:tsd')).toBe(true);
+        send('congruent:tsd', done);
+        expect(log.slice(5)).toEqual(['reuse congruent:b2b']);
+        // Both can wait at once, and turning one off leaves the other
+        wait();
+        send('congruent:b2b', done);
+        expect(log.slice(6)).toEqual(['end congruent:b2b', 'start cover:none']);
+        render({});
+        expect(alive.size).toBe(0);
+    });
+
+    test('ends only the waiting worker of the line that was turned off', () => {
+        const { render, send, alive } = setup();
+        const cover: BoardRateKeys = { 'cover:none': 'a', 'cover:tsd': 'a' };
+        const congruent: BoardRateKeys = { 'congruent:none': 'a', 'congruent:tsd': 'a' };
+        render({ ...cover, ...congruent, 'pc:tsd': 'a' });
+        wait();
+        send('cover:none', done);
+        send('congruent:none', done);
+        expect([...alive].sort()).toEqual(['congruent:none', 'cover:none', 'pc:tsd']);
+        render({ ...congruent, 'pc:tsd': 'a' });
+        expect([...alive].sort()).toEqual(['congruent:none', 'pc:tsd']);
+        render({});
         expect(alive.size).toBe(0);
     });
 

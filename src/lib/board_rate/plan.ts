@@ -14,6 +14,7 @@ import {
 } from '../pc_finder/types';
 import { solverPlanQueueOf } from '../solver_queue';
 import { BoardRateCondition, withBoardRateCondition } from './conditions';
+import { BoardCoverRateKind, boardCoverRateSources } from './cover_source';
 import { boardRateInputOf, pcRateLinesOf } from './settings';
 import { BoardRateResult, BoardRateSource, PcRatePart } from './types';
 
@@ -80,9 +81,9 @@ const hasTooManyColoredCells = ({ kind, commandField }: PcFinderOriginKindResult
 };
 
 export const planCoverRate = (
-    source: BoardRateSource, condition: BoardRateCondition, runId: number,
+    source: BoardRateSource, kind: BoardCoverRateKind, condition: BoardRateCondition, runId: number,
 ): BoardRatePlan<CoverRequest> => {
-    const { pages, pageIndex, rotationSystem, coverSource } = source;
+    const { pages, pageIndex, rotationSystem } = source;
     const { options, ui = defaultCoverUiState } = source.coverFinder;
     const page = resolvePcFinderOriginKind(pages, pageIndex);
     // Cover reads the queue as the page shows it
@@ -92,7 +93,7 @@ export const planCoverRate = (
     }
     const planInput: CoverPlanInput = {
         pages, pageIndex, rotationSystem, options: withBoardRateCondition(options, condition), tree: NO_TREE,
-        input: { ...input, source: coverSource },
+        input: { ...input, source: boardCoverRateSources[kind] },
     };
     const plan = resolveCoverPlan(planInput);
     if (plan.error !== null) {
@@ -104,5 +105,5 @@ export const planCoverRate = (
         return NONE;
     }
     const rateRequest: CoverRequest = { ...request, timeLimitMs: BOARD_RATE_TIME_LIMIT_MS };
-    return { request: coverSource === 'congruent' ? { ...rateRequest, unionOnly: true } : rateRequest };
+    return { request: kind === 'congruent' ? { ...rateRequest, unionOnly: true } : rateRequest };
 };

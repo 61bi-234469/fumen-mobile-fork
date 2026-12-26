@@ -433,7 +433,7 @@ describe('User settings', () => {
         cy.get(datatest('btn-editor-user-settings')).click();
         cy.get(datatest('switch-board-info')).parents('.settings-switch-row').should('not.be.visible');
         operations.menu.expandBoardOverlaySettings();
-        ['info', 'pc-rate', 'cover-rate'].forEach((name) => {
+        ['info', 'pc-rate', 'cover-rate', 'congruent-rate'].forEach((name) => {
             cy.get(datatest(`switch-board-${name}`)).parents('.settings-switch-row').scrollIntoView()
                 .should('be.visible');
         });
@@ -640,48 +640,58 @@ describe('User settings', () => {
         cy.get(datatest('board-info-badge')).should('not.exist');
     });
 
-    it('rates the coloured minos as drawn or as a Congruent shape, whichever the settings say', () => {
+    it('rates the coloured minos as drawn and as a Congruent shape, each with settings of its own', () => {
         const coverRate = () => cy.get(datatest('board-info-cover-rate'));
-        const segment = source => cy.get(datatest(`segment-board-cover-rate-source-${source}`));
+        const congruentRate = () => cy.get(datatest('board-info-congruent-rate'));
+        const pressed = (kind, name) => cy.get(datatest(`btn-board-rate-condition-${kind}-${name}`))
+            .should('have.attr', 'aria-pressed', 'true');
         cy.clearLocalStorage();
         // A coloured 4x4 square of I cells, which splits into I pieces in two ways
         visit({ mode: 'edit', fumen: 'v115@9gzhFezhFezhFezhPeAgl' });
         cy.get(datatest('btn-editor-user-settings')).click();
         operations.menu.expandBoardOverlaySettings();
-        cy.get(datatest('group-board-cover-rate-source')).should('not.exist');
-        cy.get(datatest('switch-board-cover-rate')).check({ force: true });
-        segment('colored').should('have.attr', 'aria-checked', 'true');
-        segment('congruent').should('have.attr', 'aria-checked', 'false');
+        cy.get(datatest('switch-board-congruent-rate')).should('not.be.checked').check({ force: true });
+        // Neither the switch nor the conditions of COVER are touched
+        cy.get(datatest('switch-board-cover-rate')).should('not.be.checked');
+        cy.get(datatest('group-board-rate-conditions-cover')).should('not.exist');
+        pressed('congruent', 'solve');
         cy.get(datatest('btn-save')).click();
-        coverRate().should('have.attr', 'data-status', 'none').and('have.text', 'COVER —');
+        coverRate().should('not.exist');
+        congruentRate().should('have.attr', 'data-status', 'done').and('contain.text', 'CONGRUENT ');
 
-        operations.menu.setBoardCoverRateSource('congruent');
-        coverRate().should('have.attr', 'data-status', 'done').and('contain.text', 'CONGRUENT ');
+        // Both lines at once, each with its own conditions
+        operations.menu.setBoardRateVisible({ cover: true, congruent: true });
+        operations.menu.toggleBoardRateConditions({ cover: ['b2b'] });
+        coverRate().should('have.length', 2);
+        coverRate().first().should('have.attr', 'data-status', 'none').and('have.text', 'COVER —');
+        congruentRate().should('have.length', 1);
 
         // A tap searches the shape in SOLVE, with the same outcome
-        coverRate().then(($rate) => {
+        congruentRate().should('have.attr', 'data-status', 'done').then(($rate) => {
             const [success, total] = ['data-success', 'data-total'].map(name => Number($rate.attr(name)));
             expect(success).to.be.within(1, total - 1);
-            coverRate().click();
+            congruentRate().click();
             operations.coverFinder.waitDone();
             cy.get(datatest('cover-finder-rate')).should('contain.text', 'Congruent')
                 .and('contain.text', `(${success.toLocaleString('en-US')} / ${total.toLocaleString('en-US')})`);
         });
         operations.coverFinder.close();
 
-        // The source of SOLVE does not move the one of the board
+        // The source of SOLVE does not move the lines of the board
         operations.mode.utils.openCoverFinder();
         cy.get(datatest('btn-cover-finder-toggle-setup')).click();
         operations.coverFinder.setSource('colored');
         operations.coverFinder.close();
-        coverRate().should('have.attr', 'data-status', 'done').and('contain.text', 'CONGRUENT ');
+        congruentRate().should('have.attr', 'data-status', 'done').and('contain.text', 'CONGRUENT ');
 
-        // Kept after a reload
+        // Kept after a reload, and each can be turned off alone
         visit({ mode: 'edit', reload: true });
-        coverRate().should('contain.text', 'CONGRUENT ');
-        operations.menu.setBoardCoverRateSource('colored');
-        coverRate().should('contain.text', 'COVER ');
-        operations.menu.setBoardRateVisible({ pc: false, cover: false });
+        coverRate().should('have.length', 2);
+        congruentRate().should('have.length', 1);
+        operations.menu.setBoardRateVisible({ cover: true });
+        congruentRate().should('not.exist');
+        coverRate().should('have.length', 2);
+        operations.menu.setBoardRateVisible({});
         cy.get(datatest('board-info-badge')).should('not.exist');
     });
 

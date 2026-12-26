@@ -7,8 +7,9 @@ import { PcFinderOptions } from '../pc_finder/state';
 import { SolverCommentQueueUi } from '../solver_queue';
 import { State } from '../../states';
 import { resolveBoardRateConditions } from './conditions';
+import { BoardCoverRateKind } from './cover_source';
 import { pcRateLinesOf } from './settings';
-import { BoardRateConditions, BoardRateKeys, boardRateLineOf, BoardRateSource } from './types';
+import { BOARD_RATE_KINDS, BoardRateConditions, BoardRateKeys, boardRateLineOf, BoardRateSource } from './types';
 
 // Settings that change what SOLVE lists or how long it runs, but not the rate. A setting added later is part of the
 // key until it is named here
@@ -20,7 +21,7 @@ const PC_OPTIONS_LEFT_OUT: (keyof PcFinderOptions)[] = [
     'solutionLimit', 'findMinimal', 'timeLimitSec', 'conditionTimeLimitSec',
 ];
 const COVER_OPTIONS_LEFT_OUT: (keyof CoverFinderOptions)[] = ['condition', 'tspinLines', 'timeLimitSec'];
-// The badge has a source of its own, which only reads the current page
+// The badge has sources of its own, which only read the current page
 const COVER_INPUT_LEFT_OUT: (keyof CoverFinderInput)[] = [
     'source', 'pagesEnd', 'rangeAll', 'rangeStart', 'rangeEnd',
 ];
@@ -48,6 +49,10 @@ const shapeDigitOf = (cell: Piece): number => {
     return isMinoPiece(cell) ? 2 : 1;
 };
 
+const COVER_KINDS: { kind: BoardCoverRateKind; digitOf: (cell: Piece) => number }[] = [
+    { kind: 'cover', digitOf: cell => cell }, { kind: 'congruent', digitOf: shapeDigitOf },
+];
+
 const originOf = (ui: SolverCommentQueueUi | undefined) => (
     ui !== undefined ? [ui.inputOriginPageIndex, ui.quizInputOriginPageIndex, ui.commentQueueText] : null
 );
@@ -59,10 +64,10 @@ const originOf = (ui: SolverCommentQueueUi | undefined) => (
 export const buildBoardRateKeys = (
     source: BoardRateSource, board: PcFinderBoard, conditions: BoardRateConditions,
 ): BoardRateKeys => {
-    if (conditions.pc.length === 0 && conditions.cover.length === 0) {
+    if (BOARD_RATE_KINDS.every(kind => conditions[kind].length === 0)) {
         return {};
     }
-    const { pages, pageIndex, rotationSystem, pcFinder, coverFinder, coverSource } = source;
+    const { pages, pageIndex, rotationSystem, pcFinder, coverFinder } = source;
     const { piece, flags } = pages[pageIndex];
     const shared = [
         pageIndex,
@@ -93,29 +98,35 @@ export const buildBoardRateKeys = (
             }
         }
     }
-    if (conditions.cover.length > 0) {
+    for (const { kind, digitOf } of COVER_KINDS) {
+        if (conditions[kind].length === 0) {
+            continue;
+        }
         const cover = JSON.stringify([
             ...shared,
-            coverSource,
-            cellsOf(board.commandField, coverSource === 'congruent' ? shapeDigitOf : cell => cell),
+            cellsOf(board.commandField, digitOf),
             entriesOf(coverFinder.options, COVER_OPTIONS_LEFT_OUT),
             entriesOf(coverFinder.input, COVER_INPUT_LEFT_OUT),
             originOf(coverFinder.ui),
         ]);
-        for (const condition of conditions.cover) {
-            keys[boardRateLineOf('cover', condition)] = cover;
+        for (const condition of conditions[kind]) {
+            keys[boardRateLineOf(kind, condition)] = cover;
         }
     }
     return keys;
 };
 
 export const visibleBoardRateConditions = (state: Readonly<State>): BoardRateConditions => {
-    const { boardPcRateVisible, boardCoverRateVisible, boardRateConditions } = state.mode;
+    const {
+        boardPcRateVisible, boardCoverRateVisible, boardCongruentRateVisible, boardRateConditions,
+    } = state.mode;
     return {
         pc: boardPcRateVisible
             ? resolveBoardRateConditions(boardRateConditions.pc, state.pcFinder.options) : [],
         cover: boardCoverRateVisible
             ? resolveBoardRateConditions(boardRateConditions.cover, state.coverFinder.options) : [],
+        congruent: boardCongruentRateVisible
+            ? resolveBoardRateConditions(boardRateConditions.congruent, state.coverFinder.options) : [],
     };
 };
 
@@ -125,7 +136,6 @@ export const boardRateSourceOf = (state: Readonly<State>): BoardRateSource => ({
     rotationSystem: state.mode.rotationSystem,
     pcFinder: state.pcFinder,
     coverFinder: state.coverFinder,
-    coverSource: state.mode.boardCoverRateSource,
 });
 
 /**
@@ -138,8 +148,9 @@ export const resolveBoardRateKeys = (
     const conditions = visibleBoardRateConditions(state);
     if (commentPending) {
         const keys: BoardRateKeys = {};
-        conditions.pc.forEach((condition) => { keys[boardRateLineOf('pc', condition)] = null; });
-        conditions.cover.forEach((condition) => { keys[boardRateLineOf('cover', condition)] = null; });
+        for (const kind of BOARD_RATE_KINDS) {
+            conditions[kind].forEach((condition) => { keys[boardRateLineOf(kind, condition)] = null; });
+        }
         return keys;
     }
     return buildBoardRateKeys(boardRateSourceOf(state), board, conditions);

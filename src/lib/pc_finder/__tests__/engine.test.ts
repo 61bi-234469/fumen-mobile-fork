@@ -343,6 +343,37 @@ const replaysToEmpty = (rows: number[], steps: PcFinderStep[]): boolean => {
     return true;
 };
 
+describe('pc finder engine: a walk of some placements only', () => {
+    // Every arrival of a solution: its id, the early mark and the sequence
+    const arrivals = (rows: number[], draws: Piece[], only?: ReadonlySet<number>): string[] => {
+        const found: string[] = [];
+        new PcFinderEngine(SRS, LIMITS).enumerate(rows, rows.length, 0, draws, (id, early, steps) => {
+            found.push(JSON.stringify([id, early, steps()]));
+        }, only);
+        return found;
+    };
+    const placementsOf = (id: string): number[] => id.split('.').map(value => parseInt(value, 36));
+
+    test.each<[string, number[], Piece[]]>([
+        ['six pieces', INPUT_A, expand('TILJSZO', 7)[0]],
+        ['an early perfect clear in some', [1020, 1020, 0, 0], expand('OIOILL', 6)[0]],
+    ])('gives the solutions made of them in the same order and with the same sequences: %s', (_, rows, draws) => {
+        const all = arrivals(rows, draws);
+        const ids = Array.from(new Set(all.map(text => JSON.parse(text)[0] as string)));
+        expect(ids.length).toBeGreaterThan(2);
+        const pairs = ids.map((id, index) => [id, ids[(index + 1) % ids.length]]);
+        for (const wanted of [...ids.map(id => [id]), ...pairs]) {
+            const only = new Set(wanted.flatMap(placementsOf));
+            const made = all.filter(text => (
+                placementsOf(JSON.parse(text)[0]).every(placement => only.has(placement))
+            ));
+            expect(made.length).toBeGreaterThan(0);
+            expect(arrivals(rows, draws, only)).toEqual(made);
+        }
+        expect(arrivals(rows, draws, new Set())).toEqual([]);
+    });
+});
+
 describe('pc finder engine: seven to ten rows', () => {
     // Pieces in the order of the enum letters: I=1 L=2 O=3 Z=4 T=5 J=6 S=7
     const queue = (text: string): Piece[] => text.split('').map(letter => 'ILOZTJS'.indexOf(letter) + 1 as Piece);

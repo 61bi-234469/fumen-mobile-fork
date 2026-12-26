@@ -6,9 +6,11 @@ import { expandPcFinderPattern, parsePcFinderPattern } from '../pattern';
 import { runPcFinderRate } from '../rate';
 import { runPcFinderSearch } from '../search';
 import { pcFinderPlainClearFails } from '../state';
+import * as tilings from '../tilings';
 import {
     PcFinderRateResponse, PcFinderRequest, PcFinderResponse, PcFinderSolution, pcFinderQueueText,
 } from '../types';
+import { lengthOf } from './fixtures/tiling_cases';
 
 // Four rows with the left six columns filled: 16 empty cells, four pieces
 const ROWS = [63, 63, 63, 63];
@@ -382,5 +384,139 @@ describe('pc finder search', () => {
         // The modal's breakdown counts IJLT only: IJLO is waiting for its Quad verdict
         expect(pcFinderPlainClearFails(last)).toBe(1);
         expect(last.pcSuccess - last.success).toBe(2);
+    });
+});
+
+describe('pc finder search: the list from the tilings', () => {
+    // What the results view holds once every message is applied. The times the messages leave at may differ
+    const finalOf = (responses: PcFinderResponse[]) => {
+        const last = responses[responses.length - 1];
+        if (last.type !== 'done') {
+            throw new Error('not done');
+        }
+        const solutions = solutionsOf(responses);
+        for (const response of responses) {
+            if (response.type !== 'error') {
+                response.newEarlyPcIds.forEach((id) => {
+                    solutions.find(solution => solution.id === id)!.hasEarlyPc = true;
+                });
+            }
+        }
+        const { newSolutions, newEarlyPcIds, newFailQueues, queueCounts, ...rest } = last;
+        // The order of the counts is compared as well
+        return { ...rest, solutions, fails: failsOf(responses), queueCounts: Object.entries(queueCounts || {}) };
+    };
+
+    // The same search from the tilings and by walking every queue. `listed`: whether the tilings made the list.
+    // Small patterns are quick to walk, so most of these would not be tiled by themselves
+    const both = (overrides: Partial<PcFinderRequest>) => {
+        jest.spyOn(tilings, 'usesTilings').mockReturnValue(true);
+        const walked = jest.spyOn(tilings, 'listByTilings').mockReturnValue(null);
+        const expected = finalOf(collect(overrides));
+        expect(walked).toHaveBeenCalledTimes(1);
+        walked.mockRestore();
+        const list = jest.spyOn(tilings, 'listByTilings');
+        const actual = finalOf(collect(overrides));
+        expect(list).toHaveBeenCalledTimes(1);
+        const listed = list.mock.results[0].value !== null;
+        list.mockRestore();
+        expect(actual).toEqual(expected);
+        return { listed, final: actual };
+    };
+
+    // The queues of a pattern on this board, as long as the search needs them
+    const on = (rows: number[], text: string, overrides: Partial<PcFinderRequest> = {}) => {
+        const { hold = 0, useHold = true } = overrides;
+        const queues = { kind: 'pattern' as const, pattern: text, length: lengthOf(rows, hold, useHold) };
+        return { ...overrides, rows, queues };
+    };
+    const PLUS = { rotationSystem: 'srsPlus' as const, use180: true };
+
+    test.each<[string, Partial<PcFinderRequest>]>([
+        ['no condition', on([960, 960, 960, 960], '[IOTL]!,[JSZ]!')],
+        ['an initial hold', on([919, 960, 896], '*p7', { hold: Piece.O })],
+        ['no hold', on([899, 771, 899], '*p7', { ...PLUS, useHold: false })],
+        ['hard drop only', on([995, 963, 969, 961], '*p7', { ...PLUS, softdrop: false })],
+        ['T-spin', on([15, 47, 31, 63], '*p7', {
+            hold: Piece.Z, condition: { kind: 'tspin', lines: 0, mini: true },
+        })],
+        ['Quad', on([383, 31, 31, 63], '*p7', { condition: { kind: 'quad' } })],
+        ['B2B', on([135, 775, 527], '*p7', { ...PLUS, condition: { kind: 'b2b' } })],
+        ['the smallest set', { findMinimal: true }],
+        ['the smallest set of many solutions', on([31, 31, 31, 31], '[IOTLJ]!,SZ', { findMinimal: true })],
+    ])('is the same: %s', (_, overrides) => {
+        const { listed, final } = both(overrides);
+        expect(listed).toBe(true);
+        expect(final.enumeration).toBe('complete');
+        expect(final.solutions.length).toBeGreaterThan(1);
+        expect(final.minimal !== undefined).toBe(overrides.findMinimal === true);
+    });
+
+    test('marks the solutions that empty the board on the way, also those sent before', () => {
+        const overrides = on([1020, 1020, 0, 0], 'O,[IO]!,ILL');
+        const { final } = both(overrides);
+        const marks = final.solutions.map(solution => solution.hasEarlyPc);
+        expect(marks).toContain(true);
+        expect(marks).toContain(false);
+        // The representatives hide it, so each mark of theirs has to come later
+        const real = PcFinderEngine.prototype.witness;
+        jest.spyOn(PcFinderEngine.prototype, 'witness').mockImplementation(function (this: PcFinderEngine, ...args) {
+            return { ...real.apply(this, args), earlyPc: false };
+        });
+        const hidden = both(overrides);
+        expect(hidden.final.solutions.map(solution => solution.hasEarlyPc)).toEqual(marks);
+    });
+
+    test('lists as many solutions as the limit, and leaves more to the walk of every queue', () => {
+        const all = both({}).final.solutions.length;
+        const full = both({ solutionLimit: all });
+        expect(full.listed).toBe(true);
+        expect(full.final.enumeration).toBe('complete');
+        const over = both({ solutionLimit: all - 1 });
+        expect(over.listed).toBe(false);
+        expect(over.final.enumeration).toBe('limit');
+        expect(over.final.solutions).toHaveLength(all - 1);
+    });
+
+    test('is used from enough successful queues on', () => {
+        const list = jest.spyOn(tilings, 'listByTilings');
+        collect({});
+        expect(list).toHaveBeenCalledTimes(1);
+        collect(on(ROWS, '[OL]!,JSZ'));
+        expect(list).toHaveBeenCalledTimes(1);
+    });
+
+    test('walks every queue when the tilings take half of the time', () => {
+        const real = PcFinderEngine.prototype.enumerate;
+        const deadlines: number[] = [];
+        jest.spyOn(PcFinderEngine.prototype, 'enumerate').mockImplementation(function (
+            this: PcFinderEngine, ...args
+        ) {
+            deadlines.push(this.deadline);
+            return real.apply(this, args);
+        });
+        let listing = 0;
+        const list = tilings.listByTilings;
+        jest.spyOn(tilings, 'listByTilings').mockImplementation((engine, ...args) => {
+            listing = engine.deadline;
+            // Past the half from the first look at the clock
+            const late = Object.assign(Object.create(engine), { now: () => 15001 });
+            return list(late, ...args);
+        });
+        const responses = collect({});
+        expect(listing).toBe(15000);
+        expect(deadlines.length).toBeGreaterThan(1);
+        expect(new Set(deadlines)).toEqual(new Set([30000]));
+        expect(responses[responses.length - 1]).toMatchObject({ type: 'done', enumeration: 'complete' });
+    });
+
+    test('follows the engine if the tilings ever name a solution it does not find', () => {
+        const expected = finalOf(collect({ findMinimal: true }));
+        const real = tilings.listByTilings;
+        jest.spyOn(tilings, 'listByTilings').mockImplementation((...args) => {
+            const [first, ...others] = real(...args)!;
+            return [first, { ...others[0], id: 'x', placements: [0] }, ...others];
+        });
+        expect(finalOf(collect({ findMinimal: true }))).toEqual(expected);
     });
 });

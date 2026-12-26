@@ -455,7 +455,19 @@ const needOf = (rows: number[], h: number): number => {
     return (h * WIDTH - filled) / 4;
 };
 
-const solutionId = (placed: number[]): string => (
+// One number per placement, from its cells on the starting board in ascending order. `idBits` per cell id: 6 is enough
+// up to six rows
+export const pcFinderPlacementId = (piece: Piece, cells: number[], idBits: number = 6): number => {
+    if (idBits === 6) {
+        let id = piece as number;
+        for (const cell of cells) id = id * 64 + cell;
+        return id;
+    }
+    // 3 + 28 bits: below 2^31, so the id stays a positive integer
+    return (piece << 28) | (((((cells[0] << 7) | cells[1]) << 7) | cells[2]) << 7) | cells[3];
+};
+
+export const pcFinderSolutionId = (placed: number[]): string => (
     placed.slice().sort((a, b) => a - b).map(value => value.toString(36)).join('.')
 );
 
@@ -549,7 +561,7 @@ export class PcFinderEngine {
         return this.generate(rows, h, piece, this.anySpin, false);
     }
 
-    // For callers that place pieces by their cells (rate.ts): the state every queue starts in, whether a cleared
+    // For callers that place pieces by their cells (tilings.ts): the state every queue starts in, whether a cleared
     // board in this state meets the condition, and one placement
     get initialMode(): number {
         return this.startMode;
@@ -1555,7 +1567,7 @@ export class PcFinderEngine {
         let steps: PcFinderStep[] | undefined;
         return {
             earlyPc,
-            id: solutionId(placed),
+            id: pcFinderSolutionId(placed),
             steps: () => {
                 if (steps === undefined) {
                     steps = path.map(entry => this.stepOf(entry.p, entry.rows, entry.h, entry.tracked, entry.hold));
@@ -1570,13 +1582,7 @@ export class PcFinderEngine {
     ): { id: number; cells: number[]; nextMap: number[] } {
         const cells = pcFinderCellsOf(p);
         const tracked = cells.map(cell => map[Math.floor(cell / WIDTH)] * WIDTH + cell % WIDTH).sort((a, b) => a - b);
-        let id = p.piece;
-        if (this.idBits === 6) {
-            for (const cell of tracked) id = id * 64 + cell;
-        } else {
-            // 3 + 28 bits: below 2^31, so the id stays a positive integer
-            id = (p.piece << 28) | (((((tracked[0] << 7) | tracked[1]) << 7) | tracked[2]) << 7) | tracked[3];
-        }
+        const id = pcFinderPlacementId(p.piece, tracked, this.idBits);
         let nextMap = map;
         if (p.cleared > 0) {
             const placedRows = rows.slice(0, h);
@@ -1588,11 +1594,13 @@ export class PcFinderEngine {
 
     // Every solution of one queue that meets the condition. `onSolution` is called each time a sequence
     // completes (the same solution can arrive more than once, with or without an early perfect clear);
-    // returning true stops the walk. Returns false when stopped by the callback.
+    // returning true stops the walk. Returns false when stopped by the callback. `only`: the ids of the placements
+    // to walk; the solutions made of them arrive as they would without it, in the same order.
     // Throws PC_FINDER_TIMEOUT / PC_FINDER_MEMORY when cut short.
     enumerate(
         rows: number[], h: number, hold: number, draws: Piece[],
         onSolution: (id: string, earlyPc: boolean, steps: () => PcFinderStep[]) => boolean | void,
+        only?: ReadonlySet<number>,
     ): boolean {
         const suffixIds = this.prepareQueue(draws);
         this.idBits = h <= 6 ? 6 : 7;
@@ -1620,7 +1628,7 @@ export class PcFinderEngine {
             counter += 1;
             if ((counter & 255) === 0 && this.now() > this.deadline) throw PC_FINDER_TIMEOUT;
             if (curH === 0) {
-                if (mode !== MODE_UNMET && onSolution(solutionId(placed), earlyPc, steps) === true) {
+                if (mode !== MODE_UNMET && onSolution(pcFinderSolutionId(placed), earlyPc, steps) === true) {
                     stopped = true;
                 }
                 return;
@@ -1641,13 +1649,15 @@ export class PcFinderEngine {
                 for (const p of this.candidates(curRows, curH, transition.piece)) {
                     if (stopped) return;
                     if (!this.accepts(p, mode)) continue;
+                    let tracked = only !== undefined ? this.track(p, curRows, curH, map) : undefined;
+                    if (only !== undefined && tracked !== undefined && !only.has(tracked.id)) continue;
                     const nextH = curH - p.cleared;
                     const next = this.nextMode(p, mode);
                     const { nextHold, nextI } = transition;
                     if (!this.solve(p.rowsAfter, nextH, nextHold, draws, suffixIds, nextI, next, need - 1)) {
                         continue;
                     }
-                    const tracked = this.track(p, curRows, curH, map);
+                    if (tracked === undefined) tracked = this.track(p, curRows, curH, map);
                     let at = placed.length;
                     while (at > 0 && placed[at - 1] > tracked.id) at -= 1;
                     placed.splice(at, 0, tracked.id);

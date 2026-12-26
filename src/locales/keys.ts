@@ -1074,7 +1074,9 @@ export const i18n = {
             Summary: (count: number, pieces: number) => t('CoverFinder.Target.Summary', { count, pieces }),
             Duplicates: (count: number) => t('CoverFinder.Target.Duplicates', { count }),
             Congruent: () => t('CoverFinder.Target.Congruent'),
+            CongruentMultiPage: () => t('CoverFinder.Target.CongruentMultiPage'),
             ShapeSummary: (cells: number, pieces: number) => t('CoverFinder.Target.ShapeSummary', { cells, pieces }),
+            ShapesSummary: (count: number, pieces: number) => t('CoverFinder.Target.ShapesSummary', { count, pieces }),
         },
         Error: {
             NoColored: (page: number) => t('CoverFinder.Error.NoColored', { page }),
@@ -1098,7 +1100,7 @@ export const i18n = {
             ShapeNotMultipleOfFour: (page: number, count: number) =>
                 t('CoverFinder.Error.ShapeNotMultipleOfFour', { page, count }),
             ShapeUntileable: (page: number) => t('CoverFinder.Error.ShapeUntileable', { page }),
-            TryCongruent: () => t('CoverFinder.Error.TryCongruent'),
+            TryCongruent: (source: string) => t('CoverFinder.Error.TryCongruent', { source }),
         },
         Congruent: {
             Rate: () => t('CoverFinder.Congruent.Rate'),
@@ -1113,6 +1115,15 @@ export const i18n = {
             NoneForQueues: () => t('CoverFinder.Congruent.NoneForQueues'),
             Example: () => t('CoverFinder.Congruent.Example'),
             Label: (number: number) => t('CoverFinder.Congruent.Label', { number }),
+            LabelPage: (number: number, page: number) => t('CoverFinder.Congruent.LabelPage', { number, page }),
+            PagesUnbuildable: () => t('CoverFinder.Congruent.PagesUnbuildable'),
+            PagesConditionUnreachable: () => t('CoverFinder.Congruent.PagesConditionUnreachable'),
+            ByPage: () => t('CoverFinder.Congruent.ByPage'),
+            ByPageHint: () => t('CoverFinder.Congruent.ByPageHint'),
+            ShowAllPages: () => t('CoverFinder.Congruent.ShowAllPages'),
+            NoneForPage: () => t('CoverFinder.Congruent.NoneForPage'),
+            NoneInMinimal: () => t('CoverFinder.Congruent.NoneInMinimal'),
+            PageNotListed: () => t('CoverFinder.Congruent.PageNotListed'),
         },
         Filter: {
             Minimal: (count: number) => t('CoverFinder.Filter.Minimal', { count }),

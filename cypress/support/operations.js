@@ -1562,6 +1562,15 @@ export const operations = {
         showMore: () => {
             cy.get(datatest('btn-cover-finder-show-more')).scrollIntoView().click();
         },
+        // Congruent · Multi-page のページごとのカード: 押すとそのページの割り方だけの一覧になる
+        pickShape: (index) => {
+            cy.get(datatest(`cover-finder-shape-${index}`)).scrollIntoView().click();
+            cy.get(datatest(`cover-finder-shape-${index}`)).should('have.attr', 'aria-pressed', 'true');
+        },
+        showAllShapes: () => {
+            cy.get(datatest('btn-cover-finder-all-shapes')).scrollIntoView().click();
+            cy.get(datatest('btn-cover-finder-all-shapes')).should('not.exist');
+        },
         openImportOptions: () => {
             openImportOptions('btn-cover-finder-toggle-import-options');
         },

@@ -405,12 +405,10 @@ describe('congruent shape', () => {
         }]));
         expect(targets.error).toBeNull();
         expect(targets.targets).toEqual([]);
-        expect(targets.shape).not.toBeNull();
-        expect(targets.shape!.cells).toEqual([1, 2, 3, 10, 11, 12, 20, 21]);
-        expect(targets.shape!.mirrorCells).toEqual([6, 7, 8, 17, 18, 19, 28, 29]);
-        expect(targets.shape!.symmetric).toBe(false);
-        expect(targets.shape!.pieceCount).toBe(2);
-        expect(targets.shape!.id).toBe('shape:1.2.3.10.11.12.20.21');
+        expect(targets.shapes).toEqual([expect.objectContaining({
+            cells: [1, 2, 3, 10, 11, 12, 20, 21], id: 'shape:1.2.3.10.11.12.20.21', pieceCount: 2, page: 0,
+            mirror: false, groups: 1,
+        })]);
         expect(targets.baseRows[0]).toBe(1);
         expect(targets.baseField.get(1, 0)).toBe(Piece.Empty);
     });
@@ -418,13 +416,23 @@ describe('congruent shape', () => {
     test('the colours do not change the shape', () => {
         const a = shapeOf(buildPages([{ lock: false, field: fieldOf('IIII______') }]));
         const b = shapeOf(buildPages([{ lock: false, field: fieldOf('TSZO______') }]));
-        expect(a.shape!.id).toBe(b.shape!.id);
+        expect(a.shapes[0].id).toBe(b.shapes[0].id);
     });
 
-    test('a symmetric shape mirrors onto itself', () => {
-        const targets = shapeOf(buildPages([{ lock: false, field: fieldOf('____OO____', '____OO____') }]));
-        expect(targets.shape!.symmetric).toBe(true);
-        expect(targets.shape!.mirrorCells).toEqual(targets.shape!.cells);
+    test('Mirror adds the mirrored shape, and a symmetric one stands for both', () => {
+        const pages = buildPages([{ lock: false, field: fieldOf('_J________', '_JJJ______') }]);
+        expect(shapeOf(pages).shapes.map(shape => shape.groups)).toEqual([1]);
+        const { shapes, duplicates } = shapeOf(pages, { mirror: 'include' });
+        expect(shapes.map(({ cells, groups, mirror }) => [cells, groups, mirror])).toEqual([
+            [[1, 2, 3, 11], 1, false], [[6, 7, 8, 18], 2, true],
+        ]);
+        expect(shapes[1].preview.get(8, 1)).toBe(Piece.L);
+        expect(duplicates).toEqual([]);
+        const symmetric = shapeOf(
+            buildPages([{ lock: false, field: fieldOf('____OO____', '____OO____') }]), { mirror: 'include' },
+        );
+        expect(symmetric.shapes.map(shape => shape.groups)).toEqual([3]);
+        expect(symmetric.duplicates).toEqual([]);
     });
 
     test('reports a shape that cannot be pieces', () => {
@@ -439,7 +447,7 @@ describe('congruent shape', () => {
         expect(shapeOf(page(fieldOf('TTTT______'), { rise: true })).error).toEqual({ code: 'rise', page: 0 });
         const many = fieldOf('TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT', 'TTTTTTTTTT');
         expect(shapeOf(page(many)).error).toEqual({ code: 'tooManyPieces', page: 0, count: 15 });
-        expect(shapeOf(page(fieldOf('TTT_______'))).shape).toBeNull();
+        expect(shapeOf(page(fieldOf('TTT_______'))).shapes).toEqual([]);
     });
 
     test('parts joined through a full row count together', () => {
@@ -454,23 +462,24 @@ describe('congruent shape', () => {
         const pages = buildPages([{ lock: false, field: fieldOf('OO________', 'OOX_______') }]);
         const mirrored = shapeOf(pages, { mirror: 'include' });
         expect(mirrored.error).toEqual({ code: 'mirrorAsymmetric' });
-        expect(mirrored.shape).toBeNull();
+        expect(mirrored.shapes).toEqual([]);
         expect(shapeOf(pages).error).toBeNull();
     });
 
     test('the page is read again once it changes or the cache is cleared', () => {
         const pages = buildPages([{ lock: false, field: fieldOf('IIII______') }]);
-        const first = shapeOf(pages).shape;
-        expect(shapeOf(pages).shape).toBe(first);
+        const cells = () => shapeOf(pages).shapes[0].cells;
+        const first = cells();
+        expect(cells()).toBe(first);
         pages[0].field.obj!.setToPlayField(4, Piece.I);
         pages[0].field.obj!.setToPlayField(5, Piece.I);
         pages[0].field.obj!.setToPlayField(6, Piece.I);
         pages[0].field.obj!.setToPlayField(7, Piece.I);
-        expect(shapeOf(pages).shape!.cells).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-        const before = shapeOf(pages).shape;
+        expect(cells()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        const before = cells();
         clearCoverCongruentCache();
-        expect(shapeOf(pages).shape).not.toBe(before);
-        expect(shapeOf(pages).shape).toEqual(before);
+        expect(cells()).not.toBe(before);
+        expect(cells()).toEqual(before);
     });
 
     test('the rising row stays with the board and out of the shape, and is part of what is read', () => {
@@ -479,11 +488,80 @@ describe('congruent shape', () => {
         field.setToSentLine(3, Piece.Gray);
         const pages = buildPages([{ field, lock: false }]);
         const targets = shapeOf(pages);
-        expect(targets.shape!.cells).toEqual([0, 1, 2, 3]);
+        expect(targets.shapes[0].cells).toEqual([0, 1, 2, 3]);
         expect(targets.baseField.get(3, -1)).toBe(Piece.Gray);
         expect(targets.baseRows[0]).toBe(0);
         pages[0].field.obj!.setToSentLine(3, Piece.Empty);
         expect(shapeOf(pages).baseField.get(3, -1)).toBe(Piece.Empty);
+    });
+
+    describe('over several pages', () => {
+        const pagesOf = (...fields: Field[]) => buildPages(fields.map(field => ({ field, lock: false })));
+        const shapesOf = (pages: Page[], overrides: Partial<CoverTargetInput> = {}) => (
+            resolve(pages, { source: 'congruentMultiPage', ...overrides })
+        );
+        const named = ({ shapes }: CoverTargets) => shapes.map(({ page, mirror, groups }) => [page, mirror, groups]);
+        const block = fieldOf('X_TTTT___X', 'X_TTTT___X');
+        const bar = fieldOf('XIIII____X', 'X________X');
+        const gray = fieldOf('X________X', 'X________X');
+
+        test('reads a shape from each coloured page of the range, whatever the current page', () => {
+            const pages = pagesOf(gray, block, bar, gray, fieldOf('X_____OO_X', 'X_____OO_X'));
+            for (const pageIndex of [0, 2, 3]) {
+                const targets = shapesOf(pages, { pageIndex });
+                expect(targets.error).toBeNull();
+                expect(targets.targets).toEqual([]);
+                expect(named(targets)).toEqual([[1, false, 1], [2, false, 1], [4, false, 1]]);
+                expect(targets.baseRows.slice(0, 3)).toEqual([0b1000000001, 0b1000000001, 0]);
+            }
+            expect(named(shapesOf(pages, { rangeAll: false, rangeStart: 4, rangeEnd: 2 })))
+                .toEqual([[2, false, 1], [4, false, 1]]);
+        });
+
+        test('merges the pages with the same shape, whatever their colours', () => {
+            const recoloured = fieldOf('X_IIOO___X', 'X_IIOO___X');
+            const targets = shapesOf(pagesOf(block, bar, recoloured));
+            expect(named(targets)).toEqual([[0, false, 1], [1, false, 1]]);
+            expect(targets.duplicates).toEqual([{ kind: 'page', page: 2, mirror: false }]);
+        });
+
+        test('a page that mirrors another one keeps its own name and stands for both groups', () => {
+            const mirrored = fieldOf('X___TTTT_X', 'X___TTTT_X');
+            const targets = shapesOf(pagesOf(block, bar, mirrored), { mirror: 'include' });
+            expect(named(targets)).toEqual([[0, false, 3], [1, false, 1], [1, true, 2], [2, false, 3]]);
+            expect(targets.duplicates).toEqual([]);
+        });
+
+        test('reports the page that cannot be read', () => {
+            expect(shapesOf(pagesOf(gray, gray)).error).toEqual({ code: 'noColored', page: null });
+            expect(shapesOf(pagesOf(block, fieldOf('X_TTT____X', 'X________X'))).error)
+                .toEqual({ code: 'shapeNotMultipleOfFour', page: 1, count: 3 });
+            const other = shapesOf(pagesOf(gray, block, fieldOf('X_TTTT____', 'X________X')));
+            expect(other.error).toEqual({ code: 'baseMismatch', page: 2 });
+            expect(other.shapes).toEqual([]);
+            const rising = buildPages([
+                { field: block, lock: false }, { field: gray, lock: false, rise: true },
+                { field: bar, lock: false, rise: true },
+            ]);
+            // A page without colours is not read, so its flags do not matter
+            expect(shapesOf(rising).error).toEqual({ code: 'rise', page: 2 });
+            const uneven = shapesOf(pagesOf(fieldOf('XTTTT_____'), fieldOf('X_TTTT____')), { mirror: 'include' });
+            expect(uneven.error).toEqual({ code: 'mirrorAsymmetric' });
+            expect(uneven.symmetricBase).toBe(false);
+        });
+
+        test('refuses more shapes than a run can have', () => {
+            const fields: Field[] = [];
+            for (let y = 0; y < 21; y += 1) {
+                for (let x = 0; x < 5; x += 1) {
+                    const field = new Field({});
+                    for (let i = 0; i < 4; i += 1) field.setToPlayField(y * 10 + x + i, Piece.I);
+                    fields.push(field);
+                }
+            }
+            expect(shapesOf(pagesOf(...fields.slice(0, 100))).shapes).toHaveLength(100);
+            expect(shapesOf(pagesOf(...fields)).error).toEqual({ code: 'tooManySetups', count: 105 });
+        });
     });
 });
 

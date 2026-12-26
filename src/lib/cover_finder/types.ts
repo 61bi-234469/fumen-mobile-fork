@@ -11,12 +11,12 @@ export interface CoverPlacement {
     cells: number[];
 }
 
-// The shape of a Congruent run: tracked ids, ascending, all in rows 0-22
+// One shape of a Congruent run; no two shapes of a run have the same cells
 export interface CoverShapeRequest {
+    // Tracked ids, ascending, all in rows 0-22
     cells: number[];
-    mirrorCells: number[];
-    symmetric: boolean;
-    mirror: 'off' | 'include';
+    // Groups it stands for: bit 0 a shape as given, bit 1 the mirror of one (Include)
+    groups: number;
 }
 
 export type CongruentCount =
@@ -29,7 +29,9 @@ export type CongruentOutcome = 'ok' | 'untileable' | 'unbuildable' | 'conditionU
 
 export interface CongruentPreparedSetup {
     placements: CoverPlacement[];
-    // Bit 0 the shape, bit 1 the mirrored shape (Include)
+    // Index in the request's shapes of the shape it fills
+    shape: number;
+    // The groups of that shape
     groups: number;
     // The earlier setup this one mirrors (Include)
     mirrorOf: number | null;
@@ -38,7 +40,10 @@ export interface CongruentPreparedSetup {
 }
 
 export interface CongruentPrepared {
+    // The best of the shapes' outcomes: `ok` when some shape is
     outcome: CongruentOutcome;
+    // Per shape
+    shapeOutcomes: CongruentOutcome[];
     count: CongruentCount;
     // Every setup listed, in the order of the prepared arrays
     setups: CongruentPreparedSetup[];
@@ -64,8 +69,8 @@ export interface CoverRequest {
     useHold: boolean;
     timeLimitMs: number;
     memoLimit: number;
-    // A Congruent run: the setups come from the shape, and `setups` and `groups` are empty
-    shape?: CoverShapeRequest;
+    // A Congruent run: the setups come from the shapes, and `setups` and `groups` are empty
+    shapes?: CoverShapeRequest[];
     // A Congruent run asked for its union rate alone: no setup is listed or rated, which is most of the work
     unionOnly?: boolean;
 }
@@ -90,6 +95,9 @@ export interface CoverDelta {
     setupPlainSuccess: number[];
     // Queues some setup of the group builds, per group
     groupSuccess: number[];
+    // A Congruent run: queues some setup of the shape builds, per shape, and the same without the condition
+    shapeSuccess?: number[];
+    shapePlainSuccess?: number[];
     newFailQueues: string[];
     newRepresentatives: CoverRepresentative[];
     // A Congruent run that listed no setup: the first queue some group builds with the condition, sent once
@@ -115,17 +123,20 @@ export type CoverResponse =
     | { type: 'error'; runId: number; message: string };
 
 export const COVER_MAX_PIECES = 12;
+// The setups drawn on the pages, or the shapes of a Congruent run
 export const COVER_MAX_SETUPS = 100;
-// Congruent: memo namespace of the first shape graph's walker; the setups' walkers use 0, 1, 2, ... below it
-export const COVER_GROUP_NAMESPACE = (1 << 24) - 2;
+// Congruent: memo namespace of the first shape graph's walker; the setups' walkers use 0, 1, 2, ... below it.
+// A namespace must stay below 2^24, so there is room for exactly the most shapes a run can have
+export const COVER_SHAPE_NAMESPACE = (1 << 24) - COVER_MAX_SETUPS;
 // Congruent: shares of the preparation's memory the listed setups, then their graphs may fill; the rest is
-// left to the walkers. Past them the listing stops and the setups listed so far are rated
+// left to the walkers. Every shape gets an equal part of them, plus what the shapes before it left. Past its
+// part the listing of a shape stops and the setups listed so far are rated
 export const COVER_LISTING_SHARE = 0.5;
 export const COVER_SETUP_GRAPH_SHARE = 0.75;
 // Congruent: units of memory the preparation may keep (states, edges and memo entries of every graph; a unit
 // is about 100 bytes), at most 3/8 of the memo limit
 export const COVER_PREPARE_LIMIT = 3000000;
-// Congruent: search nodes and graph steps of listing the setups
+// Congruent: search nodes and graph steps of listing the setups of one shape
 export const COVER_ENUMERATION_BUDGET = 20000000;
 export const COVER_WIDTH = 10;
 export const COVER_HEIGHT = 23;

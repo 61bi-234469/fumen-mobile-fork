@@ -122,7 +122,7 @@ describe('solveBoardRate', () => {
         expect(next.coverFinder.input.source).toBe('congruent');
         expect(next.coverFinder.run.status).toBe('running');
         const [request] = mockCoverWorker.start.mock.calls[0];
-        expect(request).toMatchObject({ setups: [], shape: { cells: [0, 1, 10, 11] } });
+        expect(request).toMatchObject({ setups: [], shapes: [{ cells: [0, 1, 10, 11], groups: 1 }] });
         // SOLVE lists the setups as well
         expect(request.unionOnly).toBeUndefined();
     });

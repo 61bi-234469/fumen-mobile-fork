@@ -15,6 +15,17 @@ export const MAX_RELEASE_NOTES = 10;
 // 翻訳キーにすると日英の書き漏れや対応の食い違いに気づきにくいので、隣に並べて書く
 export const releaseNotes: ReadonlyArray<ReleaseNote> = [
     {
+        date: '2026-12-27',
+        revision: 1,
+        items: [
+            {
+                kind: 'improved',
+                ja: 'SOLVEの下部のボタンを右側にまとめ、探索ボタンを右端に統一',
+                en: 'SOLVE footer buttons are now grouped at the right, with the search button always at the right end',
+            },
+        ],
+    },
+    {
         date: '2026-12-26',
         revision: 2,
         items: [

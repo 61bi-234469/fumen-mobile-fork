@@ -232,7 +232,8 @@ describe('Cold Clear menu', () => {
             });
         });
         cy.get(datatest('btn-ai-toggle-setup')).should('not.exist');
-        cy.get(datatest('btn-ai-result-close')).click();
+        // Closing the result belongs to the result, apart from closing the dialog in the footer
+        cy.get(`${datatest('ai-result-viewer')} ${datatest('btn-ai-result-close')}`).click();
         cy.get(datatest('ai-result-viewer')).should('not.exist');
         cy.get(datatest('input-cold-clear-queue')).should('have.value', 'SILZJO');
         cy.get(datatest('btn-cold-clear-top-branches-search')).click();
@@ -287,6 +288,8 @@ describe('Cold Clear menu', () => {
         cy.get(datatest('section-cold-clear-queue-state')).should('not.exist');
         cy.get(datatest('btn-ai-result-close')).should('not.exist');
         cy.get(datatest('btn-ai-run')).should('be.enabled');
+        cy.get(datatest('btn-ai-run')).should('not.have.class', 'btn-flat');
+        cy.get(datatest('btn-ai-result-import')).should('have.class', 'btn-flat');
 
         // The card checkbox changes the selection without changing the preview
         cy.get(datatest('checkbox-ai-result-branch-1')).should('have.attr', 'aria-checked', 'true').click();

@@ -424,6 +424,33 @@ describe('PC finder', () => {
         cy.get(datatest('input-pc-finder-queue')).should('have.value', 'LJ');
     });
 
+    ['ja', 'en'].forEach(lng => it(`groups the ${lng} footer at the right end, led by the search button`, () => {
+        cy.viewport(320, 640);
+        visit({ lng, mode: 'edit' });
+        operations.mode.utils.openPcFinder();
+        const expectFooter = names => cy.get('.solver-modal .modal-footer').should(([footer]) => {
+            const buttons = Array.from(footer.querySelectorAll('a, button'));
+            expect(buttons.map(button => button.getAttribute('datatest'))).to.deep.equal(names);
+            const rects = buttons.map(button => button.getBoundingClientRect());
+            expect(footer.getBoundingClientRect().right - rects[rects.length - 1].right).to.be.at.most(8);
+            rects.slice(1).forEach((rect, i) => expect(rect.left - rects[i].right).to.be.within(0, 8));
+            // Neither cut off nor wrapped onto a hidden second line
+            buttons.forEach((button) => {
+                expect(button.scrollWidth).to.be.at.most(button.clientWidth);
+                expect(button.scrollHeight).to.be.at.most(button.clientHeight);
+            });
+        });
+        expectFooter(['btn-pc-finder-close', 'btn-pc-finder-run']);
+
+        // 100 solutions: the longest import label
+        operations.pcFinder.setQueue('IOTLJSZIOTL');
+        operations.pcFinder.run();
+        operations.pcFinder.waitDone();
+        cy.get(datatest('btn-pc-finder-import')).should('contain.text', '100').and('have.class', 'btn-flat');
+        cy.get(datatest('btn-pc-finder-run')).should('have.class', 'btn').and('not.have.class', 'btn-flat');
+        expectFooter(['btn-pc-finder-close', 'btn-pc-finder-import', 'btn-pc-finder-run']);
+    }));
+
     it('wraps long presets on a phone and in the wide layout, and locks them while a search runs', () => {
         const fits = () => cy.get(datatest('pc-finder-presets')).should(([row]) => {
             const box = row.getBoundingClientRect();

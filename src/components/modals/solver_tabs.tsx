@@ -123,9 +123,11 @@ export const SolverContent: Component<SolverTabsProps> = (props, children) => (
     </div>
 );
 
+// Grouped at the right end like the other dialogs: close first, the search button always last.
+// The search button keeps its place while a search runs and ends, so a late tap on stop cannot import.
 export const SolverFooter: Component = (_, children) => (
     <div key="solver-footer" className="modal-footer" style={style({
-        alignItems: 'center', display: 'flex', gap: px(6), justifyContent: 'space-between', padding: '6px 12px',
+        alignItems: 'center', display: 'flex', gap: px(6), justifyContent: 'flex-end', padding: '6px',
     })}>
         {children}
     </div>

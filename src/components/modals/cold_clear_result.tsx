@@ -92,7 +92,14 @@ export const ColdClearViewer: Component<{
             {!embedded ? (
                 <div key="header" style={style({ ...row, flexWrap: 'wrap', fontSize: px(13) })}>
                     <strong>{title}</strong>
-                    <span>{engineName} · {i18n.PcFinder.Origin.Page(result.pageIndex + 1)}</span>
+                    <span style={style({ alignItems: 'center', display: 'inline-flex', gap: px(12) })}>
+                        <span>{engineName} · {i18n.PcFinder.Origin.Page(result.pageIndex + 1)}</span>
+                        {/* The settings stay beside the result here, so the result itself can be put away */}
+                        <button type="button" datatest="btn-ai-result-close" style={button()}
+                                onclick={() => actions.dismissColdClearResult()}>
+                            {i18n.ColdClear.CloseResult()}
+                        </button>
+                    </span>
                 </div>
             ) : undefined}
             <div key="board" style={style({
@@ -208,32 +215,23 @@ export const ColdClearViewer: Component<{
     );
 };
 
-// Footer buttons while a result is shown: import leads like PC Finder and Cover, re-run stays secondary
+// Footer buttons while a result is shown: the search leads and import stays secondary, like PC Finder and Cover
 export const ColdClearResultButtons: Component<{
     result: ColdClearResult;
     actions: ColdClearResultActions;
-    // Wide screens show the settings beside the result, so the result itself can be put away
-    showClose: boolean;
     canRerun: boolean;
     rerun: () => void;
-}> = ({ result, actions, showClose, canRerun, rerun }) => {
+}> = ({ result, actions, canRerun, rerun }) => {
     const count = result.selected.filter(Boolean).length;
     return (
         <div style={style({ alignItems: 'center', display: 'flex', gap: px(6) })}>
-            {showClose ? (
-                <button type="button" className="waves-effect waves-teal btn-flat" datatest="btn-ai-result-close"
-                        style={style({ padding: '0 6px', margin: 0, fontSize: px(12) })}
-                        onclick={() => actions.dismissColdClearResult()}>
-                    {i18n.ColdClear.CloseResult()}
-                </button>
-            ) : undefined}
-            <button type="button" className="waves-effect waves-light btn" datatest="btn-ai-result-import"
-                    disabled={count === 0} style={style({ padding: '0 12px', margin: 0 })}
+            <button type="button" className="waves-effect waves-teal btn-flat" datatest="btn-ai-result-import"
+                    disabled={count === 0} style={style({ margin: 0, padding: '0 6px' })}
                     onclick={() => actions.importColdClearResult()}>
                 {i18n.PcFinder.Import.Button(count)}
             </button>
-            <button type="button" className="waves-effect waves-teal btn-flat" datatest="btn-ai-run"
-                    disabled={!canRerun} style={style({ margin: 0, padding: '0 10px' })}
+            <button type="button" className="waves-effect waves-light btn" datatest="btn-ai-run"
+                    disabled={!canRerun} style={style({ margin: 0, padding: '0 14px' })}
                     onclick={() => rerun()}>
                 {i18n.PcFinder.Rerun()}
             </button>

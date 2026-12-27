@@ -284,7 +284,7 @@ module.exports = (_env, argv = {}) => {
             clientsClaim: true,
             skipWaiting: true,
             exclude: [
-                /^(?:manual|third_party)\//,
+                /^(?:manual|release-notes|third_party)\//,
                 // Keep manifest and apple-touch-icon assets available for offline installation.
                 /^icons\/(?:favicon[-.]|ms-icon-|apple-icon(?:-precomposed)?\.png$)/,
                 /\.wasm$/,

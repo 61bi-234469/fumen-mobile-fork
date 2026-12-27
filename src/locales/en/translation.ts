@@ -333,6 +333,8 @@
         Title: 'Release notes',
         Unread: 'Release notes (unread)',
         Close: 'Close',
+        All: 'All updates',
+        AllPath: './release-notes/en/',
         Kinds: {
             Added: 'Added',
             Improved: 'Improved',

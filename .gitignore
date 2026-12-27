@@ -3,6 +3,7 @@ node_modules/
 dist/
 yarn-*.log
 docs/
+.ai/
 .tmp_compare/
 AGENTS.local.md
 .claude/

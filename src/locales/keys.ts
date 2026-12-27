@@ -364,6 +364,8 @@ export const i18n = {
         Title: () => t('ReleaseNotes.Title'),
         Unread: () => t('ReleaseNotes.Unread'),
         Close: () => t('ReleaseNotes.Close'),
+        All: () => t('ReleaseNotes.All'),
+        AllPath: () => t('ReleaseNotes.AllPath'),
         Kinds: {
             Added: () => t('ReleaseNotes.Kinds.Added'),
             Improved: () => t('ReleaseNotes.Kinds.Improved'),

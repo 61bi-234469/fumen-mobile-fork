@@ -26,6 +26,10 @@ A push to `main` triggers `.github/workflows/deploy.yml` and publishes the site.
    - One entry per release date (Japan time). If the date already has an entry, add to it and raise
      its `revision` by one, which shows the unread dot again. Otherwise put a new entry with
      `revision: 1` at the top and drop entries beyond `MAX_RELEASE_NOTES` from the end.
+   - Add the same release to the full history page, `resources/release-notes/index.html` and
+     `resources/release-notes/en/index.html`, as a new dated section at the top. That page is prose,
+     not a copy of the in-app items: lead with the one change that matters most (a heading and one or
+     two sentences), keep the rest as a short list, and leave out what few users would notice.
    - Show the draft to the user and commit it to `develop` only after they approve the wording.
    - If nothing is visible to users, add nothing and say so.
    - If the push to `main` slips to another day, correct the date first.

@@ -904,6 +904,8 @@ describe('Menu sheet', () => {
             cy.get(datatest('release-note-date')).first().should('be.visible')
                 .invoke('text').should('match', /^\d{4}-\d{2}-\d{2}$/);
         });
+        cy.get(datatest('link-release-notes-all')).should('have.attr', 'href')
+            .and('match', /^\.\/release-notes\/(en\/)?$/);
         cy.get(datatest('btn-release-notes-close')).click();
         cy.get(datatest('mdl-release-notes')).should('not.exist');
         cy.get('.modal-overlay').should('not.exist');

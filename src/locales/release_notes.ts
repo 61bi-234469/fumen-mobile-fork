@@ -141,7 +141,7 @@ export const releaseNotes: ReadonlyArray<ReleaseNote> = [
             },
             {
                 kind: 'improved',
-                ja: 'Treeを初めて開いたときに、ツリー管理の説明を表示',
+                ja: 'ツリー管理がOFFのときにTreeを開くと、ツリー管理の説明を表示',
                 en: 'The Tree tab explains tree management before you turn it on',
             },
         ],

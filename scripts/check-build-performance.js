@@ -13,7 +13,7 @@ if (!manifestMatch) {
 const urls = Array.from(manifestMatch[1].matchAll(/url:"([^"]+)"/g), (match) => match[1]);
 const totalBytes = urls.reduce((total, url) => total + fs.statSync(path.join(destination, url)).size, 0);
 const forbidden = [
-    /^(?:manual|third_party)\//,
+    /^(?:manual|release-notes|third_party)\//,
     /^icons\/(?:favicon[-.]|ms-icon-|apple-icon(?:-precomposed)?\.png$)/,
     /\.wasm$/,
     /^(?:LICENSE|THIRD_PARTY_LICENSES\.md|vendor(?:\.[0-9a-f]+)?\.bundle\.js\.LICENSE\.txt)$/,

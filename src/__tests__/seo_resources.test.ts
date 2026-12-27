@@ -126,6 +126,8 @@ describe('static SEO resources', () => {
             productionUrl,
             ...manualSlugs.map(slug => pagePublicUrl('ja', slug)),
             ...manualSlugs.map(slug => pagePublicUrl('en', slug)),
+            `${productionUrl}release-notes/`,
+            `${productionUrl}release-notes/en/`,
         ];
         expect(locations).toEqual(expected);
     });

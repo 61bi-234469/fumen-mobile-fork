@@ -108,6 +108,11 @@ export const ReleaseNotesModal: Component<ReleaseNotesModalProps> = ({ actions }
                 </div>
 
                 <div key="modal-footer" className="modal-footer">
+                    <a key="link-all" datatest="link-release-notes-all"
+                       className="waves-effect waves-teal btn-flat left"
+                       href={i18n.ReleaseNotes.AllPath()} target="_blank" rel="noopener">
+                        {i18n.ReleaseNotes.All()}
+                    </a>
                     <a href="#" key="btn-close" datatest="btn-release-notes-close"
                        className="waves-effect waves-teal btn-flat"
                        onclick={(event: MouseEvent) => {

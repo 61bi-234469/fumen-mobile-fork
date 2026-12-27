@@ -324,6 +324,8 @@ export const resources = {
         Title: 'Release notes',
         Unread: 'Release notes（未読あり）',
         Close: '閉じる',
+        All: 'すべての更新',
+        AllPath: './release-notes/',
         Kinds: {
             Added: '追加',
             Improved: '改善',

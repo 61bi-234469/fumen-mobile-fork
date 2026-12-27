@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="What has changed in Fumen Mobile Fork, newest first.">
+  <title>Release notes | Fumen Mobile Fork</title>
+  <link rel="canonical" href="https://61bi-234469.github.io/fumen-mobile-fork/release-notes/en/">
+  <link rel="alternate" hreflang="ja" href="https://61bi-234469.github.io/fumen-mobile-fork/release-notes/">
+  <link rel="alternate" hreflang="en" href="https://61bi-234469.github.io/fumen-mobile-fork/release-notes/en/">
+  <link rel="alternate" hreflang="x-default" href="https://61bi-234469.github.io/fumen-mobile-fork/release-notes/">
+  <link rel="icon" href="../../icons/favicon.ico">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../../index.html">Fumen Mobile Fork</a>
+  <a href="../../manual/en/index.html">Manual</a>
+  <a href="../index.html" lang="ja">日本語</a>
+</header>
+
+<main>
+  <h1>Release notes</h1>
+  <p class="lede">What has changed in Fumen Mobile Fork, newest first. Before December 17, 2026, only the main changes are listed.</p>
+
+  <h2>December 2026</h2>
+
+  <section class="release">
+    <time datetime="2026-12-27">Dec 27</time>
+    <div class="body">
+      <ul>
+        <li>The buttons at the bottom of SOLVE are grouped at the right, with the search button at the right end.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <time datetime="2026-12-26">Dec 26</time>
+    <div class="body">
+      <h3>Compare success rates by condition</h3>
+      <p>The board can show the PC and COVER success rates side by side, one for each condition. Tap a rate to search with its conditions in SOLVE.</p>
+      <ul>
+        <li>The board can also show a CONGRUENT success rate: how often the shape of the coloured cells can be built, whatever pieces make it. Its conditions are picked apart from COVER.</li>
+        <li>Cover has a new source, Congruent · Multi-page. It checks the shapes of several pages at once and lets you compare the rate of each page.</li>
+        <li>Cover also reads pieces that a cleared row has split in two.</li>
+        <li>PC Finder and Congruent calculations are faster.</li>
+        <li>Release notes are in the Menu, with a dot while an update is unread.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <time datetime="2026-12-25">Dec 25</time>
+    <div class="body">
+      <h3>Success rates on the Edit board</h3>
+      <p>Turn the setting on to see the PC and COVER success rates without opening SOLVE.</p>
+      <ul>
+        <li>The board can also show info such as height, blocks and empty cells.</li>
+        <li>PC Finder and Cover conditions can be saved as presets.</li>
+        <li>Reload in the Menu loads only the files that changed. A screen is now shown while the app reloads.</li>
+        <li class="fix" data-label="Fixed">The board could be drawn small after returning from another tab</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <time datetime="2026-12-24">Dec 24</time>
+    <div class="body">
+      <ul>
+        <li>UTILS can delete this page. Undo brings it back right after.</li>
+        <li>While settings have unsaved changes, an outside tap or Esc does not close them.</li>
+        <li class="fix" data-label="Fixed">Fumen URLs containing + could not be imported</li>
+        <li class="fix" data-label="Fixed">Mirror did not flip the queues of later pages correctly</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <time datetime="2026-12-21">Dec 21</time>
+    <div class="body">
+      <h3>List and Tree in the Reader</h3>
+      <p>Open a fumen with several pages in the Reader and you can switch to List. With tree data, Tree is there too.</p>
+      <ul>
+        <li>The Field / List / Tree tabs are now at the left of every bottom bar.</li>
+        <li>Opening Tree while tree management is off explains tree management.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <time datetime="2026-12-19">Dec 19</time>
+    <div class="body">
+      <ul>
+        <li>SOLVE and Manual are in the Menu.</li>
+        <li>Even with tree management off, several PC Finder or Cover results can be imported at once.</li>
+        <li>Opening SOLVE loads the queue in the comment into Slots.</li>
+        <li class="fix" data-label="Fixed">A mino just completed with COMP was left out of SOLVE searches</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <time datetime="2026-12-18">Dec 18</time>
+    <div class="body">
+      <ul>
+        <li>Cover has Congruent, which takes only a shape and checks every way to build it.</li>
+        <li>PC Finder now searches up to ten lines, and searches faster.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <time datetime="2026-12-17">Dec 17</time>
+    <div class="body">
+      <h3>PC Finder and Cover added</h3>
+      <p>PC Finder finds perfect clears and their success rate. Cover finds how often a setup can be built. Both are in SOLVE, alongside the AI.</p>
+      <ul>
+        <li>AI results can be previewed before import.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <span class="period">Early Dec</span>
+    <div class="body">
+      <ul>
+        <li>When importing an image, you can adjust the area cut out as the board.</li>
+        <li>The import window has a field where a fumen, a URL or a board in text can be pasted directly.</li>
+        <li>Image export has a preview.</li>
+        <li>The manual is split into pages by purpose.</li>
+      </ul>
+    </div>
+  </section>
+
+  <h2>Earlier highlights</h2>
+
+  <section class="release">
+    <span class="period">Nov 2026</span>
+    <div class="body">
+      <h3>Reordering Tree branches</h3>
+      <p>Drag a Tree node up or down to change the order of its branches.</p>
+      <ul>
+        <li>Tap the page number in the Reader or Edit to open the thumbnails.</li>
+        <li>Editing is lighter on fumens with many pages.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <span class="period">Oct 2026</span>
+    <div class="body">
+      <h3>INPUT settings in one place</h3>
+      <p>B2B and COMBO, garbage and the piece queue are set in one window. The current position can also be shared as a URL.</p>
+      <ul>
+        <li>Opening a TETR.IO replay shows the start of its first round.</li>
+        <li>Sold Slear was added as a second AI engine.</li>
+        <li>A new setting spawns a piece rotated while a rotate button is held.</li>
+        <li>Reopening the app restores your last edits and returns to the page you had open.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <span class="period">Aug 2026</span>
+    <div class="body">
+      <h3>TETR.IO replays</h3>
+      <p>TETR.IO match replays (.ttrm) can be played back. Open any position in Edit and try another move.</p>
+      <ul>
+        <li>Garbage is reproduced, and a graph shows the AI's evaluation.</li>
+        <li>INPUT has piece placement statistics and an AI guide.</li>
+        <li>UTILS can be pinned and used while you edit the board.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <span class="period">Jul 2026</span>
+    <div class="body">
+      <h3>A new Edit layout</h3>
+      <p>Pick a mode at the right of the screen and work with the buttons below the board. SELECT, which moves a selected area, was added.</p>
+      <ul>
+        <li>PIECE has HOLD and NEXT. DAS and continuous soft drop are supported too.</li>
+        <li>SRS+ was added to the rotation systems, with 180° rotation.</li>
+        <li>On a PC, List or Tree can be shown beside Edit.</li>
+        <li>tetgram data can be imported and exported.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <span class="period">Feb – Jun 2026</span>
+    <div class="body">
+      <h3>Next moves from Cold Clear</h3>
+      <p>Moves the AI suggests can be imported as Tree branches.</p>
+      <ul>
+        <li>The rotation system can be SRS or Classic.</li>
+        <li>Fumens can be exported as GIFs.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release">
+    <span class="period">Dec 2025 –<br>Jan 2026</span>
+    <div class="body">
+      <h3>List and Tree added</h3>
+      <p>List shows every page as a thumbnail. Tree records several lines of play from the same position.</p>
+      <ul>
+        <li>A board in an image or text can be imported from the clipboard.</li>
+        <li>Keyboard shortcuts and right-click erase were added.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <a href="../../index.html">Open the app</a>
+  <a href="../../manual/en/index.html">Manual</a>
+  <a href="https://github.com/61bi-234469/fumen-mobile-fork" target="_blank" rel="noopener">GitHub</a>
+</footer>
+</body>
+</html>

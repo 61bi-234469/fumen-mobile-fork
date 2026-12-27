@@ -22,6 +22,7 @@
 - `.agents/skills/plan/SKILL.md` defines how to write an implementation design document into `docs/plans/`. Read and follow it whenever the user asks for a design doc / 実装設計 / 実装計画 before coding.
 - `.agents/skills/e2e/SKILL.md` contains the full local Cypress procedure and failure-diagnosis rules. Read and follow it whenever running, debugging, or stabilizing E2E tests.
 - `.agents/skills/release/SKILL.md` defines the production release procedure. Read and follow it for any deploy/release request.
+- `.agents/skills/orchestrate/SKILL.md` defines multi-model work: this session leads and asks Gemini, GPT and Claude advisors for read-only research and reviews through `scripts/ai-orch/`. Use it only when the user runs `/orchestrate` or asks for オーケストレーション / multi-model work; ordinary requests do not start it. Its run files live in the gitignored `.ai/`.
 - `.agents/skills/update-user-manual/` is tracked. Use that skill only when the user explicitly requests a manual or manual-screenshot update; ordinary UI work does not authorize manual changes.
 
 ## Working Conventions

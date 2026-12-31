@@ -13,10 +13,11 @@ import {
 } from '../../lib/fumen/tree_types';
 import {
     canDeleteNode,
+    createNodeLookup,
     findNode,
     canMoveScope,
     getTreeOperationNodeIds,
-    isDescendant,
+    getDescendants,
     isVirtualNode,
 } from '../../lib/fumen/tree_utils';
 import { generateThumbnail } from '../../lib/thumbnail';
@@ -1019,14 +1020,18 @@ export const FumenGraph: Component<Props> = (props) => {
     const sourceNode = isDragging ? findNode(tree, dragSourceNodeId) : null;
     const sourceParentId = sourceNode?.parentId ?? null;
 
+    const nodeLookup = createNodeLookup(tree);
+    const dragSourceDescendants = isDragging && dragSourceNodeId !== null
+        ? new Set(getDescendants(tree, dragSourceNodeId, nodeLookup))
+        : null;
+
     // Render cards below comments and controls above them.
     const nodeLayers = renderableNodes.map((node) => {
         const pageNumber = node.pageIndex + 1;
         const isDragSource = node.id === dragSourceNodeId;
-        const isDescendantOfDragSource = isDragging
-            && dragSourceNodeId !== null
+        const isDescendantOfDragSource = dragSourceDescendants !== null
             && node.id !== dragSourceNodeId
-            && isDescendant(tree, dragSourceNodeId, node.id);
+            && dragSourceDescendants.has(node.id);
         const isDragAffected = isDragging && (
             dragScope === 'descendants' ? isDescendantOfDragSource : isDragSource || isDescendantOfDragSource
         );
@@ -1076,7 +1081,7 @@ export const FumenGraph: Component<Props> = (props) => {
             && dragTargetButtonParentId === copyDropTarget?.nodeId
             && dragTargetButtonType === copyDropTarget?.type;
 
-        const canDelete = canDeleteNode(tree, node.id, operationScope, pages.length);
+        const canDelete = canDeleteNode(tree, node.id, operationScope, pages.length, nodeLookup);
         const canStartDrag = operationScope !== 'descendants' || node.childrenIds.length > 0;
 
         // Copy button is available for all renderable nodes, including top-level roots.

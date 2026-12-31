@@ -5,6 +5,8 @@ export const ENCODE_TABLE_LENGTH = ENCODE_TABLE.length;
 
 export class Values {
     private readonly values: number[];
+    // Reading moves this instead of shifting the array, which copies the rest of a long fumen each time.
+    private head = 0;
 
     constructor(data: string = '') {
         this.values = data.split('').map(decodeToValue);
@@ -13,10 +15,11 @@ export class Values {
     poll(max: number): number {
         let value = 0;
         for (let count = 0; count < max; count += 1) {
-            const v = this.values.shift();
+            const v = this.values[this.head];
             if (v === undefined) {
                 throw new FumenError('Unexpected');
             }
+            this.head += 1;
             value += v * Math.pow(ENCODE_TABLE_LENGTH, count);
         }
         return value;
@@ -31,29 +34,29 @@ export class Values {
     }
 
     merge(post: Values): void {
-        for (const value of post.values) {
-            this.values.push(value);
+        for (let index = post.head; index < post.values.length; index += 1) {
+            this.values.push(post.values[index]);
         }
     }
 
     isEmpty(): boolean {
-        return this.values.length === 0;
+        return this.length === 0;
     }
 
     get length(): number {
-        return this.values.length;
+        return this.values.length - this.head;
     }
 
     get(index: number): number {
-        return this.values[index];
+        return this.values[this.head + index];
     }
 
     set(index: number, value: number): void {
-        this.values[index] = value;
+        this.values[this.head + index] = value;
     }
 
     toString(): string {
-        return this.values.map(encodeFromValue).join('');
+        return this.values.slice(this.head).map(encodeFromValue).join('');
     }
 }
 

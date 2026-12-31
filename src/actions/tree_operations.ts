@@ -517,8 +517,12 @@ export const rebuildPageRefsForOrder = (
     const originalPagesObj = new Pages(originalPages);
     const originalFields = new Map<number, Field>();
     const originalComments = new Map<number, string>();
+    originalPagesObj.forEachReplayedField(
+        originalPages.map(page => page.index),
+        PageFieldOperation.None,
+        (field, index) => originalFields.set(index, field),
+    );
     originalPages.forEach((page) => {
-        originalFields.set(page.index, originalPagesObj.getField(page.index, PageFieldOperation.None));
         try {
             originalComments.set(page.index, resolvePageCommentText(originalPages, page.index));
         } catch (e) {
@@ -580,22 +584,21 @@ export const rebuildPageRefsForOrder = (
         return newPage;
     });
 
-    newPages.forEach((page, newIndex) => {
-        const originalField = originalFields.get(pages[newIndex].index);
-        if (!originalField) return;
+    // Every ref kept above points at a page that owns its field, so the pages replay in one pass.
+    // A replaced page never was such a source: its replayed field would have matched.
+    new Pages(newPages).forEachReplayedField(
+        newPages.map((_, newIndex) => newIndex),
+        PageFieldOperation.None,
+        (currentField, newIndex) => {
+            const originalField = originalFields.get(pages[newIndex].index);
+            if (!originalField || currentField.equals(originalField)) return;
 
-        try {
-            const currentField = new Pages(newPages).getField(newIndex, PageFieldOperation.None);
-            if (currentField.equals(originalField)) return;
-        } catch (e) {
-            // A reordered ref can point to a page that no longer carries a direct field object.
-        }
-
-        newPages[newIndex] = {
-            ...page,
-            field: { obj: originalField.copy() },
-        };
-    });
+            newPages[newIndex] = {
+                ...newPages[newIndex],
+                field: { obj: originalField.copy() },
+            };
+        },
+    );
 
     // The fumen format stores no comment-ref target: a page without its own comment
     // inherits the nearest preceding one, replaying quiz operations from there. Point

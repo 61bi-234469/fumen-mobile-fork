@@ -251,6 +251,52 @@ describe('normalizeTreeAndPages', () => {
     });
 });
 
+describe('rebuildPageRefsForOrder fields', () => {
+    const flags = { lock: true, mirror: false, colorize: true, rise: false, quiz: false };
+    const fieldWith = (cells: number): Field => {
+        const field = new Field({});
+        for (let x = 0; x < cells; x += 1) field.setToPlayField(x, Piece.Gray);
+        return field;
+    };
+    // Two field sources whose pages lock, clear a line, rise, mirror and carry commands,
+    // so a page replayed over the wrong neighbours shows another board.
+    const original: Page[] = Array.from({ length: 14 }, (_, index): Page => ({
+        index,
+        field: index === 0 ? { obj: fieldWith(9) } : index === 6 ? { obj: fieldWith(4) } : { ref: index < 6 ? 0 : 6 },
+        comment: index === 0 ? { text: '' } : { ref: 0 },
+        piece: index % 5 === 4 ? undefined : createSpawnMove(1 + index % 7 as Piece, true),
+        commands: index === 3 ? { pre: { 'block-9': { type: 'block', x: 9, y: 0, piece: Piece.Gray } } } : undefined,
+        flags: { ...flags, lock: index !== 2, mirror: index === 8, rise: index === 10 },
+    }));
+    const identity = original.map((_, index) => index);
+    const move = (from: number, to: number) => {
+        const order = identity.slice();
+        order.splice(to, 0, ...order.splice(from, 1));
+        return order;
+    };
+
+    test.each([
+        ['the same order', identity],
+        ['a move within one run', move(4, 2)],
+        ['a move across both sources', move(12, 3)],
+        ['a source moved behind its pages', move(6, 13)],
+        ['the first page moved to the end', move(0, 13)],
+        ['both runs swapped', [...identity.slice(6), ...identity.slice(0, 6)]],
+        ['the reverse order', identity.slice().reverse()],
+    ])('keeps every board for %s', (_name, order: number[]) => {
+        const rebuilt = rebuildPageRefsForOrder(order.map(oldIndex => original[oldIndex]), original, true);
+
+        const fieldsOf = (pages: Page[], indices: number[]) => indices
+            .map(index => new Pages(pages).getField(index, PageFieldOperation.None));
+        expect(fieldsOf(rebuilt, identity)).toEqual(fieldsOf(original, order));
+        rebuilt.forEach((page, index) => {
+            if (page.field.ref === undefined) return;
+            expect(page.field.ref).toBeLessThan(index);
+            expect(rebuilt[page.field.ref].field.obj).toBeDefined();
+        });
+    });
+});
+
 describe('rebuildPageRefsForOrder comment inheritance', () => {
     const flags = { lock: false, mirror: false, colorize: true, rise: false, quiz: false };
     const page = (index: number, comment: Page['comment'], extra: Partial<Page> = {}): Page => ({

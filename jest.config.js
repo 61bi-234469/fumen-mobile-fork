@@ -10,8 +10,10 @@ module.exports = {
         "^@haelp/teto/engine$": "<rootDir>/node_modules/@haelp/teto/dist/engine/index.js",
         "^chalk$": "<rootDir>/src/lib/ttrm/chalk_stub.js",
     },
-    // Build-time constants injected by webpack's DefinePlugin.
     globals: {
+        // Transpile each file alone; `yarn typecheck` checks the types, tests included.
+        "ts-jest": { isolatedModules: true },
+        // Build-time constants injected by webpack's DefinePlugin.
         __SOLD_SLEAR_ENABLED__: true,
     },
     moduleFileExtensions: [

@@ -1,7 +1,10 @@
 import { SerializedTree, TreeOperationScope } from '../tree_types';
 import {
+    canDeleteNode,
     canMoveScope,
+    createNodeLookup,
     findNode,
+    getTreeOperationNodeIds,
     moveChildToSlot,
     moveDescendantsToInsertPosition,
     moveDescendantsToParent,
@@ -100,6 +103,38 @@ describe('tree operation scopes', () => {
         expect(canMoveScope(buildBranchingTree(), 'b', 'd', 'descendants', 'insert')).toBe(true);
         expect(canMoveScope(buildBranchingTree(), 'b', 'a', 'descendants', 'insert')).toBe(false);
         expect(canMoveScope(buildTree(), 'c', 'd', 'descendants', 'branch')).toBe(false);
+    });
+});
+
+describe('tree operation node ids', () => {
+    const tree = buildBranchingTree();
+    const lookup = createNodeLookup(tree);
+
+    test.each([
+        ['node', 'b', ['b']],
+        ['subtree', 'b', ['b', 'c', 'e']],
+        ['descendants', 'b', ['c', 'e']],
+        ['descendants', 'c', []],
+    ] as [TreeOperationScope, string, string[]][])('lists the %s scope of %s', (scope, nodeId, expected) => {
+        expect(getTreeOperationNodeIds(tree, nodeId, scope)).toEqual(expected);
+        expect(getTreeOperationNodeIds(tree, nodeId, scope, lookup)).toEqual(expected);
+    });
+
+    test('allows a deletion only while a page is left, with and without a lookup', () => {
+        const cases: [string, TreeOperationScope, number, boolean][] = [
+            ['b', 'node', 5, true],
+            ['b', 'node', 1, false],
+            ['b', 'subtree', 4, true],
+            ['b', 'subtree', 3, false],
+            ['c', 'descendants', 5, false],
+            ['virtual-root', 'node', 5, false],
+            ['virtual-root', 'subtree', 5, false],
+            ['missing', 'node', 5, false],
+        ];
+        for (const [nodeId, scope, totalPages, expected] of cases) {
+            expect(canDeleteNode(tree, nodeId, scope, totalPages)).toBe(expected);
+            expect(canDeleteNode(tree, nodeId, scope, totalPages, lookup)).toBe(expected);
+        }
     });
 });
 

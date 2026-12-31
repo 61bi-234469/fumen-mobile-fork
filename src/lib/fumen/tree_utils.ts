@@ -186,6 +186,17 @@ export const findNode = (tree: SerializedTree, nodeId: TreeNodeId): TreeNode | u
     return tree.nodes.find(n => n.id === nodeId);
 };
 
+export type TreeNodeLookup = (nodeId: TreeNodeId) => TreeNode | undefined;
+
+/** Same answers as findNode in constant time, for callers that look up every node of one tree. */
+export const createNodeLookup = (tree: SerializedTree): TreeNodeLookup => {
+    const nodeById = new Map<TreeNodeId, TreeNode>();
+    for (const node of tree.nodes) {
+        if (!nodeById.has(node.id)) nodeById.set(node.id, node);
+    }
+    return nodeId => nodeById.get(nodeId);
+};
+
 /**
  * Find a node by page index
  */
@@ -215,7 +226,11 @@ export const getPathToNode = (tree: SerializedTree, nodeId: TreeNodeId): TreeNod
 /**
  * Get all descendants of a node (including the node itself)
  */
-export const getDescendants = (tree: SerializedTree, nodeId: TreeNodeId): TreeNodeId[] => {
+export const getDescendants = (
+    tree: SerializedTree,
+    nodeId: TreeNodeId,
+    lookup: TreeNodeLookup = id => findNode(tree, id),
+): TreeNodeId[] => {
     const result: TreeNodeId[] = [];
     const visited = new Set<TreeNodeId>();
 
@@ -226,7 +241,7 @@ export const getDescendants = (tree: SerializedTree, nodeId: TreeNodeId): TreeNo
         }
         visited.add(id);
         result.push(id);
-        const node = findNode(tree, id);
+        const node = lookup(id);
         if (node) {
             node.childrenIds.forEach(collect);
         }
@@ -824,9 +839,10 @@ export const getTreeOperationNodeIds = (
     tree: SerializedTree,
     nodeId: TreeNodeId,
     scope: TreeOperationScope,
+    lookup?: TreeNodeLookup,
 ): TreeNodeId[] => {
-    const descendants = getDescendants(tree, nodeId);
     if (scope === 'node') return [nodeId];
+    const descendants = getDescendants(tree, nodeId, lookup);
     if (scope === 'subtree') return descendants;
     return descendants.filter(id => id !== nodeId);
 };
@@ -840,14 +856,15 @@ export const canDeleteNode = (
     nodeId: TreeNodeId,
     scope: TreeOperationScope,
     totalPages: number,
+    lookup: TreeNodeLookup = id => findNode(tree, id),
 ): boolean => {
-    const node = findNode(tree, nodeId);
+    const node = lookup(nodeId);
     if (!node || (scope === 'descendants' && node.childrenIds.length === 0)) return false;
 
-    const nodeIds = getTreeOperationNodeIds(tree, nodeId, scope);
+    const nodeIds = getTreeOperationNodeIds(tree, nodeId, scope, lookup);
     const pageIndices = new Set<number>();
     for (const id of nodeIds) {
-        const node = findNode(tree, id);
+        const node = lookup(id);
         if (node && node.pageIndex >= 0) {
             pageIndices.add(node.pageIndex);
         }

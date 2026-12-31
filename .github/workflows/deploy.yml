@@ -47,7 +47,29 @@ jobs:
             main-src/yarn.lock
             develop-src/yarn.lock
 
+      # A develop push republishes production unchanged, so the build of the same main commit is
+      # reused once it has passed its tests and checks. The key is exact on purpose: with
+      # restore-keys, another commit's build could be published. Without an entry main is built.
+      - name: Resolve main commit
+        id: main-commit
+        run: echo "sha=$(git -C main-src rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore verified main build
+        id: main-dest
+        uses: actions/cache/restore@v6
+        with:
+          path: main-src/dest
+          key: main-dest-${{ steps.main-commit.outputs.sha }}-${{ hashFiles('develop-src/.github/workflows/deploy.yml') }}
+
+      - name: Check reused main build
+        if: ${{ steps.main-dest.outputs.cache-hit == 'true' }}
+        working-directory: main-src
+        run: |
+          node scripts/check-build-performance.js
+          node ../develop-src/scripts/check-sold-slear-exclusion.js --present --dest dest
+
       - name: Build main (site root)
+        if: ${{ steps.main-dest.outputs.cache-hit != 'true' }}
         working-directory: main-src
         env:
           DEBUG_ON: false
@@ -59,6 +81,13 @@ jobs:
           yarn check-build-performance
           # develop's copy of the check, so it also runs before main has the script
           node ../develop-src/scripts/check-sold-slear-exclusion.js --present --dest dest
+
+      - name: Save verified main build
+        if: ${{ steps.main-dest.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: main-src/dest
+          key: ${{ steps.main-dest.outputs.cache-primary-key }}
 
       - name: Build develop (preview)
         working-directory: develop-src

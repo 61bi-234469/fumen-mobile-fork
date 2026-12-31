@@ -41,7 +41,6 @@ export interface CellSample {
     highFreqRatio: number;
     edgeMaxV: number;
     edgeMaxS: number;
-    edgeBrightRatio: number;
 }
 
 export interface ClassificationResult {
@@ -278,8 +277,6 @@ export const sampleGridCells = (
             // Outer frame band (6%..20%) metrics for hollow ghost detection
             let edgeMaxV = 0;
             let edgeMaxS = 0;
-            let edgeValid = 0;
-            let edgeBright = 0;
             for (let py = edgeY0; py < edgeY1; py += 1) {
                 const rowOff = py * width;
                 const insideY = py >= iy0 && py < iy1;
@@ -294,10 +291,8 @@ export const sampleGridCells = (
                     const mn = Math.min(r, g, b);
                     const v = mx / 255;
                     const s = mx === 0 ? 0 : (mx - mn) / mx;
-                    edgeValid += 1;
                     if (v > edgeMaxV) edgeMaxV = v;
                     if (s > edgeMaxS) edgeMaxS = s;
-                    if (v > 0.35) edgeBright += 1;
                 }
             }
 
@@ -318,7 +313,6 @@ export const sampleGridCells = (
                     ringLabSamples: [],
                     interiorStdDev: 0,
                     highFreqRatio: 0,
-                    edgeBrightRatio: edgeValid > 0 ? edgeBright / edgeValid : 0,
                 });
                 continue;
             }
@@ -364,7 +358,6 @@ export const sampleGridCells = (
                 coreHsv: rgbToHsv(coreRgb),
                 coreLab: rgbToOklab(coreRgb),
                 highFreqRatio: hfPairs > 0 ? hfSteep / hfPairs : 0,
-                edgeBrightRatio: edgeValid > 0 ? edgeBright / edgeValid : 0,
             });
         }
     }

@@ -39,6 +39,21 @@ describe('values', () => {
         expect(values.isEmpty()).toBeTruthy();
     });
 
+    test('reads only what is left after a poll', () => {
+        const values = new Values('ABCD');
+        values.poll(1);
+        expect(values.length).toEqual(3);
+        expect(values.get(0)).toEqual(1);
+        values.set(0, 4);
+        values.push(5);
+        expect(values.toString()).toEqual('ECDF');
+
+        const head = new Values('a');
+        head.merge(values);
+        expect(head.toString()).toEqual('aECDF');
+        expect(values.poll(1)).toEqual(4);
+    });
+
     test('push1', () => {
         const values = new Values();
 

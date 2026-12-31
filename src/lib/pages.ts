@@ -242,7 +242,7 @@ export class Pages {
             // `None` returns before the page's pre-command, so it is precisely the
             // state from which a forward replay must start.
             const field = continues ? previous!.field : this.getField(index, PageFieldOperation.None);
-            const [value] = this.replayRange(field, index, index, operation);
+            const value = this.replayRange(field, index, index, operation);
             previous = { index, source, field };
             callback(value, index);
         }
@@ -815,17 +815,18 @@ export class Pages {
                 };
             }
 
-            const values = this.replayRange(state.field, state.startIndex, index, operation);
-            return values[values.length - 1];
+            return this.replayRange(state.field, state.startIndex, index, operation);
         };
 
         return getField();
     }
 
-    private replayRange(field: Field, fromIndex: number, toIndex: number, operation: PageFieldOperation): Field[] {
-        const values: Field[] = [];
+    // Moves `field` past `toIndex` and returns a copy taken at `operation` of that page.
+    private replayRange(field: Field, fromIndex: number, toIndex: number, operation: PageFieldOperation): Field {
+        let value: Field | undefined;
         for (let index = fromIndex; index <= toIndex; index += 1) {
-            if (operation === PageFieldOperation.None) values.push(field.copy());
+            const isTarget = index === toIndex;
+            if (isTarget && operation === PageFieldOperation.None) value = field.copy();
             const { flags, piece, commands } = this.pages[index];
             if (commands !== undefined) {
                 Object.keys(commands.pre).map(key => commands.pre[key]).forEach((command: PreCommand) => {
@@ -833,16 +834,16 @@ export class Pages {
                     if (command.type === 'sentBlock') field.setToSentLine(command.x + command.y * 10, command.piece);
                 });
             }
-            if (operation === PageFieldOperation.Command) values.push(field.copy());
+            if (isTarget && operation === PageFieldOperation.Command) value = field.copy();
             if (flags.lock) {
                 if (piece !== undefined && isMinoPiece(piece.type)) field.put(piece);
                 field.clearLine();
                 if (flags.rise) field.up();
                 if (flags.mirror) field.mirror();
             }
-            if (operation === PageFieldOperation.All) values.push(field.copy());
+            if (isTarget && operation === PageFieldOperation.All) value = field.copy();
         }
-        return values;
+        return value!;
     }
 
     setQuizFlag(pageIndex: number): void {

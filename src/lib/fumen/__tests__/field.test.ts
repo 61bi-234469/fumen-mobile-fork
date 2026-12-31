@@ -94,6 +94,18 @@ describe('field', () => {
     });
 
     describe('clearLine', () => {
+        test('keeps the rows when a piece reaches above the board', () => {
+            const field = new Field({});
+            for (let x = 0; x < 9; x += 1) field.setToPlayField(x, Piece.Gray);
+            field.put({ type: Piece.T, rotation: Rotation.Spawn, coordinate: { x: 1, y: 22 } });
+            const before = field.toPlayFieldPieces();
+
+            field.clearLine();
+
+            expect(before).toHaveLength(232);
+            expect(field.toPlayFieldPieces()).toEqual(before);
+        });
+
         test('regular', () => {
             const field = PlayField.load(
                 '_XXXXXXXXX' +

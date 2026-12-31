@@ -1,6 +1,6 @@
 import { Piece } from '../enums';
 import { Field } from '../fumen/field';
-import { ClipboardParseOutcome, TextParseOptions, VALID_PIECE_SYMBOLS, symbolToPiece } from './types';
+import { ClipboardParseOutcome, TextParseOptions, symbolToPiece } from './types';
 
 const EXPECTED_ROWS = 20;
 const EXPECTED_COLS = 10;
@@ -35,7 +35,7 @@ const normalizeText = (text: string): string[] => {
  * Validates that a character is a valid piece symbol
  */
 const isValidSymbol = (char: string): boolean => {
-    return VALID_PIECE_SYMBOLS.has(char.toUpperCase());
+    return symbolToPiece(char) !== null;
 };
 
 /**
@@ -79,20 +79,12 @@ export const parseFieldText = (
         for (let col = 0; col < line.length; col += 1) {
             const char = line[col];
 
-            if (!isValidSymbol(char)) {
-                return {
-                    success: false,
-                    error: `Row ${row + 1}, Col ${col + 1}: Invalid symbol '${char}'`,
-                    errorKey: 'Clipboard.Errors.InvalidSymbol',
-                };
-            }
-
             const piece = symbolToPiece(char);
             if (piece === null) {
                 return {
                     success: false,
-                    error: `Row ${row + 1}, Col ${col + 1}: Unknown symbol '${char}'`,
-                    errorKey: 'Clipboard.Errors.UnknownSymbol',
+                    error: `Row ${row + 1}, Col ${col + 1}: Invalid symbol '${char}'`,
+                    errorKey: 'Clipboard.Errors.InvalidSymbol',
                 };
             }
 

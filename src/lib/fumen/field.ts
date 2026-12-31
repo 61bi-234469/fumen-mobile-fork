@@ -208,15 +208,23 @@ export class PlayField {
         let newField = this.pieces.concat();
         const top = this.pieces.length / FieldConstants.Width - 1;
         for (let y = top; 0 <= y; y -= 1) {
-            const line = this.pieces.slice(y * FieldConstants.Width, (y + 1) * FieldConstants.Width);
-            const isFilled = line.every(value => value !== Piece.Empty);
-            if (isFilled) {
+            if (this.isFilledLine(y)) {
                 const bottom = newField.slice(0, y * FieldConstants.Width);
                 const over = newField.slice((y + 1) * FieldConstants.Width);
                 newField = bottom.concat(over, Array.from({ length: FieldConstants.Width }).map(() => Piece.Empty));
             }
         }
         this.pieces = newField;
+    }
+
+    // A piece reaching above the board lengthens `pieces`, and `y` is then a fraction.
+    // Truncate both ends as the `slice` calls in clearLine do.
+    private isFilledLine(y: number): boolean {
+        const end = Math.trunc((y + 1) * FieldConstants.Width);
+        for (let index = Math.trunc(y * FieldConstants.Width); index < end; index += 1) {
+            if (this.pieces[index] === Piece.Empty) return false;
+        }
+        return true;
     }
 
     up(blockUp: PlayField) {
@@ -289,10 +297,6 @@ export class PlayField {
             )),
             length: this.length,
         });
-    }
-
-    toShallowArray() {
-        return this.pieces;
     }
 
     clearAll() {

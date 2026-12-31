@@ -291,10 +291,6 @@ export class PlayField {
         });
     }
 
-    toShallowArray() {
-        return this.pieces;
-    }
-
     clearAll() {
         this.pieces = this.pieces.map(() => Piece.Empty);
     }

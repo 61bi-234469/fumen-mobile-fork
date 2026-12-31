@@ -46,15 +46,11 @@ export enum Screens {
 }
 
 export enum ModeTypes {
-    Drawing = 'Drawing',
     Piece = 'Piece',
     Fill = 'Fill',
     DrawingTool = 'DrawingTool',
-    Flags = 'Flags',
-    Utils = 'Utils',
     Slide = 'Slide',
     FillRow = 'FillRow',
-    SelectPiece = 'SelectPiece',
     Comment = 'Comment',
     Select = 'Select',
 }

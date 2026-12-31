@@ -76,8 +76,6 @@ export interface ImageParseOptions {
     includeSmallMarkers?: boolean;
 }
 
-export const VALID_PIECE_SYMBOLS = new Set(['.', '_', ' ', 'I', 'O', 'T', 'L', 'J', 'S', 'Z', 'G', 'X']);
-
 export const symbolToPiece = (symbol: string): Piece | null => {
     switch (symbol.toUpperCase()) {
     case '.':

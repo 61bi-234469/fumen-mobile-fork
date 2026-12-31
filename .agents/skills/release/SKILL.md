@@ -86,7 +86,7 @@ git checkout develop
 - Pushing `develop` needs no extra confirmation (AGENTS.md). Ask for explicit confirmation
   immediately before the `main` push.
 - A push to `develop` starts `dev-workflow` and also `deploy.yml`, which republishes the
-  preview and rebuilds production from the current `main`.
+  preview and production from the current `main` (built once per commit, then reused).
 - After pushing main, verify the deploy:
 
 ```bash

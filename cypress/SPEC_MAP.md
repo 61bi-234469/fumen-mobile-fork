@@ -120,7 +120,7 @@ spec の追加・削除と `spec-timings.json` のずれは `src/__tests__/spec_
 ## CI シャードと実測時間の更新手順
 
 `dev-workflow` の e2e ジョブは `cypress/spec-timings.json` の重みを使って
-`scripts/plan_cypress_shards.js` が5シャードへ自動配分する（LPT bin-packing）。
+`scripts/plan_cypress_shards.js` が8シャードへ自動配分する（LPT bin-packing）。
 
 - 新しい spec を追加しただけならワークフローの変更は不要。重みが未登録の spec は
   `defaultSeconds` で配分され、`scripts/plan_cypress_shards.js` が stderr に警告を出す
@@ -128,10 +128,10 @@ spec の追加・削除と `spec-timings.json` のずれは `src/__tests__/spec_
 - 実測を取り直すとき:
   1. 成功した run の ID を調べる（`gh run list --workflow dev-workflow.yaml --branch develop`）。
   2. `gh run view <run-id> --log` の Cypress 実行結果サマリ表（`✔ <spec> mm:ss ...`）から
-     spec 別の秒数を読む。5シャードに分かれているため全ジョブ分を集める。
+     spec 別の秒数を読む。シャードに分かれているため全ジョブ分を集める。
      run ごとに spec 単位で10〜20秒ぶれるので、直近の green run 3本の中央値を使う。
   3. `cypress/spec-timings.json` の `specs` と `source` を更新し、本表の CI目安時間も直す。
-  4. `node scripts/plan_cypress_shards.js --index 0 --total 5` を index 0〜4 で実行し、
+  4. `node scripts/plan_cypress_shards.js --index 0 --total 8` を index 0〜7 で実行し、
      各シャードの推定秒数が揃っていることを stderr の要約で確認する。
 - 重みが古くても配分が偏るだけで失敗はしない。シャード数を変えるときは
   `.github/workflows/dev-workflow.yaml` の `matrix.shard` と `--total` を同時に直す。

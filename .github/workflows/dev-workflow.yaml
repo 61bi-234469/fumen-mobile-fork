@@ -30,7 +30,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4]
+        # More shards stop helping once the longest spec (about 90 seconds) fills one by itself.
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -64,7 +65,7 @@ jobs:
         run: |
           # Balanced by measured per-spec runtime (cypress/spec-timings.json). The script
           # enumerates specs itself, so a new spec lands in a shard without editing this file.
-          SPECS=$(node scripts/plan_cypress_shards.js --index ${{ matrix.shard }} --total 5)
+          SPECS=$(node scripts/plan_cypress_shards.js --index ${{ matrix.shard }} --total 8)
           if [ -z "$SPECS" ]; then
             echo "no specs enumerated for shard '${{ matrix.shard }}'" >&2
             exit 1
